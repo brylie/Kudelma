@@ -121,6 +121,7 @@ pub(crate) fn stereo_mean(io: &PortIo<'_>, port: usize, voice: usize, frame: usi
 const MERGE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     kind: kudelma_core::FaceKind::Voices,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: Some("mode"),
     draws: kudelma_core::FaceDraw::Voices(rows::VOICES),
@@ -543,6 +544,7 @@ const VOICE_RANGE: DisplayRange = DisplayRange {
 static SPLIT_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     kind: kudelma_core::FaceKind::Lamps,
     handles: &[],
+    shows: &[],
     reads: &["first", "voices"],
     mode: None,
     draws: kudelma_core::FaceDraw::Lamps(kudelma_core::LampsDraw {
@@ -781,12 +783,12 @@ pub static SPREAD: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Spread::new(config))),
     panel: Panel::new(
         12,
-        8,
+        7,
         &[
-            Widget::face(0, 0, 12, 5, &SPREAD_FACE),
-            Widget::select(0, 5, "mode"),
-            Widget::knob(6, 5, "amount"),
-            Widget::knob(9, 5, "drift"),
+            Widget::face(0, 0, 12, 4, &SPREAD_FACE),
+            Widget::select(0, 4, "mode"),
+            Widget::knob(6, 4, "amount"),
+            Widget::knob(9, 4, "drift"),
         ],
     ),
     displays: &[],
@@ -794,11 +796,12 @@ pub static SPREAD: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Voice Spread's face: a dot for each voice, at the offset it gets, and a
-/// handle on Amount (module-faces.md, The voice fan).
+/// Voice Spread's face: a dot for each voice, at the offset it gets
+/// (module-faces.md, The voice fan).
 static SPREAD_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     kind: kudelma_core::FaceKind::Fan,
-    handles: &[kudelma_core::Handle::along("amount")],
+    handles: &[],
+    shows: &["amount"],
     reads: &[],
     mode: Some("mode"),
     draws: kudelma_core::FaceDraw::Fan(kudelma_core::FanDraw {

@@ -1,14 +1,12 @@
 //! A table's waves on a waveform face, one behind another: the first in
 //! front, at the bottom right, each next one a little left of it and higher,
 //! with the part under a nearer wave hidden, and the wave Position sets white
-//! and whole over them. A rail at the left holds the handle, level with
-//! that wave (module-faces.md, A table's waves).
+//! and whole over them (module-faces.md, A table's waves).
 
-use super::super::{FaceLayout, HandlePlace, Picture};
+use super::super::{FaceLayout, Picture};
 use crate::trace::Segment;
 use kudelma_style::{DARK, Style};
-use kudelma_ui::paint::Shape;
-use kudelma_ui_core::{Color, Point, Rect, Size};
+use kudelma_ui_core::Point;
 
 /// A table's waves and its words. The wave that plays is the face's one
 /// curve.
@@ -34,23 +32,8 @@ fn middle(place: f32) -> f32 {
 /// 1, stands on the plot, for the wave at `place` in the table.
 pub fn point(place: f32, x: f32, level: f32) -> [f32; 2] {
     let stack = &DARK.faces.stack;
-    let across = (1.0 - place.clamp(0.0, 1.0)) * (1.0 - stack.left - stack.wave);
-    [
-        stack.left + across + x * stack.wave,
-        middle(place) + level * stack.height,
-    ]
-}
-
-/// Where the handle stands for the wave at `place` in the table: on the
-/// rail, level with the wave's middle. It rises with the place, as
-/// every handle does for more.
-pub fn handle(place: f32) -> HandlePlace {
-    HandlePlace {
-        x: 0.0,
-        y: middle(place),
-        shown: true,
-        lifted: None,
-    }
+    let across = (1.0 - place.clamp(0.0, 1.0)) * (1.0 - stack.wave);
+    [across + x * stack.wave, middle(place) + level * stack.height]
 }
 
 /// The words under the waves, each with the point its text stands at: which
@@ -103,30 +86,15 @@ fn seen(wave: &[[f32; 2]], nearer: &[&[[f32; 2]]]) -> Vec<Vec<[f32; 2]>> {
 }
 
 /// The waves that do not play, each without what a nearer one or the wave
-/// `playing` hides, and at the Full step the rail that the handle moves on.
+/// `playing` hides.
 pub(super) fn build(
     layout: &FaceLayout,
     picture: &StackPicture,
     playing: &[[f32; 2]],
-    full: bool,
     style: &Style,
     pictures: &mut Picture<'_>,
 ) {
     let stack = &style.faces.stack;
-    if full {
-        let plot = layout.plot;
-        let x = layout.handle_centre(handle(0.0)).x;
-        pictures.shapes.push(Shape::new(
-            Rect::new(
-                Point::new(x - stack.rail * 0.5, plot.y),
-                Size::new(stack.rail, plot.height),
-            ),
-            stack.rail * 0.5,
-            style.surfaces.slot,
-            Color::TRANSPARENT,
-            0.0,
-        ));
-    }
     let min_px = style.canvas.trace.min_px;
     let last = picture.waves.len().saturating_sub(1).max(1) as f32;
     // A wave further left stands further back, so the one that plays hides

@@ -28,13 +28,6 @@ fn layout() -> FaceLayout {
     FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(240.0, 240.0)), &view)
 }
 
-/// What the overlay draws over the path: the handles, then the point.
-fn over(layout: &FaceLayout, value: &FaceValue, trace: Option<&Trace>, style: &Style) -> Vec<Shape> {
-    let mut shapes = crate::face::handle::tests::lit_marks(layout, value, style);
-    shapes.extend(point_over(layout, value, trace, style));
-    shapes
-}
-
 /// The path of `points` as segments.
 fn drawn(points: &[[f32; 2]], form: PathForm) -> Vec<Segment> {
     let trace = Trace {
@@ -128,60 +121,6 @@ fn a_staircase_is_thinner_than_its_rule() {
     assert!(faces.state.stair_width < faces.curve.width * 0.6);
 }
 
-/// Over a path that passes through the handle, the overlay has the whole
-/// handle, its gap first, and then the point now, last of all.
-#[test]
-fn the_handle_and_then_the_point_lie_over_the_path() {
-    let layout = layout();
-    let mut value = FaceValue {
-        handles: vec![crate::face::HandlePlace {
-            x: 0.5,
-            y: 1.0,
-            shown: true,
-            lifted: None,
-        }],
-        picture: crate::face::FacePicture::StateSpace(StatePicture {
-            signal: SignalRole::Modulation,
-            runs: Vec::new(),
-            bars: vec![true],
-            live: Vec::new(),
-            tether: None,
-            marks: Vec::new(),
-            moving: false,
-            image: false,
-        }),
-        ..FaceValue::default()
-    };
-    // The newest point is on the bar.
-    let trace = Trace {
-        points: vec![[0.2, 0.0], [0.5, 1.0]],
-        ..Trace::default()
-    };
-    let shapes = over(&layout, &value, Some(&trace), &DARK);
-    let fills: Vec<_> = shapes.iter().map(Shape::fill).collect();
-    let [well, bar, now] = [DARK.surfaces.face_well, DARK.roles.value, DARK.faces.now].map(packed);
-    assert_eq!(fills, [well, bar, now]);
-    assert_eq!(shapes[1].rect()[2..], DARK.faces.handle.bar);
-    let centre = |shape: &Shape| {
-        let [x, y, width, height] = shape.rect();
-        [x + width * 0.5, y + height * 0.5]
-    };
-    assert_eq!(centre(&shapes[2]), centre(&shapes[1]), "the path's own place");
-    // A body's bob is as large as a handle, so it stays under one, and the
-    // small point shows where it is behind it.
-    let mut body = Trace {
-        joints: vec![[0.5, 0.0], [0.5, 1.0]],
-        ..trace.clone()
-    };
-    let under = over(&layout, &value, Some(&body), &DARK);
-    assert_eq!(under[2].rect()[2..], [DARK.faces.contour.dot; 2]);
-    body.points.push([0.2, -1.0]);
-    assert_eq!(over(&layout, &value, Some(&body), &DARK).len(), 2, "away from it");
-    assert_eq!(over(&layout, &value, None, &DARK).len(), 2, "no path yet");
-    value.handles.clear();
-    assert!(over(&layout, &value, Some(&trace), &DARK).is_empty(), "no handle");
-}
-
 /// A body draws its arms and joints over its path, and its bob, larger than
 /// a point, over them.
 #[test]
@@ -206,31 +145,21 @@ fn a_body_draws_its_arms_under_its_bob() {
     assert_eq!(bob.ends().0, Point::new(100.0, 50.0));
 }
 
-/// At the Reduced step a body stands still where its handle holds it: one
-/// grey line from its pivot with a dot on both joints, and no handle. The
-/// line follows the handle's place, and a face with no body gets none.
+/// At the Reduced step a body stands still where it is held: one grey line
+/// through its joints with a dot on the two that move. A face with no body
+/// gets none.
 #[test]
-fn a_reduced_body_stands_where_its_handle_holds_it() {
+fn a_reduced_body_stands_where_it_is_held() {
     let layout = layout();
-    let reduced = |tether, x| {
+    let reduced = |held| {
         let picture = StatePicture {
             signal: SignalRole::Modulation,
             runs: Vec::new(),
-            bars: vec![false],
             live: Vec::new(),
-            tether,
+            held,
             marks: Vec::new(),
             moving: false,
             image: false,
-        };
-        let value = FaceValue {
-            handles: vec![crate::face::HandlePlace {
-                x,
-                y: 0.9,
-                shown: true,
-                lifted: None,
-            }],
-            ..FaceValue::default()
         };
         let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
         let mut lists = Picture {
@@ -238,16 +167,15 @@ fn a_reduced_body_stands_where_its_handle_holds_it() {
             lines: &mut lines,
             over: &mut over,
         };
-        build(&layout, &value, &picture, false, &DARK, &mut lists);
+        build(&layout, &picture, false, &DARK, &mut lists);
         assert!(over.is_empty(), "no handle");
         lines
     };
-    let lines = reduced(Some([0.5, 0.5]), 0.8);
-    assert_eq!(lines.len(), 1 + 2);
-    assert_eq!(lines[0].ends(), (layout.at(0.5, 0.5), layout.at(0.8, 0.9)));
+    let lines = reduced(Some([[0.5, 0.5], [0.65, 0.7], [0.8, 0.9]]));
+    assert_eq!(lines[0].ends().0, layout.at(0.5, 0.5));
+    assert!(lines.iter().any(|line| line.ends().1 == layout.at(0.8, 0.9)));
     assert_eq!(lines[0].width(), DARK.faces.state.arm);
-    assert_ne!(reduced(Some([0.5, 0.5]), 0.6)[0].ends(), lines[0].ends());
-    assert!(reduced(None, 0.8).is_empty());
+    assert!(reduced(None).is_empty());
 }
 
 /// A moving shape: its lit part is flat strips under the lines that keep its
@@ -296,8 +224,9 @@ fn a_moving_shapes_edges_stand_clear_of_the_well() {
     assert!(edges < dots * 0.6, "{edges} against {dots}");
 }
 
-/// An orbit's older dots grow brighter to the newest of them, which is still
-/// clearly dimmer than the white point: white alone means now.
+/// An orbit's first steps grow fainter from the first, which is still clearly
+/// dimmer than the white point: white alone means now. The edges lie under every
+/// step.
 #[test]
 fn only_the_point_now_is_white() {
     let run = ShapeRun {
@@ -314,8 +243,14 @@ fn only_the_point_now_is_white() {
         &mut lines,
     );
     let well = packed(DARK.surfaces.face_well);
-    let dots: Vec<_> = lines.iter().map(Segment::colour).filter(|&c| c != well).collect();
-    assert_eq!(dots, [0.0, 0.5, 1.0].map(|age| packed(DARK.orbit(age))));
+    let colours: Vec<_> = lines.iter().map(Segment::colour).collect();
+    let [first, second] = [1.0, 0.5].map(|shade| packed(DARK.orbit(shade)));
+    assert_eq!(
+        colours,
+        [well, well, first, second, first, second],
+        "edges, lines, dots"
+    );
+    assert_eq!(lines[4].ends().0, lines[4].ends().1, "a dot");
     let over = |colour| kudelma_style::measure::contrast_ratio(colour, DARK.surfaces.face_well);
     let (newest, now) = (over(DARK.orbit(1.0)), over(DARK.faces.now));
     assert!(newest < now * 0.65, "{newest} against {now}");
@@ -332,9 +267,8 @@ fn a_wall_ends_at_the_well() {
             look: ShapeLook::Wall,
             points: vec![[-1.0, 0.5], [2.0, 0.5]],
         }],
-        bars: Vec::new(),
         live: Vec::new(),
-        tether: None,
+        held: None,
         marks: Vec::new(),
         moving: false,
         image: false,
@@ -345,7 +279,7 @@ fn a_wall_ends_at_the_well() {
         lines: &mut lines,
         over: &mut over,
     };
-    build(&layout, &FaceValue::default(), &picture, true, &DARK, &mut lists);
+    build(&layout, &picture, true, &DARK, &mut lists);
     assert_eq!(lines.len(), 1);
     assert_eq!(lines[0].clip(), layout.well());
     assert!(layout.well().width < layout.area.width);

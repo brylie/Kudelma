@@ -73,9 +73,8 @@ fn wave_number(position: f32, frames: usize) -> String {
 
 /// Puts the table's waves into `value`, for a face that draws them, and the
 /// table's name and wave into its words; every other face stays as it is.
-/// The face's one curve becomes the wave Position sets, and its handle
-/// stands level with it, going up as Position rises. While the module
-/// plays no table yet, only the handle and its rail show.
+/// The face's one curve becomes the wave Position sets. While
+/// the module plays no table yet, no wave shows.
 pub(crate) fn put_waves(
     controller: &Controller,
     (id, node, face): (ModuleId, &Node, &FaceSpec),
@@ -89,9 +88,6 @@ pub(crate) fn put_waves(
         return;
     };
     let at = position(node, &spec, &node.params);
-    value.handles = vec![stack::handle(at)];
-    // The guide belongs to a wave's top, and the handle here sets none.
-    picture.top = None;
     let mut shown = StackPicture::default();
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     value.key.hash(&mut hasher);

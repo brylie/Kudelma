@@ -3,7 +3,7 @@
 //! stems form).
 
 use super::Modal;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, MAX_TONES, StemsDraw, Tone};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, MAX_TONES, StemsDraw, Tone};
 use kudelma_dsp::modal::{Bank, MOST_MODES, ring_seconds};
 
 /// The display value of the pitch the tones stand at.
@@ -38,10 +38,12 @@ pub(super) fn tones(params: &[f32], pitch: f32, sample_rate: f32) -> Vec<Tone> {
         .collect()
 }
 
-/// The face. Its handle is Decay, at the end of the first tone's bar.
+/// The face. Each bar is as long as its tone rings, so Decay and Damping
+/// show in the bars.
 pub(super) static RESONANT_BODY_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
-    handles: &[Handle::level("decay")],
+    handles: &[],
+    shows: &["decay"],
     reads: &[PITCH, MOVING],
     mode: Some("body"),
     draws: FaceDraw::Stems(StemsDraw {

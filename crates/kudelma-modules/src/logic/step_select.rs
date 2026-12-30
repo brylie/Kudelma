@@ -106,6 +106,7 @@ pub static STEP_SELECT: ModuleDescriptor = ModuleDescriptor {
 const STEP_SELECT_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     kind: kudelma_core::FaceKind::Lamps,
     handles: &[],
+    shows: &[],
     reads: &["step"],
     mode: None,
     draws: kudelma_core::FaceDraw::Lamps(kudelma_core::LampsDraw {

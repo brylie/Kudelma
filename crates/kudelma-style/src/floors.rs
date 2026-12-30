@@ -486,7 +486,7 @@ fn path_floor(path: &str) -> Option<(&'static str, f32)> {
         "canvas.jack.pill.1" => ("jack", JACK_PILL.1),
         "canvas.jack.square" => ("jack", JACK_SQUARE),
         "canvas.ring.gap" => ("ring gap", RING_GAP),
-        "faces.handle.target" => ("handle target", HANDLE_TARGET),
+        "faces.handle.target" | "faces.reticle.target" => ("handle target", HANDLE_TARGET),
         "faces.min.response_curve.0" => ("face size", FACE_RESPONSE_CURVE.0),
         "faces.min.response_curve.1" => ("face size", FACE_RESPONSE_CURVE.1),
         "faces.min.number_line.0" => ("face size", FACE_NUMBER_LINE.0),

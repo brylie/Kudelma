@@ -1,12 +1,11 @@
 //! Note Repeat's picture: one key, its note, and the copies.
 
 use super::{CopyStarts, Pattern, REPEAT, Repeat, Settings, roll_start};
-use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
+use crate::clock::{NOTE_LENGTHS, rate_index};
 use crate::fx::time_text::time_text;
 use crate::note::picture::{EXAMPLE_KEY, EXAMPLE_PITCH, EXAMPLE_VELOCITY};
 use kudelma_core::{
-    FaceDraw, FaceKind, FaceSpec, Handle, NoteBar, NotePicture, NotePlace, NoteWords, NotesDraw, NotesInput, Tempo,
-    percent_text,
+    FaceDraw, FaceKind, FaceSpec, NoteBar, NotePicture, NotePlace, NoteWords, NotesDraw, NotesInput, percent_text,
 };
 use kudelma_dsp::voice::{Note, NoteId};
 
@@ -41,7 +40,7 @@ pub fn repeat_picture(input: &NotesInput<'_>) -> NotePicture {
     };
     let copy = |number: u64, fades: bool| Repeat::copy_of(input.tuning, note, 0, number, &settings, fades);
     // Roll's first copy starts where Echo's does.
-    let handle = Some(NotePlace {
+    let setting = Some(NotePlace {
         at: roll_start(settings.gap, 1),
         pitch: copy(1, true).pitch,
     });
@@ -55,7 +54,7 @@ pub fn repeat_picture(input: &NotesInput<'_>) -> NotePicture {
             .take_while(|&(_, start)| start < end)
             .map(|(number, start)| bar(copy(number, false), start, settings.length));
         return NotePicture {
-            handle,
+            setting,
             notes_in: vec![bar(note, 0, end)],
             notes_out: std::iter::once(bar(note, 0, settings.length)).chain(copies).collect(),
             run: None,
@@ -72,7 +71,7 @@ pub fn repeat_picture(input: &NotesInput<'_>) -> NotePicture {
     }
     let last = notes_out.iter().filter_map(|note| note.end).max().unwrap_or(key);
     NotePicture {
-        handle,
+        setting,
         notes_in: vec![bar(note, 0, key)],
         notes_out,
         run: None,
@@ -129,26 +128,18 @@ fn repeat_words(input: &NotesInput<'_>, picture: &NotePicture) -> NoteWords {
     NoteWords { line, readout }
 }
 
-/// Where Note's choice `index` starts the first copy: its own length at the
-/// tempo, in seconds.
-fn note_place(_: &[f32], tempo: Tempo, index: usize) -> f64 {
-    rate_seconds(index.min(NOTE_LENGTHS.len() - 1), tempo.bpm, tempo.quarters_per_bar)
-}
-
-/// Note Repeat's face: its note and the copies, and Time or Note at the
-/// start of the first copy.
+/// Note Repeat's face: its note and the copies.
 pub(super) static REPEAT_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Notes,
-    handles: &[Handle::along("time"), Handle::along("note")],
+    handles: &[],
+    shows: &["time", "note"],
     reads: &[],
     mode: Some("pattern"),
     draws: FaceDraw::Notes(NotesDraw {
         picture: repeat_picture,
         words: repeat_words,
-        choice_place: Some(note_place),
         own_scale: Some("scale"),
         rows: false,
         readout: 0,
-        lifted: true,
     }),
 };

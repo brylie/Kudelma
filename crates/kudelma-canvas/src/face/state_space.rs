@@ -9,7 +9,7 @@
 //! telemetry thread and the canvas draws in the trace buffer, so a moving
 //! point builds no tile again.
 
-use super::{FaceLayout, FaceValue, Picture};
+use super::{FaceLayout, Picture};
 use crate::trace::{Segment, Trace};
 use kudelma_style::{SignalRole, Style};
 use kudelma_ui::paint::Shape;
@@ -48,7 +48,7 @@ pub enum ShapeLook {
     Lit,
     /// A white line from the point now to what it is measured to.
     Reach,
-    /// A dashed grey line from a handle to its point.
+    /// A dashed grey line from a reticle to its point.
     Shift,
     /// A thick grey line.
     Wall,
@@ -56,7 +56,7 @@ pub enum ShapeLook {
     Thin,
     /// A grey dot with an edge.
     Held,
-    /// Dots from grey to white, each with an edge.
+    /// An orbit's first steps, joined, each fainter than the one before.
     Orbit,
 }
 
@@ -69,22 +69,19 @@ pub struct ShapeRun {
     pub points: Vec<[f32; 2]>,
 }
 
-/// The still shape under the path, and what its handles look like.
+/// The still shape under the path.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StatePicture {
     /// The colour of the output it draws across, as the path takes.
     pub signal: SignalRole,
     /// The shape's parts, drawn in order.
     pub runs: Vec<ShapeRun>,
-    /// For each handle, true for the bar of one that moves up and down
-    /// only; else it is a dot.
-    pub bars: Vec<bool>,
     /// The bright rule at the values the module plays, drawn dashed over the
     /// set one; empty where the two are the same.
     pub live: Vec<[f32; 2]>,
-    /// Where the dashed line to the first handle starts, from 0 to 1 on both
-    /// axes, if it has one.
-    pub tether: Option<[f32; 2]>,
+    /// The joints of a body held still, from 0 to 1 on both axes, which the
+    /// Reduced step draws; `None` for a face with no body.
+    pub held: Option<[[f32; 2]; 3]>,
     /// The words under a picture with time across, each with its place from
     /// 0 to 1.
     pub marks: Vec<(String, f32)>,
@@ -99,14 +96,7 @@ pub struct StatePicture {
 
 /// The still picture: the shape, and the handles over it at the Full step.
 /// At the Reduced step the shape is all the face draws.
-pub(crate) fn build(
-    layout: &FaceLayout,
-    value: &FaceValue,
-    picture: &StatePicture,
-    full: bool,
-    style: &Style,
-    out: &mut Picture<'_>,
-) {
+pub(crate) fn build(layout: &FaceLayout, picture: &StatePicture, full: bool, style: &Style, out: &mut Picture<'_>) {
     let min_px = style.canvas.trace.min_px;
     if !(full && picture.moving) {
         let at = |[x, y]: [f32; 2]| layout.at(x, y);
@@ -123,57 +113,17 @@ pub(crate) fn build(
                 .map(|(from, to)| Segment::with_width(from, to, colour, layout.area, width, min_px)),
         );
     }
-    if let (false, Some([x, y]), Some(place)) = (full, picture.tether, value.handles.first()) {
+    if let (false, Some(joints)) = (full, picture.held) {
         // The Reduced step has no path and no moving arms, so the body
-        // stands in one line where its handle holds it, or the shape would
-        // look like an empty picture.
-        let ends =
-            [[x, y], [(x + place.x) * 0.5, (y + place.y) * 0.5], [place.x, place.y]].map(|[x, y]| layout.at(x, y));
+        // stands where its settings hold it, or the shape would look like
+        // an empty picture.
+        let ends = joints.map(|[x, y]| layout.at(x, y));
         let (state, grey) = (&style.faces.state, style.surfaces.text_dim);
         let line = |from, to, width| Segment::with_width(from, to, grey, layout.area, width, min_px);
         out.lines.push(line(ends[0], ends[2], state.arm));
         out.lines
             .extend(ends[..2].iter().map(|&joint| line(joint, joint, state.joint)));
     }
-}
-
-/// The point now, for the overlay to draw last, over the handles, which it
-/// has drawn over the path: a player can then see a handle whole and take
-/// hold of it while it plays, and the point is small and passes quickly. A
-/// body's bob is as large as a handle and can rest on it, so it stays under:
-/// where its middle is behind a handle, the small point shows it there.
-/// `None` on a face with no handles, whose path ends in its point.
-pub(crate) fn point_over(
-    layout: &FaceLayout,
-    value: &FaceValue,
-    trace: Option<&Trace>,
-    style: &Style,
-) -> Option<Shape> {
-    let trace = trace.filter(|trace| !trace.invalid)?;
-    let &[x, y] = trace.points.last()?;
-    // A trace runs from -1 to 1 up.
-    let centre = layout.at(x.clamp(0.0, 1.0), (y.clamp(-1.0, 1.0) + 1.0) * 0.5);
-    let reach = if trace.joints.is_empty() {
-        f32::INFINITY
-    } else {
-        style.faces.handle.size * 0.5
-    };
-    let mut handles = value.handles.iter().filter(|place| place.shown);
-    if !handles.any(|&place| layout.handle_centre(place).distance(centre) <= reach) {
-        return None;
-    }
-    let (size, edge) = (style.faces.contour.dot, style.faces.contour.dot_edge);
-    let rect = Rect::new(
-        Point::new(centre.x - size * 0.5, centre.y - size * 0.5),
-        Size::new(size, size),
-    );
-    Some(Shape::new(
-        rect,
-        size * 0.5,
-        style.faces.now,
-        style.surfaces.face_well,
-        edge,
-    ))
 }
 
 /// The lines and dots of one part of a shape, its points placed by `at` and
@@ -198,16 +148,14 @@ fn run_lines(
         ShapeLook::Wall => (style.surfaces.text_dim, state.arm),
         ShapeLook::Thin => (style.surfaces.text_dim, faces.grid_width),
         ShapeLook::Shift => (style.surfaces.text_dim, style.canvas.controls.live_shape_line),
-        ShapeLook::Held | ShapeLook::Orbit => {
-            let last = run.points.len().saturating_sub(1).max(1) as f32;
-            for (i, &point) in run.points.iter().enumerate() {
-                let (colour, dot) = if run.look == ShapeLook::Held {
-                    (style.surfaces.text_dim, faces.contour.dot)
-                } else {
-                    (style.orbit(i as f32 / last), state.path_dot)
-                };
-                lines.extend(edged_dot(at(point), dot, colour, area, style));
-            }
+        ShapeLook::Held => {
+            let dot = |&point| edged_dot(at(point), faces.contour.dot, style.surfaces.text_dim, area, style);
+            lines.extend(run.points.iter().flat_map(dot));
+            return;
+        }
+        ShapeLook::Orbit => {
+            let points: Vec<Point> = run.points.iter().map(|&point| at(point)).collect();
+            orbit_lines(&points, area, style, lines);
             return;
         }
         ShapeLook::Lit => return,
@@ -222,6 +170,21 @@ fn run_lines(
         }
         _ => lines.extend(points.windows(2).map(|pair| line(pair[0], pair[1]))),
     }
+}
+
+/// An orbit's first steps from where it starts, `points`: a line to each with a
+/// dot on it, fainter with each. The edges lie under them all, so no step cuts
+/// another.
+fn orbit_lines(points: &[Point], area: Rect, style: &Style, lines: &mut Vec<Segment>) {
+    let (state, well) = (&style.faces.state, style.surfaces.face_well);
+    let steps = points.len().saturating_sub(1);
+    let edge = 2.0 * style.faces.contour.dot_edge;
+    let shade = |step: usize| style.orbit(1.0 - step as f32 / steps.max(1) as f32);
+    let line = |from, to, colour, width| Segment::with_width(from, to, colour, area, width, style.canvas.trace.min_px);
+    let joins = || points.windows(2).enumerate();
+    lines.extend(joins().map(|(_, pair)| line(pair[0], pair[1], well, state.orbit_width + edge)));
+    lines.extend(joins().map(|(step, pair)| line(pair[0], pair[1], shade(step), state.orbit_width)));
+    lines.extend(joins().map(|(step, pair)| line(pair[1], pair[1], shade(step), state.orbit_dot)));
 }
 
 /// How high a strip is drawn, as a share of the way to the next one.

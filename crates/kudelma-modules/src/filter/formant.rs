@@ -10,7 +10,7 @@ use super::guard_ringing;
 use crate::cached::Cached;
 use kudelma_core::signal::pitch;
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortRange, PortSpec, ProcessContext, ResponseAxis, ResponseContext, SignalType, Widget, param_index,
 };
@@ -178,7 +178,8 @@ pub static FORMANT: ModuleDescriptor = ModuleDescriptor {
 /// the middle peak for Centre and Resonance (module-faces.md, Formant).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
-    handles: &[Handle::both("centre", "resonance")],
+    handles: &[],
+    shows: &["centre", "resonance"],
     reads: &["centre"],
     mode: None,
     draws: FaceDraw::ResponseCurve {
@@ -193,7 +194,6 @@ static FACE: FaceSpec = FaceSpec {
         follows_scale: false,
         motion: None,
         ring: None,
-        stand: None,
         line: Some(spoken_line),
     },
 };

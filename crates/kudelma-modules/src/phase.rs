@@ -4,11 +4,13 @@
 //! ramp drive any shaper, and lets users bend time (sync, phase distortion,
 //! step indexing) before it becomes sound.
 
-/// A phase ring face's spec: no read and no mode, by default.
-pub(crate) const fn ring_face(handles: &'static [kudelma_core::Handle], form: RingForm) -> FaceSpec {
+/// A phase ring face's spec, for a ring that says the parameters `shows`:
+/// no read and no mode, by default.
+pub(crate) const fn ring_face(shows: &'static [&'static str], form: RingForm) -> FaceSpec {
     FaceSpec {
         kind: FaceKind::PhaseRing,
-        handles,
+        handles: &[],
+        shows,
         reads: &[],
         mode: None,
         draws: FaceDraw::PhaseRing { form },
@@ -107,6 +109,7 @@ pub static WRAP: ModuleDescriptor = ModuleDescriptor {
 static WRAP_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::NumberLine,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: Some("mode"),
     draws: FaceDraw::NumberLine {
@@ -288,12 +291,12 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Phase Ratio's face: the phase input round one ring, a dot where the
-/// output starts again, and a handle for Multiply.
+/// Phase Ratio's face: the phase input round one ring, and a dot where the
+/// output starts again.
 static SCALE_FACE: FaceSpec = FaceSpec {
     reads: &["turn"],
     ..ring_face(
-        &[kudelma_core::Handle::along("multiply")],
+        &["multiply"],
         RingForm::Ratio {
             input: "phase",
             output: "phase",
@@ -529,10 +532,10 @@ pub static SHIFT: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Phase Shift's face: the phase input outside, the output inside, and
-/// the Offset as the orange arc between their hands, its far end the
-/// handle (module-faces.md, Handles on the number line and the phase ring).
+/// the Offset as the arc between their hands (module-faces.md, Which phase
+/// ring is which).
 static SHIFT_FACE: FaceSpec = ring_face(
-    &[kudelma_core::Handle::along("offset")],
+    &["offset"],
     RingForm::Two {
         input: "phase",
         output: "phase",

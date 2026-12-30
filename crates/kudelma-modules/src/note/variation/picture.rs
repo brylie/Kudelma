@@ -7,7 +7,7 @@ use crate::note::picture::{EXAMPLE_PITCH, EXAMPLE_VELOCITY, example};
 use crate::pitch::step_pitch;
 use crate::rand::seed_from;
 use kudelma_core::{
-    FaceDraw, FaceKind, FaceSpec, Handle, NoteBar, NotePicture, NotePlace, NoteRun, NoteWords, NotesDraw, NotesInput,
+    FaceDraw, FaceKind, FaceSpec, NoteBar, NotePicture, NotePlace, NoteRun, NoteWords, NotesDraw, NotesInput,
     percent_text,
 };
 
@@ -64,7 +64,7 @@ pub fn variation_picture(input: &NotesInput<'_>) -> NotePicture {
     let steps = (steps.round() as i32).max(LEAST_REACH);
     let reach = (moved(steps) - EXAMPLE_PITCH).max(EXAMPLE_PITCH - moved(-steps));
     NotePicture {
-        handle: Some(NotePlace {
+        setting: Some(NotePlace {
             at: latest,
             pitch: EXAMPLE_PITCH,
         }),
@@ -113,20 +113,18 @@ fn variation_words(input: &NotesInput<'_>, picture: &NotePicture) -> NoteWords {
     }
 }
 
-/// Note Variation's face: the run, with Delay's handle at the latest place
-/// where the first note may start.
+/// Note Variation's face: the run.
 pub(super) static VARIATION_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Notes,
-    handles: &[Handle::along("delay")],
+    handles: &[],
+    shows: &["delay"],
     reads: &[],
     mode: None,
     draws: FaceDraw::Notes(NotesDraw {
         picture: variation_picture,
         words: variation_words,
-        choice_place: None,
         own_scale: Some("scale"),
         rows: false,
         readout: 0,
-        lifted: true,
     }),
 };

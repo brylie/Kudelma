@@ -1476,10 +1476,8 @@ pub fn modulated_faces<'g>(
                     use kudelma_core::FaceDraw::{Fan, Notes, ValueBars};
                     !face.reads_bands() && !matches!(face.draws, Notes(_) | Fan(_) | ValueBars(_))
                 })?;
-                let moved: Vec<usize> = face
-                    .handles
-                    .iter()
-                    .filter_map(|handle| d.param_index(handle.along))
+                let moved: Vec<usize> = d
+                    .followed(face)
                     .filter(|&along| crate::faces::BandSources::of(graph, id, node, along).assignments > 0)
                     .collect();
                 (!moved.is_empty()).then_some((id, index, moved))
@@ -1512,7 +1510,7 @@ pub fn update_face_bands(
             hierarchy,
             (id, node, index, face),
             (None, tempo, None),
-            (reduced, None),
+            reduced,
         );
     }
 }
@@ -1623,7 +1621,7 @@ pub fn update_tempo_faces(
             hierarchy,
             (id, node, index, face),
             (read, tempo, ramped_from),
-            (reduced, None),
+            reduced,
         );
     }
 }

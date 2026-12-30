@@ -5,8 +5,8 @@
 use kudelma_core::signal::{EdgeDetector, pitch};
 use kudelma_core::{
     BodyShape, BodyWords, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind,
-    FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault,
-    PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use kudelma_dsp::plucks::{Instrument, Plucked, Settings, Technique};
 
@@ -34,7 +34,8 @@ fn place(params: &[f32]) -> f32 {
 /// (plucked-string.md, Face).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Body,
-    handles: &[Handle::along("position")],
+    handles: &[],
+    shows: &["position"],
     reads: &["swing", "rings"],
     mode: Some("instrument"),
     draws: FaceDraw::Body {

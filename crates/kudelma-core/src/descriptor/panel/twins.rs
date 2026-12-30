@@ -9,9 +9,6 @@ impl Widget {
     /// (module-faces.md, rule 1).
     pub fn is_twin_of(&self, param: &str) -> bool {
         match self.kind {
-            // A select twins a handle on a choice, which only a face that
-            // places each choice may have (module-faces.md, A choice as a
-            // handle's twin).
             WidgetKind::Knob
             | WidgetKind::Fader { .. }
             | WidgetKind::Number { .. }

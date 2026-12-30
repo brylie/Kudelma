@@ -8,8 +8,8 @@ use crate::crossings::{input_tests as crossing, tests::with_matrix};
 use crate::grid_edits::step_drag_tests as lanes;
 use crate::ui_test::Ui;
 use accesskit::Action;
-use kudelma_core::{ModuleDescriptor, ModuleId, param};
-use kudelma_modules::{eq, note, seq, test_modules, transport};
+use kudelma_core::{ModuleDescriptor, ModuleId};
+use kudelma_modules::{env, eq, field, note, pattern, seq, test_modules, transport};
 use kudelma_ui_core::{Key, Modifiers, Point, UiId};
 use std::time::Duration;
 
@@ -65,14 +65,27 @@ fn away(from: Point) -> Point {
     Point::new(from.x + 24.0, from.y - 24.0)
 }
 
-/// The middle of the first handle on the face of module 1, in the window.
+/// A place on the face of module 1 where a press takes a handle, in the window:
+/// the middle of an EQ's dot or of a reticle, or a point on the Envelope's line,
+/// which is not in the middle of its target. Ends with nothing in the hand.
 fn handle(ui: &mut Ui) -> Point {
     let snapshot = ui.app().ui_snapshot();
     let mut widgets = snapshot.tile(1).expect("the tile").widgets.iter();
     let rect = widgets.find_map(|widget| widget.handles.iter().find(|rect| rect.width > 0.0));
-    let rect = rect.expect("a face with a handle");
-    let centre = Point::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
-    ui.canvas().to_window(centre)
+    let rect = *rect.expect("a face with a handle");
+    for down in [0.5_f32, 0.6, 0.7, 0.8, 0.9, 0.95] {
+        let at = Point::new(rect.x + rect.width / 2.0, rect.y + rect.height * down);
+        let at = ui.canvas().to_window(at);
+        click(ui, at);
+        ui.wait(Duration::from_secs(2));
+        if ui.app().a11y.handle.is_some() {
+            // Another control takes the focus, so the next press moves it.
+            ui.app_mut().a11y.request_control(None);
+            let _ = ui.redraw();
+            return at;
+        }
+    }
+    panic!("no place takes a handle");
 }
 
 /// The first point of the first curve of module 1, in the window, and the slot
@@ -93,30 +106,45 @@ fn curve(ui: &mut Ui) -> (Point, usize) {
 }
 
 /// A drag and a double-click on a face's handle change nothing in learn mode,
-/// and the line points to the knobs. Out of the mode each is a step.
+/// and the line points to the knobs: on an EQ dot, the Envelope's line, and both
+/// reticles. Out of the mode each is a step. A refused press moves no knob, so
+/// the focus stays on the handle.
 #[test]
 fn a_face_handle_changes_nothing() {
-    for learning in [false, true] {
-        let mut ui = window(&eq::EQ);
-        // Off its default, so that a double-click has something to reset.
-        let cut = param!(eq::EQ, "low_cut").index();
-        ui.app_mut().set_param(1, cut, 100.0);
-        ui.app_mut().commit();
-        if learning {
-            learn(&mut ui);
+    // Each with a parameter of its first handle, off its default, so that a
+    // double-click has something to reset.
+    let faces = [
+        (&eq::EQ, "low_cut", 100.0),
+        (&env::ENVELOPE, "delay", 0.2),
+        (&pattern::ESCAPE_TIME, "x", 0.2),
+        (&field::VORONOI, "x", 0.2),
+    ];
+    for (module, param, value) in faces {
+        for learning in [false, true] {
+            let what = format!("{}, learning: {learning}", module.name);
+            let mut ui = window(module);
+            let index = module.params.iter().position(|p| p.name == param).expect("a parameter");
+            ui.app_mut().set_param(1, index, value);
+            ui.app_mut().commit();
+            let _ = ui.redraw();
+            if learning {
+                learn(&mut ui);
+            }
+            let at = handle(&mut ui);
+            let double = made(&mut ui, |ui| {
+                click(ui, at);
+                click(ui, at);
+            });
+            assert_eq!(double == 0, learning, "a double-click on {what}");
+            assert_eq!(status(&ui) == KNOBS_INSTEAD, learning, "{what}: {}", status(&ui));
+            let at = handle(&mut ui);
+            let dragged = made(&mut ui, |ui| drop(ui.drag(at, away(at), 6)));
+            assert_eq!(dragged == 0, learning, "a drag on {what}");
+            assert_eq!(status(&ui) == KNOBS_INSTEAD, learning, "{what}: {}", status(&ui));
+            let spoken = ui.app().a11y.handle.expect("the handle has the focus").spoken;
+            assert_eq!(spoken.is_none(), learning, "the focus on {what}");
+            assert!(ui.app().session.learn.armed().is_none(), "a handle arms nothing");
         }
-        let at = handle(&mut ui);
-        let double = made(&mut ui, |ui| {
-            click(ui, at);
-            click(ui, at);
-        });
-        assert_eq!(double == 0, learning, "a double-click, learning: {learning}");
-        assert_eq!(status(&ui) == KNOBS_INSTEAD, learning, "{}", status(&ui));
-        let at = handle(&mut ui);
-        let dragged = made(&mut ui, |ui| drop(ui.drag(at, away(at), 6)));
-        assert_eq!(dragged == 0, learning, "a drag, learning: {learning}");
-        assert_eq!(status(&ui) == KNOBS_INSTEAD, learning, "{}", status(&ui));
-        assert!(ui.app().session.learn.armed().is_none(), "a handle arms nothing");
     }
 }
 

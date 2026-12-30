@@ -41,7 +41,7 @@ A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass
 
 11 by 13 grid units.
 
-- Response curve face, with handles on **Cutoff** (`cutoff`), **Resonance** (`resonance`)
+- Response curve face
 - Select: **Slope** (`slope`)
 - Knob: **Drive** (`drive`)
 - Knob: **Cutoff** (`cutoff`)

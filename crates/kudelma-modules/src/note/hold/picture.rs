@@ -1,12 +1,10 @@
 //! Note Hold's picture: one key, and how long its note lasts.
 
 use super::{HOLD, Hold, LengthMode, scaled_length, set_length};
-use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
+use crate::clock::{NOTE_LENGTHS, rate_index};
 use crate::fx::time_text::time_text;
 use crate::note::picture::{EXAMPLE_KEY, EXAMPLE_PITCH, EXAMPLE_VELOCITY, example};
-use kudelma_core::{
-    FaceDraw, FaceKind, FaceSpec, Handle, NoteBar, NotePicture, NotePlace, NoteWords, NotesDraw, NotesInput, Tempo,
-};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, NoteBar, NotePicture, NotePlace, NoteWords, NotesDraw, NotesInput};
 
 /// One key and its note. With Latch on the note has no end, since it sounds
 /// until the next key.
@@ -37,7 +35,7 @@ pub fn hold_picture(input: &NotesInput<'_>) -> NotePicture {
     NotePicture {
         // The end of the note is where the setting puts it, so there is
         // nothing to drag where the key or the next key ends it.
-        handle: (!latched && mode != LengthMode::FromInput).then_some(NotePlace {
+        setting: (!latched && mode != LengthMode::FromInput).then_some(NotePlace {
             at: length,
             pitch: EXAMPLE_PITCH,
         }),
@@ -83,26 +81,18 @@ fn hold_words(input: &NotesInput<'_>, picture: &NotePicture) -> NoteWords {
     NoteWords { line, readout }
 }
 
-/// Where Note's choice `index` ends the note: its own length at the tempo,
-/// in seconds.
-fn note_place(_: &[f32], tempo: Tempo, index: usize) -> f64 {
-    rate_seconds(index.min(NOTE_LENGTHS.len() - 1), tempo.bpm, tempo.quarters_per_bar)
-}
-
-/// Note Hold's face: its key over its note, and the setting of the mode at
-/// the note's end.
+/// Note Hold's face: its key over its note.
 pub(super) static HOLD_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Notes,
-    handles: &[Handle::along("length"), Handle::along("note"), Handle::along("factor")],
+    handles: &[],
+    shows: &["length", "note", "factor"],
     reads: &[],
     mode: Some("length_mode"),
     draws: FaceDraw::Notes(NotesDraw {
         picture: hold_picture,
         words: hold_words,
-        choice_place: Some(note_place),
         own_scale: None,
         rows: true,
         readout: 0,
-        lifted: true,
     }),
 };

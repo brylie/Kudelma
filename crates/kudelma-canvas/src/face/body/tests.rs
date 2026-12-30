@@ -103,11 +103,11 @@ fn a_swing_stays_in_the_well() {
     }
 }
 
-/// A handle stands at its share of the body.
+/// A body is struck at the share that is set.
 #[test]
-fn a_handle_stands_at_its_share_of_the_body() {
+fn a_body_is_struck_at_its_share_of_the_body() {
     let layout = layout();
-    let x = |position| layout.handle_centre(handle_place(BodyShape::Bar, position, true)).x;
+    let x = |position| struck_at(&layout, BodyShape::Bar, position).x;
     assert_eq!(x(0.0), layout.plot.x);
     assert_eq!(x(0.5), layout.plot.x + layout.plot.width * 0.5);
     assert_eq!(x(2.0), layout.plot.x + layout.plot.width);
@@ -239,17 +239,13 @@ fn a_bow_slides_over_its_string() {
     assert!((bar(0.0).y - y).abs() < 1e-3);
     let end = bar(1.0);
     assert!((end.y + end.height - y).abs() < 1e-3 && end.y > plot.y);
-    let x = handle_place(
-        BodyShape::Bowed {
-            bows: 1,
-            weight: 40,
-            turns: true,
-        },
-        0.1,
-        true,
-    )
-    .x;
-    assert!((end.x + end.width * 0.5 - plot.x - x * plot.width).abs() < 1e-3);
+    let string = BodyShape::Bowed {
+        bows: 1,
+        weight: 40,
+        turns: true,
+    };
+    let struck = struck_at(&layout(), string, 0.1);
+    assert!((end.x + end.width * 0.5 - struck.x).abs() < 1e-3);
     let endless = area(&bowed(1, 40, false, (0.1, 0.3, 0.0)).remove(0));
     assert!((endless.height - plot.height).abs() < 1e-3);
 }

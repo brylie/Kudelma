@@ -5,7 +5,7 @@ use crate::mix::stereo_port;
 use key_track::{KEY_TRACK, KEY_TRACK_AMOUNT, KeyTrack, PITCH_IN};
 use kudelma_core::signal::pitch;
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
     ProcessContext, ResponseAxis, ResponseRing, ResponseShape, SignalType, Widget, param_index,
 };
@@ -190,7 +190,8 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
 /// and the resonance (module-faces.md, The response curve's handle).
 static SVF_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
-    handles: &[Handle::both("cutoff", "resonance")],
+    handles: &[],
+    shows: &["cutoff", "resonance"],
     reads: &["cutoff"],
     mode: None,
     draws: FaceDraw::ResponseCurve {
@@ -210,7 +211,6 @@ static SVF_FACE: FaceSpec = FaceSpec {
         follows_scale: false,
         motion: None,
         ring: None,
-        stand: None,
         line: None,
     },
 };
@@ -453,7 +453,8 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
 /// Gentle Filter's face: its two responses, with one handle for the cutoff.
 static ONEPOLE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
-    handles: &[Handle::along("cutoff")],
+    handles: &[],
+    shows: &["cutoff"],
     reads: &["cutoff"],
     mode: None,
     draws: FaceDraw::ResponseCurve {
@@ -468,7 +469,6 @@ static ONEPOLE_FACE: FaceSpec = FaceSpec {
         follows_scale: false,
         motion: None,
         ring: None,
-        stand: None,
         line: None,
     },
 };
@@ -704,7 +704,8 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
 /// handle for the cutoff and the resonance.
 static LADDER_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
-    handles: &[Handle::both("cutoff", "resonance")],
+    handles: &[],
+    shows: &["cutoff", "resonance"],
     reads: &["cutoff", "ringing"],
     mode: Some("slope"),
     draws: FaceDraw::ResponseCurve {
@@ -719,6 +720,7 @@ static LADDER_FACE: FaceSpec = FaceSpec {
         follows_scale: false,
         motion: None,
         ring: Some(ResponseRing {
+            param: "resonance",
             from: |params| {
                 let slope = slope_from(*params.get(Ladder::SLOPE)?);
                 Some(slope.rings_from()? / slope.feedback_limit())
@@ -726,7 +728,6 @@ static LADDER_FACE: FaceSpec = FaceSpec {
             now: "ringing",
             also: "drive",
         }),
-        stand: None,
         line: None,
     },
 };
@@ -1015,7 +1016,8 @@ pub static CROSSOVER: ModuleDescriptor = ModuleDescriptor {
 /// Modes).
 static CROSSOVER_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
-    handles: &[Handle::along("low_split"), Handle::along("high_split")],
+    handles: &[],
+    shows: &["low_split", "high_split"],
     reads: &[],
     mode: Some("bands"),
     draws: FaceDraw::ResponseCurve {
@@ -1030,7 +1032,6 @@ static CROSSOVER_FACE: FaceSpec = FaceSpec {
         follows_scale: false,
         motion: None,
         ring: None,
-        stand: None,
         line: None,
     },
 };

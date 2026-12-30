@@ -3,9 +3,9 @@
 //! its `process` runs.
 
 use super::{ALLPASS, DELAY, note_time};
-use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
+use crate::clock::{NOTE_LENGTHS, rate_index};
 use crate::fx::time_text::{note_words, time_text};
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, StemKind, TapsPicture, Tempo, param_index};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, PanelRead, Stem, StemKind, TapsPicture, Tempo, param_index};
 use kudelma_dsp::delay::{Allpass, DelayLine};
 
 /// The Simple Delay's Time parameter.
@@ -50,22 +50,9 @@ pub(super) fn line_time(params: &[f32], tempo: Tempo, rate: f64) -> (f64, bool) 
     (time, held || floored)
 }
 
-/// Where Note length's choice `index` sits: the note's own length at the
-/// tempo, before the 2 s hold, so two notes held there keep their own
-/// places (module-faces.md, The handles).
-pub(super) fn note_place(_: &[f32], tempo: Tempo, index: usize) -> f64 {
-    let index = index.min(NOTE_LENGTHS.len() - 1);
-    rate_seconds(index, tempo.bpm, tempo.quarters_per_bar)
-}
-
-/// The Simple Delay's picture: one stem at its time, at full level, the Time
-/// handle at the knob's value, and the Note handle at the note's own
-/// length, both at height 1. The one its mode shows sits on the stem while
-/// the time is not held.
+/// The Simple Delay's picture: one stem at its time, at full level.
 pub(super) fn line_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture {
     let (time, held) = line_time(params, tempo, rate);
-    let note = note_place(params, tempo, rate_index(params[LINE_NOTE]));
-    let on_stem = (!held).then_some(0);
     TapsPicture {
         time,
         held,
@@ -75,13 +62,6 @@ pub(super) fn line_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
             faded: false,
             kind: StemKind::Echo,
         }],
-        handles: vec![[params[LINE_TIME], 1.0], [note as f32, 1.0]],
-        handle_stems: if line_in_notes(params) {
-            vec![None, on_stem]
-        } else {
-            vec![on_stem, None]
-        },
-        hollow: None,
     }
 }
 
@@ -120,11 +100,12 @@ pub(super) fn line_words(read: &PanelRead<'_>) -> String {
     format!("Simple Delay. {time}.")
 }
 
-/// The Simple Delay's face: one stem on 0.1 ms to 2 s, with the Time handle
-/// on it, or the Note handle in Notes.
+/// The Simple Delay's face: one stem on 0.1 ms to 2 s. It has no handle:
+/// one moved here would only move itself.
 pub(super) static LINE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Taps,
-    handles: &[Handle::along("time"), Handle::along("note")],
+    handles: &[],
+    shows: &["time", "note"],
     reads: &["time_now"],
     mode: None,
     draws: FaceDraw::Taps {
@@ -135,7 +116,6 @@ pub(super) static LINE_FACE: FaceSpec = FaceSpec {
         follows_tempo: true,
         beats: false,
         signed: false,
-        choice_place: Some(note_place),
         direct: None,
         sweep: None,
     },
@@ -169,9 +149,7 @@ fn pass_echoes(gain: f32) -> impl Iterator<Item = f32> {
 
 /// The Diffuser's picture: its impulse response, `-gain` at time 0, at the
 /// axis start, then each echo at k times its time; a negative one hangs
-/// below the axis. The Time handle sits at the knob's value, at the height
-/// of its first echo, `1 - gain²`, and the Feedback handle on the tip of the
-/// direct sound, so it goes down as the feedback rises.
+/// below the axis.
 pub(super) fn pass_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture {
     let (time, held) = pass_time(params, tempo, rate);
     let gain = pass_gain(params);
@@ -187,16 +165,10 @@ pub(super) fn pass_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
         faded: false,
         kind: StemKind::Echo,
     });
-    // The Time handle sits on the first echo, after the stem at 0 if
-    // there is one, while T is not held.
-    let first_echo = usize::from(first.is_some());
     TapsPicture {
         time,
         held,
         stems: first.into_iter().chain(echoes).collect(),
-        handles: vec![[params[PASS_TIME], 1.0 - gain * gain], [0.0, -gain]],
-        handle_stems: vec![(!held).then_some(first_echo), first.map(|_| 0)],
-        hollow: None,
     }
 }
 
@@ -217,12 +189,12 @@ pub(super) fn pass_words(read: &PanelRead<'_>) -> String {
     format!("Diffuser. {time}, feedback {feedback}, {echoes}.")
 }
 
-/// The Diffuser's face: its impulse response on 0.1 ms to 200 ms, signed,
-/// with the Time handle on its first echo and the Feedback handle on the
-/// direct sound, at minus the feedback.
+/// The Diffuser's face: its impulse response on 0.1 ms to 200 ms, signed.
+/// It has no handle: Time and Feedback are the knobs under it.
 pub(super) static PASS_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Taps,
-    handles: &[Handle::along("time"), Handle::level("feedback")],
+    handles: &[],
+    shows: &["time", "feedback"],
     reads: &["time_now"],
     mode: None,
     draws: FaceDraw::Taps {
@@ -233,7 +205,6 @@ pub(super) static PASS_FACE: FaceSpec = FaceSpec {
         follows_tempo: false,
         beats: false,
         signed: true,
-        choice_place: None,
         direct: Some("Direct"),
         sweep: None,
     },

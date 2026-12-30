@@ -67,7 +67,7 @@ fn position_runs_along_the_bars_own_length() {
             long,
             ..wooden(100, false)
         };
-        let at = |share| layout.handle_centre(handle_place(BodyShape::Struck(look), share, true));
+        let at = |share| struck_at(&layout, BodyShape::Struck(look), share);
         let half = plot.width * f32::from(long) / 200.0;
         let middle = plot.x + plot.width * 0.5;
         assert!((at(0.0).x - (middle - half)).abs() < 1e-2, "{long}");
@@ -86,7 +86,7 @@ fn the_head_says_how_hard_the_mallet_is() {
             thick,
             ..wooden(100, false)
         };
-        let struck = layout.handle_centre(handle_place(BodyShape::Struck(look), 0.42, true));
+        let struck = struck_at(&layout, BodyShape::Struck(look), 0.42);
         let half = layout.plot.height * f32::from(thick) / 200.0;
         let heads = [0.0, 0.5, 1.0].map(|hard| head(&built(look, 0.42, Some(hard), true), hard));
         for at in heads {

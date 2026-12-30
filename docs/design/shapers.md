@@ -163,7 +163,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 - **In every curve but Harmonic,** the Curve row closes up and centres: Curve and Match side by side. The tile keeps its 15 × 12 size, and no hole is left (rule 5 of panel layout).
 - **The margin** keeps a focused value whole at the edge. A knob at the tile's edge has only its own 3 units for its value, and Tone's widest, "Thin 100%", needs more. The Delay has the same margin, so the two effects with a Tone lay out alike.
 - **Curve is 6 wide,** a select list's own width, and its longest name, "Half rectify", shows whole in it (the module sheet's Half rectify state). If it does not fit, the panel widens and the spec changes, never the name.
-- **The face** is the Transfer curve's [signal form](module-faces.md#the-signal-form), drawn from the curve function. Across, the input `in` runs from -1 to 1. Up, `w` for that input at the current `drive` and `bias` runs from -1 to 1: the curve before Match, the DC blocker, and Tone. The drawing is held at ±1, so an even Harmonic, which reaches 2, and T3 near 0, with slope 3, run along its edges. Turning Drive up shows more of the curve, and so shows the clip that spoils one clean harmonic. Its handles are Drive, on the shoulder, and Bias, under a cross at the curve's centre.
+- **The face** is the Transfer curve's [signal form](module-faces.md#the-signal-form), drawn from the curve function. Across, the input `in` runs from -1 to 1. Up, `w` for that input at the current `drive` and `bias` runs from -1 to 1: the curve before Match, the DC blocker, and Tone. The drawing is held at ±1, so an even Harmonic, which reaches 2, and T3 near 0, with slope 3, run along its edges. Turning Drive up shows more of the curve, and so shows the clip that spoils one clean harmonic. A cross marks the curve's centre, which Bias moves. The face has no handle.
 - **One display value,** `reach`: how far from 0 the input reaches now, for the white part of the face.
 - **Spoken line:** "Wave Shaper, Saturate. Drive +9 dB, bias 0, mix 100%." In Harmonic it names the harmonic: "Wave Shaper, Harmonic 3. Drive 0 dB, bias 0, mix 100%." With Match off it ends ", match off", because the level then changes with the drive.
 
@@ -219,7 +219,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 | Dither | toggle | (3, 8) | 3 × 3 |
 | Output | knob | (9, 8) | 3 × 3 |
 
-- **The picture comes first.** It shows what Rate and Bits do to a wave, and its handle sets both. It is drawn coarser than the sound, and its hover text says so ([the Waveform face](module-faces.md#the-waveform-face), The Bit Reducer).
+- **The picture comes first.** It shows what Rate and Bits do to a wave. It is drawn coarser than the sound, and its hover text says so ([the Waveform face](module-faces.md#the-waveform-face), The Bit Reducer).
 - **The first row of knobs** is in the order the sound happens ([panel layout](panels.md#panel-layout), rule 3): a sample is taken (Rate, and Jitter, which moves when), then rounded (Bits), then mixed.
 - **The second row** is set less often. Smooth, which follows Rate, is under it, and Output is under Mix.
 
@@ -271,7 +271,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 - The ports `in` and `modulator` are on the left edge, in that order, and `out` on the right.
 - **Knobs are 4 units apart,** so "Frequency" fits beside "Mix".
-- **Mix's cell is wider than its knob,** and the knob stays in the middle of it. *Why:* while the face's handle is held, both values stand under their knobs, each in its own cell, and "10% ring" is a little wider than 3 units. A cell of 5 keeps the knob where a cell of 3 had it.
+- **Mix's cell is wider than its knob,** and the knob stays in the middle of it. *Why:* while a knob is held, its value stands under it, in its own cell, and "10% ring" is a little wider than 3 units. A cell of 5 keeps the knob where a cell of 3 had it.
 
 ## Drive (MT-FX-14)
 
@@ -352,7 +352,7 @@ Every filter's frequency, Low cut's included, is held at 0.45 of the sample rate
 
 - **Low cut takes Bias's place.** Drive has no Bias knob, because each mode sets its own.
 - **Mix then Output, as the Delay and the Wave Shaper.**
-- **The face** is the Transfer curve's [signal form](module-faces.md#the-signal-form), with the mode's curve as the Wave Shaper's: `w` with the mode's bias, held at ±1. Its one handle is Drive: there is no cross, because a mode sets its own bias. It reads one display value, `reach`, how far the signal reaches after Low cut. The filters are not drawn, because a transfer curve cannot show a filter.
+- **The face** is the Transfer curve's [signal form](module-faces.md#the-signal-form), with the mode's curve as the Wave Shaper's: `w` with the mode's bias, held at ±1. It has no handle, and no cross, because a mode sets its own bias. It reads one display value, `reach`, how far the signal reaches after Low cut. The filters are not drawn, because a transfer curve cannot show a filter.
 
 ## The new-module checklist
 
@@ -362,7 +362,7 @@ The answers to the [checklist for a new module](visual-system.md#checklist-for-a
 2. **Face:** the Ring Modulator has its [split face](module-faces.md#the-split-face). The Wave Shaper and Drive have the [Transfer curve's signal form](module-faces.md#the-signal-form). The Bit Reducer has a [waveform](module-faces.md#the-waveform-face), the first half of a stepped cycle over the plain one. The archetype table in [module faces](module-faces.md#the-archetypes) lists all four.
 3. **Traits and family:** the catalogue's traits, as the header lists them. The family is Filters and effects, which gives the family icon. The Wave Shaper, the Bit Reducer, and Drive open a new browser category, Distortion; the Ring Modulator joins Effect, with the Delay.
 4. **Spoken line:** written first, in each module's rules, and carried in the tile's description until the face is built.
-5. **Handles:** Drive on the Drive and the Wave Shaper, Bias on the Wave Shaper, and Rate and Bits on the Bit Reducer.
+5. **Handles:** none, on any of the four faces ([which faces have a handle](module-faces.md#which-faces-have-a-handle)).
 6. **Reduced motion:** the white part of the Drive's and the Wave Shaper's faces steps every 250 ms.
 7. **Tokens:** the audio role's colour for the face's line, as on Dynamics, and the knob, list, and toggle tokens. Two are new, for the band of close turns: `faces.curve.turn_gap` and `faces.curve.turn_alpha` ([The signal form](module-faces.md#the-signal-form)).
 
@@ -442,7 +442,7 @@ The questions raised while this spec was drafted, and what was decided.
 
 **Bit Reducer**
 
-- [x] The face's handle stands on a step the picture draws, a higher Rate always moves it right from 5 bits up, more Bits always move it up, Jitter makes the holds uneven, and Smooth rounds the corners. (tests in kudelma-modules)
+- [x] A higher Rate draws shorter holds, more Bits draw smaller steps, Jitter makes the holds uneven, and Smooth rounds the corners. (tests in kudelma-modules)
 - [x] At 8 bits with dither off, every output is a multiple of 2⁻⁷. At 1 bit, an input of 0.4 gives 0 and 0.6 gives 1. (unit test)
 - [x] At a 1 kHz rate, jitter 0, at 48 kHz, every hold is 48 frames, the first included. With jitter at 100%, every hold is between 23 and 72 frames, and the mean rate over 10 s is within 2% of 1 kHz. (unit test)
 - [x] At 24 bits and a rate of 96 kHz at 48 kHz, the output equals the input within 2⁻²³. (unit test)

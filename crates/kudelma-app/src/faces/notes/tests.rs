@@ -1,8 +1,9 @@
-//! Tests for the note picture in the app: its axes, its handles by mode,
+//! Tests for the note picture in the app: its axes, its setting by mode,
 //! its live line, and its words.
 
 use super::*;
 use crate::faces::tests::one;
+use kudelma_core::ModuleDescriptor;
 use kudelma_modules::note::{ARPEGGIATOR, HOLD, REPEAT, STRUM, VARIATION};
 
 /// A node of `module` with its defaults, and then `params` set.
@@ -39,7 +40,7 @@ fn around() -> Around {
 
 /// The value of `module`'s face with `params` set, and its picture.
 fn shown(module: &'static ModuleDescriptor, params: &[(&str, f32)]) -> (FaceValue, NotesPicture) {
-    let value = value(module, face(module), &node(module, params), &around(), None);
+    let value = value(face(module), &node(module, params), &around(), None);
     let FacePicture::Notes(picture) = value.picture.clone() else {
         panic!("a note picture");
     };
@@ -64,46 +65,22 @@ fn the_pitch_axis_is_whole_octaves() {
     close(octaves(std::iter::empty()), [-0.1, 0.1]);
 }
 
-/// Strum's handle stands at the start of its second note, one Time along the
-/// axis, on that note.
+/// Note Hold's setting shows at the end of its note, in each Length mode. In
+/// From input and with Latch on the picture shows none.
 #[test]
-fn strums_handle_starts_the_second_note() {
-    let (value, picture) = shown(&STRUM, &[("time", 0.05)]);
-    let second = picture.notes_out[1];
-    let handle = value.handles[0];
-    assert!(handle.shown);
-    assert_eq!((handle.x, handle.y), (second.from, second.y));
-    assert!((handle.x * picture.seconds - 0.05).abs() < 1e-4);
-}
-
-/// Note Hold shows the handle of its Length mode, at the end of its note. In
-/// From input and with Latch on there is nothing to drag.
-#[test]
-fn holds_handle_follows_its_mode() {
-    let handles = |params: &[(&str, f32)]| -> Vec<bool> {
-        shown(&HOLD, params).0.handles.iter().map(|place| place.shown).collect()
+fn holds_setting_ends_its_note() {
+    let at = |params: &[(&str, f32)]| {
+        let node = node(&HOLD, params);
+        let around = around();
+        let input = around.input(&draw(&HOLD), &node, &node.params);
+        let picture = (draw(&HOLD).picture)(&input);
+        (picture.setting.map(|place| place.at), picture.notes_out[0].end)
     };
-    assert_eq!(handles(&[]), [false; 3]);
-    for (mode, handle) in [(1.0, 0), (2.0, 1), (3.0, 2)] {
-        let (value, picture) = shown(&HOLD, &[("length_mode", mode)]);
-        for (index, place) in value.handles.iter().enumerate() {
-            assert_eq!(place.shown, index == handle, "mode {mode}, handle {index}");
-        }
-        assert_eq!(Some(value.handles[handle].x), picture.notes_out[0].to);
-        assert_eq!(handles(&[("length_mode", mode), ("latch", 1.0)]), [false; 3]);
-    }
-}
-
-/// Note's choices stand where each length would put the handle, so the one
-/// chosen stands on the handle.
-#[test]
-fn a_choice_stands_where_its_handle_would() {
-    for (module, mode) in [(&HOLD, ("length_mode", 2.0)), (&REPEAT, ("time_mode", 1.0))] {
-        let note = node(module, &[]).params[module.param_index("note").unwrap()] as usize;
-        let (value, _) = shown(module, &[mode]);
-        assert!(value.choices[0].is_empty(), "{}: a time has no choices", module.id);
-        let place = value.choices[1][note];
-        assert!((place - value.handles[1].x).abs() < 1e-3, "{}", module.id);
+    assert_eq!(at(&[]).0, None);
+    for mode in [1.0, 2.0, 3.0] {
+        let (setting, end) = at(&[("length_mode", mode)]);
+        assert!(setting.is_some() && setting == end, "mode {mode}");
+        assert_eq!(at(&[("length_mode", mode), ("latch", 1.0)]).0, None);
     }
 }
 
@@ -113,14 +90,13 @@ fn a_choice_stands_where_its_handle_would() {
 fn a_run_stands_over_its_columns() {
     let middle = f32::midpoint(LEVELS, 1.0);
     for steps in [0.0, 3.0, 7.0] {
-        let (value, picture) = shown(
+        let (_, picture) = shown(
             &VARIATION,
             &[("scale_steps", steps), ("velocity", 1.0), ("chance", 0.5)],
         );
         assert_eq!(picture.levels.len(), picture.notes_in.len());
         assert!(picture.levels.contains(&None), "Chance drops one of them");
         assert!(picture.notes_in.iter().all(|note| (note.y - middle).abs() < 1e-5));
-        assert!((value.handles[0].y - middle).abs() < 1e-5);
         for note in &picture.notes_out {
             assert!(
                 (LEVELS - 1e-5..=1.0 + 1e-5).contains(&note.y),
@@ -138,7 +114,7 @@ fn a_run_stands_over_its_columns() {
 fn a_held_run_keeps_its_places() {
     let keys = |delay: f32| {
         let node = node(&VARIATION, &[("delay", delay)]);
-        match value(&VARIATION, face(&VARIATION), &node, &around(), Some(0.5)).picture {
+        match value(face(&VARIATION), &node, &around(), Some(0.5)).picture {
             FacePicture::Notes(picture) => (picture.notes_in, picture.notes_out),
             _ => panic!("a note picture"),
         }
@@ -149,16 +125,15 @@ fn a_held_run_keeps_its_places() {
     assert!(late[0].from > early[0].from);
 }
 
-/// A drag holds the time axis: the same bars on the held span, so the handle
-/// moves with the pointer.
+/// A drag holds the time axis: the same bars on the held span.
 #[test]
 fn a_held_axis_keeps_its_span() {
     let node = node(&STRUM, &[("time", 0.2)]);
-    let held = value(&STRUM, face(&STRUM), &node, &around(), Some(0.25));
-    assert!((held.handles[0].x - 0.8).abs() < 1e-3);
+    let held = value(face(&STRUM), &node, &around(), Some(0.25));
     let FacePicture::Notes(picture) = &held.picture else {
         panic!("a note picture");
     };
+    assert!((picture.notes_out[1].from - 0.8).abs() < 1e-3);
     assert_eq!(picture.span, "250 ms");
     assert!((seconds(&draw(&STRUM), &node, &around()) - 1.0).abs() < 1e-6);
 }
@@ -170,7 +145,7 @@ fn a_held_axis_keeps_its_span() {
 #[test]
 fn a_held_axis_is_full_when_time_gets_short() {
     let bars = |module: &'static ModuleDescriptor, params: &[(&str, f32)], held: f32| {
-        let held = value(module, face(module), &node(module, params), &around(), Some(held));
+        let held = value(face(module), &node(module, params), &around(), Some(held));
         let FacePicture::Notes(picture) = held.picture else {
             panic!("a note picture");
         };
@@ -185,17 +160,17 @@ fn a_held_axis_is_full_when_time_gets_short() {
         assert!(notes.len() <= 130, "Roll at {time} s draws {} bars", notes.len());
         assert!(
             (notes[1].from - time / 10.0).abs() < 1e-5,
-            "the first copy is the handle's"
+            "the first copy starts one Time in"
         );
     }
     let (_, notes) = bars(&STRUM, &[("time", 0.2)], 0.25);
     assert!(notes.iter().all(|note| note.to.unwrap() > note.from), "{notes:?}");
 }
 
-/// The live line stands where the handle would, in seconds, and only while
+/// The live line stands where the setting's value is, in seconds, and only while
 /// that is not where it is set. The spoken line says the value then.
 #[test]
-fn the_live_line_is_where_the_handle_would_be() {
+fn the_live_line_is_where_the_setting_is_now() {
     let node = node(&STRUM, &[("time", 0.03)]);
     let mut live = node.params.clone();
     assert!(live_points(&draw(&STRUM), &node, &live, &around()).is_empty());
@@ -209,16 +184,6 @@ fn the_live_line_is_where_the_handle_would_be() {
         words.starts_with("Time is 120") && words.ends_with(" ms now."),
         "{words}"
     );
-}
-
-/// A hidden handle hands its focus to the one its mode shows, on a module
-/// with three of them too.
-#[test]
-fn a_hidden_handle_gives_way_to_the_shown_one() {
-    let pairs = |mode: f32| alternates(&HOLD, face(&HOLD), &node(&HOLD, &[("length_mode", mode)]).params);
-    assert_eq!(pairs(0.0), []);
-    assert_eq!(pairs(2.0), [(0, 1), (2, 1)]);
-    assert_eq!(pairs(3.0), [(0, 2), (1, 2)]);
 }
 
 /// Only a picture whose time is a note length follows the tempo.
@@ -237,7 +202,7 @@ fn only_a_note_length_follows_the_tempo() {
 #[test]
 fn steps_follow_the_scale_in_force() {
     let node = |scale: f32| node(&REPEAT, &[("scale_steps", 1.0), ("scale", scale)]);
-    let second = |node: &Node, around: &Around| match value(&REPEAT, face(&REPEAT), node, around, None).picture {
+    let second = |node: &Node, around: &Around| match value(face(&REPEAT), node, around, None).picture {
         FacePicture::Notes(picture) => picture.notes_out[1].y,
         _ => panic!("a note picture"),
     };
@@ -410,41 +375,6 @@ fn a_scale_switched_off_screen_reaches_the_picture() {
 /// Strum's tile in the example patch.
 const STRUM_TILE: u32 = 7;
 
-/// The example patch with Strum at 100%, under the pointer.
-fn strum_at_full() -> crate::ui_test::Ui {
-    use kudelma_ui_core::{Key, Modifiers, Point};
-    let mut ui = crate::ui_test::Ui::open("harp-lute-and-guitar.ron");
-    let at = strum_handle(&ui);
-    let at = crate::faces::tests::on_screen(&mut ui, at);
-    ui.move_to(at);
-    let shortcut = Modifiers::platform_shortcut();
-    ui.step(&[crate::ui_test::key_press(
-        Key::Character('0'),
-        shortcut,
-        Some("0"),
-        false,
-    )]);
-    // The shortcut key comes up, as on a keyboard: a drag with it held
-    // would expose the parameter (panels.md, Expose by drag).
-    ui.hold(Modifiers::NONE);
-    ui.move_to(Point::new(at.x, at.y));
-    assert_eq!(ui.canvas().camera.zoom, 1.0, "at 100%");
-    ui
-}
-
-/// The centre of Strum's handle, in the patch's own units.
-fn strum_handle(ui: &crate::ui_test::Ui) -> kudelma_ui_core::Point {
-    let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot
-        .tiles
-        .iter()
-        .find(|t| t.id == STRUM_TILE)
-        .expect("Strum's tile");
-    let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).expect("its face");
-    let handle = face.handles[0];
-    kudelma_ui_core::Point::new(handle.x + handle.width / 2.0, handle.y + handle.height / 2.0)
-}
-
 /// Strum's Time.
 fn strum_time(ui: &crate::ui_test::Ui) -> f32 {
     let graph = ui.app().session.controller.graph();
@@ -461,59 +391,36 @@ fn strum_picture(ui: &crate::ui_test::Ui) -> NotesPicture {
     }
 }
 
-/// An arrow on the face moves Time as the same arrow on its knob does, and
-/// Shift finer (ADR-0055). The keys alone reach it.
-#[test]
-fn an_arrow_on_the_face_moves_time_as_on_its_knob() {
-    use kudelma_ui_core::{Key, Modifiers};
-    let (face, _) = STRUM.face().unwrap();
-    let time = STRUM.param_index("time").unwrap();
-    let knob = (0..STRUM.panel.widgets.len())
-        .find(|&index| STRUM.panel.widgets[index].binds("time"))
-        .unwrap();
-    let moved = |widget: usize, key: Key, modifiers: Modifiers| {
-        let mut ui = crate::ui_test::Ui::open("harp-lute-and-guitar.ron");
-        ui.app_mut().session.selection = [STRUM_TILE].into_iter().collect();
-        ui.app_mut().a11y.request_control(Some((STRUM_TILE, widget)));
-        let _ = ui.redraw();
-        let before = strum_time(&ui);
-        ui.tap(key, modifiers);
-        assert_ne!(strum_time(&ui), before, "widget {widget}, parameter {time}");
-        strum_time(&ui)
-    };
-    for (key, modifiers) in [
-        (Key::Right, Modifiers::NONE),
-        (Key::Left, Modifiers::NONE),
-        (Key::Right, Modifiers::SHIFT),
-    ] {
-        assert_eq!(moved(face, key, modifiers), moved(knob, key, modifiers));
-    }
-}
-
-/// While a drag holds the handle the time axis keeps its length, even where
-/// the notes run past it, and it follows them again once the drag ends.
+/// While a drag moves Time the time axis keeps its length, even where the
+/// notes run past it, and it follows them again once the drag ends.
 #[test]
 fn a_drag_keeps_the_axis_until_it_ends() {
-    let mut ui = strum_at_full();
-    let at = strum_handle(&ui);
-    let at = crate::faces::tests::on_screen(&mut ui, at);
-    let place = ui.app().session.positions[&STRUM_TILE];
+    use crate::Message;
+    use kudelma_canvas::{CanvasEvent, ControlPart};
+    let mut ui = crate::ui_test::Ui::open("harp-lute-and-guitar.ron");
+    let _ = ui.redraw();
+    let widget = (0..STRUM.panel.widgets.len())
+        .find(|&index| STRUM.panel.widgets[index].binds("time"))
+        .unwrap();
     let (span, before) = (strum_picture(&ui).seconds, strum_time(&ui));
-    ui.move_to(at);
-    ui.press();
-    for step in 1..=8_u8 {
-        ui.move_to(kudelma_ui_core::Point::new(at.x + 12.0 * f32::from(step), at.y));
-        assert_eq!(strum_picture(&ui).seconds, span, "step {step}");
+    let _ = ui.app_mut().send(Message::Canvas(CanvasEvent::GestureStart));
+    for position in [0.7, 0.8, 0.9] {
+        let _ = ui.app_mut().send(Message::Canvas(CanvasEvent::SetControl {
+            module: STRUM_TILE,
+            widget,
+            part: ControlPart::Main,
+            position,
+        }));
+        assert_eq!(strum_picture(&ui).seconds, span, "at {position}");
     }
-    assert!(strum_time(&ui) > before, "right makes Time longer");
-    ui.release();
+    assert!(strum_time(&ui) > before, "Time is longer");
+    let _ = ui.app_mut().send(Message::Canvas(CanvasEvent::GestureEnd));
     let _ = ui.redraw();
     assert!(strum_picture(&ui).seconds > span, "a longer axis after the drag");
-    assert_eq!(ui.app().session.positions[&STRUM_TILE], place, "the tile stays");
 }
 
 /// The Arpeggiator says its pattern, how many steps it takes before it
-/// starts again, and its gate length. Its handle ends the first step.
+/// starts again, and its gate length.
 #[test]
 fn the_arpeggiator_says_its_pattern() {
     let line = |params: &[(&str, f32)]| shown(&ARPEGGIATOR, params).0.line;
@@ -529,17 +436,11 @@ fn the_arpeggiator_says_its_pattern() {
         line(&[("pattern", 4.0), ("gate_length", 1.0)]),
         "Arpeggiator, Random. 1 octave, 3 steps. Gate length 100%. Random, seeded."
     );
-    let (value, picture) = shown(&ARPEGGIATOR, &[("gate_length", 0.25)]);
+    let (_, picture) = shown(&ARPEGGIATOR, &[("gate_length", 0.25)]);
     assert_eq!(picture.readout, "Example: 8 steps shown");
     assert_eq!(picture.span, "", "its axis is not time");
     let steps = picture.steps.expect("it counts steps");
     assert_eq!(steps.now, None);
     let keys_end = picture.notes_in[0].to.unwrap();
     assert!(keys_end < steps.divide && steps.divide < picture.notes_out[0].from);
-    let handle = value.handles[0];
-    assert!(handle.shown);
-    assert_eq!(
-        (Some(handle.x), handle.y),
-        (picture.notes_out[0].to, picture.notes_out[0].y)
-    );
 }

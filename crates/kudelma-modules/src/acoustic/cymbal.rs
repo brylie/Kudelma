@@ -5,8 +5,8 @@
 
 use kudelma_core::signal::EdgeDetector;
 use kudelma_core::{
-    BodyShape, BodyWords, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle,
-    Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
+    BodyShape, BodyWords, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module,
+    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
     PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
 };
 use kudelma_dsp::cymbals::{Cymbal as Plates, Instrument, Settings};
@@ -32,10 +32,11 @@ fn instrument_of(value: f32) -> Instrument {
 const LOUDEST_SWING: f32 = 0.48;
 
 /// The two plates, the gap the foot leaves between them, and the swing
-/// (cymbal.md, Face). The top plate is Pedal's handle.
+/// (cymbal.md, Face).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Body,
-    handles: &[Handle::level("pedal")],
+    handles: &[],
+    shows: &["pedal"],
     reads: &["swing", "pedal"],
     mode: Some("instrument"),
     draws: FaceDraw::Body {

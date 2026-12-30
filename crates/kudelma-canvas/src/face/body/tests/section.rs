@@ -79,23 +79,23 @@ fn the_strings_grow_down_the_rows() {
     );
 }
 
-/// The handle stands at Position along the chosen string, in its row: farther
+/// The bow stands at Position along the chosen string, in its row: farther
 /// right on a longer string at the same Position.
 #[test]
-fn the_handle_is_at_position_on_the_chosen_string() {
+fn the_bow_is_at_position_on_the_chosen_string() {
     let layout = layout();
-    let short = layout.handle_point(handle_place(section(0), 0.5, true));
-    let long = layout.handle_point(handle_place(section(5), 0.5, true));
+    let short = struck_at(&layout, section(0), 0.5);
+    let long = struck_at(&layout, section(5), 0.5);
     assert!(long.x > short.x, "{short:?} {long:?}");
     assert!(long.y > short.y, "the lowest row is lower");
-    let bridge = layout.handle_point(handle_place(section(3), 0.0, true));
+    let bridge = struck_at(&layout, section(3), 0.0);
     let middle = name_anchor(&layout, 3, 3);
     assert!((bridge.y - middle.y).abs() < 1e-3, "in its row's middle");
     assert!(bridge.x > layout.plot.x + layout.plot.width * 0.2, "right of the names");
 }
 
 /// While it sounds the chosen string has its band and its bows, inside its row;
-/// at rest only the bows and the handle.
+/// at rest only the bows.
 #[test]
 fn the_chosen_string_swings_in_its_row() {
     let layout = layout();

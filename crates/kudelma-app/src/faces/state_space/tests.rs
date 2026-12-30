@@ -32,9 +32,9 @@ fn the_words_say_the_wing_and_the_point() {
 }
 
 /// Chaos Steps' words name its setting; its two values run from 0 to 1,
-/// with no name for a place; and its handle is a bar on the hump's top.
+/// with no name for a place; and it has no handle.
 #[test]
-fn the_staircase_says_its_values_and_places_its_bar() {
+fn the_staircase_says_its_values_and_has_no_handle() {
     use kudelma_modules::chaos::ITERATED_MAP;
     let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
     let id = parts.controller.add_module(&ITERATED_MAP).expect("the module");
@@ -43,12 +43,7 @@ fn the_staircase_says_its_values_and_places_its_bar() {
     let draw = face.state_space().expect("a state space face");
     let value = value(&ITERATED_MAP, face, &draw, node, 0);
     assert_eq!(value.line, "Chaos Steps state space. Chaos 100%.");
-    let bar = value.handles[0];
-    assert!((bar.x - 0.5).abs() < 1e-6 && (bar.y - 1.0).abs() < 1e-6 && bar.shown);
-    let FacePicture::StateSpace(picture) = &value.picture else {
-        panic!("a state space's picture");
-    };
-    assert_eq!(picture.bars, [true]);
+    assert!(value.handles.is_empty());
     let trace = Trace {
         points: vec![[0.36, 0.28]],
         ..Trace::default()
@@ -150,7 +145,7 @@ fn a_fields_points_become_its_cells_and_its_probe() {
 }
 
 /// The fractal's words name the point the orbit starts from, not where the
-/// orbit is, and say whether it is in the set.
+/// orbit is, and say how long its orbit stays.
 #[test]
 fn a_fractals_words_name_the_point_and_its_side() {
     use kudelma_modules::pattern::ESCAPE_TIME;
@@ -158,13 +153,14 @@ fn a_fractals_words_name_the_point_and_its_side() {
     let draw = face.state_space().expect("a state space face");
     let params: Vec<f32> = ESCAPE_TIME.params.iter().map(|p| p.default).collect();
     let mut trace = Trace {
-        points: vec![[0.0, 0.0], [0.25, 0.0], [0.5, 0.5]],
+        points: vec![[0.0, 0.0], [0.5, 0.5]],
         ..Trace::default()
     };
     place_live(&draw, &params, &mut trace);
     assert_eq!(trace.points, [[0.75, 0.5]]);
+    assert_eq!(trace.said, "Never leaves", "for the hover text too");
     let words = live_words(&ESCAPE_TIME, &draw, &params, Some(&trace));
-    assert_eq!(words, ["Inside the set, Count 1.", "X 0.00, Y 0.00."]);
+    assert_eq!(words, ["Never leaves.", "X 0.00, Y 0.00."]);
 }
 
 /// Bounce's picture names its ends in seconds, the axis follows Fall, and the

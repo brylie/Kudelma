@@ -21,6 +21,7 @@ mod words {
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Rows,
     handles: &[],
+    shows: &[],
     reads: &["step"],
     mode: None,
     draws: FaceDraw::Rows(RowsDraw {

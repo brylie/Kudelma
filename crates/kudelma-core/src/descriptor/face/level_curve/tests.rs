@@ -36,6 +36,7 @@ const fn face(draw: LevelCurveDraw, reads: &'static [&'static str]) -> FaceSpec 
     FaceSpec {
         kind: FaceKind::LevelCurve,
         handles: &[],
+        shows: &[],
         reads,
         mode: None,
         draws: FaceDraw::LevelCurve(draw),

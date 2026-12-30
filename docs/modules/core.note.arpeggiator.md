@@ -47,7 +47,7 @@ Plays the held notes one at a time, in a pattern, at a rate.
 
 18 by 15 grid units.
 
-- Note picture face, with handles on **Gate length** (`gate_length`)
+- Note picture face
 - Select: **Pattern** (`pattern`)
 - Number: **Octaves** (`octaves`)
 - Select: **Mode** (`mode`)

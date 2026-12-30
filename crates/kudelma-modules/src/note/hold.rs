@@ -120,9 +120,7 @@ pub static HOLD: ModuleDescriptor = ModuleDescriptor {
             Widget::select(0, 4, "length_mode").wide(8),
             Widget::select(8, 4, "mode").wide(8),
 
-            // At most one of the three shows, by the mode (ADR-0030). Note
-            // is a list, since a face's handle on a choice needs one
-            // (module-faces.md, A choice as a handle's twin).
+            // At most one of the three shows, by the mode (ADR-0030).
             Widget::knob(0, 7, "length"),
             Widget::select(0, 7, "note").wide(8).captioned("Length"),
             Widget::knob(0, 7, "factor"),

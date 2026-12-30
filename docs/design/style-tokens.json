@@ -9316,24 +9316,34 @@
           }
         }
       },
-      "lift": {
+      "part": {
         "$type": "dimension",
-        "$value": { "value": 20, "unit": "px" },
-        "$description": "How far a lifted handle's centre stands from its point.",
+        "$value": { "value": 4.5, "unit": "px" },
+        "$description": "The width of the part of a contour's line that is pointed at, dragged, or chosen with the keys.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "reach": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "How far from a contour's line a press takes a part of it, on each side.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
           }
         }
       },
-      "tie": {
+      "upright": {
         "$type": "dimension",
-        "$value": { "value": 1.5, "unit": "px" },
-        "$description": "The width of the line that ties a lifted handle to its point.",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "How high the mark of a part of no length is, which has no line.",
         "$extensions": {
           "org.kudelma": {
-            "kind": "stroke",
-            "floor": { "name": "mark width", "at_least": 1.5 }
+            "kind": "size"
           }
         }
       },
@@ -9344,6 +9354,83 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      }
+    },
+    "reticle": {
+      "$description": "The reticle on a place of a map.",
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The ring's radius, where the lines start.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "reach": {
+        "$type": "dimension",
+        "$value": { "value": 17, "unit": "px" },
+        "$description": "How far from the middle the lines end.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "open": {
+        "$type": "number",
+        "$value": 0.5,
+        "$description": "How much of each quarter of the ring is open, half on each side of a line.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the ring and the lines.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "least": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The least width they have on the screen, whatever the zoom.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The edge on each side of them, in the well's colour: at least one pixel on the screen. It keeps a reticle clear on a bright image.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "target": {
+        "$type": "dimension",
+        "$value": { "value": 36, "unit": "px" },
+        "$description": "The side of the square round its middle that takes a press.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size",
+            "floor": { "name": "handle target", "at_least": 24 }
           }
         }
       }
@@ -9986,11 +10073,11 @@
         }
       },
       "levels_shared": {
-        "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring.",
+        "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring, with room between them.",
         "0": {
           "$type": "number",
-          "$value": 1,
-          "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring.",
+          "$value": 0.95,
+          "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring, with room between them.",
           "$extensions": {
             "org.kudelma": {
               "kind": "ratio"
@@ -9999,8 +10086,8 @@
         },
         "1": {
           "$type": "number",
-          "$value": 0.58,
-          "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring.",
+          "$value": 0.36,
+          "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring, with room between them.",
           "$extensions": {
             "org.kudelma": {
               "kind": "ratio"
@@ -10141,6 +10228,16 @@
           }
         }
       },
+      "first_tick": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "How long the tick outside the first step of Euclidean Rhythm's pattern is: layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "phase": {
         "$type": "dimension",
         "$value": { "value": 12, "unit": "px" },
@@ -10175,7 +10272,7 @@
       "part_width": {
         "$type": "dimension",
         "$value": { "value": 2, "unit": "px" },
-        "$description": "The width of the line between two parts of Phase Split's ring.",
+        "$description": "The width of the line between two parts of Phase Split's ring, and of the tick at the first step of Euclidean Rhythm's.",
         "$extensions": {
           "org.kudelma": {
             "kind": "stroke",
@@ -11049,16 +11146,6 @@
           }
         }
       },
-      "handle_cell": {
-        "$type": "dimension",
-        "$value": { "value": 12, "unit": "px" },
-        "$description": "The narrowest a pulse's cell may be for its row to have handles: closer pulses could not be told apart under a pointer.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "size"
-          }
-        }
-      },
       "wide": {
         "$type": "dimension",
         "$value": { "value": 40, "unit": "px" },
@@ -11395,16 +11482,6 @@
     },
     "sings": {
       "$description": "Where a filter starts to sing (module-faces.md, Where a filter starts to sing).",
-      "tick": {
-        "$type": "dimension",
-        "$value": { "value": 10, "unit": "px" },
-        "$description": "The tick's length.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "size"
-          }
-        }
-      },
       "mark": {
         "$description": "The white mark that points down at the peak: its width, and how deep it is.",
         "0": {
@@ -12036,7 +12113,7 @@
       "$description": "The voice fan (module-faces.md, The voice fan).",
       "level": {
         "$type": "number",
-        "$value": 0.62,
+        "$value": 0.75,
         "$description": "The axis's height in the plot, from its bottom, as a share.",
         "$extensions": {
           "org.kudelma": {
@@ -13128,10 +13205,31 @@
           }
         }
       },
+      "orbit_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the line that joins an orbit's steps.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "orbit_dot": {
+        "$type": "dimension",
+        "$value": { "value": 4.8, "unit": "px" },
+        "$description": "How wide the dot at each step is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "orbit_near": {
         "$type": "number",
         "$value": 0.3,
-        "$description": "How far from grey to white the newest of an orbit's older dots is: clearly dimmer than the white point, which alone means now.",
+        "$description": "How far from grey to white the first step of an orbit is: clearly dimmer than the white point, which alone means now.",
         "$extensions": {
           "org.kudelma": {
             "kind": "ratio"
@@ -13199,16 +13297,6 @@
           }
         }
       },
-      "left": {
-        "$type": "number",
-        "$value": 0.16,
-        "$description": "Where the last wave starts, as a share of the plot's width. The rail stands left of it.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "ratio"
-          }
-        }
-      },
       "wave": {
         "$type": "number",
         "$value": 0.67,
@@ -13226,16 +13314,6 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "ratio"
-          }
-        }
-      },
-      "rail": {
-        "$type": "dimension",
-        "$value": { "value": 5, "unit": "px" },
-        "$description": "The width of the rail that the handle moves on.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "size"
           }
         }
       }
@@ -13464,28 +13542,8 @@
       },
       "clear": {
         "$type": "dimension",
-        "$value": { "value": 10.75, "unit": "px" },
-        "$description": "The room between the loudest column and the bracket, which keeps the sound clear of the handle on the floor.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "spacing"
-          }
-        }
-      },
-      "raise": {
-        "$type": "dimension",
-        "$value": { "value": 4, "unit": "px" },
-        "$description": "How far the whole picture is raised, so the handle's glow stays clear of the words under it.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "spacing"
-          }
-        }
-      },
-      "past_gap": {
-        "$type": "dimension",
-        "$value": { "value": 4, "unit": "px" },
-        "$description": "The space between the bracket's floor line and the arrow of a handle past the axis's end.",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between the loudest column and the bracket.",
         "$extensions": {
           "org.kudelma": {
             "kind": "spacing"
@@ -13537,33 +13595,10 @@
           }
         }
       },
-      "dash": {
-        "$description": "The marks and spaces of the line at the first tone's ring time.",
-        "0": {
-          "$type": "dimension",
-          "$value": { "value": 4, "unit": "px" },
-          "$description": "The marks and spaces of the line at the first tone's ring time.",
-          "$extensions": {
-            "org.kudelma": {
-              "kind": "size"
-            }
-          }
-        },
-        "1": {
-          "$type": "dimension",
-          "$value": { "value": 3, "unit": "px" },
-          "$description": "The marks and spaces of the line at the first tone's ring time.",
-          "$extensions": {
-            "org.kudelma": {
-              "kind": "size"
-            }
-          }
-        }
-      },
       "line": {
         "$type": "dimension",
         "$value": { "value": 1.5, "unit": "px" },
-        "$description": "The width of that line and of the floor.",
+        "$description": "The width of the floor's line.",
         "$extensions": {
           "org.kudelma": {
             "kind": "stroke",
@@ -14129,7 +14164,7 @@
         },
         "1": {
           "$type": "dimension",
-          "$value": { "value": 98, "unit": "px" },
+          "$value": { "value": 78, "unit": "px" },
           "$description": "The voice fan: width and height.",
           "$extensions": {
             "org.kudelma": {

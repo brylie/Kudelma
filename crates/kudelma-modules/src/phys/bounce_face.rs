@@ -260,6 +260,7 @@ fn place(_: &[f32], [seconds, height]: [f32; 2]) -> String {
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::StateSpace,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::StateSpace(StateDraw {
@@ -286,7 +287,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         rate: "fall",
         place,
         handle: None,
-        tether: None,
+        held: None,
     }),
 };
 

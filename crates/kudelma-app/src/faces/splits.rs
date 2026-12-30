@@ -1,8 +1,8 @@
-//! A split picture's value: the module's dots, its handle at the control's
+//! A split picture's value: the module's dots, the line at the control's
 //! setting, and the line where modulation holds the control now
 //! (module-faces.md, The split picture).
 
-use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, SplitsPicture};
+use kudelma_canvas::{FacePicture, FaceValue, SplitsPicture};
 use kudelma_core::{FaceSpec, ModuleDescriptor, Node, SplitsDraw};
 
 /// Two places nearer than this along the picture are one: a tenth of a px
@@ -11,18 +11,18 @@ const SAME: f32 = 1e-3;
 
 /// Where the control the picture runs along stands at `params`, from 0 to 1.
 fn place(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> Option<f32> {
-    let index = d.param_index(face.handles.first()?.along)?;
+    let index = d.param_index(face.said_params().next()?)?;
     Some(d.params[index].normalize(*params.get(index)?).clamp(0.0, 1.0))
 }
 
-/// The face at these parameters: its dots, its handle at the foot, and its
+/// The face at these parameters: its dots, the line at the setting, and its
 /// words, the name and mode, then the control's value.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, draw: &SplitsDraw, node: &Node) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let params = &node.params;
     let dots = (draw.dots)(params);
     let mut parts = vec![format!("{}.", super::name(d, face, params))];
-    let along = face.handles.first().and_then(|handle| d.param_index(handle.along));
+    let along = face.said_params().next().and_then(|param| d.param_index(param));
     if let Some(index) = along {
         let spec = &d.params[index];
         parts.push(format!("{} {}.", spec.label, super::value_words(spec, params[index])));
@@ -35,14 +35,9 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, draw: &SplitsDraw, no
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles: vec![HandlePlace {
-            x: x.unwrap_or_default(),
-            y: 0.0,
-            shown: x.is_some() && !dots.is_empty(),
-            lifted: None,
-        }],
         picture: FacePicture::Splits(SplitsPicture {
             signal: crate::scene::declared_signal(d, draw.output),
+            at: x.filter(|_| !dots.is_empty()),
             dots,
             live: Vec::new(),
         }),

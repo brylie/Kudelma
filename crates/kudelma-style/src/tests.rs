@@ -303,7 +303,7 @@ fn the_new_module_checklist_is_in_the_form_and_the_guide() {
         "Its face archetype",
         "Its traits and family",
         "Its spoken line, written first",
-        "Every handle's keyboard path",
+        "If the face has a handle, its keyboard path",
         "Its reduced-motion form",
         "Its tokens",
     ];

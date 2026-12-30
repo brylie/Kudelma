@@ -16,6 +16,7 @@ const CAPACITY: usize = kudelma_core::MAX_STORED;
 static STORED_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ValueBars,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: Some("order"),
     draws: FaceDraw::ValueBars(ValueBarsDraw {

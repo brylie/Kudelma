@@ -47,7 +47,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 
 26 by 11 grid units.
 
-- Taps face, with handles on **Time** (`time`), **Note length** (`note`), **Feedback** (`feedback`)
+- Taps face
 - Select: **Mode** (`mode`)
 - Two-way box: **Time mode** (`time_mode`)
 - Select: **Note length** (`note`)

@@ -15,7 +15,7 @@
 )]
 
 use super::number_line::{said, said_phase};
-use kudelma_canvas::{FaceValue, HandlePlace, RingLive, RingPicture, phase_ring};
+use kudelma_canvas::{FaceValue, RingLive, RingPicture};
 use kudelma_core::{
     Controller, FaceSpec, InputKey, ModuleDescriptor, ModuleId, Node, PortDefault, RUNNERS, RingForm, input, param,
 };
@@ -253,11 +253,11 @@ pub(crate) fn phase_cabled(graph: &kudelma_core::Graph, id: ModuleId, form: &Rin
         .is_some_and(|port| graph.source_of(kudelma_core::InputRef { module: id, port }).is_some())
 }
 
-/// The still picture of a phase ring and its handles' places: built when a
+/// The still picture of a phase ring: built when a
 /// parameter changes, or, on a ring that can follow a phase, a cable goes in
 /// or out (`cabled`), never per frame.
-pub(crate) fn picture(form: &RingForm, node: &Node, cabled: bool) -> (RingPicture, Vec<HandlePlace>) {
-    let picture = match *form {
+pub(crate) fn picture(form: &RingForm, node: &Node, cabled: bool) -> RingPicture {
+    match *form {
         RingForm::One { follows, .. } => RingPicture {
             follows: follows.is_some(),
             two: follows.is_some() && cabled,
@@ -272,6 +272,7 @@ pub(crate) fn picture(form: &RingForm, node: &Node, cabled: bool) -> (RingPictur
             RingPicture {
                 reads: true,
                 steps: (0..count).map(|step| bits >> step & 1 == 1).collect(),
+                first: rotation(node, count),
                 ..RingPicture::default()
             }
         }
@@ -298,8 +299,7 @@ pub(crate) fn picture(form: &RingForm, node: &Node, cabled: bool) -> (RingPictur
             runners: true,
             ..RingPicture::default()
         },
-    };
-    (picture, handles(form, node, None))
+    }
 }
 
 /// Phase Ratio's multiply and divide, each at least 1, when `node` is a
@@ -318,76 +318,15 @@ fn offset(node: &Node) -> Option<f32> {
     offset.is_of(node.descriptor).then(|| node.params[offset.index()])
 }
 
-/// The step the pattern of a ring of steps starts on, where its handle
-/// stands, and how many steps there are: Rotation, round the ring.
-fn rotation(form: &RingForm, node: &Node) -> Option<(usize, usize)> {
-    let RingForm::Euclid { pattern, .. } = *form else {
-        return None;
-    };
+/// The step the pattern of a ring of `steps` steps starts on: Rotation,
+/// round the ring.
+fn rotation(node: &Node, steps: u32) -> Option<usize> {
     let key = param!(gate::EUCLID, "rotation");
     if !key.is_of(node.descriptor) {
         return None;
     }
-    let steps = pattern(&node.params).0.max(1) as usize;
     // A turn past the last step goes round, as in the module.
-    Some((node.params[key.index()].round().max(0.0) as usize % steps, steps))
-}
-
-/// The handles' places on any ring that has them: outside the step the
-/// pattern starts on, or Phase Shift's.
-fn handles(form: &RingForm, node: &Node, input: Option<f32>) -> Vec<HandlePlace> {
-    match *form {
-        // Where the output starts again first, and at 1 the top, where it
-        // starts again with the input.
-        RingForm::Ratio { .. } => scale_ratio(node)
-            .map(|(multiply, _)| vec![phase_ring::ring_place(1.0 / multiply as f32)])
-            .unwrap_or_default(),
-        // The end of the first part.
-        RingForm::Split { part, .. } => {
-            vec![phase_ring::ring_place(1.0 / part(&node.params, 0.0).0.max(1) as f32)]
-        }
-        _ => match rotation(form, node) {
-            Some((step, steps)) => vec![phase_ring::step_place(step, steps)],
-            None => shift_handles(node, input),
-        },
-    }
-}
-
-/// The stops of a ring's handle on a whole number: outside each step for
-/// Rotation, and for Multiply and Parts the first of as many equal parts of
-/// the ring (module-faces.md, A whole number's handle).
-fn stops(form: &RingForm, node: &Node) -> Vec<Vec<kudelma_canvas::HandleStop>> {
-    let parts = |param: &str| {
-        let Some(spec) = node
-            .descriptor
-            .param_index(param)
-            .map(|index| &node.descriptor.params[index])
-        else {
-            return Vec::new();
-        };
-        let counts = spec.min.max(1.0) as usize..=spec.max as usize;
-        let places = counts.map(|count| phase_ring::ring_place(1.0 / count as f32));
-        vec![super::stops(node, param, places)]
-    };
-    match *form {
-        RingForm::Ratio { .. } => parts(param!(phase::SCALE, "multiply").name()),
-        RingForm::Split { .. } => parts(param!(phase::SPLIT, "parts").name()),
-        _ => rotation(form, node)
-            .map(|(_, steps)| {
-                let places = (0..steps).map(|step| phase_ring::step_place(step, steps));
-                vec![super::stops(node, param!(gate::EUCLID, "rotation").name(), places)]
-            })
-            .unwrap_or_default(),
-    }
-}
-
-/// Phase Shift's handle: at the far end of its arc, the
-/// input's phase turned by the Offset knob, or at the offset itself
-/// before the first reading.
-fn shift_handles(node: &Node, input: Option<f32>) -> Vec<HandlePlace> {
-    offset(node)
-        .map(|offset| vec![phase_ring::shift_place(wrap(input.unwrap_or(0.0) + offset))])
-        .unwrap_or_default()
+    Some(node.params[key.index()].round().max(0.0) as usize % steps.max(1) as usize)
 }
 
 /// The part of Phase Split that plays, from 0, and of how many: by the
@@ -403,8 +342,8 @@ fn part_now(part: kudelma_core::PartOf, node: &Node, now: &RingInputs) -> Option
     Some((part, parts))
 }
 
-/// What a ring shows live, and its handles' places, from what it reads.
-pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive, Vec<HandlePlace>) {
+/// What a ring shows live, from what it reads.
+pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> RingLive {
     let input = now.input.map(|(v, _)| wrap(v));
     let mut live = RingLive::default();
     match *form {
@@ -451,7 +390,7 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
             }
         }
     }
-    (live, handles(form, node, input))
+    live
 }
 
 /// Which cycle of the input Phase Ratio is in, of those before both phases
@@ -557,7 +496,7 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
         RingForm::Euclid { pattern, .. } => {
             let (count, bits) = pattern(&node.params);
             let hits = bits.count_ones();
-            let (live, _) = live(form, node, now);
+            let live = live(form, node, now);
             let step = live
                 .step
                 .map(|s| {
@@ -779,7 +718,7 @@ impl RingSteps {
     }
 }
 
-/// A phase ring's value for the canvas: its picture, its handles, and its
+/// A phase ring's value for the canvas: its picture and its
 /// spoken line's still sentences, the name and the settings.
 ///
 /// `cabled` says whether its phase input has a cable: it changes the picture
@@ -792,12 +731,10 @@ pub(crate) fn value(
     key: u64,
     cabled: bool,
 ) -> FaceValue {
-    let (picture, handles) = picture(form, node, cabled);
+    let picture = picture(form, node, cabled);
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
     parts.extend(settings(d, node));
     FaceValue {
-        handles,
-        stops: stops(form, node),
         line: parts.join(" "),
         parts,
         key,

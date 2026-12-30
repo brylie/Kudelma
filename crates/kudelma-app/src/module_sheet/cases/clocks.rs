@@ -23,8 +23,7 @@ pub(super) const SPAN: &[Case] = &[
         .at(300.0)
         .driven_for(2.0)
         .holding("start", 1.0),
-    Case::of("1 bar, the handle hovered", &[("bars", Number(1.0))]).hovered("bars"),
-    Case::of("4 bars, the handle focused", &[]).focused("bars"),
+    Case::of("1 bar", &[("bars", Number(1.0))]),
 ];
 
 /// Clock to Phase's trace with no clock.

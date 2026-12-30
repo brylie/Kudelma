@@ -1,6 +1,6 @@
 # Reading a module face
 
-A filter's knobs say what you asked for: a cutoff of 1.2 kHz, a resonance of 0.40. They do not say what that does to the sound. A **face** draws it: the filter's response curve, the dashed curve its inputs sweep, and the handles that move it. Arithmetic modules draw a number line instead, and phase modules a ring. This explainer teaches how to read each, and why each is drawn the way it is.
+A filter's knobs say what you asked for: a cutoff of 1.2 kHz, a resonance of 0.40. They do not say what that does to the sound. A **face** draws it: the filter's response curve, and the dashed curve its inputs sweep. The knobs beside the picture set it. Arithmetic modules draw a number line instead, and phase modules a ring. This explainer teaches how to read each, and why each is drawn the way it is.
 
 The spec is [module faces](../design/module-faces.md). The code is `kudelma-canvas/src/face.rs` (drawing), `kudelma-app/src/faces.rs` (what a face shows), and each filter's `magnitude_db` in `kudelma-dsp`.
 
@@ -26,7 +26,15 @@ The filters draw from −48 to +24 dB. EQ draws ±24 dB, because its sections bo
 
 Resonance feeds the filter's output back into itself. Near the cutoff the feedback adds in step with the input, so that frequency comes out louder: a peak. More resonance makes the peak taller and narrower. At high resonance a ladder filter's peak is so tall that it rings, and at the top it sings on its own ([How a ladder filter sings](ladder-filter.md)).
 
-That is why the handle's height is resonance, not the curve's height. The handle sits at the cutoff across, and at the resonance knob's place up and down. The curve's peak and the handle meet at moderate resonance and part at high resonance, which is a reminder that the knob's value and the peak's height are different things.
+So the peak's height is not the knob's value. From 0 to moderate resonance the peak grows a little, and near the top of the knob it grows very fast. Turn the knob and watch the peak: the knob says what you asked for, and the curve says what the filter makes of it.
+
+## Where you can take hold of a picture
+
+Most pictures only show. You turn the knob beside a picture, and the picture follows. In four of them the picture is the better place to work, so you can drag in it:
+
+- **EQ** shows a dot for each section while your pointer is in the picture. Drag a dot across for its frequency, and up or down for its gain.
+- **The Envelope's line** is the envelope, so you drag the line itself. Pull a rising or falling part to the right to make it longer, and the flat part up to make the held level louder.
+- **Escape-Time Fractal** and **Drifting Cells** are maps. A small open ring with four short lines, a **reticle**, marks the place you picked. Drag it to another place.
 
 ## Why the curve is exact, not a sketch
 
@@ -46,7 +54,7 @@ With [reduced motion](reduced-motion.md) there is no dashed curve. A pink **band
 
 Multimode Filter has four outputs. The face draws all four responses, and each has its own colour. The colours are one scale, from **cyan** for the first output to **plum** for the last, and an output keeps its colour whatever else is patched. The same scale says low to high on other faces: the low end of the Phaser's sweep is cyan and its high end is plum. **White** is where a module is now.
 
-Colour is not the only sign. Beside each output's name is a **small shape** of what that output keeps: a low-pass is flat and then falls, and a high-pass rises and is then flat. So the face reads the same in greyscale and with any colour vision, and you see what an output does where you plug the cable in. Once you patch one output, the others have a thin grey line and a thin grey shape. The handle is on top of every curve, so you can always see the part you drag. A module with one output, such as Ladder, needs no small shapes.
+Colour is not the only sign. Beside each output's name is a **small shape** of what that output keeps: a low-pass is flat and then falls, and a high-pass rises and is then flat. So the face reads the same in greyscale and with any colour vision, and you see what an output does where you plug the cable in. Once you patch one output, the others have a thin grey line and a thin grey shape.  A module with one output, such as Ladder, needs no small shapes.
 
 ## The number line: adding is walking
 
@@ -73,17 +81,17 @@ Phase, Clock, Transport, the phase modules, and Euclidean Rhythm draw a **phase 
 The Delay, the Simple Delay, and the Diffuser take a **taps** face, designed in [module faces](../design/module-faces.md#the-taps-face) and built with [#951](https://github.com/brylie/Kudelma/issues/951). A bare delay line changes when a sound arrives, not which frequencies pass, so its face draws time. (The Delay effect mixes the dry sound with the delayed one, and that mix does change frequency levels: with no feedback and a 0.25 s delay at equal levels, 100 Hz adds up and 102 Hz cancels. Its face still draws time, since time is what its knobs set.) Each face draws a stem for each echo, placed at the time it comes back, and as tall as it is loud. The time axis is logarithmic, as the Time knob is, so 1 ms, 10 ms, 100 ms, and 1 s are evenly spaced.
 
 - **The Diffuser** passes every frequency at the same level, so a response curve would be a flat line. Its face shows when its echoes arrive instead. With a positive gain, one stem comes at once, below the axis, then echoes above it that fade by the gain. With a negative gain, the first stem stands above the axis, and the echoes alternate above and below it, the first above. At a gain of 0 it is a plain delay: one stem at the time.
-- **The Delay** draws its repeats: with one tap, the first stem at the time, then each later one lower by the feedback, in a dimmer colour. With taps, each repeat has a stem per tap, spread evenly across it: with 4 taps the first stem is at a quarter of the time and the last of the first repeat at the time itself. Small ticks hanging below the axis, shorter than the labelled ones, mark the beat, from a sixteenth note to a bar, so you can see where a repeat falls against the tempo. Time moves the stems along; Feedback is a handle you lift. Reverse and Shimmer change each repeat as it passes, so the face draws only the first stem and a hollow ring where the second would be.
+- **The Delay** draws its repeats: with one tap, the first stem at the time, then each later one lower by the feedback, in a dimmer colour. With taps, each repeat has a stem per tap, spread evenly across it: with 4 taps the first stem is at a quarter of the time and the last of the first repeat at the time itself. Small ticks hanging below the axis, shorter than the labelled ones, mark the beat, from a sixteenth note to a bar, so you can see where a repeat falls against the tempo. The Time knob moves the stems along, and the Feedback knob sets how fast they get lower. Reverse and Shimmer change each repeat as it passes, so the face draws only the first stem and says "Repeats follow the mode."
 - **In Tape mode** the Delay's face draws a loop of tape. Here the axis is linear, because on a tape distance is time: a read head 375 ms down the tape plays what was written 375 ms ago. A block at the left is the write head, and a white block at each tap is a read head. When a sound comes in, a mark is written at the write head and rides the tape to the heads; at the last head the delay writes it back, lower by the feedback, so you watch the repeats die away. When you turn Time, the heads glide to the new time as the pitch bends, and with Wobble up they swing as the tape's speed drifts. The real swing is a few milliseconds, too small to see, so it is drawn larger, and the face says "Swing not to scale".
 - **Many echoes** crowd toward the right end of a log axis, so stems that would touch merge into one dashed falling line through their tops. The spoken line counts the repeats, drawn or merged, whose level from the feedback alone is above minus 60 dB. It gives that count only below 100%, and not in Reverse or Shimmer, whose repeats change as they pass.
 
 ## Reading it without the picture
 
-The picture is one way in. The same facts are words: a screen reader reads the face's name ("Multimode Filter response curve") and then its description, the responses, the settings, and what moves the cutoff. **S** on a focused face puts the whole state in the status line, once per press, so it is spoken without talking over the music. Each handle is a slider that moves exactly as its knob does ([Reading a patch by ear](reading-a-patch-by-ear.md)).
+The picture is one way in. The same facts are words: a screen reader reads the face's name ("Multimode Filter response curve") and then its description, the responses, the settings, and what moves the cutoff. **S** on a focused face puts the whole state in the status line, once per press, so it is spoken without talking over the music. In the few pictures you can drag, each part you can take is a slider that moves exactly as its knob does ([Reading a patch by ear](reading-a-patch-by-ear.md)).
 
 ## Prior art
 
-Most graphic equalisers and many synthesizer filters draw a response curve over a log-frequency grid. Bitwig's EQ devices, for example, draw the summed curve with a draggable point per band. A Eurorack filter module draws nothing; its panel holds only knobs, and the player learns the response by ear. A face aims for the first while keeping the second: every handle has a knob, and every picture has words.
+Most graphic equalisers and many synthesizer filters draw a response curve over a log-frequency grid. Bitwig's EQ devices, for example, draw the summed curve with a draggable point per band. A Eurorack filter module draws nothing; its panel holds only knobs, and the player learns the response by ear. A face aims for the first while keeping the second: the knobs set the sound, and every picture has words. Kudelma's EQ has a point per band too, and shows it while you are in the picture.
 
 ## Sources
 

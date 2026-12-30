@@ -1,13 +1,13 @@
-//! Tests for the split face on the canvas: its stems, its handle, and the
-//! words that have room.
+//! Tests for the split face on the canvas: its stems and the words that
+//! have room.
 
 use super::*;
 use crate::face::{Archetype, FaceView};
 use kudelma_ui::paint::packed;
 
 /// The Ring Modulator's face, 13 by 7 units.
-fn layout() -> FaceLayout {
-    let view = FaceView {
+fn view() -> FaceView {
+    FaceView {
         bars_below: 0,
         archetype: Archetype::Split,
         width: 13,
@@ -17,11 +17,15 @@ fn layout() -> FaceLayout {
         readout_widths: Vec::new(),
         measured: false,
         name: String::new(),
-    };
+    }
+}
+
+/// Where its parts lie.
+fn layout() -> FaceLayout {
     let grid = DARK.canvas.tile.grid;
     FaceLayout::new(
         Rect::new(Point::new(0.0, 0.0), Size::new(13.0 * grid, 7.0 * grid)),
-        &view,
+        &view(),
     )
 }
 
@@ -41,7 +45,7 @@ fn picture(spacing: f32, kept: f32, level: f32) -> SplitPicture {
     }
 }
 
-/// What the face draws under its handle, as each shape's rectangle and
+/// What the face draws, as each shape's rectangle and
 /// colour.
 fn drawn(picture: &SplitPicture) -> Vec<([f32; 4], [f32; 4])> {
     let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
@@ -79,42 +83,38 @@ fn a_silent_part_has_no_stem() {
     assert_eq!(drawn(&picture(0.2, 1.0, 0.0)).len(), 3);
 }
 
-/// A sum past the axis's end stands at the end with an arrow over the
-/// handle, and a difference past it is not drawn or named.
+/// A modulated sum past the axis's end has an arrow at the end, pointing
+/// out, and one inside the axis has none.
 #[test]
-fn a_sum_past_the_end_has_an_arrow() {
+fn a_modulated_sum_past_the_end_has_an_arrow() {
+    let at = |hz: f32| {
+        drawn(&SplitPicture {
+            live: vec![[hz, 0.0], [hz, 0.4]],
+            ..picture(0.3, 0.0, 0.5)
+        })
+    };
+    assert_eq!(at(600.0).len(), drawn(&picture(0.3, 0.0, 0.5)).len());
+    let past = at(1_600.0);
+    assert!(past.len() > at(600.0).len(), "the arrow");
+    assert_eq!(past.last().unwrap().1, packed(DARK.roles.assignment));
+}
+
+/// The difference and the sum look the same: stems of one size and colour,
+/// and a name each, at the same height and the same distance from its stem.
+#[test]
+fn the_difference_and_the_sum_look_equal() {
     let layout = layout();
-    let inside = picture(0.5, 0.0, 0.5);
-    let past = SplitPicture {
-        sides: [1.4, 1.8],
-        folded: true,
-        ..inside.clone()
-    };
-    let over = |picture: &SplitPicture| {
-        let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
-        let mut out = Picture {
-            shapes: &mut shapes,
-            lines: &mut lines,
-            over: &mut over,
-        };
-        build(&layout, picture, true, &DARK, &mut out);
-        over.len()
-    };
-    assert_eq!(over(&inside), 0);
-    assert!(over(&past) > 0, "the arrow");
-    assert_eq!(stems(&layout, &past)[2], layout.at(1.0, 0.0).x);
-    assert_eq!(drawn(&past).len(), 3, "the axis, the tone, and the sum");
-    // Its name clears the arrow, whose tip is half a handle inside the end.
-    let named = labels(&layout, &past);
-    let (_, at, side) = named.iter().find(|(text, ..)| *text == "Sum").expect("room for it");
-    assert_eq!(*side, Side::End);
-    let tip = layout.at(1.0, 0.0).x - crate::face::HANDLE_SIZE * 0.5 - LINE.arrow_width;
-    assert!(
-        at.x <= tip - LINE.arrow_head - LINE.arrow_width * 0.5,
-        "{} against {tip}",
-        at.x
-    );
-    assert!(labels(&layout, &past).iter().all(|(text, ..)| *text != "Difference"));
+    let picture = picture(0.12, 0.0, 0.5);
+    let stems_drawn = drawn(&picture);
+    let [difference, sum] = [stems_drawn[2], stems_drawn[3]];
+    assert_eq!(difference.0[1..], sum.0[1..]);
+    assert_eq!(difference.1, sum.1);
+    let [_, left, right] = stems(&layout, &picture);
+    let names = labels(&layout, &picture);
+    let name = |wanted: &str| names.iter().find(|(text, ..)| *text == wanted).expect("its name").1;
+    let (a, b) = (name("Difference"), name("Sum"));
+    assert_eq!(a.y, b.y);
+    assert!(((left - a.x) - (b.x - right)).abs() < 1e-3, "{a:?} {b:?}");
 }
 
 /// The modulated sum is dashed in the assignment colour, at its place in Hz,
@@ -173,16 +173,92 @@ fn the_names_keep_clear_of_every_stem() {
             let xs = stems(&layout, &picture);
             for (text, at, side) in labels(&layout, &picture).into_iter().skip(2) {
                 let width = crate::scene::text_width(text, size);
-                let from = if side == Side::End { at.x - width } else { at.x };
+                let from = match side {
+                    Side::Start => at.x,
+                    Side::Centre => at.x - width * 0.5,
+                    Side::End => at.x - width,
+                };
                 assert!(from >= layout.area.x && from + width <= layout.area.x + layout.area.width);
+                // A name over the side stems' tops can cross the tone's alone.
+                let over = side == Side::Centre;
+                assert!(!over || at.y + size * 0.5 <= layout.at(0.0, picture.level).y);
                 assert!(
-                    xs.iter().all(|x| *x <= from || *x >= from + width),
+                    xs[..if over { 1 } else { 3 }]
+                        .iter()
+                        .all(|x| *x <= from || *x >= from + width),
                     "{text} at {tone} and {spacing}"
                 );
             }
         }
     }
     let names = |picture: &SplitPicture| labels(&layout, picture).len();
+    for (tone, sides) in [(0.5, [0.216, 0.784]), (0.386, [0.228, 1.0]), (0.021, [0.957, 1.0])] {
+        let picture = SplitPicture {
+            tone,
+            sides,
+            ..picture(0.0, 0.0, 0.5)
+        };
+        assert_eq!(names(&picture), 4, "both side names with the tone at {tone}");
+    }
     assert_eq!(names(&picture(0.12, 0.0, 0.5)), 4, "every name at the default");
     assert_eq!(names(&picture(0.12, 1.0, 0.0)), 2, "Dry names the tone alone");
+}
+
+/// A face with no handle shows each value it reads out, with the face's own
+/// widest text for its box, and leaves out one with no label.
+#[test]
+fn a_face_with_no_handle_shows_its_readouts() {
+    use crate::face::{FaceValue, readouts, widest_readout};
+    let pair = |label: &str, words: &str| (label.to_string(), words.to_string());
+    let mut value = FaceValue {
+        readouts: vec![pair("Frequency", "100 Hz"), pair("Mix", "Ring")],
+        widest: vec!["20.0 kHz".to_string(), "10% ring".to_string()],
+        ..FaceValue::default()
+    };
+    assert_eq!(readouts(&view(), &value, None, 1), [[0, 1]]);
+    assert_eq!(widest_readout(&view(), &value, 1), Some("10% ring"));
+    value.readouts[0] = pair("", "");
+    assert_eq!(readouts(&view(), &value, None, 1), [[1]]);
+}
+
+/// A face that keeps some handles and shows other values with none has both:
+/// the handles' readouts come first, and the others always show, also where
+/// three handles show only the picked one's.
+#[test]
+fn a_value_with_no_handle_shows_beside_the_handles() {
+    use crate::face::{AxisView, FaceValue, HandlePlace, HandleView, readouts, widest_readout};
+    let handle = HandleView {
+        upright: false,
+        axes: vec![AxisView {
+            label: "Low".to_string(),
+            param: "low".to_string(),
+            twin: 0,
+            second: false,
+            widest: "widest low".to_string(),
+        }],
+    };
+    let place = HandlePlace {
+        shown: true,
+        ..HandlePlace::default()
+    };
+    let with = |count: usize| {
+        let face = FaceView {
+            handles: vec![handle.clone(); count],
+            ..view()
+        };
+        let value = FaceValue {
+            handles: vec![place; count],
+            readouts: vec![("Low".to_string(), "1".to_string()); count + 1],
+            widest: vec!["widest mix".to_string()],
+            ..FaceValue::default()
+        };
+        (face, value)
+    };
+    let (face, value) = with(1);
+    assert_eq!(readouts(&face, &value, None, 1), [[0, 1]]);
+    assert_eq!(widest_readout(&face, &value, 0), Some("widest low"));
+    assert_eq!(widest_readout(&face, &value, 1), Some("widest mix"));
+    let (face, value) = with(3);
+    assert_eq!(readouts(&face, &value, None, 1), [[3]]);
+    assert_eq!(readouts(&face, &value, Some(1), 1), [[1, 3]]);
 }

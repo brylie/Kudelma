@@ -63,45 +63,22 @@ fn a_turn_of_bits_moves_every_level_calmly() {
     }
 }
 
-/// The handle stands at the last step up to the top: the wave is at the top
-/// or near it just after, and lower just before.
+/// A higher rate always makes the drawn holds shorter, and more bits always
+/// make the drawn steps lower, for every small turn of either knob.
 #[test]
-fn the_handle_stands_on_a_step() {
-    for bits in [1.0, 2.0, 8.0, 16.0, 24.0] {
-        for rate in RATES {
-            for jitter in [0.0, 1.0] {
-                let params = params(&[(Reducer::BITS, bits), (Reducer::RATE, rate), (Reducer::JITTER, jitter)]);
-                let [x, y] = corner(&params, 0);
-                assert!((0.0..=0.5).contains(&x), "{bits} {rate} {jitter}: {x}");
-                let (before, after) = (stepped(&params, x - 1e-3), stepped(&params, x + 1e-3));
-                // A handle held at the edge has no step on the plot.
-                assert!(
-                    y < after && (x == 0.0 || before < after),
-                    "{bits} {rate} {jitter}: {before} {y} {after}"
-                );
-            }
-        }
-    }
-}
-
-/// From 5 bits up a higher rate always moves the handle right, and at any
-/// rate more bits always move it up, for every small turn of either knob.
-#[test]
-fn the_handle_follows_the_knobs() {
-    for bits in [5.0, 8.0, 16.0, 24.0] {
-        let places: Vec<f32> = (0..=100)
-            .map(|i| 20.0 * 4_800.0_f32.powf(i as f32 / 100.0))
-            .map(|rate| corner(&params(&[(Reducer::BITS, bits), (Reducer::RATE, rate)]), 0)[0])
-            .collect();
-        assert!(places.windows(2).all(|pair| pair[0] < pair[1]), "{bits}: {places:?}");
-    }
-    for rate in RATES {
-        let heights: Vec<f32> = (0..=92)
-            .map(|i| 1.0 + i as f32 * 0.25)
-            .map(|bits| corner(&params(&[(Reducer::BITS, bits), (Reducer::RATE, rate)]), 0)[1])
-            .collect();
-        assert!(heights.windows(2).all(|pair| pair[0] < pair[1]), "{rate}: {heights:?}");
-    }
+fn the_picture_follows_the_knobs() {
+    assert!(FACE.handles.is_empty());
+    let holds: Vec<f32> = (0..=100)
+        .map(|i| 20.0 * 4_800.0_f32.powf(i as f32 / 100.0))
+        .map(|rate| Drawn::new(&params(&[(Reducer::RATE, rate)])).hold)
+        .collect();
+    assert!(holds.windows(2).all(|pair| pair[0] > pair[1]), "{holds:?}");
+    let steps: Vec<f32> = (0..=92)
+        .map(|i| 1.0 + i as f32 * 0.25)
+        .map(|bits| Drawn::new(&params(&[(Reducer::BITS, bits)])))
+        .map(|drawn| drawn.between(drawn.steps))
+        .collect();
+    assert!(steps.windows(2).all(|pair| pair[0] > pair[1]), "{steps:?}");
 }
 
 /// Jitter makes the holds uneven and keeps their order; without it they are
@@ -126,8 +103,8 @@ fn jitter_makes_the_holds_uneven() {
 fn smooth_rounds_the_corners() {
     let soft = params(&[(Reducer::SMOOTH, 1.0)]);
     let drawn = Drawn::new(&soft);
-    let [x, _] = corner(&soft, 0);
-    let index = drawn.hold_at(x + 1e-3);
+    let index = -1;
+    let x = drawn.start(index);
     let (from, to) = (drawn.value(index - 1), drawn.value(index));
     let y = stepped(&soft, x + 0.1 * drawn.hold);
     assert!(from < y && y < to, "{from} {y} {to}");

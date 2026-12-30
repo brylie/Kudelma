@@ -48,7 +48,7 @@ Sets or scales how long notes last, or keeps them sounding after the keys are re
 
 16 by 10 grid units.
 
-- Note picture face, with handles on **Length** (`length`), **Note length** (`note`), **Factor** (`factor`)
+- Note picture face
 - Select: **Length mode** (`length_mode`)
 - Select: **Mode** (`mode`)
 - Knob: **Length** (`length`)

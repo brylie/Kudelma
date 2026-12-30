@@ -6,7 +6,7 @@ use super::Case;
 use super::Set::{Choice, Number};
 
 /// The Resonant Body's tones: struck, with no Damping, 32 of them, each
-/// other body, and Decay's handle at both ends of its way (module-faces.md,
+/// other body, and Decay at both ends (module-faces.md,
 /// The response curve's stems form).
 pub(super) const RESONANT_BODY: &[Case] = &[
     Case::of("Struck, the default", &[]).driven(),
@@ -26,8 +26,8 @@ pub(super) const RESONANT_BODY: &[Case] = &[
     ),
     Case::of("Bar", &[("body", Choice("Bar"))]),
     Case::of("Membrane", &[("body", Choice("Membrane"))]),
-    Case::of("10 ms, the handle hovered", &[("decay", Number(0.01))]).hovered("decay"),
-    Case::of("30 s, the handle focused", &[("decay", Number(30.0))]).focused("decay"),
+    Case::of("10 ms", &[("decay", Number(0.01))]).driven(),
+    Case::of("30 s, the knob focused", &[("decay", Number(30.0))]).control("decay"),
 ];
 
 /// Stutter's slice: caught and going round, backwards, at the end of its
@@ -48,8 +48,8 @@ pub(super) const STUTTER: &[Case] = &[
     )
     .driven()
     .holding("repeat", 0.0),
-    Case::of("10 ms, the handle hovered", &[("length", Number(0.01))]).hovered("length"),
-    Case::of("2 s, the handle focused", &[("length", Number(2.0))]).focused("length"),
+    Case::of("10 ms", &[("length", Number(0.01))]),
+    Case::of("2 s, the knob focused", &[("length", Number(2.0))]).control("length"),
 ];
 
 /// The Oscillator's cases: Pulse with Width moved, and at its end; and the

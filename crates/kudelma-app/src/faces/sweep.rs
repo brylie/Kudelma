@@ -3,7 +3,7 @@
 
 use super::words::hz_words;
 use super::{FaceReadings, VOICE_ONE, voices};
-use kudelma_canvas::{ContourLive, FaceCurve, FacePicture, FaceValue, HandlePlace, SweepPicture};
+use kudelma_canvas::{ContourLive, FaceCurve, FacePicture, FaceValue, SweepPicture};
 use kudelma_core::signal::pitch;
 use kudelma_core::{
     Controller, FaceDraw, FaceSpec, Graph, InputRef, ModuleDescriptor, ModuleId, Node, OutputRef, SweepDraw,
@@ -150,12 +150,6 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, follows:
     if follows {
         parts.push(super::wave::FOLLOWING.to_string());
     }
-    let ends = [0.0, 1.0].map(|x| HandlePlace {
-        x,
-        y: height(draw, (draw.path)(params, x)),
-        shown: true,
-        lifted: None,
-    });
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
     for param in params {
@@ -165,8 +159,8 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, follows:
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles: ends.to_vec(),
-        readouts: super::handle_readouts(d, face, node),
+        readouts: super::setting_readouts(d, face, node),
+        widest: super::widest_shown(d, face),
         curves: vec![FaceCurve {
             hue: None,
             name: String::new(),

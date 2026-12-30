@@ -3,7 +3,7 @@
 //! Stutter draws it.
 
 use crate::motion::{Gate, STEP};
-use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, SliceLive, SliceStage, slice_place};
+use kudelma_canvas::{FacePicture, FaceValue, SliceLive, SliceStage};
 use kudelma_core::{
     Controller, FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node, SLICE_AFTER, SLICE_BEFORE, SliceDraw, SliceMode,
     SliceState, Tempo, slice_scale,
@@ -42,38 +42,28 @@ pub(crate) fn axis(draw: &SliceDraw, state: &SliceState, params: &[f32], tempo: 
     }
 }
 
-/// The still part of the face on an axis of `axis` seconds: its handles,
-/// its readouts, and its words in sentences.
+/// The still part of the face on an axis of `axis` seconds: its readouts,
+/// and its words in sentences.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, tempo: Tempo, axis: f32) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let Some(draw) = draw_of(face) else {
         return FaceValue::default();
     };
     let params = &node.params;
-    let at = |params: &[f32]| slice_place((draw.seconds)(params, tempo) / axis);
-    let x = at(params);
-    // Both handles are the slice's length, so both read "Length".
+    // All it says is the slice's length, so each reads "Length".
     let label = face
-        .handles
-        .first()
-        .and_then(|handle| d.param_index(handle.along))
+        .said_params()
+        .next()
+        .and_then(|param| d.param_index(param))
         .map_or("", |index| d.params[index].label);
     let mut parts = vec![format!("{}.", super::name(d, face, params))];
-    let mut handles = Vec::new();
     let mut readouts = Vec::new();
-    let mut choices = Vec::new();
-    for handle in face.handles {
-        let Some(index) = d.param_index(handle.along) else {
+    for param in face.said_params() {
+        let Some(index) = d.param_index(param) else {
             continue;
         };
         let spec = &d.params[index];
         let shown = d.is_shown(index, params);
-        handles.push(HandlePlace {
-            x,
-            y: 0.0,
-            shown,
-            lifted: None,
-        });
         let mut words = super::value_words(spec, params[index]);
         // A note says its time too, as on the taps faces.
         if !spec.options.choices.is_empty() {
@@ -82,32 +72,22 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, tempo: T
         }
         if shown {
             parts.push(format!("{label} {words}."));
+            readouts.push((label.to_string(), words));
+        } else {
+            // A length the mode hides keeps its place, with no words.
+            readouts.push((String::new(), String::new()));
         }
-        readouts.push((label.to_string(), words));
-        // Where each note's own length falls, so a drag snaps to the
-        // nearest (module-faces.md, A choice as a handle's twin).
-        let mut with = params.to_vec();
-        choices.push(
-            (0..spec.options.choices.len())
-                .map(|choice| {
-                    with[index] = choice as f32;
-                    at(&with)
-                })
-                .collect(),
-        );
     }
     parts.push((draw.spoken)(params).to_string());
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
-    x.to_bits().hash(&mut hasher);
     axis.to_bits().hash(&mut hasher);
     FaceValue {
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles,
         readouts,
-        choices,
+        widest: super::widest_shown(d, face),
         picture: FacePicture::Slice,
         ..FaceValue::default()
     }

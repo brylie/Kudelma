@@ -20,7 +20,6 @@ fn phase(points: &[[f32; 2]], handle: [f32; 2]) -> FaceValue {
             x: handle[0],
             y: handle[1],
             shown: true,
-            ..HandlePlace::default()
         }],
         picture: FacePicture::Phase,
         ..FaceValue::default()

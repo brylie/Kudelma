@@ -70,9 +70,9 @@ fn the_reading_is_the_modules() {
     }
 }
 
-/// Everything drawn is on the plane, the point is the probe, and the dashed
-/// line runs from the handle to it the short way around, or not at all when
-/// the jacks move nothing.
+/// Everything drawn is on the plane. The point is the probe, with a dashed line
+/// to it from the reticle the short way around, and neither shows when the jacks
+/// move nothing.
 #[test]
 fn the_dashed_line_goes_the_short_way_around() {
     let mut points = seeds(5);
@@ -83,10 +83,12 @@ fn the_dashed_line_goes_the_short_way_around() {
     assert_eq!(shifts(&picture), 2, "out at the right and in at the left");
     let on_plane = |v: &f32| v.abs() <= 1.0 + 1e-4;
     assert!(picture.runs.iter().flat_map(|run| &run.points).flatten().all(on_plane));
-    assert_eq!(shifts(&now(&params(-0.8, 0.1), &points)), 0);
-    // At the plane's edge, the point is drawn under its handle.
+    let still = now(&params(-0.8, 0.1), &points);
+    assert_eq!((still.path.len(), shifts(&still)), (0, 0));
+    assert_eq!(still.named, Some([-0.8, 0.1]), "the words still say it");
+    // The plane's two edges are one place.
     points[5] = [-1.0, -1.0];
     let edge = now(&params(1.0, 1.0), &points);
-    assert_eq!((edge.path.clone(), shifts(&edge)), (vec![[1.0, 1.0]], 0));
+    assert_eq!((edge.path.len(), shifts(&edge)), (0, 0));
     assert_eq!(now(&params(0.0, 0.0), &[]).path, Vec::<Place>::new());
 }

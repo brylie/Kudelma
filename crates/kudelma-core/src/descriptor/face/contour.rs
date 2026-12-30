@@ -1,6 +1,6 @@
 //! The contour form of the Transfer curve archetype: the shape a gate
-//! starts, laid out on a time axis, with a handle at each stage's corner
-//! and a dot where voice 1 is (module-faces.md, The contour form). Plain
+//! starts, laid out on a time axis, with a part that a player drags for each
+//! stage, and a dot where voice 1 is (module-faces.md, The contour form). Plain
 //! data and arithmetic with no allocation, so the app and the tests share
 //! one picture of the shape.
 
@@ -268,30 +268,73 @@ impl Contour {
     }
 
     /// Where the dot for `place` stands, `[x, y]` from 0 to 1: on the first
-    /// stage of its part, `progress` of the way through it. `None` at idle
-    /// or for a stage the contour does not draw.
+    /// stage of its part, `progress` of the way through it. A looped cycle has
+    /// no plateau, so there the sustain's progress goes through the repeated
+    /// stages, an equal share each. `None` at idle or for a stage the contour
+    /// does not draw.
     pub fn dot(&self, axis: &ContourAxis, place: f32) -> Option<[f32; 2]> {
         if !place.is_finite() || place < 1.0 {
             return None;
         }
         let part = ContourPart::from_number(place as u32)?;
-        let progress = place.fract();
-        let i = self.first(part)?;
+        let mut progress = place.fract();
+        let i = match self.first(part) {
+            Some(i) => i,
+            None if part == ContourPart::Sustain => {
+                let repeats = self.stages().iter().filter(|stage| stage.again).count();
+                progress *= repeats as f32;
+                let nth = progress as usize;
+                progress = progress.fract();
+                self.stages()
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, stage)| stage.again)
+                    .nth(nth)?
+                    .0
+            }
+            None => return None,
+        };
         let x = axis.starts[i] + (axis.starts[i + 1] - axis.starts[i]) * progress;
         Some([x, self.level_in(i, progress)])
+    }
+
+    /// Points along the piece of the shape that `part` sets, as
+    /// [`Contour::points`] gives the whole: the first stage of the part, or for
+    /// the sustain of a looped cycle, which has no plateau, every repeat of the
+    /// cycle, which goes up and down with it. None for a stage of no width.
+    pub fn part(&self, axis: &ContourAxis, part: ContourPart, per_stage: usize, out: &mut Vec<[f32; 2]>) {
+        let repeats = part == ContourPart::Sustain && self.first(part).is_none();
+        for (i, stage) in self.stages().iter().enumerate() {
+            let is_its = if repeats {
+                stage.again
+            } else {
+                self.first(part) == Some(i)
+            };
+            if is_its && axis.starts[i + 1] > axis.starts[i] {
+                self.stage_points(axis, i, per_stage, out);
+            }
+        }
     }
 
     /// Points along the whole shape, `[x, y]` from 0 to 1, left to right:
     /// `per_stage` points across each stage with width, and its corners.
     pub fn points(&self, axis: &ContourAxis, per_stage: usize, out: &mut Vec<[f32; 2]>) {
-        let per_stage = per_stage.max(1);
-        for (i, stage) in self.stages().iter().enumerate() {
-            let (a, b) = (axis.starts[i], axis.starts[i + 1]);
-            let steps = if stage.bends && b > a { per_stage } else { 1 };
-            for k in 0..=steps {
-                let x = k as f32 / steps as f32;
-                out.push([a + (b - a) * x, self.level_in(i, x)]);
-            }
+        for i in 0..self.count {
+            self.stage_points(axis, i, per_stage, out);
+        }
+    }
+
+    /// The points of stage `i` alone, both its corners among them.
+    fn stage_points(&self, axis: &ContourAxis, i: usize, per_stage: usize, out: &mut Vec<[f32; 2]>) {
+        let (a, b) = (axis.starts[i], axis.starts[i + 1]);
+        let steps = if self.stages[i].bends && b > a {
+            per_stage.max(1)
+        } else {
+            1
+        };
+        for k in 0..=steps {
+            let x = k as f32 / steps as f32;
+            out.push([a + (b - a) * x, self.level_in(i, x)]);
         }
     }
 }

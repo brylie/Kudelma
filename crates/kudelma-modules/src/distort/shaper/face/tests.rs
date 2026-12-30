@@ -34,7 +34,7 @@ fn the_centre_stays_in_the_plot() {
     }
 }
 
-/// The words name both handles, with each value in the words the app gives
+/// The words name both settings, with each value in the words the app gives
 /// for its knob, and the curve.
 #[test]
 fn the_words_name_the_settings() {
@@ -44,25 +44,4 @@ fn the_words_name_the_settings() {
     };
     assert_eq!(read(&params(&[])), ["Drive <drive>", "bias <bias>", "Saturate"]);
     assert_eq!(read(&params(&[(Shaper::CURVE, 6.0)]))[2], "Harmonic 3");
-}
-
-/// Bias's point is the cross at every bias and drive, so its lifted
-/// handle stands over it and moves sideways with it; the face names it as
-/// the lifted one.
-#[test]
-fn the_bias_handle_stands_lifted_over_the_cross() {
-    for step in 0..=20 {
-        let bias = step as f32 / 10.0 - 1.0;
-        for drive in [0.0, 0.25, 0.5, 1.0] {
-            let at = params(&[(Shaper::BIAS, bias), (Shaper::DRIVE, drive)]);
-            assert_eq!(places(&at, 1), centre(&at), "{bias} {drive}");
-        }
-    }
-    let FaceDraw::Transfer(draw) = FACE.draws else {
-        panic!("a transfer face");
-    };
-    let TransferForm::Signal(form) = draw.form else {
-        panic!("the signal form");
-    };
-    assert_eq!(form.lifted, Some(1));
 }

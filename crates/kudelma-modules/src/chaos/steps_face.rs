@@ -2,7 +2,7 @@
 //! last steps against it (living-systems.md, Chaos Steps, rules 5 and 6).
 
 use super::IteratedMap;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, StateDraw, StateLook, StatePath, StateRun, StateView};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, StateDraw, StateLook, StatePath, StateRun, StateView};
 use kudelma_dsp::systems::iterated_map::r;
 
 /// How many steps the staircase shows: enough for a cycle of 8 to come
@@ -41,15 +41,11 @@ fn shape(params: &[f32]) -> Vec<StateRun> {
     ]
 }
 
-/// Chaos's handle sits on the hump's top, a quarter of `r` high.
-fn handle(params: &[f32], _: usize) -> [f32; 2] {
-    [0.5, next(params, 0.5) as f32]
-}
-
 /// Chaos Steps' face (module-faces.md, The shape form).
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::StateSpace,
-    handles: &[Handle::level("chaos")],
+    handles: &[],
+    shows: &["chaos"],
     reads: &[],
     mode: None,
     draws: FaceDraw::StateSpace(StateDraw {
@@ -67,8 +63,8 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         time: None,
         rate: "rate",
         place: |_, _| String::new(),
-        handle: Some(handle),
-        tether: None,
+        handle: None,
+        held: None,
         live: None,
         image: None,
     }),

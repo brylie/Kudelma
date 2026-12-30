@@ -12,7 +12,7 @@ use kudelma_core::{
     ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
     roles,
 };
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, SplitDraw};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, SplitDraw};
 use kudelma_dsp::blend::{Law, MemberFade};
 use kudelma_dsp::oscillator::sine;
 use kudelma_dsp::phase::Phasor;
@@ -116,12 +116,12 @@ pub static RING: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Ring Modulator's picture: an example tone at 440 Hz, and the difference
-/// and the sum it splits into, Frequency away on each side. The handle is on
-/// the sum: along for Frequency, up for Mix (module-faces.md, The split
-/// face).
+/// and the sum it splits into, Frequency away on each side. It has no
+/// handle: the knobs under it set both (module-faces.md, The split face).
 static RING_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Split,
-    handles: &[Handle::both("frequency", "mix")],
+    handles: &[],
+    shows: &["frequency", "mix"],
     reads: &[],
     mode: None,
     draws: FaceDraw::Split(SplitDraw {

@@ -51,7 +51,7 @@ How Stutter loops a slice of the sound while a gate is high, and slows the sound
 
 17 × 11 units, every row centred:
 
-- Row 0: the face, 17 × 5 units, in [the slice form](module-faces.md#the-slice-form). Its handle is Length in Seconds and Note length in Notes.
+- Row 0: the face, 17 × 5 units, in [the slice form](module-faces.md#the-slice-form). It has no handle: Length sets the slice in Seconds, and Note length in Notes.
 - Row 5: select Time mode, select Note length (in Notes only), and toggle Reverse.
 - Row 8: knobs Length (in Seconds only), Stop time, Mix, and Output.
 

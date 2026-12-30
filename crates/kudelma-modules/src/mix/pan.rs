@@ -20,6 +20,7 @@ const SIDES: [&str; 2] = ["left", "right"];
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Field,
     handles: &[],
+    shows: &[],
     reads: &[NOW, SIDES[0], SIDES[1]],
     mode: None,
     draws: FaceDraw::Field(FieldDraw::Place {

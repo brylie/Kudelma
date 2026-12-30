@@ -28,6 +28,7 @@ fn check(draw: CircleDraw, handles: &'static [Handle], reads: &'static [&'static
     let face: &'static FaceSpec = Box::leak(Box::new(FaceSpec {
         kind: FaceKind::Circle,
         handles,
+        shows: &[],
         reads,
         mode: None,
         draws: FaceDraw::Circle(draw),

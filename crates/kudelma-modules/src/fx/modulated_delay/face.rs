@@ -1,18 +1,14 @@
 //! The Modulated Delay's taps face (module-faces.md, A sweep on the taps
 //! face; modulated-delay.md, The face): the dry sound, the band the copies
-//! sweep through, and each copy now, with handles for Delay and Depth.
+//! sweep through, and each copy now.
 
 use super::{LONGEST, MODULATED_DELAY, ModulatedDelay, SHAPES, copy_count, held, mode_index};
 use crate::clock::{NOTE_LENGTHS, rate_index};
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, StemKind, TapsPicture, TapsSweep, Tempo};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, PanelRead, Stem, StemKind, TapsPicture, TapsSweep, Tempo};
 
 /// The time axis's ends in seconds: from the shortest Delay to twice the
 /// longest, the deepest a copy reads.
 pub(super) const AXIS: [f32; 2] = [super::SHORTEST, 2.0 * LONGEST];
-
-/// How high the Depth handle stands on the band's far end: half way, so it
-/// stays apart from the Delay handle on its stem's top, also at Depth 0%.
-const DEPTH_HEIGHT: f32 = 0.5;
 
 /// Where a copy at `seconds` stands along the axis, as the face reads it:
 /// never 0 for a copy there is, since 0 says there is none.
@@ -69,15 +65,7 @@ fn stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture {
     } else {
         vec![dry(0.0), rest]
     };
-    let last = stems.len() - 1;
-    TapsPicture {
-        time,
-        held,
-        handles: vec![[time as f32, stems[last].level], [band(params)[1], DEPTH_HEIGHT]],
-        handle_stems: vec![Some(last), None],
-        stems,
-        hollow: None,
-    }
+    TapsPicture { time, held, stems }
 }
 
 /// The face's words: "Modulated Delay, Chorus. Delay 12.0 ms, depth 30%.
@@ -116,11 +104,12 @@ fn sweep_words(read: &PanelRead<'_>) -> String {
     }
 }
 
-/// The Modulated Delay's face: Delay along x on the rest stem, and Depth
-/// along x on the band's far end.
+/// The Modulated Delay's face: the rest stem at Delay, and the band as wide
+/// as Depth. It says both.
 pub(super) static MODULATED_DELAY_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Taps,
-    handles: &[Handle::along("delay"), Handle::along("depth")],
+    handles: &[],
+    shows: &["delay", "depth"],
     reads: &["time_now", "copy1", "copy2", "copy3", "copy4", "copy5", "copy6"],
     mode: Some("mode"),
     draws: FaceDraw::Taps {
@@ -131,11 +120,9 @@ pub(super) static MODULATED_DELAY_FACE: FaceSpec = FaceSpec {
         follows_tempo: false,
         beats: false,
         signed: false,
-        choice_place: None,
         direct: Some("Dry"),
         sweep: Some(TapsSweep {
             band,
-            depth: "depth",
             copies: &["copy1", "copy2", "copy3", "copy4", "copy5", "copy6"],
             words: sweep_words,
         }),

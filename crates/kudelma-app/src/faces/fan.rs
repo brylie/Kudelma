@@ -2,7 +2,7 @@
 //! (module-faces.md, The voice fan).
 
 use kudelma_canvas::number_line::place;
-use kudelma_canvas::{End, FAN_LEVEL, FacePicture, FaceValue, FanPicture, HandlePlace, Lift};
+use kudelma_canvas::{End, FacePicture, FaceValue, FanPicture};
 use kudelma_core::{Controller, FaceDraw, FaceSpec, FanDraw, ModuleDescriptor, ModuleId, Node};
 
 /// The most voices a cable carries.
@@ -50,26 +50,19 @@ fn larger_end(spec: &kudelma_core::ParamSpec) -> f32 {
     spec.min.abs().max(spec.max.abs())
 }
 
-/// How far the axis goes to each side for the settings of `node`, on a cable
-/// of `voices` voices. An assignment never changes it.
-pub(crate) fn side(draw: &FanDraw, node: &Node, voices: usize) -> Option<f32> {
-    let (spec, by) = amount(draw, node, &node.params)?;
-    Some(side_for(by, (draw.fan)(&node.params, voices).wander, larger_end(&spec)))
-}
-
 /// The face's whole line as it is now, with the amount that plays under an
 /// assignment (module-faces.md, Reading a face's whole state).
 pub(crate) fn line_now(controller: &Controller, id: ModuleId, face: &FaceSpec, draw: &FanDraw) -> Option<String> {
     let node = controller.graph().node(id)?;
-    let mut line = value(node.descriptor, face, node, count(controller, id), None).parts;
+    let mut line = value(node.descriptor, face, node, count(controller, id)).parts;
     let live = super::notes::live_params(controller, id, node);
     line.extend(live.and_then(|live| live_words(draw, node, &live)));
     Some(line.join(" "))
 }
 
-/// The face's value for a cable of `voices` voices: its picture, its handle,
-/// and its words. A drag may have `held` its axis.
-pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, voices: usize, held: Option<f32>) -> FaceValue {
+/// The face's value for a cable of `voices` voices: its picture and its
+/// words.
+pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, voices: usize) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let FaceDraw::Fan(draw) = face.draws else {
         return FaceValue::default();
@@ -78,7 +71,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, voices: 
         return FaceValue::default();
     };
     let fan = (draw.fan)(&node.params, voices);
-    let side = held.unwrap_or_else(|| side_for(by, fan.wander, larger_end(&spec)));
+    let side = side_for(by, fan.wander, larger_end(&spec));
     let range = [-side, side];
     let at = |offset: f32| place(offset * by, range).0;
     // The fan holds every line, also one that goes on past the amount.
@@ -130,12 +123,6 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, voices: 
     if wanders {
         parts.push(format!("Each wanders by {share}."));
     }
-    let handles = vec![HandlePlace {
-        x: amount_at,
-        y: FAN_LEVEL,
-        shown: true,
-        lifted: Some(Lift::Above),
-    }];
     // The key is the picture itself: it changes when what is drawn or said
     // does, and at no other time.
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -144,8 +131,6 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, voices: 
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles,
-        travel: vec![Some(range.map(|end| spec.normalize(end)))],
         picture: FacePicture::Fan(picture),
         ..FaceValue::default()
     }

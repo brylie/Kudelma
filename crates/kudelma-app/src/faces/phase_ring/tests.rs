@@ -490,15 +490,15 @@ fn a_step_past_the_count_is_not_shown() {
         step: Some(12.0),
         ..RingInputs::default()
     };
-    let (shown, _) = live(&form_of(&c, euclid), node, &now);
+    let shown = live(&form_of(&c, euclid), node, &now);
     assert_eq!(shown.step, None);
     assert_eq!(shown.outer, Some(7.0 / 8.0), "the hand on the last step");
 }
 
-/// Phase Shift's handle sits at the far end of its arc, the input's phase
-/// turned by the Offset knob, between the two rings; Euclidean Rhythm's
-/// hand in Clock mode is at its step's place (module-faces.md, Handles on
-/// the number line and the phase ring; Which phase ring is which).
+/// Phase Shift's arc runs from the input's phase through the turn of the
+/// Offset knob; Euclidean Rhythm's
+/// hand in Clock mode is at its step's place (module-faces.md, Which phase
+/// ring is which).
 #[test]
 fn a_rings_live_places_follow_its_phases() {
     let mut c = controller();
@@ -509,9 +509,8 @@ fn a_rings_live_places_follow_its_phases() {
         output: Some(0.75),
         ..RingInputs::default()
     };
-    let (shown, handles) = live(&form_of(&c, shift), node, &now);
+    let shown = live(&form_of(&c, shift), node, &now);
     assert_eq!(shown.shift, Some([0.5, 0.75]));
-    assert_eq!(handles[0].x, 0.75);
     let euclid = add(
         &mut c,
         &gate::EUCLID,
@@ -525,34 +524,8 @@ fn a_rings_live_places_follow_its_phases() {
         step: Some(3.0),
         ..RingInputs::default()
     };
-    let (shown, _) = live(&form_of(&c, euclid), node, &now);
+    let shown = live(&form_of(&c, euclid), node, &now);
     assert_eq!((shown.step, shown.outer), (Some(2), Some(0.25)));
-}
-
-/// Phase Shift's handle moves with every arrow as an arrow on its Offset
-/// knob does, Shift finer (module-faces.md, Handles on the number line and
-/// the phase ring; ADR-0055).
-#[test]
-fn phase_shifts_handle_moves_as_its_twins_arrows() {
-    use kudelma_ui_core::{Key, Modifiers};
-    let mut ui = crate::ui_test::Ui::open("../../examples/dev/phase-rings.ron");
-    let shift = 5;
-    let offset = |ui: &crate::ui_test::Ui| {
-        let node = ui.app().session.controller.graph().node(ModuleId(shift)).unwrap();
-        node.params[param!(phase::SHIFT, "offset").index()]
-    };
-    ui.app_mut().session.selection = [shift].into_iter().collect();
-    ui.app_mut().a11y.request_control(Some((shift, 0)));
-    let _ = ui.redraw();
-    let before = offset(&ui);
-    // One step of the Offset knob: 1% of its range, -1 to 1.
-    ui.tap(Key::Right, Modifiers::NONE);
-    assert!((offset(&ui) - (before + 0.02)).abs() < 1e-5);
-    ui.tap(Key::Down, Modifiers::SHIFT);
-    assert!(
-        (offset(&ui) - (before + 0.02 - 0.002)).abs() < 1e-5,
-        "Shift is finer; Down moves along"
-    );
 }
 
 /// With more than one voice reaching it, a ring's description says
@@ -823,7 +796,7 @@ fn assert_steps_apart(ui: &mut crate::ui_test::Ui, ring: u32, from: u64, gap: st
 /// hit, with a stop for each step at Rotation's position there; a Rotation
 /// past the last step goes round.
 #[test]
-fn euclidean_rhythms_handle_is_its_rotation() {
+fn euclidean_rhythms_tick_is_its_rotation() {
     let mut c = controller();
     let set = [
         (param!(gate::EUCLID, "steps"), 8.0),
@@ -841,72 +814,17 @@ fn euclidean_rhythms_handle_is_its_rotation() {
         };
         value(d, face, &form, node, 0, false)
     };
-    let shown = of(&c);
-    assert_eq!(shown.handles, [phase_ring::step_place(2, 8)]);
-    let kudelma_canvas::FacePicture::PhaseRing(ring) = &shown.picture else {
-        panic!("a ring picture");
+    let first = |c: &Controller| match of(c).picture {
+        kudelma_canvas::FacePicture::PhaseRing(ring) => {
+            let first = ring.first.expect("a first step");
+            assert!(ring.steps[first], "the pattern starts on a hit");
+            first
+        }
+        other => panic!("not a ring: {other:?}"),
     };
-    assert!(ring.steps[2], "the pattern starts on a hit");
-    let spec = c.graph().node(euclid).unwrap().control_spec(rotation.index()).unwrap();
-    let values: Vec<f32> = shown.stops[0]
-        .iter()
-        .map(|stop| spec.denormalize(stop.position).round())
-        .collect();
-    assert_eq!(values, [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]);
+    assert_eq!(first(&c), 2);
     c.set(euclid, rotation, 11.0).unwrap();
-    assert_eq!(of(&c).handles, [phase_ring::step_place(3, 8)]);
-}
-
-/// A drag on Euclidean Rhythm's handle to the far side of the ring stops at
-/// the step there, and the tile stays (module-faces.md, A whole number's
-/// handle; headless `Ui` test).
-#[test]
-fn a_drag_round_the_ring_stops_at_the_step_under_the_pointer() {
-    use kudelma_ui_core::{Key, Modifiers, Point};
-    /// The Euclidean Rhythm with 8 steps in the example.
-    const TILE: u32 = 10;
-    let mut ui = crate::ui_test::Ui::open("../../examples/dev/phase-rings.ron");
-    let face = |ui: &crate::ui_test::Ui| {
-        let snapshot = ui.app().ui_snapshot();
-        let tile = snapshot.tiles.iter().find(|t| t.id == TILE).expect("the tile");
-        tile.widgets
-            .iter()
-            .find(|w| !w.handles.is_empty())
-            .expect("the face")
-            .clone()
-    };
-    let bounds = face(&ui).bounds.expect("the face's bounds");
-    let middle = Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
-    let over = crate::faces::tests::on_screen(&mut ui, middle);
-    ui.move_to(over);
-    ui.step(&[crate::ui_test::key_press(
-        Key::Character('0'),
-        Modifiers::platform_shortcut(),
-        Some("0"),
-        false,
-    )]);
-    ui.hold(Modifiers::NONE);
-    let rotation = |ui: &crate::ui_test::Ui| {
-        let node = ui.app().session.controller.graph().node(ModuleId(TILE)).unwrap();
-        node.params[param!(gate::EUCLID, "rotation").index()]
-    };
-    assert_eq!(rotation(&ui), 1.0);
-    let place = ui.app().session.positions[&TILE];
-    let target = face(&ui).handles[0];
-    let from = Point::new(target.x + target.width / 2.0, target.y + target.height / 2.0);
-    // Straight across the ring's centre from step 1 of 8 is step 5.
-    let plot_centre = crate::faces::own_layout(&gate::EUCLID, gate::EUCLID.face().unwrap().1, &[])
-        .map(|layout| layout.plot.center())
-        .expect("the face's layout");
-    let centre = Point::new(bounds.x + plot_centre.x, bounds.y + plot_centre.y);
-    let to = Point::new(2.0 * centre.x - from.x, 2.0 * centre.y - from.y);
-    let (from, to) = (
-        crate::faces::tests::on_screen(&mut ui, from),
-        crate::faces::tests::on_screen(&mut ui, to),
-    );
-    ui.drag(from, to, 8);
-    assert_eq!(rotation(&ui), 5.0);
-    assert_eq!(ui.app().session.positions[&TILE], place, "the tile stays");
+    assert_eq!(first(&c), 3);
 }
 
 /// The hand and the marked step of Euclidean Rhythm come from one reading,
@@ -924,46 +842,11 @@ fn the_hand_stands_in_the_marked_step() {
             input: Some((phase, true)),
             ..RingInputs::default()
         };
-        let (shown, _) = live(&form, node, &now);
+        let shown = live(&form, node, &now);
         let (hand, step) = (shown.outer.expect("a hand"), shown.step.expect("a step"));
         assert_eq!(hand, phase);
         assert_eq!(step, (hand * 16.0) as usize, "phase {phase}");
     }
-}
-
-/// Phase Ratio's handle stands where the output first starts again after the
-/// top, and at the top for a Multiply of 1; each value of Multiply has its
-/// stop. Phase Split's stands at the end of its first part.
-#[test]
-fn a_whole_number_handle_stands_at_its_first_part() {
-    let mut c = controller();
-    let shown = |c: &Controller, id: ModuleId| {
-        let node = c.graph().node(id).unwrap();
-        let d = node.descriptor;
-        value(d, d.face().unwrap().1, &form_of(c, id), node, 0, false)
-    };
-    let values = |c: &Controller, id: ModuleId, key: kudelma_core::ParamKey| {
-        let spec = c.graph().node(id).unwrap().control_spec(key.index()).unwrap();
-        let stops = &shown(c, id).stops[0];
-        stops
-            .iter()
-            .map(|stop| (spec.denormalize(stop.position).round(), stop.place.x))
-            .collect::<Vec<_>>()
-    };
-    let multiply = param!(phase::SCALE, "multiply");
-    let scale = add(
-        &mut c,
-        &phase::SCALE,
-        &[(multiply, 3.0), (param!(phase::SCALE, "divide"), 2.0)],
-    );
-    assert_eq!(shown(&c, scale).handles, [phase_ring::ring_place(1.0 / 3.0)]);
-    let stops: Vec<_> = (1..=16_u8).map(|n| (f32::from(n), 1.0 / f32::from(n))).collect();
-    assert_eq!(values(&c, scale, multiply), stops);
-    let parts = param!(phase::SPLIT, "parts");
-    let split = add(&mut c, &phase::SPLIT, &[(parts, 8.0)]);
-    assert_eq!(shown(&c, split).handles, [phase_ring::ring_place(1.0 / 8.0)]);
-    let stops: Vec<_> = (2..=8_u8).map(|n| (f32::from(n), 1.0 / f32::from(n))).collect();
-    assert_eq!(values(&c, split, parts), stops);
 }
 
 /// The input phases at which Phase Ratio fires over one whole meeting of
@@ -1027,7 +910,7 @@ fn phase_scales_dots_are_where_its_output_starts() {
         ];
         let scale = add(&mut c, &phase::SCALE, &set);
         let node = c.graph().node(scale).unwrap();
-        let (ring, _) = picture(&form_of(&c, scale), node, false);
+        let ring = picture(&form_of(&c, scale), node, false);
         assert_eq!(ring.starts, dots, "{multiply} over {divide}");
         let (starts, counted) = starts_of(multiply, divide);
         let near = |phase: f32, n: usize| {
@@ -1048,7 +931,7 @@ fn phase_scales_dots_are_where_its_output_starts() {
             turn: Some(1.0),
             ..RingInputs::default()
         };
-        let caption = live(&form_of(&c, scale), node, &now).0.caption;
+        let caption = live(&form_of(&c, scale), node, &now).caption;
         let expected = if turns > 1 {
             format!("1 of {turns}")
         } else {
@@ -1067,7 +950,7 @@ fn phase_scale_writes_its_ratio() {
     let scale = add(&mut c, &phase::SCALE, &[(multiply, 3.0), (divide, 2.0)]);
     let centre = |c: &Controller| {
         let node = c.graph().node(scale).unwrap();
-        picture(&form_of(c, scale), node, false).0.centre
+        picture(&form_of(c, scale), node, false).centre
     };
     assert_eq!(centre(&c), "3/2");
     let node = c.graph().node(scale).unwrap();
@@ -1075,7 +958,7 @@ fn phase_scale_writes_its_ratio() {
         turn: Some(5.0),
         ..RingInputs::default()
     };
-    assert_eq!(live(&form_of(&c, scale), node, &past).0.caption, "turn 5");
+    assert_eq!(live(&form_of(&c, scale), node, &past).caption, "turn 5");
     c.set(scale, divide, 1.0).unwrap();
     assert_eq!(centre(&c), "\u{d7}3");
 }
@@ -1088,8 +971,8 @@ fn phase_shows_the_phase_it_follows() {
     let id = add(&mut c, &phase::PHASE, &[]);
     let node = c.graph().node(id).unwrap();
     let form = form_of(&c, id);
-    let (alone, _) = picture(&form, node, false);
-    let (cabled, _) = picture(&form, node, true);
+    let alone = picture(&form, node, false);
+    let cabled = picture(&form, node, true);
     assert!(alone.follows && !alone.two && cabled.follows && cabled.two);
     assert_ne!(key(7, false), key(7, true));
     let now = |cabled: bool| RingInputs {
@@ -1098,9 +981,9 @@ fn phase_shows_the_phase_it_follows() {
         cabled,
         ..RingInputs::default()
     };
-    let (shown, _) = live(&form, node, &now(false));
+    let shown = live(&form, node, &now(false));
     assert_eq!((shown.outer, shown.inner), (Some(0.75), None));
-    let (shown, _) = live(&form, node, &now(true));
+    let shown = live(&form, node, &now(true));
     assert_eq!((shown.outer, shown.inner), (Some(0.25), Some(0.75)));
 }
 
@@ -1114,14 +997,14 @@ fn phase_split_lights_the_part_under_its_hand() {
         c.set(id, param!(phase::SPLIT, "parts"), parts as f32).unwrap();
         let node = c.graph().node(id).unwrap();
         let form = form_of(&c, id);
-        assert_eq!(picture(&form, node, false).0.parts, parts);
+        assert_eq!(picture(&form, node, false).parts, parts);
         for n in 0..1_000 {
             let phase = n as f32 / 1_000.0;
             let now = RingInputs {
                 input: Some((phase, true)),
                 ..RingInputs::default()
             };
-            let (shown, _) = live(&form, node, &now);
+            let shown = live(&form, node, &now);
             let (part, of) = shown.part.expect("a part");
             assert_eq!(of, parts);
             let ends = [part, part + 1].map(|end| end as f32 / parts as f32);
@@ -1152,9 +1035,9 @@ fn coupled_phases_reads_its_four_phases() {
     };
     let form = form_of(&c, id);
     let now = inputs_now(&c, id, 0, &form, &readings);
-    let (shown, handles) = live(&form, c.graph().node(id).unwrap(), &now);
+    let shown = live(&form, c.graph().node(id).unwrap(), &now);
     assert_eq!(shown.runners, places.map(Some));
-    assert_eq!((shown.caption.as_str(), handles.len()), ("Fire together", 0));
+    assert_eq!(shown.caption, "Fire together");
     assert!(!is_driven(&c, id, &form), "they run by themselves");
 }
 

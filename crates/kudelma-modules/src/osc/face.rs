@@ -4,7 +4,7 @@
 mod cloud;
 
 use kudelma_core::{
-    CopiesDraw, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, SlotData,
+    CopiesDraw, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, SlotData,
     WaveCycle, WaveformDraw, Widget, param_index,
 };
 use kudelma_dsp::oscillator::{self, Basic};
@@ -42,15 +42,15 @@ fn always(_: &[f32]) -> bool {
 }
 
 /// The Oscillator's face: one cycle of the chosen shape, whose name the
-/// face's name ends with, and Width as a handle on the pulse's falling edge.
+/// face's name ends with. On a pulse it says Width.
 pub(super) static OSCILLATOR_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Waveform,
-    handles: &[Handle::along("width")],
+    handles: &[],
+    shows: &["width"],
     reads: &[],
     mode: Some("shape"),
     draws: FaceDraw::Waveform(WaveformDraw {
         wave: WaveCycle::Params(shape_cycle),
-        handle: width_handle,
         start: from_zero,
         range: [-1.0, 1.0],
         phase: None,
@@ -74,6 +74,7 @@ pub(super) static OSCILLATOR_FACE: FaceSpec = FaceSpec {
 static COPIES_STRIP: FaceSpec = FaceSpec {
     kind: FaceKind::Copies,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::Copies(CopiesDraw {
@@ -130,11 +131,6 @@ fn shape_cycle(params: &[f32], _data: &[SlotData], t: f32) -> f32 {
         Basic::Pulse if t < width_now(params) => 1.0,
         Basic::Pulse => -1.0,
     }
-}
-
-/// Where the Width handle stands: on the falling edge, at the centre line.
-fn width_handle(params: &[f32], _n: usize) -> [f32; 2] {
-    [width_now(params), 0.0]
 }
 
 #[cfg(test)]

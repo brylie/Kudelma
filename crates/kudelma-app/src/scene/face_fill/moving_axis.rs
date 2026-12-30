@@ -20,8 +20,7 @@ pub(super) fn fill(
     } else if let kudelma_core::FaceDraw::ValueBars(draw) = face.draws {
         crate::faces::value_bars::fill(values, controller, hierarchy, from, (&draw, readings));
     } else {
-        let held = readings.held_axes.get(&(id.0, index)).copied();
-        fill_fan(values, controller, hierarchy, from, held);
+        fill_fan(values, controller, hierarchy, from);
     }
     let drawn = Drawn::of(values, id, index);
     let points = |live: &[f32]| modulated(face, (id, node), (controller, None), live, drawn).unwrap_or_default();
@@ -30,17 +29,15 @@ pub(super) fn fill(
 }
 
 /// Sets a voice fan's picture and its description, for as many voices as its
-/// cable has now, on the axis that a drag `held` (module-faces.md, The voice
-/// fan).
+/// cable has now (module-faces.md, The voice fan).
 fn fill_fan(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
-    held: Option<f32>,
 ) {
     let voices = crate::faces::fan::count(controller, id);
-    let mut face_value = crate::faces::fan::value(node.descriptor, face, node, voices, held);
+    let mut face_value = crate::faces::fan::value(node.descriptor, face, node, voices);
     // The live line is a live value, set apart: keep the one shown.
     if let (Some(kudelma_canvas::FacePicture::Fan(old)), kudelma_canvas::FacePicture::Fan(new)) = (
         values

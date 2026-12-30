@@ -123,6 +123,7 @@ fn chain_state(read: &[u32]) -> ChainState {
 static MARKOV_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Chain,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::Chain {

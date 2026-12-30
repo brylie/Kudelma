@@ -87,9 +87,9 @@ pub use data_view::{
 };
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::bar::{self, BarLive, BarPicture};
-pub use face::bells::{BellTone, BellsPicture, handle_place as bells_handle_place, rate_at as bells_rate_at};
+pub use face::bells::{BellTone, BellsPicture};
 pub use face::blend::BlendPicture;
-pub use face::body::{BodyLive, BodyPicture, BodyShape, StruckBar, UnderBar, handle_place as body_handle_place};
+pub use face::body::{BodyLive, BodyPicture, BodyShape, StruckBar, UnderBar};
 pub use face::chain::{ChainArc, ChainDot, ChainPicture, ChainStrip, STRIP_KEYS};
 pub use face::chord_keys::{
     ChordKeysPicture, RootMark as ChordRootMark, c_names as chord_keys_c_names, key_count as chord_keys_count,
@@ -98,7 +98,7 @@ pub use face::circle::CircleLive;
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
 pub use face::copies::{CopiesLive, CopiesPicture, CopyMark, MAX_COPY_MARKS, place as copy_place};
 pub use face::decay::{DecayLive, DecayPicture};
-pub use face::fan::{FanPicture, LEVEL as FAN_LEVEL};
+pub use face::fan::FanPicture;
 pub use face::field::{FieldLive, FieldPicture};
 pub use face::fork::{FORK_AT, ForkPicture};
 pub use face::function::{FunctionLive, FunctionPicture};
@@ -122,18 +122,20 @@ pub use face::slopes::SlopesPicture;
 pub use face::split::SplitPicture;
 pub use face::splits::SplitsPicture;
 pub use face::state_space::{PathForm, ShapeLook, ShapeRun, StatePicture};
-pub use face::stems::{StemTone, StemsLive, StemsPicture, ring_height};
+pub use face::stems::{StemTone, StemsLive, StemsPicture};
 pub use face::sweep::SweepPicture;
-pub use face::taps::{BEFORE_AXIS, Decade, EchoKind, EchoPicture, EchoStem, EchoSweep, MAX_COPIES, TapsLive};
+pub use face::taps::{
+    BEFORE_AXIS, Decade, EchoKind, EchoPicture, EchoStem, EchoSweep, MAX_COPIES, TapsLive, along as echo_x,
+};
 pub use face::time_trace::TimeTracePicture;
 pub use face::transfer::{TransferLive, TransferPicture};
 pub use face::value_bars::{ValueBarsLive, ValueBarsPicture};
 pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, VoicesPicture};
-pub use face::wave::{WaveMark, WavePicture, stack, stack::StackPicture};
+pub use face::wave::{WavePicture, stack, stack::StackPicture};
 pub use face::{
-    AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
-    HandlePlace, HandleStop, HandleView, Lift, PortResponse, ResponseShape, axis_hz, axis_position, log_position,
-    number_line, octave_lines, phase_ring, rows_for, stand_apart, taps, time_trace,
+    AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView, Grip,
+    HandlePlace, HandleView, PortResponse, ResponseShape, axis_hz, axis_position, log_position, number_line,
+    octave_lines, phase_ring, rows_for, taps, time_trace,
 };
 pub use free_place::{free_growth, free_move, free_size, group_bounds, is_free, nearest_free, next_free};
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
@@ -150,9 +152,9 @@ pub use input::{
     BOTH_HINT, BOTH_KEYS_HINT, BrowserPlacement, CHORD_HINT, CURVE_BEND_STEP, CURVE_POINT_STEP, CanvasEvent,
     CanvasFocusPolicy, CanvasInput, CanvasList, CanvasModel, CanvasPointer, CanvasTyped, CanvasView, ControlPart,
     CurveEdit, CurveNow, CurvePart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent, EditGrab, EditGroupView, EditItem,
-    EditKind, FocusedCell, FocusedCurve, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT, GridEdit, GrownTile,
-    HINT_DELAY, KEYS_LEARN_HINT, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapPlaces, MapView, Moment,
-    Opening, POINT_GRAB_HINT, POINT_KEYS_HINT, POINT_PINNED_HINT, PanelEdit, PickView, PlayedNow, PlaysCurve,
+    EditKind, FocusedCell, FocusedCurve, FocusedHandle, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT, GridEdit,
+    GrownTile, HINT_DELAY, KEYS_LEARN_HINT, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapPlaces, MapView,
+    Moment, Opening, POINT_GRAB_HINT, POINT_KEYS_HINT, POINT_PINNED_HINT, PanelEdit, PickView, PlayedNow, PlaysCurve,
     PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SAFE_HINT, SEGMENT_FLAT_HINT, SEGMENT_GRAB_HINT,
     SEGMENT_KEYS_HINT, SEGMENT_SMOOTH_HINT, Steps, Still, StillDrag, TypedEdit, TypedRequest, VALUE_HINT,
     VALUE_KEYS_HINT, ZOOM_STEP, cell_field_text, cell_field_value, cell_value, cell_value_text, detail, grab_hint,

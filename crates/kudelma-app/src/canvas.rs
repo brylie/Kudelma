@@ -155,7 +155,7 @@ struct FocusKey {
     selection: Vec<u32>,
     control: Option<(u32, usize)>,
     /// The handle picked inside a focused face: its slider is the part.
-    handle: Option<usize>,
+    handle: Option<kudelma_canvas::FocusedHandle>,
     /// The cell the keys are on inside a focused step grid.
     cell: Option<kudelma_canvas::FocusedCell>,
     /// The key the keys are on inside a focused Keys widget.

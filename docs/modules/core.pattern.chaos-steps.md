@@ -38,7 +38,7 @@ Applies the logistic map, an iterated map, once per cycle of its phase and holds
 
 12 by 15 grid units.
 
-- State space face, with handles on **Chaos** (`chaos`)
+- State space face
 - Knob: **Rate** (`rate`)
 - Knob: **Chaos** (`chaos`)
 - Knob: **Start** (`start`)

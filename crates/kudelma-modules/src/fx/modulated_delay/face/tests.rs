@@ -21,14 +21,13 @@ fn picture(set: &[(usize, f32)]) -> TapsPicture {
 }
 
 /// The band is the reach of rule 1's delay, from none to twice Delay at
-/// full depth, and its far end holds the Depth handle.
+/// full depth.
 #[test]
 fn the_band_is_the_reach_of_a_copy() {
     let full = [(ModulatedDelay::DELAY, 0.02), (ModulatedDelay::DEPTH, 1.0)];
     assert_eq!(band(&params(&full)), [0.0, 0.04]);
     let half = [(ModulatedDelay::DELAY, 0.02), (ModulatedDelay::DEPTH, 0.5)];
     assert_eq!(band(&params(&half)), [0.01, 0.03]);
-    assert_eq!(picture(&half).handles[1][0], 0.03);
     assert!(
         AXIS[1]
             >= band(&params(&[

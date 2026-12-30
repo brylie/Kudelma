@@ -185,13 +185,13 @@ fn reading(seeds: &[Place], probe: Place) -> (Vec<StateRun>, Vec<StateRun>) {
     (lit.collect(), reach)
 }
 
-/// The settings X and Y, where the handle is.
+/// The settings X and Y, where the reticle is.
 fn set(params: &[f32]) -> Place {
     [params[VoronoiField::X], params[VoronoiField::Y]]
 }
 
 /// The picture now, from the seed points and then the probe. The dashed line
-/// from the handle goes the short way around, as the jacks may carry the
+/// from the reticle goes the short way around, as the jacks may carry the
 /// probe over an edge.
 fn now(params: &[f32], points: &[Place]) -> StateNow {
     let Some((&probe, seeds)) = points.split_last() else {
@@ -204,20 +204,19 @@ fn now(params: &[f32], points: &[Place]) -> StateNow {
     };
     let (mut runs, reach) = reading(seeds, probe);
     runs.extend(cells(seeds));
-    // One edge of the plane is the other one, so a handle on an edge has two
-    // places for its probe: the one under the handle is drawn.
+    // One edge of the plane is the other one, so a reticle on an edge has two
+    // places for its probe: the one under the reticle is named.
     let shift = way(set(params), probe);
-    let shown = if dot(shift, shift) > NOTHING {
+    let is_moved = dot(shift, shift) > NOTHING;
+    if is_moved {
         runs.extend(line(StateLook::Shift, set(params), shift));
-        probe
-    } else {
-        set(params)
-    };
+    }
     runs.extend(reach);
     StateNow {
         runs,
-        path: vec![shown],
-        named: None,
+        // The reticle marks the place that the jacks do not move.
+        path: is_moved.then_some(probe).into_iter().collect(),
+        named: Some(if is_moved { probe } else { set(params) }),
         across: None,
     }
 }
@@ -238,6 +237,7 @@ fn start(params: &[f32]) -> Vec<StateRun> {
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::StateSpace,
     handles: &[Handle::both("x", "y")],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::StateSpace(StateDraw {
@@ -261,7 +261,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         rate: "drift",
         place: |_, _| String::new(),
         handle: Some(|params, _| set(params)),
-        tether: None,
+        held: None,
     }),
 };
 

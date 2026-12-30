@@ -19,14 +19,14 @@ fn the_joints_follow_the_angles() {
     }
 }
 
-/// Lift's handle is where the arms are let go from: hanging at 0, level at
-/// half, straight up at full, always on the circle.
+/// The arms held still are where Lift lets them go from: hanging at 0,
+/// level at half, straight up at full, always on the circle.
 #[test]
-fn the_handle_is_where_the_arms_are_let_go() {
+fn the_held_arms_are_where_they_are_let_go() {
     for (lift, place) in [(0.0, [0.0, -1.0]), (0.5, [1.0, 0.0]), (1.0, [0.0, 1.0])] {
         let mut params: Vec<f32> = PENDULUM.params.iter().map(|p| p.default).collect();
         params[Pendulum::LIFT] = lift;
-        assert!(far(handle(&params, 0), place) < 1e-6, "Lift {lift}");
+        assert!(far(held(&params)[2], place) < 1e-6, "Lift {lift}");
     }
     let circle = &shape(&[])[0].points;
     assert!(circle.iter().all(|&p| (far(p, [0.0, 0.0]) - 1.0).abs() < 1e-6));

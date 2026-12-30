@@ -8,7 +8,10 @@ use crate::scene_lists::tests::{keys_to, with_scene};
 use crate::ui_test::Ui;
 use kudelma_canvas::{CanvasEvent, SceneAction, ScenePart};
 use kudelma_core::{ModuleDescriptor, ModuleId, param};
-use kudelma_modules::{env::ENVELOPE, math::CONSTANT, osc::OSCILLATOR, transport::TRANSPORT, ui::SCENE, ui::XY_PAD};
+use kudelma_modules::{
+    env::ENVELOPE, eq::EQ, field::VORONOI, math::CONSTANT, osc::OSCILLATOR, pattern::ESCAPE_TIME, transport::TRANSPORT,
+    ui::SCENE, ui::XY_PAD,
+};
 use kudelma_ui_core::{Key, Modifiers, Point};
 
 const PICK_SAFE: &str = "Picking is on, so nothing changes here. Escape ends it.";
@@ -280,30 +283,48 @@ fn a_screen_reader_picks() {
     assert!(!on(&ui));
 }
 
-/// A press on a handle of a face changes nothing, and says to use the knobs.
+/// A drag on a handle of a face changes nothing, and says to use the knobs:
+/// on the Envelope's line, an EQ dot, and both reticles. The same drag changes
+/// a value once the mode is off.
 #[test]
 fn a_handle_says_to_pick_the_knobs() {
-    let (mut ui, scene, _) = with_scene();
-    let envelope = add(&mut ui, &ENVELOPE);
-    press_pick(&mut ui, scene);
-    ui.centre_on(envelope);
-    let tile = ui.app().session.scene.module(envelope).expect("the tile");
+    for descriptor in [&ENVELOPE, &EQ, &ESCAPE_TIME, &VORONOI] {
+        let (mut ui, scene, _) = with_scene();
+        let module = add(&mut ui, descriptor);
+        ui.app_mut().session.selection = [module].into_iter().collect();
+        ui.centre_on(module);
+        press_pick(&mut ui, scene);
+        let at = refusing_place(&mut ui, module);
+        let before = steps(&ui);
+        let to = Point::new(at.x + 24.0, at.y - 24.0);
+        let _ = ui.drag(at, to, 6);
+        refused(&ui, super::KNOBS_INSTEAD);
+        assert_eq!(steps(&ui), before, "{}", descriptor.name);
+        press_pick(&mut ui, scene);
+        assert!(!on(&ui));
+        ui.wait(std::time::Duration::from_secs(1));
+        let _ = ui.drag(at, to, 6);
+        assert!(steps(&ui) > before, "{}: a drag, with the mode off", descriptor.name);
+    }
+}
+
+/// A place on the face of `module` where a press takes a handle, which Pick
+/// mode refuses.
+fn refusing_place(ui: &mut Ui, module: u32) -> Point {
+    let tile = ui.app().session.scene.module(module).expect("the tile");
     let is_face = |w: &kudelma_canvas::WidgetView| matches!(w.kind, kudelma_canvas::WidgetViewKind::Face(_));
     let face = tile.panel.widgets.iter().position(is_face).expect("a face");
     let bounds = tile.widget_bounds(face).expect("its place");
-    // Some place on the picture has a handle, which takes the press.
     let places = (1..20).flat_map(|across| (1..10).map(move |down| (across as f32 / 20.0, down as f32 / 10.0)));
     for (across, down) in places {
         let at = Point::new(bounds.x + bounds.width * across, bounds.y + bounds.height * down);
         let at = ui.canvas().to_window(at);
-        let before = steps(&ui);
+        ui.app_mut().alerts.say(String::new());
         let _ = ui.move_to(at);
         let _ = ui.press();
         let _ = ui.release();
         if ui.app().alerts.status() == super::KNOBS_INSTEAD {
-            refused(&ui, super::KNOBS_INSTEAD);
-            assert_eq!(steps(&ui), before);
-            return;
+            return at;
         }
     }
     panic!("no handle spoke");

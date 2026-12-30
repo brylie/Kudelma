@@ -3,7 +3,7 @@
 
 use super::{BufferRepeat, LONGEST, SPLICE_SECONDS};
 use crate::clock::{rate_beats, rate_index};
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, SliceDraw, Tempo};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, SliceDraw, Tempo};
 
 /// The display value that is 1 while the picture moves.
 pub(super) const MOVING: &str = "picture_moves";
@@ -37,11 +37,12 @@ fn direction(params: &[f32]) -> &'static str {
     }
 }
 
-/// The face: its handle is the end of the bracket, Length in Seconds and
-/// Note length in Notes.
+/// The face: the bracket is as long as Length in Seconds, and as Note length
+/// in Notes. It has no handle, because the axis changes with the length.
 pub(super) static STUTTER_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Slice,
-    handles: &[Handle::along("length"), Handle::along("note")],
+    handles: &[],
+    shows: &["length", "note"],
     reads: &[MOVING],
     mode: None,
     draws: FaceDraw::Slice(SliceDraw {

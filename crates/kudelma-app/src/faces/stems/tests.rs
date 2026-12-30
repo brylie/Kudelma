@@ -54,17 +54,14 @@ fn a_body_with_few_tones_says_so() {
     assert!(picture(&none, &rest).tones.is_empty());
 }
 
-/// The handle stands at the first tone's ring time, lower for a longer one,
-/// and a drag follows the pointer though the value rises as it goes down.
+/// The first tone's bar is as long as Decay says, on the knob's scale.
 #[test]
-fn the_handle_goes_down_as_the_tone_rings_longer() {
-    let at = |decay| value(&MODAL, face(), &node(&[("decay", decay)]));
-    let (short, long) = (at(0.2), at(5.0));
-    assert!(long.handles[0].y < short.handles[0].y);
-    assert_eq!(short.falls, [true]);
-    assert!(at(30.0).handles[0].y.abs() < 1e-6, "the longest is at the plot's foot");
-    let first = picture(&node(&[("decay", 0.2)]), &StemsState::default()).tones[0];
-    assert!((ring_height(first.ring) - short.handles[0].y).abs() < 1e-4);
+fn the_first_bar_follows_decay() {
+    let first = |decay| picture(&node(&[("decay", decay)]), &StemsState::default()).tones[0].ring;
+    let spec = &MODAL.params[MODAL.param_index("decay").unwrap()];
+    for decay in [0.2, 5.0, 30.0] {
+        assert!((first(decay) - spec.normalize(decay)).abs() < 1e-4, "{decay}");
+    }
 }
 
 /// Tune and Octave stand beside the readout with no units.

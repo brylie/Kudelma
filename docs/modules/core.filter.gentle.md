@@ -39,7 +39,7 @@ A one-pole filter, with a gentle slope of 6 dB per octave and low-pass and high-
 
 11 by 9 grid units.
 
-- Response curve face, with handles on **Cutoff** (`cutoff`)
+- Response curve face
 - Knob: **Cutoff** (`cutoff`)
 - Toggle: **Key track** (`key_track`)
 

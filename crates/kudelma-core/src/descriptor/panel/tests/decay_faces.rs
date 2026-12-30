@@ -43,6 +43,7 @@ fn check(draw: DecayDraw, handles: &'static [Handle], reads: &'static [&'static 
     let face: &'static FaceSpec = Box::leak(Box::new(FaceSpec {
         kind: FaceKind::Decay,
         handles,
+        shows: &[],
         reads,
         mode: None,
         draws: FaceDraw::Decay(draw),

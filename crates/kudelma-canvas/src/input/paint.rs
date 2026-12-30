@@ -12,6 +12,7 @@
 use super::*;
 use crate::controls::PanelValues;
 use kudelma_ui::paint::{Align, Painter, Quad, TextPainter, TextRun, TextStyle, Vertical, Weight};
+use value_forms::{Plated, shown_values};
 
 /// The style of one line of plain interface text.
 fn plain(size: f32, line_height: f32) -> TextStyle {
@@ -878,15 +879,11 @@ impl CanvasModel<'_> {
             let Some(clip) = screen_tile.intersection(bounds) else {
                 continue;
             };
-            let active: Vec<(usize, &str)> = shown
-                .iter()
-                .filter(|(id, _)| *id == module.id)
-                .flat_map(|(id, widgets)| widgets.iter().map(move |&index| (*id, index)))
-                .filter_map(|(id, index)| values.get(id, index).map(|value| (index, value.text.as_str())))
-                .collect();
+            let lit = self.lit_controls(state, module);
+            let active = shown_values((module, values), shown.as_ref(), &lit);
             // A focused value is drawn last, on its plate over the
             // captions beside it (designer, 2026-12-21).
-            let mut plated: Vec<(Rect, String, Point, Align, f32)> = Vec::new();
+            let mut plated: Vec<Plated> = Vec::new();
             let plates = self.plate_areas(module, &active);
             let forms = self.strip_forms(values, module);
             let header = self.has_far().then(|| self.header_name(module, zoom));
@@ -937,7 +934,7 @@ impl CanvasModel<'_> {
                             if empty {
                                 self.style.surfaces.text_dim
                             } else {
-                                self.style.surfaces.text
+                                crate::face::handle::colour(lit.contains(&widget), self.style.surfaces.text, self.style)
                             },
                             clip,
                         ));
@@ -1130,7 +1127,16 @@ impl CanvasModel<'_> {
                 {
                     let plate = item.value_plate(module, self.style, text);
                     let anchor = item.replacement_anchor(module, self.style, text);
-                    plated.push((plate, text.to_string(), anchor, item.align, size));
+                    let colour =
+                        crate::face::handle::colour(lit.contains(&index), self.style.surfaces.text, self.style);
+                    plated.push(Plated {
+                        plate,
+                        text: text.to_string(),
+                        anchor,
+                        align: item.align,
+                        size,
+                        colour,
+                    });
                     return;
                 }
                 // A lit button's body is pressed in, so its label moves down
@@ -1159,9 +1165,14 @@ impl CanvasModel<'_> {
                     && let Some(rect) = module.widget_bounds(index)
                 {
                     let area = crate::controls::symbol_area(rect, self.style);
+                    let well = if lit.contains(&index) {
+                        self.style.surfaces.well_hovered
+                    } else {
+                        self.style.surfaces.well
+                    };
                     painter.quad(Quad::filled(
                         Rect::new(to_screen(area.position()), area.size() * zoom),
-                        self.style.surfaces.well,
+                        well,
                         0.0,
                     ));
                 }
@@ -1199,38 +1210,6 @@ impl CanvasModel<'_> {
         }
 
         self.paint_badge_numbers(&steps, visible, (badge_px, zoom, bounds), &to_screen, painter);
-    }
-
-    /// Paints the values that stand on plates over the captions beside them:
-    /// each one's plate, text, anchor, alignment, and size.
-    fn paint_plates(
-        &self,
-        plated: Vec<(Rect, String, Point, Align, f32)>,
-        zoom: f32,
-        clip: Rect,
-        to_screen: &dyn Fn(Point) -> Point,
-        painter: &mut dyn TextPainter,
-    ) {
-        // Every plate, then every text, so no plate covers the text of
-        // the value beside it.
-        for (plate, ..) in &plated {
-            painter.quad(Quad::filled(
-                Rect::new(to_screen(plate.position()), plate.size() * zoom),
-                self.style.surfaces.tile,
-                0.0,
-            ));
-        }
-        for (plate, text, anchor, align, size) in plated {
-            painter.text(&one_line(
-                &text,
-                size,
-                plate.width * zoom,
-                align,
-                to_screen(anchor),
-                self.style.surfaces.text,
-                clip,
-            ));
-        }
     }
 
     /// Paints the words a tile shows at Full only: its chord lists, flags,

@@ -210,6 +210,7 @@ static EQ_FACE: FaceSpec = FaceSpec {
         Handle::both("high_freq", "high_gain"),
         Handle::along("high_cut"),
     ],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::ResponseCurve {
@@ -224,7 +225,6 @@ static EQ_FACE: FaceSpec = FaceSpec {
         follows_scale: false,
         motion: None,
         ring: None,
-        stand: None,
         line: None,
     },
 };

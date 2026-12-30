@@ -1,9 +1,7 @@
-//! Tests for the Delay's taps face: its stems, its handles, the hollow
-//! mark, and its words.
+//! Tests for the Delay's taps face: its stems and its words.
 
 use super::*;
-use crate::fx;
-use crate::fx::delay::{CLEAN, DELAY, TAPE};
+use crate::fx::delay::{CLEAN, DELAY, NOTE_NAMES, TAPE};
 
 /// 120 BPM in 4/4.
 const TEMPO: Tempo = Tempo {
@@ -63,15 +61,6 @@ fn the_delays_stems_are_its_repeats_and_taps() {
         assert!((f64::from(stem.level) - level).abs() < 1e-6, "{i}: {stem:?}");
         assert_eq!(stem.faded, *faded, "{i}");
     }
-    assert_eq!(picture.hollow, None);
-    // Time at the knob, Note at its own length, both at 1 / N; Feedback on
-    // the first stem of the second repeat.
-    assert_eq!(picture.handles[0], [0.375, 0.25]);
-    assert_eq!(picture.handles[1][1], 0.25);
-    assert!((f64::from(picture.handles[2][0]) - (time + time / 4.0)).abs() < 1e-6);
-    assert_eq!(picture.handles[2][1], 0.5);
-    let second = &echoes[4];
-    assert_eq!([second.time, second.level], picture.handles[2]);
 }
 
 /// A repeat whose last taps fall under -60 dB ends there, and the next
@@ -112,18 +101,14 @@ fn the_stems_stop_at_the_axis_end_and_at_minus_60_db() {
     assert_eq!(delay_stems(&none, TEMPO, RATE).stems.len(), 1 + 1);
 }
 
-/// Reverse and Shimmer draw the first stem alone, and their Feedback handle
-/// is the hollow mark at (2T, feedback); their line adds "Repeats follow
-/// the mode." (delay-effect.md, The Taps face).
+/// Reverse and Shimmer draw the first stem alone, and their line adds
+/// "Repeats follow the mode." (delay-effect.md, The Taps face).
 #[test]
-fn reverse_and_shimmer_draw_one_stem_and_the_hollow_mark() {
+fn reverse_and_shimmer_draw_one_stem() {
     for mode in [REVERSE, SHIMMER] {
         let values = params(&[(Delay::MODE, mode as f32), (Delay::FEEDBACK, 0.5)]);
         let picture = delay_stems(&values, TEMPO, RATE);
         assert_eq!(picture.stems.len(), 1 + 1, "mode {mode}: the dry sound and one stem");
-        assert_eq!(picture.hollow, Some(FEEDBACK_HANDLE));
-        assert!((f64::from(picture.handles[2][0]) - 2.0 * picture.time).abs() < 1e-6);
-        assert_eq!(picture.handles[2][1], 0.5);
         let line = face_line(&PanelRead {
             data: &[],
             displays: &[picture.time as f32, 0.0],
@@ -137,29 +122,10 @@ fn reverse_and_shimmer_draw_one_stem_and_the_hollow_mark() {
     }
 }
 
-/// In Notes mode the Note handle sits at the note's own length before the
-/// 16 s hold, so 2 bars at 20 BPM sits at 24 s while the stem is held at
-/// 16 s; and two notes held at 16 s keep their own places
-/// (module-faces.md, The handles).
-#[test]
-fn the_note_handle_sits_at_the_notes_own_length() {
-    let slow = Tempo {
-        bpm: 20.0,
-        quarters_per_bar: 4.0,
-    };
-    let bars = params(&[(Delay::TIME_MODE, 1.0), (Delay::TIME_NOTE, note("2 bars"))]);
-    let picture = delay_stems(&bars, slow, RATE);
-    assert!(picture.held);
-    assert_eq!(picture.stems[1].time, 16.0);
-    assert_eq!(picture.handles[1][0], 24.0, "8 beats at 20 BPM");
-    let dotted = note_place(&bars, slow, note("2 bars dotted") as usize);
-    assert!(dotted > 24.0);
-}
-
 /// A note past the axis's end and not held keeps its first repeat, each tap
-/// at its own time, and its handle names its stem: 4 bars at 60 BPM with 4
-/// taps has the dry sound, then stems at 4, 8, 12, and 16 s, and no later repeat (module-faces.md,
-/// Marks outside the axis).
+/// at its own time: 4 bars at 60 BPM with 4 taps has the dry sound, then
+/// stems at 4, 8, 12, and 16 s, and no later repeat (module-faces.md, Marks
+/// outside the axis).
 #[test]
 fn a_note_past_the_axis_end_keeps_its_first_repeat() {
     let long = params(&[
@@ -172,7 +138,6 @@ fn a_note_past_the_axis_end_keeps_its_first_repeat() {
     assert_eq!((picture.time, picture.held), (16.0, false));
     let times: Vec<f32> = picture.stems.iter().map(|stem| stem.time).collect();
     assert_eq!(times, [0.0, 4.0, 8.0, 12.0, 16.0]);
-    assert_eq!(picture.handle_stems, [None, Some(4), None]);
 }
 
 /// With one tap the face draws exactly the echoes the words count: at
@@ -263,28 +228,6 @@ fn the_line_says_the_spread() {
         link: None,
     });
     assert!(!line.contains("Ping-pong"), "{line}");
-}
-
-/// Each handle names the stem it sits on, by index, not by comparing
-/// times: Time on the last stem of the first repeat at a knob that is no
-/// whole number of samples, Note there in Notes, Feedback on the first of
-/// the second repeat; a held time's handle and the hollow mark on none
-/// (module-faces.md, Close stems merge).
-#[test]
-fn each_handle_names_the_stem_it_sits_on() {
-    let odd = params(&[(Delay::MODE, CLEAN as f32), (Delay::TAPS, 4.0), (Delay::TIME, 0.0103)]);
-    assert_eq!(delay_stems(&odd, TEMPO, RATE).handle_stems, [Some(4), None, Some(5)]);
-    let notes = params(&[(Delay::TIME_MODE, 1.0), (Delay::FEEDBACK, 0.5)]);
-    assert_eq!(delay_stems(&notes, TEMPO, RATE).handle_stems, [None, Some(1), Some(2)]);
-    let held = params(&[(Delay::TIME_MODE, 1.0), (Delay::TIME_NOTE, note("2 bars"))]);
-    let slow = Tempo { bpm: 20.0, ..TEMPO };
-    assert_eq!(delay_stems(&held, slow, RATE).handle_stems[1], None, "held at 16 s");
-    let reverse = params(&[(Delay::MODE, fx::delay::REVERSE as f32)]);
-    assert_eq!(
-        delay_stems(&reverse, TEMPO, RATE).handle_stems[2],
-        None,
-        "the hollow mark"
-    );
 }
 
 /// Each mode that changes its repeats says so by their shape: Tape's stand

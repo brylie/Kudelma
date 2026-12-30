@@ -371,9 +371,6 @@ type Band = (String, [f32; 2]);
 #[derive(Debug, Clone, Default)]
 pub struct PanelValues {
     values: HashMap<(u32, usize), WidgetValue>,
-    /// How each handle of a face stands off its point while a drag holds it
-    /// ([`PanelValues::hold_sides`]).
-    held_sides: HashMap<(u32, usize), Vec<Option<crate::Lift>>>,
     /// Each face's bands, keyed by (module, widget, read): the read is the
     /// frequency a handle sets, by its parameter's name. A band runs from
     /// the knob's value to the value the module uses, as places on the
@@ -499,7 +496,6 @@ impl PanelValues {
         let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
         Self {
             values: HashMap::new(),
-            held_sides: HashMap::new(),
             bands: HashMap::new(),
             live_curves: HashMap::new(),
             live_marks: HashMap::new(),
@@ -543,43 +539,11 @@ impl PanelValues {
     /// Sets a widget's value. The generation changes only if the value did,
     /// so setting the same value does not redraw. The steady generation
     /// moves with it.
-    pub fn set(&mut self, module: u32, widget: usize, mut value: WidgetValue) {
-        self.keep_sides((module, widget), &mut value);
+    pub fn set(&mut self, module: u32, widget: usize, value: WidgetValue) {
         if self.values.get(&(module, widget)) != Some(&value) {
             self.values.insert((module, widget), value);
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
             self.steady = self.generation;
-        }
-    }
-
-    /// Holds the handles of a face as `sides` says, in the face's order, until
-    /// [`PanelValues::release_sides`]: each then keeps its lift, or its place
-    /// on its point, as the points move, so none can jump while a drag holds it
-    /// (module-faces.md, The look of a handle). A face held already stays as
-    /// it was at first.
-    pub fn hold_sides(&mut self, module: u32, widget: usize, sides: Vec<Option<crate::Lift>>) {
-        self.held_sides.entry((module, widget)).or_insert(sides);
-    }
-
-    /// True while a drag holds the handles of a face as they stood
-    /// ([`PanelValues::hold_sides`]).
-    pub fn holds_sides(&self, module: u32, widget: usize) -> bool {
-        self.held_sides.contains_key(&(module, widget))
-    }
-
-    /// Lets every held side go, from the next time a face is set. True if any
-    /// was held.
-    pub fn release_sides(&mut self) -> bool {
-        !std::mem::take(&mut self.held_sides).is_empty()
-    }
-
-    /// Stands each handle of a face as it is held.
-    fn keep_sides(&self, key: (u32, usize), value: &mut WidgetValue) {
-        let (Some(sides), Some(face)) = (self.held_sides.get(&key), value.face.as_mut()) else {
-            return;
-        };
-        for (place, side) in face.handles.iter_mut().zip(sides) {
-            place.lifted = *side;
         }
     }
 
@@ -592,8 +556,7 @@ impl PanelValues {
     /// for a display's reading or a control's live dot: the live
     /// generation moves with it, and the steady one does not, so what
     /// follows only steady values does not rebuild while audio plays.
-    pub fn set_live(&mut self, module: u32, widget: usize, mut value: WidgetValue) {
-        self.keep_sides((module, widget), &mut value);
+    pub fn set_live(&mut self, module: u32, widget: usize, value: WidgetValue) {
         if self.values.get(&(module, widget)) != Some(&value) {
             self.values.insert((module, widget), value);
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
@@ -2737,6 +2700,39 @@ fn symbol_lines(rect: Rect, symbol: &SymbolLines, style: &Style) -> Vec<Shape> {
     };
     line(symbol.rest, style.surfaces.control_edge)
         .chain(line(symbol.lit, style.roles.value))
+        .collect()
+}
+
+/// A symbol's cell while the part of a line it sets is lit: one step lighter
+/// than its well, with its lines and its modulation over that. Nothing for
+/// every other control.
+pub(crate) fn lit_symbol(kind: &WidgetViewKind, rect: Rect, value: Option<&WidgetValue>, style: &Style) -> Vec<Shape> {
+    let WidgetViewKind::Number {
+        symbol: Some(symbol), ..
+    } = kind
+    else {
+        return Vec::new();
+    };
+    let mark = value.map_or(ModulationMark::None, |value| value.modulation);
+    let live = value.and_then(|value| value.live);
+    // The well stands further in than a cell's own edge, and the box stays
+    // inside it.
+    let (area, side) = (number_area(kind, rect, style), style_side());
+    let (left, top) = (area.x.max(rect.x + side), area.y.max(rect.y + side));
+    let right = (area.x + area.width).min(rect.x + rect.width - side);
+    let cell = Shape::new(
+        Rect::new(
+            Point::new(left, top),
+            Size::new(right - left, area.y + area.height - top),
+        ),
+        style.canvas.controls.box_radius,
+        style.surfaces.well_hovered,
+        Color::TRANSPARENT,
+        0.0,
+    );
+    std::iter::once(cell)
+        .chain(symbol_lines(rect, symbol, style))
+        .chain(reach_marks(kind, rect, mark, live, style))
         .collect()
 }
 

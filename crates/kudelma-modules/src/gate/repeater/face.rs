@@ -156,6 +156,7 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
 pub(super) static REPEATER_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Lane,
     handles: &[],
+    shows: &[],
     reads: &[MOVING],
     mode: Some("time_mode"),
     draws: FaceDraw::Lane(LaneDraw {

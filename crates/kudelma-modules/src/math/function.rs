@@ -100,6 +100,7 @@ pub static FUNCTION: ModuleDescriptor = ModuleDescriptor {
 static FUNCTION_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Function,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: Some("function"),
     draws: FaceDraw::Function(FunctionDraw {

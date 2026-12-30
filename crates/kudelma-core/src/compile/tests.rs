@@ -451,6 +451,7 @@ fn a_module_with_a_read_out_runs_unconnected() {
     static FACE: crate::FaceSpec = crate::FaceSpec {
         kind: crate::FaceKind::Voices,
         handles: &[],
+        shows: &[],
         reads: &[],
         mode: None,
         draws: crate::FaceDraw::Voices(crate::VoicesDraw {

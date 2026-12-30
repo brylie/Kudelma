@@ -51,6 +51,7 @@ pub(super) fn contour(params: &[f32]) -> Contour {
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Contour,
     handles: &[],
+    shows: &[],
     reads: &["place", "in", "level"],
     mode: None,
     draws: FaceDraw::Contour(ContourDraw {

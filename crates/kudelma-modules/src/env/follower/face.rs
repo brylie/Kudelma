@@ -15,6 +15,7 @@ fn marks(params: &[f32]) -> Vec<TraceMark> {
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::TimeTrace,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::TimeTrace(TraceDraw {

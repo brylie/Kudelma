@@ -253,11 +253,13 @@ fn the_face_draws_the_level_the_gate_passes() {
 /// way up the axis, in octaves, at half open.
 #[test]
 fn the_place_stands_at_the_corner() {
-    let stand = FACE.stand().expect("a place on the curve");
+    let MotionForm::Opening { hz: place } = FACE.motion().expect("a moving curve").form else {
+        panic!("a curve that opens");
+    };
     let context = kudelma_core::ResponseContext::from(RATE);
     for (open, corner) in [(0.0, 20.0), (0.5, 632.46), (1.0, 20_000.0)] {
         let params = params_with(LOW_PASS_GATE.params, &[(LowPassGate::OPEN, open)]);
-        let (_, hz) = (stand.at)(&params, &context, None).expect("a place");
+        let hz = place(&params, &context);
         assert!((hz / corner - 1.0).abs() < 1e-3, "{open} open: {hz} Hz");
     }
 }

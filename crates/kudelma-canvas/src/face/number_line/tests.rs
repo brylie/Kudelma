@@ -98,6 +98,28 @@ fn at_the_reduced_step_a_number_line_draws_its_main_mark_only() {
     assert_eq!(main.len(), 2, "the output's ring and dot");
 }
 
+/// A value its module sends as it is set is an upright tick, at both steps:
+/// through the line, and no lower than the line's own ticks, so it covers no
+/// label.
+#[test]
+fn a_set_value_is_an_upright_tick_over_the_labels() {
+    let style = &kudelma_style::DARK;
+    let picture = labelled(["0", "", "1"]);
+    let live = [LineMark {
+        kind: MarkKind::Tick,
+        ..dot(0.0, true)
+    }];
+    for full in [true, false] {
+        let shapes = marks(&layout(), &picture, &live, full, style);
+        assert_eq!(shapes.len(), 1);
+        let ([x, y, width, height], line) = (shapes[0].rect(), layout().at(0.0, LEVEL_ONE));
+        assert_eq!(x + width * 0.5, line.x);
+        assert!(y < line.y && height > width, "upright, through the line");
+        assert_eq!(y + height, line.y + TICK);
+    }
+    assert!(shown_texts(&layout(), &picture, &live).contains(&"0"));
+}
+
 /// A value past an end adds an arrow at that end, two arms, so a player
 /// sees it is off the axis (G23).
 #[test]
@@ -162,40 +184,6 @@ fn scale(to: f32) -> LinePicture {
     }
 }
 
-/// On Scale's face the handle hangs straight under its point, so it never
-/// reads as another value: clear of the output's ring there, and inside the
-/// well with its glow.
-#[test]
-fn scales_handle_hangs_clear_at_its_true_place() {
-    let (layout, handle) = (layout(), &DARK.faces.handle);
-    for at in [0.0, 0.25, 0.5, 0.75, 1.0] {
-        let place = handle_place(at, 1, 2, Levels::Shared);
-        let (point, centre) = (layout.handle_point(place), layout.handle_centre(place));
-        assert_eq!(centre.x, point.x, "at its true place across");
-        let ring = LINE.output_dot * 0.5;
-        assert!(centre.y - point.y >= ring + handle.size * 0.5 + handle.gap);
-        let reach = handle.size * 0.5 + handle.gap + handle.glow;
-        let well = layout.well();
-        assert!(centre.y + reach < well.y + well.height, "the glow is inside the well");
-    }
-}
-
-/// The number the handle hangs over gives way to it, an end's too, and the
-/// others stay.
-#[test]
-fn a_number_gives_way_to_the_handle_over_it() {
-    let layout = layout();
-    let shown = |to: f32| -> Vec<String> {
-        let picture = scale(to);
-        let labels = shown_tick_labels(&layout, &picture, None, &[]);
-        labels.map(|(text, _)| text.to_string()).collect()
-    };
-    assert_eq!(shown(0.5), ["\u{2212}1", "1"]);
-    assert_eq!(shown(0.0), ["0", "1"]);
-    assert_eq!(shown(1.0), ["\u{2212}1", "0"]);
-    assert_eq!(shown(0.75), ["\u{2212}1", "0", "1"]);
-}
-
 /// The input's dot and its link stand on the ruler above the numbers, so they
 /// hide none of the output's: both end numbers stay with the input at either
 /// end.
@@ -222,62 +210,6 @@ fn the_inputs_dot_hides_no_number_of_the_output() {
             .collect();
         assert_eq!(shown, ["\u{2212}1", "1"], "the input at {from}");
     }
-}
-
-/// The arrow of a value past an end keeps clear of a handle that hangs
-/// there, and stays inside the well.
-#[test]
-fn an_end_arrow_keeps_clear_of_the_handle() {
-    let layout = layout();
-    let well = layout.well();
-    for (end, at) in [(End::Low, 0.0), (End::High, 1.0)] {
-        for off in [0.0, 0.02, 0.05, 0.1, 0.3] {
-            let to = f32::abs(at - off);
-            let past = LineMark {
-                past: Some(end),
-                ruler: 1,
-                ..dot(at, true)
-            };
-            let handle = layout.handle_centre(handle_place(to, 1, 2, Levels::Shared)).x;
-            let room = DARK.faces.handle.size * 0.5 + DARK.faces.handle.gap;
-            let shapes = marks(&layout, &scale(to), &[past], true, &DARK);
-            for arm in shapes.iter().filter(|shape| shape.angle() != 0.0) {
-                let [x, _, w, h] = arm.rect();
-                let across = (w - h) * 0.5 * arm.angle().cos().abs() + h * 0.5;
-                let (left, right) = (x + w * 0.5 - across, x + w * 0.5 + across);
-                assert!(left >= well.x && right <= well.x + well.width, "in the well");
-                assert!(
-                    right <= handle - room || left >= handle + room,
-                    "{end:?}, handle at {to}"
-                );
-            }
-        }
-    }
-}
-
-/// "voice 1" shares its row with the handle and never touches it.
-#[test]
-fn the_voice_label_keeps_clear_of_the_handle() {
-    let layout = layout();
-    let half = crate::scene::text_width(VOICE_ONE, crate::tile_text::LABEL_SIZE) * 0.5;
-    let mut drawn = 0;
-    for out in 0..=20 {
-        for to in 0..=20 {
-            let (out, to) = (out as f32 / 20.0, to as f32 / 20.0);
-            let mark = LineMark {
-                ruler: 1,
-                ..dot(out, true)
-            };
-            let Some(label) = voice_label(&layout, &scale(to), &[mark]) else {
-                continue;
-            };
-            drawn += 1;
-            let handle = layout.handle_centre(handle_place(to, 1, 2, Levels::Shared)).x;
-            let apart = (label.x - handle).abs() - half - DARK.faces.handle.size * 0.5;
-            assert!(apart > 0.0, "output {out}, handle {to}: {apart}");
-        }
-    }
-    assert!(drawn > 300, "it is drawn in most places: {drawn} of 441");
 }
 
 /// B is dashed in its tint and A solid in its signal colour, so they differ
@@ -471,9 +403,8 @@ fn overlapping_arrows_take_two_lanes_and_end_markers_sit_below() {
     assert_eq!(marks(&layout, &picture(), &[short], true, style).len(), 1, "a stub");
 }
 
-/// The offset draws as its own grey arrow, from 0 to the offset, since the
-/// knob has the orange; Divide's guard line draws at the Reduced step too,
-/// as part of its main mark (module-faces.md, the number line; #947 fixes,
+/// The offset draws as its own grey arrow, from 0 to the offset; Divide's
+/// guard line draws at the Reduced step too, as part of its main mark (module-faces.md, the number line; #947 fixes,
 /// items 4 and 8).
 #[test]
 fn the_offset_is_its_own_arrow_and_the_guard_line_stays_at_reduced() {
@@ -488,17 +419,10 @@ fn the_offset_is_its_own_arrow_and_the_guard_line_stays_at_reduced() {
     };
     let mut shapes = Vec::new();
     build(&layout(), &with_offset, true, style, &mut shapes);
-    let mut none = Vec::new();
-    let without = LinePicture {
-        offset: None,
-        ..with_offset.clone()
-    };
-    build(&layout(), &without, true, style, &mut none);
-    let plain = none.iter().filter(|s| s.fill() == grey).count();
     assert_eq!(
-        shapes.iter().filter(|s| s.fill() == grey).count() - plain,
-        3,
-        "the arrow and its two arms"
+        shapes.iter().filter(|s| s.fill() == grey).count(),
+        with_offset.rulers[0].ticks.len() + 3,
+        "the ticks, then the arrow and its two arms"
     );
     let mut reduced = Vec::new();
     build(&layout(), &picture(), false, style, &mut reduced);
@@ -510,7 +434,7 @@ fn the_offset_is_its_own_arrow_and_the_guard_line_stays_at_reduced() {
 }
 
 /// "voice 1" sits beside the output's dot, a label gap from it, on the
-/// side away from the offset's handle where it fits; an end label, the
+/// side away from a handle where it fits; an end label, the
 /// range, is never hidden; an inner tick label closer to it than a label
 /// gap is; and with one voice none is (module-faces.md, One voice; #947
 /// Checkpoint B review, item 6).
@@ -527,39 +451,34 @@ fn the_voice_label_sits_beside_the_dot_and_never_hides_an_end_label() {
     let beside = DARK.faces.line.output_dot * 0.5 + gap + half;
     let mut hidden = 0;
     let mut beside_count = 0;
-    for handle in [0.3, 0.8] {
-        picture.offset = Some((0, [0.5, handle]));
-        for n in 0..=20 {
-            let place = n as f32 / 20.0;
-            let anchor = voice_label(&layout, &picture, &[dot(place, true)]).expect("room for the label");
-            let dot_x = layout.at(place, LEVEL_ONE).x;
-            if ((anchor.x - dot_x).abs() - beside).abs() < 0.01 {
-                beside_count += 1;
-            }
-            let shown: Vec<_> = shown_tick_labels(&layout, &picture, Some(anchor), &[]).collect();
-            for end in ["-1", "1"] {
-                assert!(
-                    shown.iter().any(|(text, _)| *text == end),
-                    "at {place}: the end label {end} shows"
-                );
-            }
-            for (text, at) in &shown {
-                let apart = (at.x - anchor.x).abs() - crate::scene::text_width(text, size) * 0.5 - half;
-                assert!(
-                    apart >= gap - 0.01,
-                    "at {place}: \"{text}\" shows {apart} from the label"
-                );
-            }
-            hidden += 3 - shown.len();
+    for n in 0..=20 {
+        let place = n as f32 / 20.0;
+        let anchor = voice_label(&layout, &picture, &[dot(place, true)]).expect("room for the label");
+        let dot_x = layout.at(place, LEVEL_ONE).x;
+        if ((anchor.x - dot_x).abs() - beside).abs() < 0.01 {
+            beside_count += 1;
         }
+        let shown: Vec<_> = shown_tick_labels(&layout, &picture, Some(anchor), &[]).collect();
+        for end in ["-1", "1"] {
+            assert!(
+                shown.iter().any(|(text, _)| *text == end),
+                "at {place}: the end label {end} shows"
+            );
+        }
+        for (text, at) in &shown {
+            let apart = (at.x - anchor.x).abs() - crate::scene::text_width(text, size) * 0.5 - half;
+            assert!(
+                apart >= gap - 0.01,
+                "at {place}: \"{text}\" shows {apart} from the label"
+            );
+        }
+        hidden += 3 - shown.len();
     }
     assert!(hidden > 0, "an inner tick the label covers is hidden");
-    assert!(beside_count >= 21, "beside the dot where it fits: {beside_count} of 42");
-    // Away from the handle: a dot in the middle with its handle to the right
-    // takes the left side.
-    picture.offset = Some((0, [0.5, 0.8]));
-    let anchor = voice_label(&layout, &picture, &[dot(0.5, true)]).expect("a label");
-    assert!(anchor.x < layout.at(0.5, LEVEL_ONE).x, "away from the handle");
+    assert!(beside_count >= 11, "beside the dot where it fits: {beside_count} of 21");
+    // It takes the side with more room.
+    let anchor = voice_label(&layout, &picture, &[dot(0.8, true)]).expect("a label");
+    assert!(anchor.x < layout.at(0.8, LEVEL_ONE).x, "the side with more room");
     assert_eq!(
         shown_tick_labels(&layout, &picture, None, &[]).count(),
         3,
@@ -903,80 +822,6 @@ fn bands_keep_their_place_at_the_reduced_step_without_their_lines() {
     };
     assert_eq!(drawn(false).len(), 4, "two rulers and two bands");
     assert!(drawn(true).len() > 4 + 4, "and dashes at the Full step");
-}
-
-/// A number that a band's handle hangs over gives way to it, an end label
-/// too, and "voice 1" keeps clear of both handles. A handle on the ruler
-/// above hides nothing.
-#[test]
-fn a_bands_handles_hide_the_numbers_they_cover() {
-    let layout = layout();
-    let picture = |band: [f32; 2]| LinePicture {
-        rulers: vec![
-            RulerView { ticks: Vec::new() },
-            labelled(["-1", "0", "1"]).rulers.remove(0),
-        ],
-        bands: vec![[0.0, 1.0], band],
-        ..LinePicture::default()
-    };
-    let shown = |band: [f32; 2]| {
-        shown_tick_labels(&layout, &picture(band), None, &[])
-            .map(|(text, _)| text.to_string())
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(shown([0.5, 1.0]), ["-1"]);
-    assert_eq!(shown([0.0, 1.0]), ["0"]);
-    assert_eq!(shown([0.25, 0.75]), ["-1", "0", "1"]);
-    let half = crate::scene::text_width(VOICE_ONE, crate::tile_text::LABEL_SIZE) * 0.5;
-    for out in 0..=20 {
-        let mark = LineMark {
-            ruler: 1,
-            ..dot(out as f32 / 20.0, true)
-        };
-        let picture = picture([0.25, 0.75]);
-        let Some(label) = voice_label(&layout, &picture, &[mark]) else {
-            continue;
-        };
-        for handle in hanging(&layout, &picture, 1) {
-            assert!(
-                (label.x - handle).abs() >= half + DARK.faces.handle.size * 0.5,
-                "output {out}"
-            );
-        }
-    }
-}
-
-/// With the input at an end of its band the output is on an Out handle's
-/// point. The output's ring stands clear of the handle that hangs there, by
-/// the handle's own gap.
-#[test]
-fn the_outputs_ring_keeps_clear_of_a_handle_under_it() {
-    let layout = band_layout();
-    let handle = &DARK.faces.handle;
-    for at in [0.0, 0.5, 1.0] {
-        let place = handle_place(at, 1, 2, Levels::Bands);
-        let (ring, dot) = (layout.at(at, place.y), layout.handle_centre(place));
-        assert_eq!(ring.x, dot.x);
-        let between = dot.y - ring.y - (LINE.output_dot + handle.size) * 0.5;
-        assert!(between >= handle.gap - 1e-3, "at {at}: {between}");
-        let upper = layout.handle_centre(handle_place(at, 0, 2, Levels::Bands));
-        assert!(
-            upper.y + handle.size * 0.5 < ring.y - LINE.output_dot * 0.5,
-            "over the ring"
-        );
-    }
-}
-
-/// A focused handle at the high end keeps its whole ring inside the well.
-#[test]
-fn a_focused_handle_at_the_high_end_stays_in_the_well() {
-    let (layout, well) = (band_layout(), band_layout().well());
-    let reach = DARK.faces.handle.size * 0.5 + DARK.chrome.focus.gap + DARK.chrome.focus.width;
-    for ruler in [0, 1] {
-        let centre = layout.handle_centre(handle_place(1.0, ruler, 2, Levels::Bands));
-        assert!(centre.x + reach <= well.x + well.width, "ruler {ruler}");
-        assert!(centre.y + reach <= well.y + well.height, "ruler {ruler}");
-    }
 }
 
 /// A note range's line, with an axis name at its two ends and its middle.

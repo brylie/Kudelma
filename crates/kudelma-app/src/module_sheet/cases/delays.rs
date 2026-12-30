@@ -34,15 +34,9 @@ pub(super) const DELAY: &[Case] = &[
         &[("mode", Choice("Reverse")), ("feedback", Number(0.5))],
     ),
     Case::of(
-        "Reverse, the hollow mark hovered",
-        &[("mode", Choice("Reverse")), ("feedback", Number(0.5))],
-    )
-    .hovered("feedback"),
-    Case::of(
-        "Shimmer, the hollow mark focused",
+        "Shimmer, feedback 50%",
         &[("mode", Choice("Shimmer")), ("feedback", Number(0.5))],
-    )
-    .focused("feedback"),
+    ),
     Case::of("Ping-pong Off", &[("spread", Number(0.0))]),
     Case::of("60 BPM", &[]).at(60.0),
     Case::of("180 BPM", &[]).at(180.0),

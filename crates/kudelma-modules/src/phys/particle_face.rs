@@ -55,6 +55,7 @@ fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::StateSpace,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::StateSpace(StateDraw {
@@ -81,7 +82,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         rate: "speed",
         place: |_, _| String::new(),
         handle: None,
-        tether: None,
+        held: None,
     }),
 };
 

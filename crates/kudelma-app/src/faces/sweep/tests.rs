@@ -51,21 +51,18 @@ fn exponential_is_straight_and_linear_bends() {
     assert_eq!(linear.curves[0].points, picture.other);
 }
 
-/// The bars stand at the ends of the path, Start at the left and End at the
-/// right, also on a sweep down.
+/// The path runs from Start at the left to End at the right, also on a sweep
+/// down, with no handle.
 #[test]
-fn the_bars_stand_at_the_ends_of_the_path() {
+fn a_sweep_down_falls_across_the_plot() {
     let value = at(
         &[(param!(SWEEP, "start"), 5_000.0), (param!(SWEEP, "end"), 50.0)],
         false,
     );
     let path = &value.curves[0].points;
-    let [start, end] = &value.handles[..] else {
-        panic!("two handles");
-    };
-    assert_eq!([start.x, start.y], path[0]);
-    assert_eq!([end.x, end.y], path[path.len() - 1]);
-    assert!(start.y > end.y);
+    assert_eq!((path[0][0], path[path.len() - 1][0]), (0.0, 1.0));
+    assert!(path[0][1] > path[path.len() - 1][1]);
+    assert!(value.handles.is_empty());
 }
 
 /// A frequency gives back its place on the path, on both curves, up and

@@ -91,7 +91,7 @@ pub(super) fn picture(
             lines(d, face, params, rest(params), context),
             [STRIP.to_string(), words(params)],
         ),
-        MotionForm::Opening => (None, Default::default()),
+        MotionForm::Opening { .. } => (None, Default::default()),
     };
     Some(MovingPicture {
         faint: faint.collect(),
@@ -111,7 +111,10 @@ pub(crate) fn band(
     range: [f32; 2],
     context: &ResponseContext<'_>,
 ) -> Option<[f32; 2]> {
-    let (motion, stand) = (face.motion()?, face.stand()?);
+    let motion = face.motion()?;
+    let MotionForm::Opening { hz } = motion.form else {
+        return None;
+    };
     let set = *params.get(d.param_index(motion.param)?)?;
     let [low, high] = range;
     // A reading of 0 is from before the module ran, so it is no place the
@@ -120,12 +123,8 @@ pub(crate) fn band(
     if high <= 0.0 || high.max(set) - low.min(set) < 0.01 {
         return None;
     }
-    let place = |open: f32| {
-        Some(axis_position(
-            (stand.at)(&params_at(d, motion, params, open), context, None)?.1,
-        ))
-    };
-    Some([place(low.min(set))?, place(high.max(set))?])
+    let place = |open: f32| axis_position(hz(&params_at(d, motion, params, open), context));
+    Some([place(low.min(set)), place(high.max(set))])
 }
 
 /// How far a module that opens is open now, in words: "Now 50% open." `None`
@@ -139,7 +138,7 @@ pub(crate) fn words(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, reading:
             let spec = &d.params[d.param_index(motion.param)?];
             Some(format!("Now {}.", value_words(spec, hz)))
         }
-        MotionForm::Opening => {
+        MotionForm::Opening { .. } => {
             let set = node.params[d.param_index(motion.param)?];
             let apart = (reading - set).abs() >= 0.01;
             apart.then(|| format!("Now {:.0}% open.", reading * 100.0))

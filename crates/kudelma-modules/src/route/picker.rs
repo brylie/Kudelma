@@ -60,6 +60,7 @@ pub(crate) const fn face(outputs: bool, first: usize, noun: &'static str, verb: 
     FaceSpec {
         kind: FaceKind::Lamps,
         handles: &[],
+        shows: &[],
         reads: &["picked", "fading", "mix"],
         mode: Some("mode"),
         draws: FaceDraw::Lamps(LampsDraw {

@@ -6,8 +6,8 @@
 )]
 
 use super::{
-    DbSpan, DisplayKind, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, MAX_DISPLAYS, ModuleDescriptor,
-    ParamMapping, ParamSpec, ShownWhen,
+    DbSpan, DisplayKind, DisplaySpec, FaceDraw, FaceSpec, Handle, MAX_DISPLAYS, ModuleDescriptor, ParamMapping,
+    ParamSpec, ShownWhen,
 };
 
 mod button_mode;
@@ -2494,24 +2494,17 @@ impl ModuleDescriptor {
         if before.any(|earlier| !strip(face) || strip(earlier)) {
             return Err("a panel holds at most one face, and one copies strip after it".to_string());
         }
-        // A face that places each choice may have a handle on a choice
-        // (module-faces.md, A choice as a handle's twin). A slice face and a
-        // contour place each one by the length its note gives.
-        let places_choices =
-            face.choice_place().is_some() || matches!(face.draws, FaceDraw::Slice(_) | FaceDraw::Contour(_));
         let mut seen: Vec<&str> = Vec::new();
         for param in face.handle_params() {
             let Some(spec) = self.param_index(param).map(|i| &self.params[i]) else {
                 return Err(format!("handle on `{param}`: no such parameter"));
             };
-            let choice = !spec.options.choices.is_empty();
-            if choice && !places_choices {
-                return Err(format!(
-                    "handle on `{param}`: a choice needs a face that gives each choice a place"
-                ));
+            // A choice has no place along an axis: its list says it.
+            if !spec.options.choices.is_empty() {
+                return Err(format!("handle on `{param}`: a choice has no handle"));
             }
             // A whole number steps from value to value (module-faces.md, A
-            // whole number's handle); a button's press has no place to hold.
+            // face as a panel widget); a button's press has no place to hold.
             if spec.is_transient() {
                 return Err(format!("handle on `{param}`: a handle needs a value that stays"));
             }
@@ -2519,29 +2512,7 @@ impl ModuleDescriptor {
                 return Err(format!("handle on `{param}`: a parameter is on two axes"));
             }
             seen.push(param);
-            // A choice's twin is its select, so the keys step through the
-            // same names the face places (module-faces.md, A choice as a
-            // handle's twin).
-            if choice {
-                if !widgets
-                    .iter()
-                    .any(|w| matches!(w.kind, WidgetKind::Select | WidgetKind::TwoWay) && w.bind == param)
-                {
-                    return Err(format!(
-                        "handle on `{param}`: a choice's twin is a select bound to it on the same panel"
-                    ));
-                }
-                // Its twin is the first widget that twins it, so a knob,
-                // fader, or number on it too would take the select's place.
-                if widgets
-                    .iter()
-                    .any(|w| !matches!(w.kind, WidgetKind::Select | WidgetKind::TwoWay) && w.is_twin_of(param))
-                {
-                    return Err(format!(
-                        "handle on `{param}`: a choice's twin is its select alone; no knob, fader, or number may be bound to it"
-                    ));
-                }
-            } else if !widgets.iter().any(|w| w.is_twin_of(param)) {
+            if !widgets.iter().any(|w| w.is_twin_of(param)) {
                 return Err(format!(
                     "handle on `{param}`: needs a knob twin, a knob, fader, number, or range piece bound to it on the same panel"
                 ));
@@ -2550,36 +2521,6 @@ impl ModuleDescriptor {
         if let Some(handle) = face.handles.iter().find(|h| h.level && h.across.is_some()) {
             return Err(format!(
                 "handle on `{}`: a level handle moves up and down only, so it has no second axis",
-                handle.along
-            ));
-        }
-        // Two parameters share a handle's second axis only where no choice
-        // shows both, so the axis never means two things.
-        for handle in face.handles {
-            let Some(instead) = handle.instead else { continue };
-            let apart = handle.across.is_some_and(|across| {
-                let twin = |param| widgets.iter().find(|w| w.is_twin_of(param));
-                twin(across)
-                    .zip(twin(instead))
-                    .is_some_and(|(a, b)| self.never_shown_together(a, b))
-            });
-            if !apart {
-                return Err(format!(
-                    "handle on `{}`: `{instead}` takes its second axis only in modes that hide the first",
-                    handle.along
-                ));
-            }
-        }
-        // A choice snaps along the axis to its place, so it is never a
-        // level handle, which moves up and down only.
-        if let Some(handle) = face.handles.iter().find(|h| {
-            h.level
-                && self
-                    .param_index(h.along)
-                    .is_some_and(|i| !self.params[i].options.choices.is_empty())
-        }) {
-            return Err(format!(
-                "handle on `{}`: a choice moves along the axis to its place, so it is never a level handle",
                 handle.along
             ));
         }
@@ -2593,6 +2534,7 @@ impl ModuleDescriptor {
         if let Some(read) = face.reads.iter().find(|read| self.display_index(read).is_none()) {
             return Err(format!("reads `{read}`: no such display value"));
         }
+        self.check_shows(face)?;
         self.check_face_draws(face)?;
         self.check_band_reads(face)?;
         if let FaceDraw::ResponseCurve {
@@ -2603,27 +2545,14 @@ impl ModuleDescriptor {
         {
             return Err("a response curve that follows the scale needs `whole`, which is given the scale".to_string());
         }
-        // A curve that opens uses the place for the way it takes, with no
-        // handle on it (module-faces.md, A curve that moves by itself).
-        if let Some(stand) = face.stand()
-            && face.opens() != Some(stand.param)
-            && !face.handles.contains(&crate::Handle::along(stand.param))
-        {
-            return Err(format!(
-                "`{}` stands on the curve, but no handle runs along it alone",
-                stand.param
-            ));
-        }
-        // The stems form's one handle is a ring time, up and down, which
-        // `check_face_draws` has checked.
-        if face.kind == FaceKind::ResponseCurve && !matches!(face.draws, FaceDraw::Stems(_)) {
-            for handle in face.placed_handles() {
+        if let FaceDraw::ResponseCurve { .. } = face.draws {
+            for handle in face.handles {
                 let hz = self
                     .param_index(handle.along)
                     .is_some_and(|i| self.params[i].unit == "Hz");
                 if !hz {
                     return Err(format!(
-                        "handle on `{}`: a response curve's handle runs along a frequency in Hz",
+                        "`{}`: a response curve's handle stands at a frequency in Hz along its axis",
                         handle.along
                     ));
                 }
@@ -2647,6 +2576,21 @@ impl ModuleDescriptor {
             ));
         }
         Ok(())
+    }
+
+    /// The parameters whose modulation `face` marks, by their indexes: those
+    /// of [`FaceSpec::followed_params`] with a place on its axis. A response
+    /// curve's axis is a frequency, so it marks only parameters in Hz, and
+    /// what a curve that moves by itself moves by.
+    pub fn followed(&self, face: &FaceSpec) -> impl Iterator<Item = usize> + use<'_> {
+        let moves = face.motion().map(|motion| motion.param);
+        let on_frequency = matches!(face.draws, FaceDraw::ResponseCurve { .. });
+        face.followed_params()
+            .filter_map(|name| self.param_index(name))
+            .filter(move |&index| {
+                let param = &self.params[index];
+                !on_frequency || param.unit == "Hz" || moves == Some(param.name)
+            })
     }
 
     /// The parameter that shares its selected control range with parameter

@@ -8,6 +8,7 @@ use kudelma_modules::{dynamics, lfo, math, test_modules};
 use kudelma_patch::Hierarchy;
 use std::collections::{BTreeMap, BTreeSet};
 
+mod bare_tests;
 mod note_tests;
 
 /// The heights of a module's curve at `params`: its shape preview's

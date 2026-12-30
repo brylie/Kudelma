@@ -210,6 +210,7 @@ const fn now(name: &'static str, label: &'static str, description: &'static str,
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[],
+    shows: &[],
     reads: &["forward0", "forward1", "forward2", "back1", "back2"],
     mode: None,
     draws: FaceDraw::ResponseCurve {
@@ -224,7 +225,6 @@ static FACE: FaceSpec = FaceSpec {
         follows_scale: false,
         motion: None,
         ring: None,
-        stand: None,
         line: Some(spoken_line),
     },
 };

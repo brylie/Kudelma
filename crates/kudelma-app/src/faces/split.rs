@@ -2,19 +2,16 @@
 //! tone on a linear frequency axis, and the difference and the sum it makes
 //! with the module's own sine, from the module's own levels.
 
-use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, SplitPicture};
+use kudelma_canvas::{FacePicture, FaceValue, SplitPicture};
 use kudelma_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, SplitDraw};
 
 /// Below this many Hz the ear hears the own sine as tremolo, a level that
 /// moves, and not as two new tones.
 const TREMOLO_HZ: f32 = 20.0;
 
-/// The words under the axis while Frequency sets the spacing.
-const SPACING: &str = "\u{2190} Frequency sets the spacing \u{2192}";
-
 /// The words under the axis while a cable plays in the modulator's place, so
-/// a player sees why the handle no longer moves the stems apart.
-const CABLE_SPACING: &str = "\u{2190} Modulator sets the spacing \u{2192}";
+/// a player sees why the side stems are dashed and Frequency moves nothing.
+const CABLE_SPACING: &str = "Modulator sets the spacing";
 
 /// The sentence for a cable in the modulator's place.
 const CABLED: &str = "Modulator from a cable.";
@@ -54,9 +51,8 @@ pub(crate) fn cabled(graph: &Graph, id: ModuleId, d: &ModuleDescriptor, face: &F
 
 /// The still picture and its words. `cabled` is true with a cable in the
 /// modulator's place: the side stems stay at Frequency's spacing, dashed,
-/// and the handle moves up and down only. `held` is the axis's end while a
-/// drag holds it, so the handle stays under the pointer.
-pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, cabled: bool, held: Option<f32>) -> FaceValue {
+/// and no readout names Frequency.
+pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, cabled: bool) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let FaceDraw::Split(draw) = face.draws else {
         return FaceValue::default();
@@ -64,7 +60,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, cabled: 
     let params = &node.params;
     let spacing = frequency(d, draw, params);
     let [kept, level] = (draw.levels)(params);
-    let end = held.unwrap_or_else(|| axis_end(node, draw));
+    let end = axis_end(node, draw);
     let folded = spacing > draw.tone;
     let tone = draw.tone / end;
     // A side stem never comes closer to the tone's than the least gap.
@@ -82,9 +78,13 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, cabled: 
 
     let mut parts = vec![format!("{}.", super::name(d, face, params))];
     let mut settings = super::settings(d, face, node);
+    let mut readouts = super::setting_readouts(d, face, node);
     if cabled {
         // Frequency sets nothing while the cable plays.
-        settings.remove(0);
+        if let Some(at) = face.said_params().position(|param| param == draw.spacing) {
+            settings.remove(at);
+            readouts[at] = Default::default();
+        }
         if let Some(first) = settings.first_mut() {
             *first = super::sentence_case(first);
         }
@@ -100,7 +100,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, cabled: 
         if folded && level > 0.0 {
             parts.push(FOLDED.to_string());
         }
-        SPACING.to_string()
+        String::new()
     };
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
@@ -111,14 +111,8 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, cabled: 
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles: vec![HandlePlace {
-            x: sum,
-            y: level,
-            shown: true,
-            lifted: None,
-        }],
-        readouts: super::handle_readouts(d, face, node),
-        still: if cabled { vec![0] } else { Vec::new() },
+        readouts,
+        widest: super::widest_shown(d, face),
         picture: FacePicture::Split(SplitPicture {
             end,
             tone,

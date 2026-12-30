@@ -40,7 +40,7 @@ Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how ha
 
 15 by 12 grid units.
 
-- Transfer curve face, with handles on **Drive** (`drive`)
+- Transfer curve face
 - Select: **Mode** (`mode`)
 - Toggle: **Match** (`match`)
 - Knob: **Drive** (`drive`)

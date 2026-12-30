@@ -151,6 +151,7 @@ fn named_chord(params: &[f32]) -> (Chord, &'static str) {
 static KEYS_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ChordKeys,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::ChordKeys {

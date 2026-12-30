@@ -6,6 +6,7 @@
 //! runs on it once. After the last one, the rest of the program sees only
 //! the present form.
 
+mod escape_time;
 mod note_ports;
 mod old_module;
 mod phase_warp;
@@ -35,6 +36,7 @@ const STEPS: &[Step] = &[
     note_ports::REPEAT,
     note_ports::CHORD_SEQUENCER_HOLDS,
     wandering_particle::MOMENTUM,
+    escape_time::PLACE,
 ];
 
 /// One change of one kind of module.

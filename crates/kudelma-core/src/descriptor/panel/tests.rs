@@ -1,4 +1,5 @@
 use super::*;
+use crate::FaceKind;
 use crate::descriptor::fixtures::*;
 use crate::descriptor::{
     Channels, DisplayRange, ModuleRole, ParamOptions, ParamRange, PortDefault, PortRange, PortSpec,
@@ -712,6 +713,7 @@ fn flat(_: &[f32], _: usize, _: f32, _: f32) -> f32 {
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[Handle::both("cutoff", "gain")],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::ResponseCurve {
@@ -726,7 +728,6 @@ static FACE: FaceSpec = FaceSpec {
         follows_scale: false,
         motion: None,
         ring: None,
-        stand: None,
         line: None,
     },
 };
@@ -773,6 +774,7 @@ fn a_measured_face_names_its_probed_output() {
     static MEASURED: FaceSpec = FaceSpec {
         kind: FaceKind::ResponseCurve,
         handles: &[],
+        shows: &[],
         reads: &[],
         mode: None,
         draws: FaceDraw::Measured { output: "high" },
@@ -819,7 +821,7 @@ fn the_registry_refuses_each_bad_face() {
     };
     static NO_PARAM_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_PARAM)];
     refused(&WHOLE, &NO_PARAM_PANEL, 4, "no such parameter");
-    // A handle on a choice, on a face that places none.
+    // A handle on a choice.
     static PICK: [ParamSpec; 3] = [
         GAIN,
         CUTOFF,
@@ -834,7 +836,7 @@ fn the_registry_refuses_each_bad_face() {
         Widget::knob(0, 4, "cutoff"),
         Widget::select(3, 4, "pick"),
     ];
-    refused(&PICK, &PICK_PANEL, 7, "gives each choice a place");
+    refused(&PICK, &PICK_PANEL, 7, "a choice has no handle");
     // A handle on a button, whose value goes back by itself.
     static HOLD: [ParamSpec; 3] = [GAIN, CUTOFF, param("hold", 0.0, 1.0, 0.0, "").integer().transient()];
     static HOLD_FACE: FaceSpec = FaceSpec {
@@ -878,7 +880,6 @@ fn the_registry_refuses_each_bad_face() {
             follows_scale: false,
             motion: None,
             ring: None,
-            stand: None,
             line: None,
         },
         ..FACE
@@ -903,7 +904,6 @@ fn the_registry_refuses_each_bad_face() {
             follows_scale: false,
             motion: None,
             ring: None,
-            stand: None,
             line: None,
         },
         ..FACE
@@ -928,7 +928,6 @@ fn the_registry_refuses_each_bad_face() {
             follows_scale: true,
             motion: None,
             ring: None,
-            stand: None,
             line: None,
         },
         ..FACE
@@ -988,8 +987,8 @@ fn the_registry_refuses_each_bad_face() {
 }
 
 /// A face's handle on a whole number is taken with its twin, and refused
-/// without one, as any other handle (module-faces.md, A whole number's
-/// handle).
+/// without one, as any other handle (module-faces.md, A face as a
+/// panel widget).
 #[test]
 fn a_faces_handle_on_a_whole_number_needs_its_twin() {
     static WHOLE: [ParamSpec; 3] = [GAIN, CUTOFF, param("steps", 0.0, 4.0, 0.0, "").integer()];
@@ -1028,6 +1027,7 @@ fn the_registry_refuses_each_bad_phase_ring() {
         FaceSpec {
             kind: FaceKind::PhaseRing,
             handles: &[],
+            shows: &[],
             reads: &[],
             mode: None,
             draws: FaceDraw::PhaseRing {
@@ -1394,6 +1394,7 @@ fn a_body_glows_with_a_parameter_it_has() {
         FaceSpec {
             kind: FaceKind::Body,
             handles: &[],
+            shows: &[],
             reads: &["swing", "rings"],
             draws: FaceDraw::Body {
                 shape: |_| crate::BodyShape::String,
@@ -1430,10 +1431,9 @@ fn a_body_glows_with_a_parameter_it_has() {
     assert!(HAS.draws == HAS.draws && HAS.draws != LACKS.draws);
 }
 
-/// A body face has one handle at most, along the body or a level, and never
-/// one with a second axis.
+/// A body face has no handles: its knobs set where it is played.
 #[test]
-fn a_body_has_one_handle_on_one_axis() {
+fn a_body_has_no_handles() {
     static READS: [DisplaySpec; 2] = [
         DisplaySpec {
             name: "swing",
@@ -1456,6 +1456,7 @@ fn a_body_has_one_handle_on_one_axis() {
         FaceSpec {
             kind: FaceKind::Body,
             handles,
+            shows: &[],
             reads: &["swing", "rings"],
             draws: FaceDraw::Body {
                 shape: |_| crate::BodyShape::String,
@@ -1473,9 +1474,7 @@ fn a_body_has_one_handle_on_one_axis() {
         }
     }
     static ALONG: FaceSpec = body(&[Handle::along("gain")]);
-    static LEVEL: FaceSpec = body(&[Handle::level("gain")]);
-    static BOTH: FaceSpec = body(&[Handle::both("gain", "cutoff")]);
-    static TWO: FaceSpec = body(&[Handle::along("gain"), Handle::level("cutoff")]);
+    static BARE: FaceSpec = body(&[]);
     static GAINS: [ParamSpec; 2] = [GAIN, CUTOFF];
     let check = |face: &'static FaceSpec| {
         let widgets: &'static [Widget] = Box::leak(Box::new([
@@ -1491,12 +1490,9 @@ fn a_body_has_one_handle_on_one_axis() {
         }
         .check_panel()
     };
-    assert_eq!(check(&ALONG), Ok(()));
-    assert_eq!(check(&LEVEL), Ok(()));
-    for refused in [&BOTH, &TWO] {
-        let error = check(refused).unwrap_err();
-        assert!(error.contains("one handle at most, on one axis"), "{error}");
-    }
+    assert_eq!(check(&BARE), Ok(()));
+    let error = check(&ALONG).unwrap_err();
+    assert!(error.contains("a body face has no handles"), "{error}");
 }
 
 /// A bar face that reads its `place` and `running` and stands for a
@@ -1504,6 +1500,7 @@ fn a_body_has_one_handle_on_one_axis() {
 static BAR: FaceSpec = FaceSpec {
     kind: FaceKind::Bar,
     handles: &[],
+    shows: &[],
     reads: &["place", "running"],
     mode: None,
     draws: FaceDraw::Bar(crate::descriptor::BarDraw::Transport {
@@ -1608,10 +1605,8 @@ mod field_faces;
 mod line_faces;
 mod motion;
 mod read_out_faces;
-mod shared_axis;
 mod slopes_faces;
 mod split_faces;
-mod stand;
 mod step_faces;
 mod sweep_faces;
 mod taps_faces;

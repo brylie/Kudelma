@@ -68,8 +68,8 @@ fn the_delay_lines_time_is_its_time_now() {
     );
 }
 
-/// The Simple Delay's picture is one stem at its time, at full level, and the
-/// Time handle at the knob's value, at height 1; its words are its name and
+/// The Simple Delay's picture is one stem at its time, at full level, with
+/// no handle; its words are its name and
 /// its time (module-faces.md, The taps face, by module).
 #[test]
 fn the_delay_line_draws_one_stem_and_says_its_time() {
@@ -85,7 +85,7 @@ fn the_delay_line_draws_one_stem_and_says_its_time() {
             kind: kudelma_core::StemKind::Echo
         }]
     );
-    assert_eq!(picture.handles, [[0.2, 1.0], [0.375, 1.0]], "Time, and 1/8 dotted");
+    assert!(LINE_FACE.handles.is_empty());
     let read = PanelRead {
         data: &[],
         displays: &[0.2],
@@ -129,8 +129,6 @@ fn the_delay_line_draws_and_says_its_note() {
     let params = line_params(&[(LINE_MODE, 1.0)]);
     let picture = line_stems(&params, TEMPO, 48_000.0);
     assert_eq!((picture.time, picture.held), (0.375, false));
-    assert_eq!(picture.handles[1], [0.375, 1.0]);
-    assert_eq!(picture.handle_stems, [None, Some(0)]);
     assert_eq!(
         said(&params, picture.time, TEMPO),
         "Simple Delay. 375 ms, a dotted eighth."
@@ -140,8 +138,6 @@ fn the_delay_line_draws_and_says_its_note() {
     let params = line_params(&[(LINE_MODE, 1.0), (LINE_NOTE, bar)]);
     let picture = line_stems(&params, slow, 48_000.0);
     assert_eq!((picture.time, picture.held), (2.0, true));
-    assert_eq!(picture.handles[1], [6.0, 1.0], "at the note's own length");
-    assert_eq!(picture.handle_stems, [None, None]);
     assert_eq!(said(&params, picture.time, slow), "Simple Delay. Held at 2.0 s, 1 bar.");
 }
 
@@ -221,11 +217,7 @@ fn the_all_pass_stems_are_its_impulse_response() {
             assert_eq!(counted, heard, "gain {gain}, block {block}");
             assert_eq!(counted, pass_echoes(gain).count());
         }
-        assert_eq!(
-            picture.handles,
-            [[0.01, 1.0 - gain * gain], [0.0, -gain]],
-            "the first echo's height, and the direct sound's"
-        );
+        assert!(PASS_FACE.handles.is_empty());
     }
 }
 
@@ -267,30 +259,6 @@ fn the_all_pass_says_its_time_gain_and_echoes() {
     assert_eq!(axis, [0.0001, 0.2], "the Time knob's own range");
     assert!(!beats, "an all-pass has no tempo");
     assert!(signed, "its stems hang below the axis");
-}
-
-/// The Time handle names the stem it sits on, by index: the Simple Delay's
-/// one stem at a knob that is no whole number of samples, the Diffuser's
-/// first echo after its stem at 0, and none while the time is held at its
-/// floor (module-faces.md, Close stems merge).
-#[test]
-fn the_time_handle_names_the_stem_it_sits_on() {
-    let line = |seconds: f32| {
-        let mut params: Vec<f32> = DELAY.params.iter().map(|p| p.default).collect();
-        params[LINE_TIME] = seconds;
-        line_stems(&params, TEMPO, 48_000.0).handle_stems
-    };
-    assert_eq!(line(0.0103), [Some(0), None]);
-    let pass = |seconds: f32, gain: f32, rate: f64| {
-        let mut params: Vec<f32> = ALLPASS.params.iter().map(|p| p.default).collect();
-        params[PASS_TIME] = seconds;
-        params[PASS_FEEDBACK] = gain;
-        pass_stems(&params, TEMPO, rate).handle_stems
-    };
-    assert_eq!(pass(0.0103, 0.5, 48_000.0), [Some(1), Some(0)], "after the stem at 0");
-    assert_eq!(pass(0.0103, 0.0, 48_000.0), [Some(0), None], "no stem at 0 at gain 0");
-    // 0.1 ms at 8 kHz is under a sample, so the floor of 2 holds it.
-    assert_eq!(pass(0.0001, 0.5, 8_000.0), [None, Some(0)], "held at its floor");
 }
 
 /// A line whose time a floor holds says so, as its readout does: the

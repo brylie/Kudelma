@@ -1,7 +1,6 @@
-//! A hi-hat's two plates: the gap is the foot, and the handle is the top
-//! plate's rim (module-faces.md, The body form, Two plates).
+//! A hi-hat's two plates: the gap is the foot (module-faces.md, The body form, Two plates).
 
-use super::super::plates::{RIM, both};
+use super::super::plates::both;
 use super::super::*;
 use super::layout;
 use kudelma_style::DARK;
@@ -38,22 +37,6 @@ fn the_plates_swing_at_their_rims() {
         let shares: Vec<f32> = stations.iter().map(|station| station.share).collect();
         assert!(shares[0] > 0.99 && shares[shares.len() - 1] > 0.99);
         assert!(shares[shares.len() / 2] < 1e-6);
-    }
-}
-
-/// The handle stands on the top plate's right rim at every foot.
-#[test]
-fn the_handle_is_the_top_plates_rim() {
-    let layout = layout();
-    for pedal in [0.0, 0.3, 1.0] {
-        let shape = BodyShape::Plates { gap: 0 };
-        let point = layout.handle_point(handle_place(shape, pedal, true));
-        let [_, rim] = rims(&both(layout.plot, pedal)[1]);
-        assert!(
-            (point.x - rim.x).abs() < 1e-3 && (point.y - rim.y).abs() < 1e-3,
-            "{pedal}: {point:?} {rim:?}"
-        );
-        assert!((RIM - (rim.x - layout.plot.x) / layout.plot.width).abs() < 1e-4);
     }
 }
 

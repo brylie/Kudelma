@@ -5,7 +5,7 @@
 use kudelma_core::signal::{EdgeDetector, WrapDetector, trigger};
 use kudelma_core::{
     BarDraw, BlockFlag, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec,
-    Handle, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
     ProcessContext, SignalType, TransportInfo, Widget, param_index,
 };
 use kudelma_dsp::phase::fraction;
@@ -161,7 +161,8 @@ pub static SPAN: ModuleDescriptor = ModuleDescriptor {
 /// at the end of the first (module-faces.md, The bars of a span).
 static SPAN_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Bar,
-    handles: &[Handle::along("bars")],
+    handles: &[],
+    shows: &["bars"],
     reads: &["place", "bars_now", "running"],
     mode: Some("mode"),
     draws: FaceDraw::Bar(BarDraw::Span {

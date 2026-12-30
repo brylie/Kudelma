@@ -9,12 +9,6 @@ use super::Tempo;
 /// changes, never on the audio thread (module-faces.md, The taps face).
 pub type TapsStems = fn(&[f32], Tempo, f64) -> TapsPicture;
 
-/// Where each choice of a choice handle sits: from the parameters, the
-/// tempo, and the choice's index, its time in seconds, before any hold, as
-/// the Delay's Note gives a note's own length (module-faces.md, A choice as
-/// a handle's twin).
-pub type ChoicePlace = fn(&[f32], Tempo, usize) -> f64;
-
 /// A taps face's picture, from the module's own function.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TapsPicture {
@@ -24,18 +18,6 @@ pub struct TapsPicture {
     pub held: bool,
     /// The echoes, in time order, before any merge.
     pub stems: Vec<Stem>,
-    /// Each handle's place, (seconds, level), in the order of
-    /// [`FaceSpec::handles`](super::FaceSpec::handles).
-    pub handles: Vec<[f32; 2]>,
-    /// The stem each handle sits on, by its index in `stems`, in the
-    /// order of [`FaceSpec::handles`](super::FaceSpec::handles): `None` for a handle on no stem, as
-    /// a held time's handle at its knob or the hollow mark. A stem that
-    /// holds a handle never merges (module-faces.md, Close stems merge).
-    pub handle_stems: Vec<Option<usize>>,
-    /// The handle drawn as the hollow mark, by its place in
-    /// [`FaceSpec::handles`](super::FaceSpec::handles): the Delay's Feedback in Reverse and Shimmer,
-    /// the level the next pass comes back at. `None` on most faces.
-    pub hollow: Option<usize>,
 }
 
 /// One echo on a taps face.
@@ -80,9 +62,6 @@ pub enum StemKind {
 pub struct TapsSweep {
     /// The band's ends for the parameters, in seconds.
     pub band: fn(&[f32]) -> [f32; 2],
-    /// The parameter that sets how wide the band is: its handle stands on
-    /// the band's far end.
-    pub depth: &'static str,
     /// The display values of where each copy is now, along the axis from 0
     /// to 1; 0 for a copy the mode does not make.
     pub copies: &'static [&'static str],

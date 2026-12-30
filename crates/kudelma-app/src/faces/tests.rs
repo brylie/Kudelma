@@ -20,6 +20,7 @@ mod frequency_marks;
 mod minimum_size;
 mod modulated_count;
 mod readouts;
+mod shows;
 mod snapshot_age;
 
 /// A controller with one module of `id`, and its module ID.
@@ -92,31 +93,22 @@ fn svf_draws_its_patched_responses_and_says_them() {
     assert!(!two.line.contains(" Q "), "no Q: the knob's words (G8)");
 }
 
-/// A handle's x is its frequency on the 20 Hz to 20 kHz log axis, at the
-/// axis's end for Gentle Filter's 1 Hz; its y is the twin's mapping, or the
-/// curve's height for a handle with no y (module-faces.md, Where the
-/// handle sits).
+/// A handle's x is its frequency on the 20 Hz to 20 kHz log axis, and its y is
+/// the curve's height there (module-faces.md, Where the handle sits).
 #[test]
 fn a_handle_sits_at_its_frequency_on_the_axis() {
-    let (mut controller, svf) = one(&filter::SVF);
-    controller.set(svf, param!(filter::SVF, "resonance"), 0.25).unwrap();
-    let node = controller.graph().node(svf).unwrap();
-    let place = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false).handles[0];
-    assert!((place.x - axis_position(1_000.0)).abs() < 1e-6, "{place:?}");
-    assert!(
-        (place.y - 0.25).abs() < 1e-6,
-        "resonance through its knob's mapping: {place:?}"
-    );
-    let (mut controller, one_pole) = one(&filter::ONEPOLE);
-    controller
-        .set(one_pole, param!(filter::ONEPOLE, "cutoff"), 1.0)
-        .unwrap();
-    let node = controller.graph().node(one_pole).unwrap();
-    let value = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
-    assert_eq!(value.handles[0].x, 0.0, "1 Hz sits at the axis's left end");
-    let on_curve = value.curves.iter().map(|curve| curve.points[0][1]).reduce(f32::max);
-    let on_curve = on_curve.expect("two curves");
-    assert!((value.handles[0].y - on_curve).abs() < 1e-3, "on the higher curve");
+    let value = eq(&[("mid_freq", 400.0), ("mid_gain", 6.0), ("low_cut", 20.0)]);
+    let [cut, _, mid, ..] = value.handles[..] else {
+        panic!("five handles");
+    };
+    assert_eq!(cut.x, 0.0, "20 Hz sits at the axis's left end");
+    assert!((mid.x - axis_position(400.0)).abs() < 1e-6, "{mid:?}");
+    let on_curve = value.curves[0]
+        .points
+        .iter()
+        .find(|p| p[0] == mid.x)
+        .expect("a point there");
+    assert!((mid.y - on_curve[1]).abs() < 0.02, "{mid:?} on {on_curve:?}");
 }
 
 /// A response past the axis keeps its height, so its line is cut at its own
@@ -270,10 +262,10 @@ fn a_narrow_peak_reaches_its_handle() {
     }
 }
 
-/// A handle that does not show adds no point: Crossover's High split, with
+/// A frequency that does not show adds no point: Crossover's High split, with
 /// two bands.
 #[test]
-fn a_hidden_handle_adds_no_point() {
+fn a_hidden_frequency_adds_no_point() {
     let (mut controller, crossover) = one(&filter::CROSSOVER);
     let count = |controller: &Controller| {
         let node = controller.graph().node(crossover).unwrap();
@@ -295,14 +287,13 @@ fn a_hidden_handle_adds_no_point() {
 }
 
 /// Crossover draws every band its mode has, and with two bands no mid band
-/// and no High split handle (module-faces.md, Modes).
+/// and no High split (module-faces.md, Modes).
 #[test]
 fn crossover_draws_the_bands_of_its_mode() {
     let (mut controller, crossover) = one(&filter::CROSSOVER);
     let node = controller.graph().node(crossover).unwrap();
     let three = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(three.curves.len(), 3);
-    assert!(three.handles.iter().all(|h| h.shown));
     controller
         .set(crossover, param!(filter::CROSSOVER, "bands"), 0.0)
         .unwrap();
@@ -310,7 +301,6 @@ fn crossover_draws_the_bands_of_its_mode() {
     let two = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
     let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Low", "High"]);
-    assert!(two.handles[0].shown && !two.handles[1].shown);
     assert!(!two.line.contains("High split"), "{}", two.line);
 }
 
@@ -409,10 +399,10 @@ fn all<'a>(node: crate::ui_test::A11yNode<'a>, out: &mut Vec<crate::ui_test::A11
 
 /// A face is a group in the tree, named by its module and its kind, a name
 /// that stays while values move; its description holds its settings and
-/// ends "Press S to hear the whole state."; each handle axis is a slider
-/// named with "handle", which shares no name with its knob; and it sits
-/// between the ports and the controls (module-faces.md, Its accessibility
-/// nodes).
+/// ends "Press S to hear the whole state."; a face with no handle has no
+/// slider, and each handle axis of EQ's is one named with "handle", which
+/// shares no name with its knob; and it sits between the ports and the controls
+/// (module-faces.md, Its accessibility nodes).
 #[test]
 fn a_face_is_a_stable_group_with_a_slider_for_each_handle_axis() {
     let mut ui = Ui::open("subtractive.ron");
@@ -426,11 +416,7 @@ fn a_face_is_a_stable_group_with_a_slider_for_each_handle_axis() {
     let before = face.description().expect("a description").to_string();
     assert!(before.ends_with(PRESS_S), "{before}");
     assert!(before.contains("Cutoff "), "{before}");
-    for (param, name) in [("cutoff", "Cutoff handle"), ("resonance", "Resonance handle")] {
-        let slider = tree.node_by_id(&face_id.clone().with(param));
-        assert_eq!(slider.role(), accesskit::Role::Slider, "{param}");
-        assert_eq!(slider.name(), Some(name));
-    }
+    assert!(face.children().is_empty(), "nothing to take hold of");
     // Between the ports and the controls, in the tile's reading order.
     let children: Vec<String> = tree
         .node_by_id(&tile_id(SVF_TILE))
@@ -461,6 +447,11 @@ fn a_face_is_a_stable_group_with_a_slider_for_each_handle_axis() {
     let face = tree.node_by_id(&face_id);
     assert_eq!(face.name(), Some("Multimode Filter response curve"));
     assert_ne!(face.description(), Some(before.as_str()), "its settings moved");
+    let eq = with_eq(&mut ui);
+    let tree = ui.a11y_tree();
+    let slider = tree.node_by_id(&tile_id(eq).with("face").with("mid_freq"));
+    assert_eq!(slider.role(), accesskit::Role::Slider);
+    assert_eq!(slider.name(), Some("Mid freq handle"));
 }
 
 /// S on a focused face posts its whole line as a status of its own kind,
@@ -566,7 +557,11 @@ fn the_picked_handle_is_the_focused_node() {
     let mid_gain = face.clone().with("mid_gain");
     ui.a11y_action(&mid_gain, accesskit::Action::Focus);
     let _ = ui.redraw();
-    assert_eq!(ui.app().a11y.handle, Some(2), "the mid section's handle");
+    assert_eq!(
+        ui.app().a11y.handle.map(|h| h.handle),
+        Some(2),
+        "the mid section's handle"
+    );
     assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&face.with("mid_freq")));
 }
 
@@ -688,18 +683,20 @@ fn every_built_in_face_has_room_for_its_readouts() {
 #[test]
 fn a_sliders_bounds_are_its_handles_target() {
     let mut ui = Ui::open("subtractive.ron");
-    let face_id = tile_id(SVF_TILE).with("face");
+    let eq = with_eq(&mut ui);
+    let face_id = tile_id(eq).with("face");
     let tree = ui.a11y_tree();
     let face = tree.node_by_id(&face_id).bounds().expect("the face's bounds");
     let slider = tree
-        .node_by_id(&face_id.clone().with("cutoff"))
+        .node_by_id(&face_id.clone().with("mid_freq"))
         .bounds()
         .expect("the slider's bounds");
     assert!(slider.width() < face.width() / 2.0, "{slider:?} in {face:?}");
     assert!(slider.x0 >= face.x0 && slider.x1 <= face.x1 && slider.y0 >= face.y0 && slider.y1 <= face.y1);
     let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == SVF_TILE).unwrap();
-    assert_eq!(tile.widgets[0].handles.len(), 1, "one handle's target in the snapshot");
+    let tile = snapshot.tiles.iter().find(|t| t.id == eq).unwrap();
+    let targets = tile.widgets.iter().map(|widget| widget.handles.len()).max();
+    assert_eq!(targets, Some(5), "each handle's target in the snapshot");
 }
 
 /// Spectrum's words: the peak in the face's fixed formats, "Silent." with
@@ -1229,6 +1226,7 @@ fn a_face_is_a_group_with_or_without_handles_and_a_slider_steps_as_its_twin() {
     let mut ui = Ui::open("subtractive.ron");
     let spectrum = ui.app_mut().session.controller.add_module(&display::SPECTRUM).unwrap();
     ui.app_mut().commit();
+    let eq = with_eq(&mut ui);
     let tree = ui.a11y_tree();
     let face = tree.node_by_id(&tile_id(spectrum.0).with("face"));
     assert_eq!(face.role(), accesskit::Role::Group);
@@ -1238,10 +1236,10 @@ fn a_face_is_a_group_with_or_without_handles_and_a_slider_steps_as_its_twin() {
             .all(|child| child.role() != accesskit::Role::Slider),
         "no handle, no slider"
     );
-    let svf_face = tile_id(SVF_TILE).with("face");
-    for param in ["cutoff", "resonance"] {
-        let slider = tree.node_by_id(&svf_face.clone().with(param));
-        let knob = tree.node_by_id(&tile_id(SVF_TILE).with("param").with(param));
+    let eq_face = tile_id(eq).with("face");
+    for param in ["mid_freq", "mid_gain"] {
+        let slider = tree.node_by_id(&eq_face.clone().with(param));
+        let knob = tree.node_by_id(&tile_id(eq).with("param").with(param));
         assert_eq!(slider.numeric_step(), knob.numeric_step(), "{param}");
         assert_eq!(slider.range(), knob.range(), "{param}");
     }
@@ -1319,7 +1317,7 @@ fn a_knob_and_its_face_say_a_frequency_alike() {
             .and_then(|value| value.face.as_ref())
             .expect("the face's value")
             .readouts;
-        for (axis, param) in face.handle_params().enumerate() {
+        for (axis, param) in face.said_params().enumerate() {
             let spec = &d.params[d.param_index(param).unwrap()];
             if spec.unit != "Hz" {
                 continue;
@@ -1335,7 +1333,7 @@ fn a_knob_and_its_face_say_a_frequency_alike() {
             checked += 1;
         }
     }
-    assert!(checked >= 9, "every Hz handle of the five: {checked}");
+    assert!(checked >= 9, "every value in Hz of the five: {checked}");
 }
 
 /// A clock for the timed frame: each read 4 ms after the last, so a
@@ -1441,17 +1439,14 @@ fn comb(params: &[(&str, f32)]) -> FaceValue {
     value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false)
 }
 
-/// The Comb Filter's handle goes up and down by Feedback in Peaks and by
-/// Depth in Notches, and the readouts name the one in use only
+/// The Comb Filter's readouts name Feedback in Peaks and Depth in Notches, the
+/// one in use only
 /// (filters.md, rule 20).
 #[test]
-fn the_combs_handle_takes_the_modes_own_amount() {
+fn the_comb_names_the_modes_own_amount() {
     let set = [("feedback", -0.5), ("depth", 0.75)];
-    for (form, label, hidden, y) in [(0.0, "Feedback", 2, 0.25), (1.0, "Depth", 1, 0.75)] {
+    for (form, label, hidden) in [(0.0, "Feedback", 2), (1.0, "Depth", 1)] {
         let shown = comb(&[("form", form), set[0], set[1]]);
-        assert_eq!(shown.handles.len(), 1);
-        assert!(shown.handles[0].shown);
-        assert!((shown.handles[0].y - y).abs() < 1e-3, "{label}: {:?}", shown.handles[0]);
         let labels: Vec<&str> = shown.readouts.iter().map(|(label, _)| label.as_str()).collect();
         assert_eq!(labels.len(), 3, "one for each axis: {labels:?}");
         assert_eq!((labels[0], labels[3 - hidden]), ("Frequency", label));
@@ -1570,10 +1565,10 @@ fn a_full_notch_reaches_the_bottom_of_the_axis() {
     }
 }
 
-/// The Slope Filter's handle lies on its curve, 3 dB down at the cutoff at
+/// The Slope Filter's curve is 3 dB down at the cutoff at
 /// every slope (filters.md, rule 14).
 #[test]
-fn the_slope_filters_handle_is_on_its_curve() {
+fn the_slope_filter_is_3_db_down_at_its_cutoff() {
     let (mut controller, slope) = one(&filter::slope::SLOPE);
     let expected = height(-3.01, [-48.0, 24.0]);
     for response in [0.0, 1.0] {
@@ -1582,7 +1577,11 @@ fn the_slope_filters_handle_is_on_its_curve() {
             controller.set_param_named(slope, "slope", steep).unwrap();
             let node = controller.graph().node(slope).unwrap();
             let shown = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
-            assert!((shown.handles[0].y - expected).abs() < 2e-3, "{:?}", shown.handles[0]);
+            let cutoff = axis_position(node.params[kudelma_core::param_index!(filter::slope::SLOPE, "cutoff")]);
+            let apart = |point: &&[f32; 2]| (point[0] - cutoff).abs();
+            let points = shown.curves[0].points.iter();
+            let there = points.min_by(|a, b| apart(a).total_cmp(&apart(b))).expect("a curve");
+            assert!((there[1] - expected).abs() < 2e-3, "{there:?}");
             assert!(shown.curves[0].columns.is_empty(), "one line, no fill");
         }
     }

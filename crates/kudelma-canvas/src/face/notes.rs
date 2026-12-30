@@ -3,10 +3,10 @@
 //! Time runs across and pitch runs up. The app works the bars out from the
 //! module's own functions and gives them as places on the axes.
 
-use super::{FaceLayout, HandlePlace, Picture, WELL_PADDING, taps::Side};
+use super::{FaceLayout, Picture, WELL_PADDING, taps::Side};
 use crate::controls::Pointing;
 use crate::trace::Segment;
-use kudelma_style::{DARK, Style};
+use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
@@ -35,9 +35,8 @@ pub struct NotesPicture {
     pub goes_on: bool,
     /// How long the time axis is, in seconds.
     pub seconds: f32,
-    /// Where the handle would stand at the value the module plays now, as
-    /// one point in seconds, while an assignment moves it. Empty draws
-    /// none.
+    /// Where the setting's value is as the module plays now, as one point in
+    /// seconds, while an assignment moves it. Empty draws none.
     pub live: Vec<[f32; 2]>,
     /// The words under the picture.
     pub readout: String,
@@ -228,17 +227,8 @@ fn divide(layout: &FaceLayout, x: f32, style: &Style, lines: &mut Vec<Segment>) 
     lines.push(rule(layout, ends, style.faces.grid, style.faces.grid_width, style));
 }
 
-/// The line from the start of a run to its handle at `place`, so the handle
-/// reads as how far a note may move and not as the end of the first one.
-pub(super) fn lead(layout: &FaceLayout, picture: &NotesPicture, place: HandlePlace, style: &Style) -> Option<Shape> {
-    (!picture.levels.is_empty() && place.x > 0.0).then(|| {
-        let (from, to) = (layout.at(0.0, place.y), layout.at(place.x, place.y));
-        super::capsule(from, to, style.faces.notes.hollow, style.surfaces.text_dim)
-    })
-}
-
 /// The still picture, bottom to top: the notes that go in, the notes that
-/// come out, the columns, the and the live line.
+/// come out, the columns, and the live line.
 pub(crate) fn build(layout: &FaceLayout, picture: &NotesPicture, style: &Style, pictures: &mut Picture<'_>) {
     let notes = &style.faces.notes;
     let height = full_height(layout, picture, style);
@@ -310,8 +300,8 @@ fn chevron(layout: &FaceLayout, y: f32, style: &Style, lines: &mut Vec<Segment>)
     }
 }
 
-/// The line that shows where the handle's place is at the value the module
-/// plays now: dashed, over the height of the plot, with a filled triangle at
+/// The line that shows where the setting's value is as the module plays
+/// now: dashed, over the height of the plot, with a filled triangle at
 /// its top. Dashes mean a live value, and the triangle says so without
 /// colour.
 pub(super) fn live_line(layout: &FaceLayout, x: f32, style: &Style, pictures: &mut Picture<'_>) {
@@ -342,21 +332,6 @@ pub(super) fn live_line(layout: &FaceLayout, x: f32, style: &Style, pictures: &m
         colour,
         style,
     ));
-}
-
-/// The point a handle moves. One past the end of the axis stays at the end.
-/// On its point it stands just clear of the tip of the mark that its note
-/// goes on, which says so in place of the other faces' arrow.
-pub(crate) fn handle_point(layout: &FaceLayout, place: HandlePlace) -> Point {
-    let point = layout.at(place.x, place.y);
-    if place.x <= 1.0 || place.lifted.is_some() {
-        return point;
-    }
-    let faces = &DARK.faces;
-    let [gap, width, _] = faces.notes.on;
-    let reach = super::HANDLE_SIZE * 0.5 + faces.handle.gap;
-    let clear = point.x + gap + width - faces.notes.clear - reach;
-    Point::new(point.x.min(clear), point.y)
 }
 
 /// The picture's words, each with its anchor and its side: "in" after the

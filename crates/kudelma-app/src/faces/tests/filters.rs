@@ -37,21 +37,22 @@ fn every_response_is_lit_until_one_is_patched() {
     }
 }
 
-/// Gentle Filter's low half and high half have one height at the handle's
-/// place, 3 dB down.
+/// Gentle Filter's low half and high half have one height at its cutoff, 3 dB
+/// down.
 #[test]
-fn the_gentle_halves_cross_at_the_handle() {
+fn the_gentle_halves_cross_at_the_cutoff() {
     let (controller, id) = one(&filter::ONEPOLE);
     let value = at_rest(&controller, id);
-    let place = value.handles[0];
+    let cutoff = controller.graph().node(id).unwrap().params[kudelma_core::param_index!(filter::ONEPOLE, "cutoff")];
+    let at = axis_position(cutoff);
     let near = |points: &[[f32; 2]]| {
-        let apart = |point: &&[f32; 2]| (point[0] - place.x).abs();
+        let apart = |point: &&[f32; 2]| (point[0] - at).abs();
         points.iter().min_by(|a, b| apart(a).total_cmp(&apart(b))).unwrap()[1]
     };
     let (low, high) = (near(&value.curves[0].points), near(&value.curves[1].points));
     assert!((low - high).abs() < 0.02, "{low} and {high}");
     let down = height(-3.01, [-48.0, 24.0]);
-    assert!((place.y - down).abs() < 0.01, "{} at {down}", place.y);
+    assert!((low - down).abs() < 0.02, "{low} at {down}");
 }
 
 /// The Ladder's readouts say Drive, and at full Resonance that it can sing;

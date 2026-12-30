@@ -40,7 +40,7 @@ Lowers the bit depth and the sample rate for digital grit, like a bit crusher.
 
 12 by 11 grid units.
 
-- Waveform face, with handles on **Rate** (`rate`), **Bits** (`bits`)
+- Waveform face
 - Knob: **Rate** (`rate`)
 - Knob: **Jitter** (`jitter`)
 - Knob: **Bits** (`bits`)

@@ -7,8 +7,8 @@ use super::{FILTER_RANGE_DB, cutoff_display, tuned_hz};
 use crate::fade::Fading;
 use kudelma_core::signal::pitch;
 use kudelma_core::{
-    Channels, FaceDraw, FaceKind, FaceSpec, FillsRole, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
-    Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, ResponseAxis,
+    Channels, FaceDraw, FaceKind, FaceSpec, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
+    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, ResponseAxis,
     SignalType, Widget, param_index, roles,
 };
 use kudelma_dsp::filter::butterworth::{Butterworth, Coefficients, Dampings, Response, magnitude_db, section_dampings};
@@ -130,7 +130,8 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
 /// for the cutoff (rule 14).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
-    handles: &[Handle::along("cutoff")],
+    handles: &[],
+    shows: &["cutoff"],
     reads: &["cutoff"],
     mode: Some("slope"),
     draws: FaceDraw::ResponseCurve {
@@ -145,7 +146,6 @@ static FACE: FaceSpec = FaceSpec {
         follows_scale: false,
         motion: None,
         ring: None,
-        stand: None,
         line: Some(spoken_line),
     },
 };

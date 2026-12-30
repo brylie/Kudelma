@@ -1,8 +1,8 @@
 //! What a response curve reads from its module: its levels or phase, its
-//! peaks, its axis, and a handle that stands on it (module-faces.md, The
-//! curve's points, The phase axis, A handle on a distance).
+//! peaks, and its axis (module-faces.md, The curve's points, The phase
+//! axis).
 
-use super::{FaceDraw, FaceSpec, Handle};
+use super::{FaceDraw, FaceSpec};
 
 /// What a response curve is drawn for, beside the module's own parameters.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -56,24 +56,6 @@ pub type ResponseTurns = fn(&[f32], f32) -> Vec<f32>;
 /// gives what the magnitude gives at each place, and runs on the control
 /// thread (module-faces.md, The live curve).
 pub type ResponseLevels = fn(&[f32], usize, &[f32], &ResponseContext<'_>) -> Vec<f32>;
-
-/// Where a handle of a response curve stands when its parameter is no
-/// frequency, as the Filter Bank's Spacing: at a frequency the parameter
-/// sets together with others (module-faces.md, A handle on a distance).
-#[derive(Debug, Clone, Copy)]
-pub struct HandleStand {
-    /// The handle's parameter, a handle's `along`.
-    pub param: &'static str,
-    /// Its place now.
-    pub at: StandAt,
-}
-
-/// The mark a handle stands on, by its number, and its frequency in Hz, from
-/// the module's parameter values and what the curve is drawn for: `None`
-/// hides the handle. With a number, the mark a drag holds: it gives that one
-/// again wherever it went, so the handle never moves to another mark under
-/// the pointer. It runs on the control thread, with the magnitude.
-pub type StandAt = fn(&[f32], &ResponseContext<'_>, Option<usize>) -> Option<(usize, f32)>;
 
 /// What the axis up a response curve reads. One face has one kind, and its
 /// name says which (module-faces.md, The phase axis).
@@ -140,9 +122,12 @@ pub enum MotionForm {
         words: fn(&[f32]) -> String,
     },
     /// How far open the module is, one reading: its curve is a live one, over
-    /// the curve that is set, and the way its [`HandleStand`] takes is drawn,
-    /// as the Low-Pass Gate's.
-    Opening,
+    /// the curve that is set, and the way its place takes is drawn, as the
+    /// Low-Pass Gate's.
+    Opening {
+        /// Its place on the curve in Hz, by the module's parameters.
+        hz: fn(&[f32], &ResponseContext<'_>) -> f32,
+    },
 }
 
 /// What a response keeps, as the small shape beside its output's name says it
@@ -165,27 +150,20 @@ pub enum ResponseShape {
 /// filter starts to sing).
 #[derive(Debug, Clone, Copy)]
 pub struct ResponseRing {
-    /// The height it starts at, on the axis of the face's one handle, from 0
-    /// to 1, by the parameters; `None` where it never rings.
+    /// The parameter that makes it ring, one the face says.
+    pub param: &'static str,
+    /// The place on that parameter's own range, from 0 to 1, where it starts,
+    /// by the parameters; `None` where it never rings.
     pub from: fn(&[f32]) -> Option<f32>,
     /// The display value that is 1 while it rings, one of the face's
     /// `reads`.
     pub now: &'static str,
-    /// A parameter the readouts say as well, though it is no handle's: the
+    /// A parameter the readouts say as well, after those of [`FaceSpec::shows`]: the
     /// Ladder's Drive, which bends the sound and not the response.
     pub also: &'static str,
 }
 
 impl FaceSpec {
-    /// The handle of a response curve whose parameter is no frequency, and
-    /// where it stands.
-    pub fn stand(&self) -> Option<HandleStand> {
-        match self.draws {
-            FaceDraw::ResponseCurve { stand, .. } => stand,
-            _ => None,
-        }
-    }
-
     /// How a response curve moves by itself, and `None` on every other face.
     pub fn motion(&self) -> Option<ResponseMotion> {
         match self.draws {
@@ -199,7 +177,7 @@ impl FaceSpec {
     /// itself).
     pub fn opens(&self) -> Option<&'static str> {
         self.motion()
-            .filter(|motion| matches!(motion.form, MotionForm::Opening))
+            .filter(|motion| matches!(motion.form, MotionForm::Opening { .. }))
             .map(|motion| motion.param)
     }
 
@@ -207,24 +185,6 @@ impl FaceSpec {
     /// far it has moved by itself.
     pub fn reads_bands(&self) -> bool {
         !self.reads.is_empty() && self.motion().is_none()
-    }
-
-    /// The handles whose place is their own `along` parameter: all of them
-    /// but the one of [`FaceSpec::stand`]. Only these have a band, a live
-    /// mark, or a line through them.
-    pub fn placed_handles(&self) -> impl Iterator<Item = &'static Handle> + use<> {
-        let handles: &'static [Handle] = self.handles;
-        let stand = self.stand();
-        handles
-            .iter()
-            .filter(move |handle| stand.is_none_or(|stand| stand.param != handle.along))
-    }
-
-    /// The parameters whose place along the axis a band can mark: those of
-    /// the placed handles, and the one a curve that moves by itself moves by.
-    pub fn banded(&self) -> impl Iterator<Item = &'static str> + use<> {
-        let moves = self.motion().map(|motion| motion.param);
-        self.placed_handles().map(|handle| handle.along).chain(moves)
     }
 
     /// Where a response curve starts to ring by itself, and `None` on every

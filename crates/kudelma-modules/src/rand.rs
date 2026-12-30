@@ -635,6 +635,7 @@ pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
 static CHANCE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Fork,
     handles: &[],
+    shows: &[],
     reads: &["a", "b", "choice"],
     mode: Some("latch"),
     draws: FaceDraw::Fork(ForkDraw {
@@ -821,6 +822,7 @@ impl Module for Chance {
 static RANDOM_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::TimeTrace,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: Some("mode"),
     draws: FaceDraw::TimeTrace(TraceDraw {
@@ -858,6 +860,7 @@ fn random_marks(params: &[f32]) -> Vec<TraceMark> {
 static SAMPLE_HOLD_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::TimeTrace,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: Some("mode"),
     draws: FaceDraw::TimeTrace(TraceDraw {

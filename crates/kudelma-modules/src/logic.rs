@@ -137,10 +137,8 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
 /// goes through in the gate's colour (module-faces.md, Counting pulses).
 const DIVIDE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     kind: kudelma_core::FaceKind::Bar,
-    handles: &[
-        kudelma_core::Handle::along("division"),
-        kudelma_core::Handle::along("offset"),
-    ],
+    handles: &[],
+    shows: &["division", "offset"],
     reads: &["pulse"],
     mode: None,
     draws: kudelma_core::FaceDraw::Bar(kudelma_core::BarDraw::Steps {
@@ -389,6 +387,7 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
 static COMPARE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::TimeTrace,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: Some("mode"),
     draws: FaceDraw::TimeTrace(TraceDraw {
@@ -658,6 +657,7 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
 static LOGIC_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Lamps,
     handles: &[],
+    shows: &[],
     reads: &["inputs"],
     mode: None,
     draws: FaceDraw::Lamps(LampsDraw {
@@ -763,6 +763,7 @@ impl Module for Logic {
 static MEMORY_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::TimeTrace,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: Some("mode"),
     draws: FaceDraw::TimeTrace(TraceDraw {

@@ -18,6 +18,7 @@ const PARTS: [&str; 2] = ["mid", "side"];
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Field,
     handles: &[],
+    shows: &[],
     reads: &PARTS,
     mode: None,
     draws: FaceDraw::Field(FieldDraw::Wide {

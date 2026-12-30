@@ -168,7 +168,7 @@ pub(crate) struct Access {
     /// the cell menu's "Set value…".
     pub(crate) focus_typing: bool,
     /// The handle picked inside the focused face, as the canvas last said.
-    pub(crate) handle: Option<usize>,
+    pub(crate) handle: Option<kudelma_canvas::FocusedHandle>,
     /// The cell the keyboard is on inside the focused step grid, as the
     /// canvas last said.
     pub(crate) cell: Option<kudelma_canvas::FocusedCell>,

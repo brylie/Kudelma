@@ -129,6 +129,7 @@ pub static PARTS: ModuleDescriptor = ModuleDescriptor {
 static PARTS_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Parts,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::Parts(readout::DRAW),

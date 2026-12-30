@@ -3,7 +3,7 @@
 //! module's display values into a [`BodyPicture`]; this file only places and
 //! draws it.
 
-use super::{FaceLayout, FacePicture, FaceValue, HandlePlace};
+use super::{FaceLayout, FacePicture, FaceValue};
 use kudelma_style::{SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size, Vector};
@@ -131,7 +131,7 @@ pub struct BodyLive {
     pub played: Option<f32>,
     /// On a shaken shell whose Size is modulated, the size it plays now, in
     /// percent of the largest, which the overlay draws in place of the set
-    /// one; `None` with nothing modulated. The handle stays at the set size.
+    /// one; `None` with nothing modulated.
     pub size: Option<u8>,
     /// On a bar over a tube whose Resonator is modulated, how far open the tube
     /// plays now, in percent, which the overlay draws as a dashed disc beside
@@ -372,7 +372,7 @@ fn rings(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, 
     }
     // The thumb on a tine lies under its line, which cuts it flat.
     if let (BodyShape::Tine, Some(hardness), true) = (picture.shape, picture.hardness, full) {
-        let at = layout.handle_centre(handle_place(picture.shape, picture.place, true));
+        let at = struck_at(layout, picture.shape, picture.place);
         let top = Point::new(at.x, at.y - body.line * 0.5);
         shapes.extend(super::mallet::resting(layout, top, body.line, (hardness, false), style));
     }
@@ -568,7 +568,7 @@ fn bow_marks(plot: Rect, picture: &BodyPicture, used: f32, sounds: bool, style: 
 }
 
 /// The overlay's shapes while the body swings, bottom to top: the band with its
-/// edges, and then the body, its holds, and its handle again, so that the band
+/// edges, and then the body, and its holds again, so that the band
 /// lies behind them. Nothing at rest, but for what a hand moves. The edges are left out at the reduced
 /// zoom step.
 pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, full: bool, style: &Style) -> Vec<Shape> {
@@ -617,14 +617,12 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
     if let BodyShape::Skin { .. } = picture.shape {
         let body = &style.faces.body;
         let stations = stations(layout.plot, picture.shape, picture.place);
-        // With no handle, the rings spread from the middle.
-        let middle = handle_place(picture.shape, 0.5, true);
-        let struck = layout.handle_centre(value.handles.first().copied().unwrap_or(middle));
+        let struck = struck_at(layout, picture.shape, picture.place);
         // With no mallet drawn, the area starts at the place itself.
         let from = picture
             .hardness
             .filter(|_| full)
-            .map_or(0.0, |hardness| super::mallet::opened_radius(hardness, style));
+            .map_or(0.0, |hardness| super::mallet::head_radius(hardness, style));
         let mut shapes = skin::marks(layout.plot, &stations, (struck, from), live, full, style);
         for pair in stations.windows(2) {
             shapes.push(super::chain::segment(
@@ -720,59 +718,38 @@ fn plucked_line(plot: Rect, place: f32, depth: f32, style: &Style) -> Vec<Shape>
 }
 
 /// The mallet for the picture's Hardness, over what rings: its head on a skin,
-/// or a ring round a plucked string's handle. None on a module with no mallet,
+/// or a ring round where a string is plucked. None on a module with no mallet,
 /// and on a tine, whose thumb lies under its line (module-faces.md, The body
 /// form, The mallet).
 fn mallet(layout: &FaceLayout, picture: &BodyPicture, style: &Style) -> Vec<Shape> {
     let Some(hardness) = picture.hardness.filter(|_| picture.shape != BodyShape::Tine) else {
         return Vec::new();
     };
-    let struck = layout.handle_centre(handle_place(picture.shape, picture.place, true));
+    let struck = struck_at(layout, picture.shape, picture.place);
     if let BodyShape::Skin { hand, .. } = picture.shape {
         let long = (!hand).then(|| 2.0 * skin::circle(layout.plot).1);
         return super::mallet::on_skin(struck, hardness, long, style);
     }
-    // It keeps clear of the handle and its gap, so it never hides under it.
+    // Wide enough that the string and its band show inside it.
     let clear = style.faces.handle.size * 0.5 + style.faces.handle.gap;
     let radius = super::mallet::radius(layout.plot.height, hardness, clear);
     vec![super::mallet::ring(struck, radius, hardness, style)]
 }
 
-/// The mallet's head on a skin while the handle at `place` shows: it opens to
-/// a ring round the handle. None on any other body (module-faces.md, The body
-/// form, The mallet).
-pub(super) fn opened(layout: &FaceLayout, picture: &BodyPicture, place: HandlePlace, style: &Style) -> Option<Shape> {
-    let BodyShape::Skin { .. } = picture.shape else {
-        return None;
-    };
-    let hardness = picture.hardness?;
-    Some(super::mallet::opened(layout.handle_centre(place), hardness, style))
-}
-
-/// The handle at `share` of `shape`, from its left end at 0 to its right end at
-/// 1.
-pub fn handle_place(shape: BodyShape, share: f32, shown: bool) -> HandlePlace {
+/// Where `shape` is struck, plucked, or bowed, for `share` of it from its left
+/// end at 0 to its right end at 1.
+fn struck_at(layout: &FaceLayout, shape: BodyShape, share: f32) -> Point {
     let share = share.clamp(0.0, 1.0);
     let (x, y) = match shape {
         BodyShape::Bar | BodyShape::Tube | BodyShape::Bowl | BodyShape::Tine | BodyShape::String => (share, 0.5),
         BodyShape::Struck(look) => (bar::across(look, share), 1.0 - bar::LINE),
-        // The shell's right edge with the hand in the middle, at the shell's
-        // middle height: `share` is its size, as a share of the largest.
-        BodyShape::Shell { .. } => (0.5 + SHELL[0] * share, 1.0 - SHELL[2]),
-        // The top plate's right rim: `share` is the foot, 0 up and open.
-        BodyShape::Plates { .. } => (plates::RIM, plates::rim_height(share)),
-        BodyShape::Section { chosen, .. } => section::handle_place(chosen, share),
+        // Nothing strikes a shaken or a pedalled body.
+        BodyShape::Shell { .. } | BodyShape::Plates { .. } => (0.5, 0.5),
+        BodyShape::Section { chosen, .. } => section::struck_at(chosen, share),
         BodyShape::Bowed { .. } => ((share / BOWING[0]).min(1.0), 0.5),
-        // Across its width from the left rim: the layout places it on the
-        // circle.
-        BodyShape::Skin { .. } => (share, 0.5),
+        BodyShape::Skin { .. } => return skin::struck_at(layout, share),
     };
-    HandlePlace {
-        x,
-        y,
-        shown,
-        lifted: None,
-    }
+    layout.at(x, y)
 }
 
 /// Where the corner words go: they end at the plot's top right.
@@ -786,7 +763,6 @@ pub(crate) mod section;
 mod skin;
 
 pub use bar::{StruckBar, UnderBar};
-pub(crate) use skin::{handle_centre, handle_span};
 
 #[cfg(test)]
 mod tests;

@@ -172,26 +172,6 @@ fn an_axis_name_stands_under_the_plot_only_where_it_clears_the_ends() {
     assert_eq!(super::labels(&narrow, &picture).len(), 2, "no room for the name");
 }
 
-/// The ends' labels stand under the plot clear of a handle on its floor:
-/// their text's top is at least half a handle and `faces.handle.apart`
-/// below the plot's bottom (module designer, 2026-12-21).
-#[test]
-fn the_ends_clear_a_handle_on_the_floor() {
-    let layout = layout();
-    let picture = TransferPicture {
-        ends: ["\u{2212}60 dB".to_string(), "0 dB".to_string()],
-        ..TransferPicture::default()
-    };
-    let size = crate::tile_text::LABEL_SIZE;
-    let text_top = labels(&layout, &picture)[0].1.y - size * crate::face::LINE_HEIGHT * 0.5;
-    let handle_bottom = layout.plot.y + layout.plot.height + crate::face::HANDLE_SIZE * 0.5;
-    assert!(
-        text_top - handle_bottom >= DARK.faces.handle.apart - 1e-3,
-        "{text_top} {handle_bottom}"
-    );
-    assert!(text_top + size * crate::face::LINE_HEIGHT <= layout.area.y + layout.area.height + 1e-3);
-}
-
 /// The part of a curve between two places starts and ends on them, on the
 /// line, and a span past the curve draws all of it.
 #[test]
@@ -205,18 +185,12 @@ fn the_reach_is_cut_on_the_curve() {
 
 /// The part the sound uses is white, with its span on the floor.
 #[test]
-fn the_reach_is_white() {
+fn the_reach_is_white_with_its_span_on_the_floor() {
     let layout = layout();
     let value = FaceValue {
         curves: vec![crate::face::FaceCurve {
             points: vec![[0.0, 0.0], [0.5, 0.5], [1.0, 1.0]],
             ..Default::default()
-        }],
-        handles: vec![crate::face::HandlePlace {
-            x: 0.65,
-            y: 0.65,
-            shown: true,
-            lifted: None,
         }],
         picture: crate::face::FacePicture::Transfer(TransferPicture::default()),
         ..FaceValue::default()
@@ -224,7 +198,7 @@ fn the_reach_is_white() {
     let shapes = reach_marks(&layout, &value, [0.25, 0.75], true, &DARK);
     let white = kudelma_ui::paint::packed(DARK.faces.now);
     assert_eq!(shapes.len(), 3, "two pieces of curve and the span");
-    assert!(shapes[..3].iter().all(|shape| shape.fill() == white));
+    assert!(shapes.iter().all(|shape| shape.fill() == white));
 }
 
 /// The words stand right of the square plot, top-aligned with it, one fact

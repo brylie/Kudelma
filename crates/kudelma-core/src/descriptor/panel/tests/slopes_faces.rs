@@ -31,6 +31,7 @@ fn check(draw: SlopesDraw, handles: &'static [Handle]) -> Result<(), String> {
     let face: &'static FaceSpec = Box::leak(Box::new(FaceSpec {
         kind: FaceKind::Slopes,
         handles,
+        shows: &[],
         reads: &[],
         mode: None,
         draws: FaceDraw::Slopes(draw),

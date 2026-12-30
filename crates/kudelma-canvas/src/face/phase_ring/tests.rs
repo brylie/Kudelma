@@ -209,51 +209,60 @@ fn a_ring_of_steps_keeps_its_cells_at_the_reduced_step() {
     assert_eq!(filled(&shown, style.faces.now), 0, "no hand");
 }
 
-/// The handle of a ring of steps stands outside its step, clear of the
-/// cell also while it is the step now, and inside the face.
+/// A tick stands outside the first step of the pattern, clear of the cell
+/// also while it is the step now, and inside the face. The Reduced step
+/// leaves it out.
 #[test]
-fn a_step_handle_stands_outside_its_cell() {
+fn a_tick_marks_the_first_step_of_the_pattern() {
     let layout = sized(false, None, (11, 6));
+    let ticks = |picture: &RingPicture, full: bool| {
+        let mut shapes = Vec::new();
+        build(&layout, picture, full, &DARK, &mut shapes);
+        shapes.retain(|shape| shape.fill() == kudelma_ui::paint::packed(DARK.surfaces.text_dim));
+        shapes
+    };
     for count in [1, 8, 16, 32] {
-        let picture = RingPicture {
-            reads: true,
-            steps: vec![false; count],
-            ..RingPicture::default()
-        };
-        let (centre, _) = frame(&layout);
-        let ring = radius(&layout, &picture);
         for step in 0..count {
-            let at = layout.handle_centre(step_place(step, count));
-            let away = at.distance(centre) - ring;
-            let clear = (RING.step_now + super::super::HANDLE_SIZE) * 0.5;
-            assert!(away >= clear, "{count} steps, step {step}: {away} px out");
-            let mark = layout.handle_rect(step_place(step, count));
-            assert!(
-                mark.x >= layout.area.x
-                    && mark.y >= layout.area.y
-                    && mark.x + mark.width <= layout.area.x + layout.area.width
-                    && mark.y + mark.height <= layout.area.y + layout.area.height,
-                "{count} steps, step {step}: inside the face"
-            );
+            let picture = RingPicture {
+                reads: true,
+                steps: vec![false; count],
+                first: Some(step),
+                ..RingPicture::default()
+            };
+            let ring = radius(&layout, &picture);
+            let shapes = ticks(&picture, true);
+            let [tick] = &shapes[..] else {
+                panic!("{count} steps, step {step}: {} ticks", shapes.len());
+            };
+            let [x, y, width, height] = tick.rect();
+            let middle = Point::new(x + width * 0.5, y + height * 0.5);
+            let away = middle.distance(frame(&layout).0) - ring;
+            assert!(away - RING.first_tick * 0.5 >= RING.step_now * 0.5, "{away} px out");
+            let phase = step as f32 / count as f32;
+            assert!(middle.distance(polar(frame(&layout).0, ring + away, phase)) < 0.01);
+            assert!(away + RING.first_tick * 0.5 <= layout.plot.height * 0.5 - ring + 0.01);
+            assert!(ticks(&picture, false).is_empty());
         }
     }
 }
 
-/// Phase Shift's handle sits between the two rings at its phase, which
-/// runs clockwise from the top, and a press there takes it
-/// (module-faces.md, Handles on the number line and the phase ring).
+/// Phase Shift's arc runs between the two rings, from one hand to the other,
+/// in the dim tone: it is a distance, not a control.
 #[test]
-fn a_shift_handle_sits_between_the_rings_at_its_phase() {
+fn the_shift_arc_runs_between_the_hands() {
     let layout = layout(true);
-    let top = layout.handle_centre(shift_place(0.0));
-    let right = layout.handle_centre(shift_place(0.25));
-    let centre = layout.plot.center();
-    assert!((top.x - centre.x).abs() < 0.01 && top.y < centre.y, "0 is at the top");
-    assert!(
-        (right.y - centre.y).abs() < 0.01 && right.x > centre.x,
-        "a quarter turn is at the right"
-    );
-    assert!(layout.handle_target(shift_place(0.25)).contains(right));
+    let picture = RingPicture {
+        two: true,
+        ..RingPicture::default()
+    };
+    let live = RingLive {
+        shift: Some([0.5, 0.75]),
+        ..RingLive::default()
+    };
+    let shapes = marks(&layout, &picture, &live, true, &DARK);
+    assert_eq!(filled(&shapes, DARK.surfaces.text_dim), 12, "a quarter turn");
+    assert_eq!(filled(&shapes, DARK.roles.value), 0);
+    assert!(marks(&layout, &picture, &live, false, &DARK).is_empty());
 }
 
 /// A ring's "voice 1" sits beside the output's hand, on the hand's side,
@@ -597,7 +606,7 @@ fn a_ring_that_follows_fills_the_well_with_no_cable() {
 
 /// Phase Ratio's ring stands in the middle of its well at one size, and its
 /// longest words stand inside it, the turn under the ratio, clear of the
-/// ticks and of the handle wherever it stands, at each size text is drawn in
+/// ticks, at each size text is drawn in
 /// (module-faces.md, Which phase ring is which).
 #[test]
 fn a_ratios_longest_words_stand_inside_its_ring() {

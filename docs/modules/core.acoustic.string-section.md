@@ -51,7 +51,7 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 
 22 by 16 grid units.
 
-- Body face, with handles on **Position** (`position`)
+- Body face
 - Select: **Instrument** (`instrument`)
 - Select: **Technique** (`technique`)
 - Two-way box: **Bow length** (`bow_length`)

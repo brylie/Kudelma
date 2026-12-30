@@ -5,7 +5,7 @@
 //! ([`kudelma_dsp::systems::chaotic_source::settled`]).
 
 use super::ChaoticSource;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, SplitsDraw};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, SplitsDraw};
 use kudelma_dsp::systems::chaotic_source::{System, settled};
 use std::sync::OnceLock;
 
@@ -66,7 +66,8 @@ fn picture(system: System) -> Vec<[f32; 2]> {
 /// The Chaotic Source's face (module-faces.md, The split picture).
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Splits,
-    handles: &[Handle::along("chaos")],
+    handles: &[],
+    shows: &["chaos"],
     reads: &[],
     mode: Some("system"),
     draws: FaceDraw::Splits(SplitsDraw { dots, output: "out" }),

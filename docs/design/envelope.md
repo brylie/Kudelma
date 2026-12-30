@@ -148,10 +148,10 @@ A modulated `mode` rounds to the nearest choice and is held inside 0 to 2. An as
 
 ## Panel
 
-- The face first, the tile's full width: the contour ([module faces](module-faces.md#the-contour-form)). Its handles move the times and the sustain level, and a white dot shows where each playing voice is. *Why no Level light:* the dots show the level, on the shape that makes it (Brylie, 2026-12-18). The face stands for the `level` display, so it can still be exposed on a sub-patch, where it draws as a light (navigator, 2026-12-19).
+- The face first, the tile's full width: the contour ([module faces](module-faces.md#the-contour-form)). The player drags the parts of its line to move the times and the sustain level, and a white dot shows where each playing voice is. *Why no Level light:* the dots show the level, on the shape that makes it (Brylie, 2026-12-18). The face stands for the `level` display, so it can still be exposed on a sub-patch, where it draws as a light (navigator, 2026-12-19).
 - The Mode list and the Loop switch stand on the face, in its title band: Mode at the top left, Loop at the top right. In AR, Loop hides and Mode stays at the left. The tile is 21 units wide and 12 tall.
 - Then the seven values, each a symbol over its number, in the order the stages run: Delay, Attack, Hold, Decay, Sustain, Release, and Curve last. *Why:* a player reads the envelope from left to right as it plays.
-- A value the mode does not use is hidden, with its handle, and the others close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)); the inspector says "Not used in" the mode.
+- A value the mode does not use is hidden, with its part of the line, and the others close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)); the inspector says "Not used in" the mode.
 
 ### The face's shape
 
@@ -160,7 +160,7 @@ A modulated `mode` rounds to the nearest choice and is held inside 0 to 2. An as
 - Each stage takes its true time. The plateau takes a fixed quarter of the width (Brylie, 2026-12-18). A stage of 0 has no width. *Why not a least width:* times are relative, and a picture that stretches a short attack says it is longer than it is.
 - A loop draws as one cycle. *Why:* a gate's length is not known, so how many cycles it plays is not known either.
 - A value that the mode hides does not change the drawing.
-- The module reports where it is as the `place` display value: its stage's number (delay 1, attack 2, hold 3, decay 4, sustain 5, release 6) plus how far through the stage it is, and 0 at idle. The face puts the dot there on the drawn shape.
+- The module reports where it is as the `place` display value: its stage's number (delay 1, attack 2, hold 3, decay 4, sustain 5, release 6) plus how far through the stage it is, and 0 at idle. A loop in ADSR plays its first round so, and each repeated round counts as the sustain: 5 plus how far through the round it is, a third each for the attack, the hold, and the decay (`a_repeated_round_takes_the_sustains_place`). The face puts the dot there on the drawn shape.
 
 ## Sources and departures
 

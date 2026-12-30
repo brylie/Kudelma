@@ -72,7 +72,7 @@ How the Modulated delay sweeps a short delay and mixes its copies with the dry s
 
 ### The face
 
-A taps face with a sweep ([module faces](module-faces.md#a-sweep-on-the-taps-face)): the dry sound, the band the copies sweep through, and each left copy where it is now, with handles for Delay and Depth.
+A taps face with a sweep ([module faces](module-faces.md#a-sweep-on-the-taps-face)): the dry sound, the band the copies sweep through, and each left copy where it is now. The Delay and Depth knobs set it.
 
 ## Acceptance criteria
 

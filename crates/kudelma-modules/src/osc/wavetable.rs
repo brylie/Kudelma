@@ -9,8 +9,8 @@
 use crate::own_phase::{self, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase};
 use kudelma_core::{
     BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, FaceDraw,
-    FaceKind, FaceSpec, Handle, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault,
-    PortIo, PortSpec, ProcessContext, SignalType, WaveCycle, WaveStack, WaveformDraw, Widget, data_index, param_index,
+    FaceKind, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortSpec, ProcessContext, SignalType, WaveCycle, WaveStack, WaveformDraw, Widget, data_index, param_index,
 };
 use kudelma_core::{FillsRole, roles};
 use kudelma_dsp::wavetable::reader::Reader;
@@ -101,17 +101,16 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// The face: the table's waves one behind another, the one that plays
-/// bright, and Position as a bar on a rail through them (module-faces.md, A
-/// table's waves).
+/// bright, which shows Position (module-faces.md, A table's waves).
 static WAVETABLE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Waveform,
-    handles: &[Handle::level("position")],
+    handles: &[],
+    shows: &["position"],
     reads: &[],
     mode: None,
     draws: FaceDraw::Waveform(WaveformDraw {
         // The parameters cannot say a table's wave: the face reads the table.
         wave: WaveCycle::Params(|_, _, _| f32::NAN),
-        handle: |_, _| [0.0, 0.0],
         start: |_| 0.0,
         range: [-1.0, 1.0],
         phase: None,

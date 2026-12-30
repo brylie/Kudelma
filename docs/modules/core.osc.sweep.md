@@ -40,7 +40,7 @@ A sine whose frequency moves from Start to End over a set time, for test signals
 
 15 by 13 grid units.
 
-- Frequency path face, with handles on **Start** (`start`), **End** (`end`)
+- Frequency path face
 - Two-way box: **Curve** (`curve`)
 - Toggle: **Loop** (`loop`)
 - Light: **Swept** (`swept`): Flashes each time the sweep reaches End.
@@ -52,7 +52,7 @@ A sine whose frequency moves from Start to End over a set time, for test signals
 
 ## The picture
 
-The face shows the path of the frequency through one sweep: time goes across, and frequency goes up. **Exponential** is a straight line, and **Linear** bends. The one you did not choose is faint behind it. Drag the bar at the left end for **Start** and the one at the right for **End**. The white dot is where the sweep is now.
+The face shows the path of the frequency through one sweep: time goes across, and frequency goes up. **Exponential** is a straight line, and **Linear** bends. The one you did not choose is faint behind it. It begins at **Start** and stops at **End**. The white dot is where the sweep is now.
 
 ## How it moves
 
