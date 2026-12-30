@@ -3,7 +3,7 @@
 
 mod player;
 
-use super::breath::{Breath, PHASE, Ramp, SUPPLY, TECHNIQUE, gesture_rate};
+use super::breath::{Breath, Ramp, gesture_rate};
 use super::embouchure::Embouchure;
 use super::{
     air::{Band, Vibration, ease},
@@ -11,6 +11,7 @@ use super::{
     per_sample, share,
 };
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
+use crate::wind::{PHASE, SUPPLY, TECHNIQUE, stroke};
 use kudelma_dsp::filter::svf::{Coefficients, Svf};
 use kudelma_dsp::{
     filter::{flushed, prewarp},
@@ -399,7 +400,8 @@ impl Sax {
             phase,
             seed,
         ] = play.settings();
-        let mix = self.breath.stream(play, seed);
+        let play = &stroke(play, technique, supply, phase, seed);
+        let mix = self.breath.stream(play);
         if play.strike {
             self.mouth.strike(play.hz, mix);
         }
@@ -408,12 +410,8 @@ impl Sax {
         }
         let opening = share(opening) - 0.50;
         let sub = share(subtone);
-        self.breath.tick(
-            play,
-            share(breath),
-            self.flow * (1.0 + opening - 0.26 * sub),
-            [technique, supply, phase],
-        );
+        self.breath
+            .tick(play, share(breath), self.flow * (1.0 + opening - 0.26 * sub));
         let drift = self.breath.aim(play);
         let closing = 1.0 + 0.23 * opening;
         let pressure = self.breath.pressure / closing;

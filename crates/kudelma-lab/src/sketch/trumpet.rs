@@ -10,13 +10,14 @@ mod player;
 mod tests;
 
 use super::air::{Band, MovingBand};
-use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
+use super::breath::Breath;
 use super::embouchure::{Embouchure, centred, settling};
 use super::{
     lips::{self, Lips},
     per_sample, share,
 };
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
+use crate::wind::{PHASE, SUPPLY, TECHNIQUE, stroke};
 use player::{Response, Touch};
 
 /// Reference pressure in percent for a player at a given velocity.
@@ -347,7 +348,8 @@ impl Instrument for Trumpet {
             phase,
             seed,
         ] = play.settings();
-        let mix = self.breath.stream(play, seed);
+        let play = &stroke(play, technique, supply, phase, seed);
+        let mix = self.breath.stream(play);
         if play.strike {
             self.mouth.strike(play.hz, mix);
         }
@@ -356,8 +358,7 @@ impl Instrument for Trumpet {
         }
         self.valves.set([first, second, third, slide]);
         let covered = self.valves.covered;
-        self.breath
-            .tick(play, share(breath), 1.05 + 0.42 * covered, [technique, supply, phase]);
+        self.breath.tick(play, share(breath), 1.05 + 0.42 * covered);
         let drift = self.breath.aim(play);
         let pressure = self.breath.pressure;
         let normal = self.breath.hz;

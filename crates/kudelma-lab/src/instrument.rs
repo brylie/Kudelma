@@ -1,6 +1,6 @@
 //! What the lab can play: one small interface, and the list of instruments.
 
-use crate::{bowed, cymbals, modal, shaken, sketch, skins, solids};
+use crate::{bowed, cymbals, modal, shaken, sketch, skins, solids, wind};
 use serde::Serialize;
 
 /// How a control's value moves along its slider.
@@ -227,23 +227,23 @@ pub fn catalogue() -> &'static [Entry] {
         crate::plucks::LUTE_ENTRY,
         crate::plucks::KOTO_ENTRY,
         crate::plucks::KORA_ENTRY,
-        sketch::reed::ENTRY,
-        sketch::reed::BASS,
-        sketch::oboe::ENTRY,
-        sketch::bassoon::ENTRY,
-        sketch::duduk::ENTRY,
+        wind::reed::ENTRY,
+        wind::reed::BASS,
+        wind::oboe::ENTRY,
+        wind::bassoon::ENTRY,
+        wind::duduk::ENTRY,
         sketch::saxophone::ENTRY,
         sketch::saxophone::SOPRANO,
         sketch::saxophone::ALTO,
         sketch::saxophone::BARITONE,
-        sketch::flute::ENTRY,
-        sketch::piccolo::ENTRY,
-        sketch::pan_flute::ENTRY,
-        sketch::recorder::ENTRY,
-        sketch::ocarina::ENTRY,
-        sketch::horn::ENTRY,
+        wind::flute::ENTRY,
+        wind::piccolo::ENTRY,
+        wind::pan_flute::ENTRY,
+        wind::recorder::ENTRY,
+        wind::ocarina::ENTRY,
+        wind::horn::ENTRY,
         sketch::trumpet::ENTRY,
-        sketch::trombone::ENTRY,
+        wind::trombone::ENTRY,
         sketch::tuba::ENTRY,
         solids::MARIMBA_ENTRY,
         solids::XYLOPHONE_ENTRY,

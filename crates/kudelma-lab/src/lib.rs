@@ -23,6 +23,7 @@ pub mod sketch;
 pub mod skins;
 pub mod solids;
 pub mod sound;
+mod wind;
 
 pub use instrument::{Control, Entry, Instrument, Play, catalogue, find};
 pub use player::{LIMIT, Player};

@@ -86,7 +86,7 @@ No soft hold had three strong odd harmonics all the way through in both versions
 
 ## How two paths change the tone
 
-The [tube](../../crates/kudelma-lab/src/sketch/tube.rs) keeps 64 positions per period. At the [outlet](../../crates/kudelma-lab/src/sketch/reed.rs), add readings taken *d* positions either side of one period ago. On a sinusoid at harmonic *h*, their sum is the original wave times `2 cos(2π h d / 64)`. Each side cancels the phase shift of the other. The pair changes the sound sent to the listener. It adds no delay to the wave that drives the reed.
+The [tube](../../crates/kudelma-dsp/src/wind/tube.rs) keeps 64 positions per period. At the [outlet](../../crates/kudelma-dsp/src/wind/reed.rs), add readings taken *d* positions either side of one period ago. On a sinusoid at harmonic *h*, their sum is the original wave times `2 cos(2π h d / 64)`. Each side cancels the phase shift of the other. The pair changes the sound sent to the listener. It adds no delay to the wave that drives the reed.
 
 | Spacing on either side | First | Third | Fifth | Seventh |
 |---|---:|---:|---:|---:|
@@ -95,7 +95,7 @@ The [tube](../../crates/kudelma-lab/src/sketch/tube.rs) keeps 64 positions per p
 | B flat, 8 | +1.41 | −1.41 | −1.41 | +1.41 |
 | B flat, 12 | +0.77 | −1.85 | +1.85 | −0.77 |
 
-The [player](../../crates/kudelma-lab/src/sketch/reed/player.rs) already moves the jaw, changes lip tension and brings the sound into focus at different speeds. The new pair gives these movements another way to reach the sound. They still share the vibration of one reed. No oscillator or random gain is added for any harmonic.
+The [player](../../crates/kudelma-dsp/src/wind/reed/player.rs) already moves the jaw, changes lip tension and brings the sound into focus at different speeds. The new pair gives these movements another way to reach the sound. They still share the vibration of one reed. No oscillator or random gain is added for any harmonic.
 
 - On the low bass the two pairs push the first and third in the same directions. Take 40% of the quiet change at spacing 14 off the gain at spacing 11. The first barely changes. The fifth and seventh can still trade strength. In the middle register the speed of the change in focus matters as well as the opening.
 - On a soft low note, changing what escapes from the tube could do little while the reflection inside it removed the upper harmonics on each return. Reduce the amount of the broader reflection, tapering the change away between 95 and 151 Hz. This lets a little of the reed pulse through too.
@@ -140,7 +140,7 @@ The [lab tests](../../crates/kudelma-lab/src/sketch/tests/motion/clarinets.rs) n
 
 Of 55 instruments in the release report, the only changes outside cost and memory are on the two clarinets. Each takes 1,152 bytes for one voice. Under 20 seconds of random controls neither reaches the limit or produces a non-finite value. Peak levels are 0.472 on the bass and 0.652 on the B flat.
 
-With 64 bass clarinets the [first revision](https://github.com/brylie/Kudelma/commit/4f698c95f9e03c47277467cb3fa9a4300c62d367) reached 16.01% of real time while other measurements ran. This exceeded the [16% limit](../design/physical-instruments.md#limits). The [tube](../../crates/kudelma-lab/src/sketch/tube.rs) visits every position on low notes, then every second or fourth position as the pitch rises. Giving the compiler a separate copy of the mouth calculation for each spacing cost more on a group of players. Pass the spacing to the same loop. It still fills in the same positions between readings.
+With 64 bass clarinets the [first revision](https://github.com/brylie/Kudelma/commit/4f698c95f9e03c47277467cb3fa9a4300c62d367) reached 16.01% of real time while other measurements ran. This exceeded the [16% limit](../design/physical-instruments.md#limits). The [tube](../../crates/kudelma-dsp/src/wind/tube.rs) visits every position on low notes, then every second or fourth position as the pitch rises. Giving the compiler a separate copy of the mouth calculation for each spacing cost more on a group of players. Pass the spacing to the same loop. It still fills in the same positions between readings.
 
 Run `kudelma-lab report bass-clarinet reed flute` on both release builds at 48 kHz. Alternate which build runs first over five pairs. These are percentages of real time for 64 voices. The concert flute shares the tube.
 

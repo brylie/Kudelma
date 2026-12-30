@@ -28,6 +28,8 @@ Put a second wave in the tube coming the other way. When two crests meet, the pr
 
 The tube sets the pitch. The tongue shapes the start of each note. The lungs set the length of the phrase. You can play several notes on one breath. You can also keep one key down long enough to need a second breath.
 
+In a patch, add [Clarinet](../design/wind-instruments.md#clarinet-and-bass-clarinet). Give it Pitch, Gate and Velocity from the keyboard. Send Out to the speakers and Breath to a Scope. Hold a low note and watch the line climb. Play it harder and the line climbs faster. Each time the player takes a breath, Turn sends a trigger. To let two players breathe together, send one slow rising ramp to both Lungs inputs. Keep their gates high and listen for the pause in the last tenth of the ramp.
+
 In the [instrument lab](../dev/commands.md#the-instrument-lab), choose Clarinet and hold a key. Try Pressure at 25%, 50% and 110%, then go back to 50%. The reed can start and stop even though the key stays down. Now try the [tongue scene](../../crates/kudelma-lab/scenes/clarinet-tongue.scene). Compare the short dips between the first four notes with the longer gap in the last note.
 
 Try the [four players](../../crates/kudelma-lab/scenes/clarinet-players.scene). Two start together on one pitch. Each has a slightly different stream of air. Let the same scene play twice. You get the same two players back. Change the seed to hear a different pair. Near the end of the scene four players hold a chord. The louder one runs out of air first.

@@ -28,7 +28,33 @@ fn complaint(words: &[&str]) -> String {
 #[test]
 fn the_list_names_the_instruments() {
     let list = printed(&["list"]);
-    assert!(list.contains("flute (sketch)"));
+    for instrument in [
+        "reed",
+        "bass-clarinet",
+        "flute",
+        "piccolo",
+        "recorder",
+        "pan-flute",
+        "ocarina",
+        "oboe",
+        "bassoon",
+        "duduk",
+        "horn",
+        "trombone",
+    ] {
+        assert!(list.lines().any(|line| line == instrument), "{instrument}");
+    }
+    for sketch in [
+        "soprano-sax",
+        "alto-sax",
+        "tenor-sax",
+        "baritone-sax",
+        "trumpet",
+        "tuba",
+    ] {
+        let label = format!("{sketch} (sketch)");
+        assert!(list.lines().any(|line| line == label), "{label}");
+    }
     assert!(list.contains("\nmodal-resonator\n"));
     assert!(list.contains("speed"));
 }

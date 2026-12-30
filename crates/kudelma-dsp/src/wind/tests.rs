@@ -1,0 +1,169 @@
+//! The common player and filters.
+
+use super::*;
+
+/// Rate in Hz.
+const RATE: f32 = 48_000.0;
+
+/// A gesture rises while the note is held, falls after it, and starts at the
+/// first note's pitch with no glide.
+#[test]
+fn a_gesture_follows_the_note() {
+    let mut hand = breath::Breath::new(RATE);
+    let mut play = Play {
+        hz: 300.0,
+        gate: true,
+        strike: true,
+        velocity: 1.0,
+        supply: Supply::Endless,
+        ..Play::default()
+    };
+    hand.tick(&play, 1.0, 1.0);
+    play.strike = false;
+    assert_eq!(hand.hz, 300.0);
+    (0..9600).for_each(|_| hand.tick(&play, 1.0, 1.0));
+    assert!(hand.pressure > 0.99);
+    play.gate = false;
+    (0..19_200).for_each(|_| hand.tick(&play, 1.0, 1.0));
+    assert!(hand.pressure < 0.01);
+}
+
+/// A filter set for 48 kHz does the same at another rate.
+#[test]
+fn a_filter_keeps_its_tone_at_another_rate() {
+    assert!((at_rate(0.6, RATE) - 0.6).abs() < 1e-6);
+    let seconds = |share: f32, rate: f32| -1.0 / (1.0 - share).ln() / rate;
+    let (here, there) = (seconds(0.3, RATE), seconds(at_rate(0.3, 96_000.0), 96_000.0));
+    assert!((here / there - 1.0).abs() < 1e-4);
+    // At a share of one half, the running mean trails a ramp by one sample.
+    let mut filter = Steady {
+        mean: 0.0,
+        share: at_rate(0.5, RATE),
+    };
+    for sample in 0..=32 {
+        filter.tick(sample as f32);
+    }
+    assert_eq!(32.0 - filter.mean, 1.0);
+    let mut kept = Kept::new();
+    assert_eq!(kept.of(2.0, |x| x + 1.0), 3.0);
+    assert_eq!(kept.of(2.0, |_| unreachable!()), 3.0);
+}
+
+/// A new schedule must inherit everything, down to a partly filled tube,
+/// an unfinished ramp and the next sample of air noise.
+#[test]
+fn a_new_copy_picks_up_the_same_note() {
+    macro_rules! hand_over {
+        ($name:ident, $instrument:ident, $hz:literal) => {{
+            let mut voice = $name::$instrument::new(RATE);
+            let mut next = $name::$instrument::new(RATE);
+            let settings = $name::Settings::default();
+            let mut play = Play {
+                hz: $hz,
+                gate: true,
+                strike: true,
+                seed: 483,
+                ..Play::default()
+            };
+            assert!(!voice.copy_from(&$name::$instrument::new(44_100.0)));
+            let first: Vec<_> = (0..7603)
+                .map(|i| {
+                    play.strike = i == 0;
+                    voice.tick(&settings, &play)
+                })
+                .collect();
+            assert!(first.iter().any(|s| s.abs() > 0.001), stringify!($instrument));
+            assert!(voice.breath().used() > 0.0);
+            assert!(next.copy_from(&voice));
+            for i in 0..4096 {
+                play.gate = i < 2048;
+                assert_eq!(
+                    voice.tick(&settings, &play),
+                    next.tick(&settings, &play),
+                    stringify!($instrument)
+                );
+            }
+            voice.reset();
+            assert_eq!(voice.breath().used(), 0.0);
+            play.gate = true;
+            for (i, sample) in first.into_iter().enumerate() {
+                play.strike = i == 0;
+                assert_eq!(voice.tick(&settings, &play), sample, stringify!($instrument));
+            }
+        }};
+    }
+    hand_over!(reed, Clarinet, 220.0);
+    hand_over!(reed, BassClarinet, 110.0);
+    hand_over!(flute, Flute, 440.0);
+    hand_over!(piccolo, Piccolo, 1175.0);
+    hand_over!(recorder, Recorder, 880.0);
+    hand_over!(pan_flute, PanFlute, 698.0);
+    hand_over!(ocarina, Ocarina, 698.0);
+    hand_over!(oboe, Oboe, 440.0);
+    hand_over!(bassoon, Bassoon, 196.0);
+    hand_over!(duduk, Duduk, 330.0);
+    hand_over!(horn, Horn, 196.0);
+    hand_over!(trombone, Trombone, 146.0);
+}
+
+/// The attack pressure must be the player's choice at the start of the
+/// stroke. Repeating a stroke with the same seed continues its noise.
+#[test]
+fn changing_the_stream_waits_for_the_next_key() {
+    let mut reed = reed::BassClarinet::new(RATE);
+    let mut other = reed::BassClarinet::new(RATE);
+    let controls = reed::Settings::default();
+    let mut play = Play {
+        hz: 146.83,
+        gate: true,
+        ..Play::default()
+    };
+    for i in 0..12000 {
+        play.strike = i == 0;
+        let change = Play {
+            seed: u32::from(i > 120),
+            ..play
+        };
+        assert_eq!(reed.tick(&controls, &play), other.tick(&controls, &change));
+    }
+    assert!(other.copy_from(&reed));
+    let mut difference = 0.0;
+    for i in 0..6000 {
+        play.strike = i == 0;
+        let change = Play { seed: 1, ..play };
+        difference += (reed.tick(&controls, &play) - other.tick(&controls, &change)).abs();
+    }
+    assert!(difference > 0.01);
+}
+
+/// A vented attack holds the key's opening even if the player changes
+/// the setting, then lets it fall. A low attack never opens the vent.
+#[test]
+fn the_bassoon_vents_only_the_selected_attacks() {
+    let mut bassoon = bassoon::Bassoon::new(RATE);
+    let mut settings = bassoon::Settings::default();
+    let mut note = Play {
+        hz: 220.0,
+        gate: true,
+        strike: true,
+        ..Play::default()
+    };
+    bassoon.tick(&settings, &note);
+    assert_eq!(bassoon.vent(), 0.75);
+    note.strike = false;
+    settings.vent = 0.2;
+    for _ in 0..4800 {
+        bassoon.tick(&settings, &note);
+    }
+    assert!((0.6..0.7).contains(&bassoon.vent()));
+    for _ in 0..4800 {
+        bassoon.tick(&settings, &note);
+    }
+    assert_eq!(bassoon.vent(), 0.0);
+    note.strike = true;
+    bassoon.tick(&settings, &note);
+    assert_eq!(bassoon.vent(), 0.2);
+    note.hz = 110.0;
+    bassoon.tick(&settings, &note);
+    assert_eq!(bassoon.vent(), 0.0);
+}

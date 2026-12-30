@@ -6,13 +6,14 @@
 mod tests;
 
 use super::air::{Band, MovingBand, Vibration, ease};
-use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
+use super::breath::Breath;
 use super::embouchure::{Embouchure, centred, settling};
 use super::{
     lips::{self, Lips},
     per_sample, share,
 };
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
+use crate::wind::{PHASE, SUPPLY, TECHNIQUE, stroke};
 use kudelma_dsp::filter::flushed;
 
 /// Pressure at the ordinary strength of a note, in percent.
@@ -322,7 +323,8 @@ impl Instrument for Tuba {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
         let [breath, lip, first, fourth, fifth, technique, supply, phase, seed] = play.settings();
-        let mix = self.breath.stream(play, seed);
+        let play = &stroke(play, technique, supply, phase, seed);
+        let mix = self.breath.stream(play);
         if play.strike {
             self.mouth.strike(play.hz, mix);
         }
@@ -330,8 +332,7 @@ impl Instrument for Tuba {
             self.air.choose(mix);
         }
         let b = share(fourth);
-        self.breath
-            .tick(play, share(breath), 1.88 + 0.40 * b, [technique, supply, phase]);
+        self.breath.tick(play, share(breath), 1.88 + 0.40 * b);
         let drift = self.breath.aim(play);
         let pressure = self.breath.pressure;
         self.valves
