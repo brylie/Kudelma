@@ -3,12 +3,12 @@
 Stores the values of chosen controls, and goes from one set of values to another, at once or over some bars (MT-STATE-01).
 
 - **Kind:** living specification.
-- **Status:** Agreed, M3, for the version described here. Built, less [On the front panel](#on-the-front-panel). What it leaves out is under [Out of scope](#out-of-scope).
+- **Status:** Agreed, M3, for the version described here. Built. What it leaves out is under [Out of scope](#out-of-scope).
 - **Decision behind it:** [ADR-0113](../adr/0113-a-module-may-set-the-controls-of-other-modules.md). Builds on [ADR-0014](../adr/0014-modulation-without-cables.md) and [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md).
 - **Use case and requirements:** UC3 (perform live), FR-LIB-23 without patterns and active groups.
 - **Related specs:** [MIDI learn](midi-learn.md), [undo](undo.md), [clock](clock.md), [arrangement](arrangement.md), [Phrase Sequencer](phrase-sequencer.md).
 - **Issues:** [#1004](https://github.com/brylie/Kudelma/issues/1004).
-- **Code:** `scene.rs`, `engine/scenes.rs`, `compile/scenes.rs`, and `controller/scenes.rs` in `kudelma-core`, `scene.rs` in `kudelma-patch`, `ui/scene.rs` in `kudelma-modules`, and `scene_lists.rs` in `kudelma-app`. Picking is `picking.rs` in `kudelma-app` and `input/pick_input.rs` in `kudelma-canvas`. The bar is `scene/bar.rs` in `kudelma-core` and `scene_lists/bar.rs` in `kudelma-app`.
+- **Code:** `scene.rs`, `engine/scenes.rs`, `compile/scenes.rs`, and `controller/scenes.rs` in `kudelma-core`, `scene.rs` in `kudelma-patch`, `ui/scene.rs` in `kudelma-modules`, and `scene_lists.rs` in `kudelma-app`. Picking is `picking.rs` in `kudelma-app` and `input/pick_input.rs` in `kudelma-canvas`. The bar is `scene/bar.rs` in `kudelma-core` and `scene_lists/bar.rs` in `kudelma-app`. The item on the front panel is `descriptor/whole.rs` in `kudelma-core`, `hierarchy/grids.rs` in `kudelma-patch`, and `surface/scenes.rs` in `kudelma-app`.
 
 ## Goal
 
@@ -213,12 +213,21 @@ A control that its module does not smooth moves in steps of one grid point. A mo
 
 ## On the front panel
 
-Not built yet.
+A player on stage works from the [front panel](panels.md), so the scenes can be there too, with their names on large buttons.
 
-- The letters can be shown on a panel as one item, with the names on the buttons. The words and [the bar](#the-bar-on-the-tile) come with them. There is no Store and no Pick. *Why:* on stage the player changes scenes, and a press on Store by accident would overwrite one.
-- While a scene waits for its line, the bar stands and the words say "Loud chorus: starts at the next bar".
-- With reduced motion, the words and the bar change once a beat.
-- Next and Previous are cables or MIDI, so a foot switch can move through the set.
+- **One item.** Expose on the letters, from their menu, from the inspector, or by a Cmd-drag, puts the buttons, the words, From, Position, and To on the panel as one item, "Scenes". *Why one:* the words say what the buttons and the bar do, and half of them would say half of it. It moves, is renamed, and comes off as one, as a whole [crossing grid](sub-patches.md#exposing-a-whole-crossing-grid) does. From, Position, or To that was exposed alone becomes part of it.
+- **No "+", no Pick, no Store, and no lines.** *Why:* on stage the player changes scenes, and a press on Store by accident would overwrite one. A right click has only the menu of the panel's item, with no Copy, Paste, Rename, or Remove of a scene, for the same reason.
+- **A button shows the scene's name alone,** "Loud chorus", or "Scene A" until it has one. A name that is too long loses its end, and the hover text has it whole. The one that is there is lit, the one that comes has a dashed ring, and the orange dot and the word "changed" say that a control was turned. *Why there too:* a press then loses the change.
+- **One size, 25 units wide and 9 high.** Up to four scenes are one row of tall buttons. Five to eight are two rows of low ones, four in each. *Why:* a new scene then moves nothing else on the panel.
+- **The bar is the one on [the tile](#the-bar-on-the-tile),** with the same rules, words, and keys. From and To are wider there, and their lists have the names in place of the letters. *Why:* the buttons over them show no letter. The hover text has a name that is cut in them whole.
+- **A press acts at once,** as on a letter, and is the same one step of undo. In MIDI learn mode and in Pick mode it does nothing.
+- **While a scene waits for its line,** the bar stands and the words say "Loud chorus: starts at the next bar".
+- **With reduced motion,** the words and the bar change once a beat.
+- **Keys:** the buttons are one Tab stop, and From, Position, and To are the next three. On the buttons Left and Right go through all the scenes, Up and Down go between the two rows, Home and End go to the first and the last, and Enter or Space presses.
+- **Spoken:** a group with the item's name, and a button for each scene, with its whole name and "there", "there, changed", or "coming".
+- **On a sub-patch** the item goes on its surface in the same way, and from there on the panel further out. It then plays the Scene inside. In a slot it cannot be exposed, as no whole control can.
+- **On a module this build does not have,** the item keeps its place in the file, and the panel does not draw it.
+- **A foot switch** goes through the set by a cable from a MIDI Controller or a MIDI Note into Next or Previous. *Why no mapping:* they are inputs, and MIDI learn maps controls. The Scene control itself can be mapped.
 
 ## Acceptance criteria
 
@@ -262,6 +271,14 @@ Not built yet.
 - [x] In Pick mode a press on a part that cannot be picked is never silent, for the eye and for a screen reader (test).
 - [x] In Pick mode the player can stop the song, and Store stores (test).
 - [x] Eight letters, Pick, and Store fit in the tile's row, and the tile keeps its size (test).
+- [x] Expose puts the buttons, the words, and the bar on the front panel as one item. It saves, opens again, and each edit is one undo step (test).
+- [x] A press on a button changes the scene as a letter does, and the tile and the panel show the same scene, bar, and words (test).
+- [x] The words and the bar on the panel move while the Scene's tile is not on screen, and once a beat with reduced motion (test).
+- [x] The item has no "+", Pick, or Store, and its menu changes no scene (test).
+- [x] The item has one size from one scene to eight, and each button is inside it (test).
+- [x] The buttons, From, Position, and To work with the keyboard alone, and a screen reader hears each whole name, and which is there, changed, or coming (test).
+- [x] The item on a sub-patch, and exposed again further out, plays the Scene inside (test).
+- [x] An item of a module that this build does not have keeps its place in the file (test).
 
 ## Out of scope
 

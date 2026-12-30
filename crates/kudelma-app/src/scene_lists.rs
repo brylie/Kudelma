@@ -28,8 +28,8 @@ use std::time::Instant;
 pub(crate) struct SceneLists {
     first: BTreeMap<(u32, usize), usize>,
     /// When the moving part was last drawn, and at which beat of the change,
-    /// by tile. With motion reduced it takes a step a beat.
-    drawn: BTreeMap<u32, (Instant, u64)>,
+    /// by tile and widget. With motion reduced it takes a step a beat.
+    drawn: BTreeMap<(u32, usize), (Instant, u64)>,
     /// The values of Copy scene.
     copied: Vec<SceneValue>,
 }
@@ -115,9 +115,13 @@ fn curve_choice(control: &SceneControl) -> usize {
     control.curve.map_or(0, |curve| curve as usize + 1)
 }
 
-/// What wakes the list `at`: which scene is there, which comes, and how far
-/// it is.
-pub(crate) fn live_reads(at: (u32, usize), d: &kudelma_core::ModuleDescriptor) -> Vec<crate::subscriptions::Wanted> {
+/// What wakes the list `at` of the Scene `id`: which scene is there, which
+/// comes, and how far it is.
+pub(crate) fn live_reads(
+    at: (u32, usize),
+    id: ModuleId,
+    d: &kudelma_core::ModuleDescriptor,
+) -> Vec<crate::subscriptions::Wanted> {
     let reads = [
         display!(SCENE, "there"),
         display!(SCENE, "coming"),
@@ -127,7 +131,7 @@ pub(crate) fn live_reads(at: (u32, usize), d: &kudelma_core::ModuleDescriptor) -
     let read = |key: kudelma_core::DisplayKey| {
         let index = key.index();
         let range = Some(d.displays[index].range);
-        ((at.0, at.1, index), (ModuleId(at.0), index), range, None, false)
+        ((at.0, at.1, index), (id, index), range, None, false)
     };
     reads.map(read).to_vec()
 }
@@ -335,6 +339,7 @@ fn value(
                 SceneDoing::Rests | SceneDoing::Held | SceneDoing::WaitsForEnd
             ),
             picking: false,
+            on_surface: false,
         }),
         live,
         name: scene_name(list, now.coming.unwrap_or(now.there)),
@@ -346,24 +351,87 @@ fn value(
     }
 }
 
-/// Every Scene list of the patch: the tile it is on, its widget, and its Scene.
+/// What the scenes of the Scene `scene` show on a surface: the names and the
+/// words. Those say when a control was turned, and the lines are left out.
+fn value_on_surface(controller: &Controller, hierarchy: &Hierarchy, scene: (ModuleId, &Node)) -> SceneListValue {
+    let mut value = value(controller, hierarchy, scene, 0);
+    let still = Arc::make_mut(&mut value.still);
+    still.on_surface = true;
+    still.lines.clear();
+    still.curves = SceneCurves::default();
+    value.live.clear();
+    value
+}
+
+/// What the list of the Scene `scene` shows at `place`, with `first` as its
+/// first line.
+fn value_at(
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (place, scene): (Place, (ModuleId, &Node)),
+    first: usize,
+) -> SceneListValue {
+    if place.on_surface {
+        value_on_surface(controller, hierarchy, scene)
+    } else {
+        value(controller, hierarchy, scene, first)
+    }
+}
+
+/// Where a Scene list is drawn.
+#[derive(Debug, Clone, Copy)]
+struct Place {
+    /// The tile, or the front panel.
+    tile: u32,
+    /// Its widget there.
+    widget: usize,
+    /// The widget of Position there.
+    bar: Option<usize>,
+    /// True on a surface, and false on the Scene's own tile.
+    on_surface: bool,
+}
+
+/// Every Scene list of the patch, on the tiles and on the surfaces, and its
+/// Scene.
 fn every_list<'a>(
     controller: &'a Controller,
     hierarchy: &'a Hierarchy,
-) -> impl Iterator<Item = (u32, usize, (ModuleId, &'a Node))> {
-    controller.graph().nodes().flat_map(move |(id, node)| {
+) -> impl Iterator<Item = (Place, (ModuleId, &'a Node))> {
+    let graph = controller.graph();
+    let on_surfaces = crate::surface::scenes_on_surfaces(graph, hierarchy).into_iter();
+    let on_surfaces = on_surfaces.filter_map(move |(tile, widget, id)| {
+        let place = Place {
+            tile,
+            widget,
+            // The parts stand one after the other: the buttons, From, Position.
+            bar: Some(widget + 2),
+            on_surface: true,
+        };
+        Some((place, (id, graph.node(id)?)))
+    });
+    let on_tiles = graph.nodes().flat_map(move |(id, node)| {
         let widgets = node.descriptor.panel.widgets.iter().enumerate();
         widgets
             .filter(|(_, widget)| matches!(widget.kind, WidgetKind::Scenes))
-            .map(move |(widget, _)| (crate::surface::drawn_tile(hierarchy, id.0), widget, (id, node)))
-    })
+            .map(move |(widget, _)| {
+                let place = Place {
+                    tile: crate::surface::drawn_tile(hierarchy, id.0),
+                    widget,
+                    bar: (node.descriptor.panel.widgets.iter()).position(|w| w.binds(param!(SCENE, "position").name())),
+                    on_surface: false,
+                };
+                (place, (id, node))
+            })
+    });
+    on_tiles.chain(on_surfaces)
 }
 
 /// Writes what every Scene list shows from its first line, for a picture with
 /// no window behind it.
 pub(crate) fn fill_still(values: &mut kudelma_canvas::PanelValues, controller: &Controller, hierarchy: &Hierarchy) {
-    for (tile, widget, scene) in every_list(controller, hierarchy) {
-        let scenes = Some(value(controller, hierarchy, scene, 0));
+    for (place, scene) in every_list(controller, hierarchy) {
+        let (tile, widget) = (place.tile, place.widget);
+        let scenes = Some(value_at(controller, hierarchy, (place, scene), 0));
         let old = values.get(tile, widget).cloned().unwrap_or_default();
         values.refresh(tile, widget, WidgetValue { scenes, ..old });
     }
@@ -378,17 +446,17 @@ impl App {
         let mut shown = Vec::new();
         let controller = &self.session.controller;
         let hierarchy = &self.session.hierarchy;
-        for (tile, widget, (id, node)) in every_list(controller, hierarchy) {
-            let first = self.session.scene_lists.first.get(&(tile, widget));
-            let mut next = value(controller, hierarchy, (id, node), first.copied().unwrap_or(0));
-            if self.session.picking.scene() == Some(id) {
+        for (place, (id, node)) in every_list(controller, hierarchy) {
+            let first = self.session.scene_lists.first.get(&(place.tile, place.widget));
+            let first = first.copied().unwrap_or(0);
+            let mut next = value_at(controller, hierarchy, (place, (id, node)), first);
+            if !place.on_surface && self.session.picking.scene() == Some(id) {
                 Arc::make_mut(&mut next.still).picking = true;
             }
             let beat = beats_done(controller, node, now(controller, id, node, kudelma_core::MAX_SCENES));
-            let bar = (SCENE.panel.widgets.iter()).position(|w| w.binds(param!(SCENE, "position").name()));
-            shown.push(((tile, widget, bar, id), next, beat));
+            shown.push((place, id, next, beat));
         }
-        for ((tile, widget, bar, id), mut next, beat) in shown {
+        for (Place { tile, widget, bar, .. }, id, mut next, beat) in shown {
             let old = self.session.values.get(tile, widget);
             if let Some(was) = old.and_then(|value| value.scenes.as_ref()) {
                 if *was == next {
@@ -399,7 +467,7 @@ impl App {
                     next.still = Arc::clone(&was.still);
                     // With motion reduced the moving part takes steps. What
                     // stands still, and so the arrival, always shows at once.
-                    let due = (self.session.scene_lists.drawn.get(&tile)).is_none_or(|(drawn, at)| {
+                    let due = (self.session.scene_lists.drawn.get(&(tile, widget))).is_none_or(|(drawn, at)| {
                         *at != beat && clock.saturating_duration_since(*drawn) >= crate::motion::STEP
                     });
                     if reduced && next.still.coming.is_some() && was.first == next.first && !due {
@@ -407,7 +475,7 @@ impl App {
                     }
                 }
             }
-            self.session.scene_lists.drawn.insert(tile, (clock, beat));
+            self.session.scene_lists.drawn.insert((tile, widget), (clock, beat));
             let scenes = Some(next);
             let value = WidgetValue {
                 scenes,
@@ -435,6 +503,15 @@ impl App {
 
     /// What a gesture on the list `widget` of `tile` asks for.
     pub(crate) fn scene_action(&mut self, tile: u32, widget: usize, action: SceneAction) {
+        // On a surface a press on a button is all there is, and the Scene is
+        // the one behind it.
+        let graph = self.session.controller.graph();
+        let on_tile = graph.node(ModuleId(crate::surface::part_tile(&self.session.hierarchy, tile)));
+        let tile = match crate::surface::scene_behind(graph, &self.session.hierarchy, tile, widget) {
+            _ if on_tile.is_some() => tile,
+            Some(scene) if matches!(action, SceneAction::Press(ScenePart::Letter(_))) => scene.0,
+            _ => return,
+        };
         match action {
             SceneAction::Scroll(first) => {
                 self.session.scene_lists.first.insert((tile, widget), first);
@@ -807,5 +884,7 @@ pub(crate) fn saved_now(controller: &Controller, control: &SceneControl) -> Opti
     Some(node.spec(control.param)?.saved(*node.params.get(control.param)?))
 }
 
+#[cfg(test)]
+mod surface_tests;
 #[cfg(test)]
 pub(crate) mod tests;

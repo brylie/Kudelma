@@ -1805,7 +1805,7 @@ pub fn update_panel_values_dragging(
         shown,
         texts,
         holds,
-        source,
+        (source, reduced.is_some()),
     );
 }
 

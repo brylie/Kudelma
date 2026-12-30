@@ -287,6 +287,7 @@ pub use descriptor::{PhraseDraw, PhraseNext, PhraseOrder, PhrasePress};
 pub use descriptor::{PhraseSlot, PhraseState, PhraseWait};
 pub use descriptor::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use descriptor::{ResponsePeaks, ResponseRing, ResponseShape, ResponseTurns};
+pub use descriptor::{SCENE_ITEM_PLACES, SCENE_ITEM_SIZE, SCENE_PARTS, WholeControl};
 pub use descriptor::{SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, SliceDraw, SliceMode, SliceState};
 pub use descriptor::{SplitDots, SplitsDraw};
 pub use descriptor::{StateLive, StateLook, StateNow, StatePath, StatePlace, StateTime};

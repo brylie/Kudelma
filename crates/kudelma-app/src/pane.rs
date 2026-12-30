@@ -93,7 +93,7 @@ impl Default for Pane {
 
 impl Pane {
     /// The pane's one tile.
-    fn tile(&self) -> Option<&kudelma_canvas::ModuleView> {
+    pub(crate) fn tile(&self) -> Option<&kudelma_canvas::ModuleView> {
         self.scene.modules().first()
     }
 

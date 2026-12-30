@@ -89,6 +89,20 @@ fn surface_turns(graph: &kudelma_core::Graph, hierarchy: &kudelma_patch::Hierarc
         .collect()
 }
 
+/// What wakes the scenes of each Scene on the surface of the sub-patch tile
+/// `tile`, under the surface's widget (scene.md, On the front panel).
+fn surface_scenes(graph: &kudelma_core::Graph, hierarchy: &kudelma_patch::Hierarchy, tile: u32) -> Vec<Wanted> {
+    let widgets = crate::surface::surface_widgets(hierarchy, ModuleId(tile));
+    widgets
+        .filter_map(|(widget, _)| {
+            let scene = crate::surface::scene_behind(graph, hierarchy, tile, widget.0)?;
+            let reads = crate::scene_lists::live_reads((tile, widget.0), scene, graph.node(scene)?.descriptor);
+            Some(reads)
+        })
+        .flatten()
+        .collect()
+}
+
 /// The lights, readouts, and meters on display values on the surface of the
 /// sub-patch tile `tile`, each reading the inner module's value
 /// (`docs/design/panels.md`, Exposed controls in a sub-patch).
@@ -315,6 +329,7 @@ impl App {
                 let Some(node) = graph.node(ModuleId(id)) else {
                     let mut wanted = surface_lights(graph, hierarchy, id);
                     wanted.extend(surface_turns(graph, hierarchy, id));
+                    wanted.extend(surface_scenes(graph, hierarchy, id));
                     return wanted;
                 };
                 let module = ModuleId(id);
@@ -330,7 +345,7 @@ impl App {
                     // A Scene list reads which scene is there, which one
                     // comes, and how far it is (panel-widgets.md, Scene list).
                     if matches!(w.kind, kudelma_core::WidgetKind::Scenes) {
-                        return crate::scene_lists::live_reads((id, index), d);
+                        return crate::scene_lists::live_reads((id, index), module, d);
                     }
                     // A step grid reads each lane's playing step, under
                     // its own widget and the lane's index, compared by

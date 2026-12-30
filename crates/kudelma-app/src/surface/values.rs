@@ -7,7 +7,7 @@ use super::*;
 /// the inner parameter's assignments (only `dragged` while its arc is
 /// dragged), and the live value while an assignment is on, as
 /// `scene::update_panel_values` does for module controls. Live positions come
-/// from `source`.
+/// from `source`. With motion `reduced` the bar of a Scene takes steps.
 #[expect(
     clippy::too_many_arguments,
     reason = "reads each source of a panel value; a struct would hold borrows only for this call"
@@ -21,7 +21,7 @@ pub fn surface_values(
     shown: &crate::scene::ShownValues,
     texts: &crate::scene::TextValues,
     holds: &crate::clip::ClipHolds,
-    source: &mut crate::scene::LiveSource<'_>,
+    (source, reduced): (&mut crate::scene::LiveSource<'_>, bool),
 ) {
     let graph = controller.graph();
     for instance in instances(hierarchy) {
@@ -38,6 +38,11 @@ pub fn surface_values(
                 for tile in slot.into_iter().chain([instance]) {
                     values.refresh(tile.0, index, value.clone());
                 }
+                continue;
+            }
+            // The buttons of a Scene are written with its list
+            // (`App::fill_scene_lists`).
+            if hierarchy.scene_at(graph, instance, item).is_some() {
                 continue;
             }
             let Some(target) = item_target(graph, hierarchy, instance, item) else {
@@ -81,7 +86,13 @@ pub fn surface_values(
                 origin: crate::scene::arc_origin(&target.spec),
                 ..WidgetValue::default()
             };
+            if hierarchy.exposed_item(instance, item).is_some_and(is_scene_part) {
+                crate::scene_lists::bar::name_end(graph, target.module, target.index, &mut widget_value);
+            }
             crate::scene_lists::bar::dress(graph, target.module, target.index, &mut widget_value);
+            if reduced && crate::scene_lists::bar::moves_by_itself(controller, target.module, target.index) {
+                crate::scene_lists::bar::keep(values.get(instance.0, index), &mut widget_value);
+            }
             // The surface's list begins at its own lowest choice.
             let lowest = target.spec.min.max(0.0) as u32;
             widget_value.left_out = widget_value.left_out.checked_shr(lowest).unwrap_or(0);

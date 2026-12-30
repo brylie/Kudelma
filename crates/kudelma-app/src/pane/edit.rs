@@ -594,6 +594,7 @@ impl App {
             return Vec::new();
         };
         let panel = arranging.panel();
+        let map = session.hierarchy.surface_map(kudelma_core::ModuleId(tile.id));
         let shown_at: HashMap<&str, usize> = (pane.names.iter().enumerate())
             .filter_map(|(at, name)| Some((name.as_deref()?, at)))
             .collect();
@@ -614,7 +615,7 @@ impl App {
                         .map_or_else(Vec::new, |facts| menu::kinds(facts));
                     slot = panel.widget(name).and_then(|widget| widget.slot);
                     (
-                        tile.widget_bounds(at)?,
+                        whole_bounds(tile, &map, at)?,
                         menu::kind_words(placed.kind?).1,
                         grows(&view.kind),
                         super::menu::has_clip_light(view),
@@ -794,6 +795,20 @@ impl App {
     pub(super) fn edit_title(&self) -> &'static str {
         if self.session.pane.edit.on { " (editing)" } else { "" }
     }
+}
+
+/// Where the item whose first widget is `at` is drawn: a Scene has four widgets
+/// (scene.md, On the front panel), and every other item one.
+fn whole_bounds(
+    tile: &kudelma_canvas::ModuleView,
+    map: &kudelma_patch::hierarchy::SurfaceMap,
+    at: usize,
+) -> Option<Rect> {
+    let item = map.place(at)?.item;
+    let widgets = (at..map.len()).take_while(|&widget| map.place(widget).is_some_and(|place| place.item == item));
+    widgets
+        .filter_map(|widget| tile.widget_bounds(widget))
+        .reduce(Rect::union)
 }
 
 #[cfg(test)]

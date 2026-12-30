@@ -1,6 +1,7 @@
 //! Exposing, unexposing and renaming a whole control: one surface item for
-//! everything a control of a module's panel binds, today a crossing grid
-//! (sub-patches.md, Exposing a whole crossing grid).
+//! everything a control of a module's panel binds: a crossing grid, or the
+//! buttons and the bar of a Scene (sub-patches.md, Exposing a whole crossing
+//! grid; scene.md, On the front panel).
 //!
 //! On a surface a whole control is one part for each parameter it binds,
 //! each with its [`GridOf`]. Exposing takes over the crossings already
@@ -10,26 +11,34 @@
 
 use super::*;
 use crate::GridOf;
+use kudelma_core::{WholeControl, Widget};
 
 /// The name a crossing grid has on a surface when its module's panel gives
 /// it no caption.
 pub const CONTROL_NAME: &str = "Crossings";
 
+/// The name that the buttons and the bar of a Scene have on a surface.
+pub const SCENES_NAME: &str = "Scenes";
+
 /// The name the whole control `key` of a module's panel is exposed by:
-/// its widget's caption, or [`CONTROL_NAME`] when it has none or an empty
-/// one, so a surface name is never empty. The one place every surface,
+/// its widget's caption, or [`CONTROL_NAME`] or [`SCENES_NAME`] when it has
+/// none or an empty one, so a surface name is never empty. The one place every surface,
 /// inspector row, and step name takes it from.
 pub fn control_caption(descriptor: &kudelma_core::ModuleDescriptor, key: &str) -> &'static str {
-    (descriptor.panel.widgets.iter())
-        .find(|w| w.crossing_spec().is_some_and(|s| s.key == key))
-        .and_then(|w| w.caption)
+    let is = |w: &&Widget| w.kind.whole_control().is_some_and(|control| control.key() == key);
+    let widget = descriptor.panel.widgets.iter().find(is);
+    let own = match widget.and_then(|w| w.kind.whole_control()) {
+        Some(WholeControl::Scenes) => SCENES_NAME,
+        _ => CONTROL_NAME,
+    };
+    (widget.and_then(|w| w.caption))
         .filter(|caption| !caption.trim().is_empty())
-        .unwrap_or(CONTROL_NAME)
+        .unwrap_or(own)
 }
 
 /// Why a whole control inside a slot is not exposed: a slot's part can
 /// change, and its controls with it, as for a display.
-pub const CONTROL_IN_SLOT: &str = "Grids inside a slot can't be exposed yet";
+pub const CONTROL_IN_SLOT: &str = "A whole control inside a slot can't be exposed yet";
 
 /// What exposing a whole control did, for the status line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -207,7 +216,7 @@ impl Hierarchy {
                 })
                 .collect();
             if parts.is_empty() {
-                return Err(format!("{} exposes no crossing grid `{key}`", definition.metadata.name));
+                return Err(format!("{} exposes no whole control `{key}`", definition.metadata.name));
             }
             return Ok((key.to_string(), parts));
         }
@@ -219,16 +228,15 @@ impl Hierarchy {
         };
         if let Some(unknown) = &node.unknown {
             return Err(format!(
-                "{} is not in this build, so its crossing grid is not known",
+                "{} is not in this build, so its controls are not known",
                 unknown.kind
             ));
         }
-        let Some(spec) = node.descriptor.crossing_grid(key) else {
-            return Err(format!("{} has no crossing grid `{key}`", node.descriptor.name));
+        let Some(control) = node.descriptor.whole_control(key) else {
+            return Err(format!("{} has no whole control `{key}`", node.descriptor.name));
         };
         let caption = control_caption(node.descriptor, key);
-        let parts = spec
-            .params()
+        let parts = (control.params().into_iter())
             .map(|param| {
                 let value = node.saved_param(param);
                 (param.to_string(), ItemRef::param(param), Stored { value, range: None })

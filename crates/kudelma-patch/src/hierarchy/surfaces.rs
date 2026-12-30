@@ -71,12 +71,25 @@ impl<T> DerefMut for Stamped<T> {
     }
 }
 
+/// Where a widget stands on its surface. A Scene is one item with four widgets
+/// (scene.md, On the front panel); every other item has one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WidgetPlace {
+    /// Which of the panel's items it is in: the place in the designed panel's
+    /// list, or in the list of a surface that lays itself out.
+    pub item: usize,
+    /// Which part of the item it is, from 0.
+    pub part: usize,
+}
+
 /// Which widget shows which item, on the surface of one definition.
 #[derive(Debug, Default, PartialEq)]
 pub struct SurfaceMap {
-    /// The item of each widget, in the panel's order. `None` for a widget
+    /// The item of each widget, in the order of the keys. `None` for a widget
     /// with no item, which a settled panel never has.
     items: Vec<Option<ItemIndex>>,
+    /// Where each widget stands, in the same order.
+    places: Vec<WidgetPlace>,
     /// The widget of each item, in the order exposed.
     widgets: Vec<Option<usize>>,
 }
@@ -88,11 +101,11 @@ impl SurfaceMap {
     /// drawn, one `grids` gives a widget for, has one widget, shown by its
     /// first part, and every part of it has that widget: on a designed
     /// panel, the widget bound to the grid's own name (panels.md, A crossing
-    /// grid on a designed panel).
+    /// grid on a designed panel). A Scene has four, one after the other.
     fn new(exposed: &[Exposed], panel: Option<&DesignedPanel>, grids: &[Option<WidgetKind>]) -> Self {
         let single = |item: &Exposed| item.grid.is_none() && !item.is_control();
         let draws_grid = |index: usize| grids.get(index).is_some_and(Option::is_some);
-        let items: Vec<Option<ItemIndex>> = match panel {
+        let shown: Vec<Option<ItemIndex>> = match panel {
             Some(panel) => {
                 let mut names = HashMap::new();
                 for (index, item) in exposed.iter().enumerate() {
@@ -111,6 +124,15 @@ impl SurfaceMap {
                 .map(|(index, _)| Some(ItemIndex(index)))
                 .collect(),
         };
+        let (mut items, mut places) = (Vec::with_capacity(shown.len()), Vec::with_capacity(shown.len()));
+        for (at, first) in shown.into_iter().enumerate() {
+            let beside = first.map_or_else(Vec::new, |first| super::grids::beside(exposed, first.0));
+            let all = std::iter::once(first).chain(beside.into_iter().map(|item| Some(ItemIndex(item))));
+            for (part, item) in all.enumerate() {
+                items.push(item);
+                places.push(WidgetPlace { item: at, part });
+            }
+        }
         let mut widgets = vec![None; exposed.len()];
         for (widget, item) in items.iter().enumerate() {
             if let Some(item) = item {
@@ -122,7 +144,7 @@ impl SurfaceMap {
                 widgets[index] = widgets[first];
             }
         }
-        Self { items, widgets }
+        Self { items, places, widgets }
     }
 
     /// How many widgets the surface has.
@@ -133,6 +155,11 @@ impl SurfaceMap {
     /// True for a surface with no widgets.
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
+    }
+
+    /// Where the widget at `widget` stands.
+    pub fn place(&self, widget: usize) -> Option<WidgetPlace> {
+        self.places.get(widget).copied()
     }
 
     /// The item the widget at `widget` shows.
@@ -242,7 +269,10 @@ impl Hierarchy {
         let mut shown = vec![None; facts.len()];
         for (item, widget) in map.widgets.iter().enumerate() {
             let panel = self.panel_at(level);
-            shown[item] = panel.zip(*widget).map(|(panel, widget)| &panel.widgets[widget]);
+            let place = widget
+                .and_then(|widget| map.place(widget))
+                .filter(|place| place.part == 0);
+            shown[item] = panel.zip(place).map(|(panel, place)| &panel.widgets[place.item]);
         }
         Surface {
             map,
@@ -310,8 +340,8 @@ impl Hierarchy {
         let Some(level) = self.surface_path(instance) else {
             return WidgetKind::Knob;
         };
-        if let Some((_, spec)) = self.grid_at(graph, instance, item) {
-            return WidgetKind::Crossings { spec };
+        if let Some((_, control)) = self.whole_at(graph, instance, item) {
+            return control.widget();
         }
         let facts = self.item_facts(graph, level, exposed);
         self.panel_of(instance)

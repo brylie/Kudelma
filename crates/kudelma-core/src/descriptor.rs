@@ -21,6 +21,7 @@ mod param;
 mod port;
 mod reference;
 mod seconds;
+mod whole;
 
 pub use category::{CATEGORIES, Category, category_by_slug};
 pub use data::{
@@ -71,6 +72,7 @@ pub use param::{
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 pub use reference::{ExampleError, ParamRef, PortRef, Reference, example_in};
 pub use seconds::{read_long_time, seconds_text};
+pub use whole::{SCENE_ITEM_PLACES, SCENE_ITEM_SIZE, SCENE_PARTS, WholeControl};
 
 use crate::module::Module;
 

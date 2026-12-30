@@ -50,6 +50,8 @@ fn widget_key(
 ) -> tree::WidgetKey {
     let control =
         crate::surface::is_control(graph, hierarchy, tile, index) || crate::surface::is_inert(hierarchy, tile, index);
+    // On a surface the scenes of a Scene have a name, as a control there does.
+    let control = control || crate::surface::scene_behind(graph, hierarchy, tile, index).is_some();
     let described = node.and_then(|node| node.descriptor.panel.widgets.get(index));
     let face = described.and_then(|w| w.face_spec());
     let grid = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Grid { .. }));
@@ -625,9 +627,9 @@ impl crate::App {
                     view.hover.title.clone()
                 }
                 _ if matches!(view.kind, kudelma_canvas::WidgetViewKind::Crossings(_)) => CROSSINGS.to_string(),
-                _ if matches!(view.kind, kudelma_canvas::WidgetViewKind::Scenes) => {
-                    node.map_or("Scene", |node| node.descriptor.name).to_string()
-                }
+                _ if matches!(view.kind, kudelma_canvas::WidgetViewKind::Scenes) => node
+                    .map_or(view.hover.title.as_str(), |node| node.descriptor.name)
+                    .to_string(),
                 Some((spec, _)) if node.is_some() && uncaptioned => spec.label.to_string(),
                 Some((spec, _)) if node.is_some() => whole_name(name, spec.label),
                 // A scope of the module's state is bound to nothing that

@@ -2338,7 +2338,7 @@ impl ModuleDescriptor {
                     return Err(name("a shape needs a width and a caption"));
                 }
             } else if let WidgetKind::Scenes = widget.kind {
-                if self.role.scene_param().is_none() {
+                if !self.has_scene_parts() {
                     return Err(name("only a Scene has a Scene list"));
                 }
             } else if self.display_index(widget.bind).is_none() {

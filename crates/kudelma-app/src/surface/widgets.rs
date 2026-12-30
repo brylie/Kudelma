@@ -101,7 +101,8 @@ pub fn control_target(
     if hierarchy.grid_at(graph, ModuleId(tile), item).is_some() {
         return super::grid::cell_target(graph, hierarchy, ModuleId(tile), item, part);
     }
-    if part != ControlPart::Main {
+    // The buttons of a Scene are no control of one value, as on its own tile.
+    if part != ControlPart::Main || hierarchy.scene_at(graph, ModuleId(tile), item).is_some() {
         return None;
     }
     item_target(graph, hierarchy, ModuleId(tile), item)
@@ -179,8 +180,8 @@ pub fn is_display(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usize
     }
 }
 
-/// True when widget `widget` of tile `tile` is a control, not a light or a
-/// display.
+/// True when widget `widget` of tile `tile` is a control, not a light, a
+/// display, or the scenes of a Scene.
 pub fn is_control(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usize) -> bool {
     let tile = part_tile(hierarchy, tile);
     match graph.node(ModuleId(tile)) {
@@ -191,6 +192,7 @@ pub fn is_control(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usize
             .get(widget)
             .is_some_and(|w| w.is_control()),
         None => item_of(hierarchy, ModuleId(tile), WidgetIndex(widget))
+            .filter(|&item| hierarchy.scene_at(graph, ModuleId(tile), item).is_none())
             .is_some_and(|item| hierarchy.exposed_target(ModuleId(tile), item).is_some()),
     }
 }
@@ -221,7 +223,13 @@ pub fn widget_name(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usiz
         // part, as its panel widget binds it (panels.md, A crossing grid on
         // a designed panel).
         None => {
+            // Of a Scene's four, the buttons have its name, and From,
+            // Position, and To the names of their own parts.
+            let part = hierarchy.surface_map(ModuleId(tile)).place(widget)?.part;
             let item = widget_item(hierarchy, ModuleId(tile), widget)?;
+            if part > 0 {
+                return Some(item.name.clone());
+            }
             Some(item.grid.as_ref().map_or(&item.name, |grid| &grid.name).clone())
         }
     }

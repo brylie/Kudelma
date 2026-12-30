@@ -11,7 +11,7 @@ use kudelma_core::{Graph, Registry};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod drawn;
-pub(crate) use drawn::{first_of, first_part};
+pub(crate) use drawn::{beside, first_of, first_part};
 
 /// `exposed`, a level's list as the file has it, with each grid entry
 /// opened into its members, in its place. `modules` are that level's, and
@@ -181,8 +181,8 @@ fn params(
         return None;
     }
     let Some(key) = &module.subpatch else {
-        let spec = registry.resolve(&module.kind).ok()?.crossing_grid(&entry.item.name)?;
-        return Some((spec.params().map(str::to_string).collect(), false));
+        let control = registry.resolve(&module.kind).ok()?.whole_control(&entry.item.name)?;
+        return Some((control.params().into_iter().map(str::to_string).collect(), false));
     };
     let definition = table.get(key)?;
     let inner = definition

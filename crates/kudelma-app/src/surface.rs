@@ -23,18 +23,20 @@ use kudelma_core::{
 };
 use kudelma_patch::{
     DesignedPanel, Exposed, FRONT_PANEL, Hierarchy, ItemIndex, ItemKind, ItemRef, LEAST_PANEL, ModulePath, PanelItem,
-    flow_places,
+    flow_places, hierarchy::WidgetPlace,
 };
 use std::collections::BTreeMap;
 
 mod displays;
 mod grid;
 mod layout;
+mod scenes;
 mod values;
 mod widgets;
 
 pub use displays::*;
 pub use layout::*;
+pub(crate) use scenes::{is_scene_part, scene_behind, scenes_on_surfaces};
 pub use values::*;
 pub use widgets::*;
 

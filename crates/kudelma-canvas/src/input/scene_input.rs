@@ -30,6 +30,8 @@ const CHANGES_AT_THE_END: &str = "changes at the end";
 
 /// What the status line says over a letter.
 const LETTER_HINT: &str = "Click to go to this scene. Right-click to name, copy, or remove it.";
+/// What it says over the button of a scene on a surface.
+const BUTTON_HINT: &str = "Click to go to this scene.";
 /// What it says over "+".
 const ADD_HINT: &str = "Click to add a scene with the values as they are now.";
 /// What it says over Pick.
@@ -46,6 +48,8 @@ const CURVE_HINT: &str = "Click to choose how this control moves. Double-click t
 const LINE_SCROLL_HINT: &str = "Click to show this control's module. Shift and the wheel scrolls.";
 /// What it says while the keys are on the row.
 const ROW_KEYS_HINT: &str = "Left and Right move, Enter presses. Up goes to the controls.";
+/// What it says while the keys are on the button of a scene on a surface.
+const BUTTON_KEYS_HINT: &str = "The arrows move, Enter presses.";
 /// What it says while the keys are on a line.
 const LINE_KEYS_HINT: &str =
     "Up and Down move. Enter shows the module. Right goes to its curve, Left back to the letters.";
@@ -95,16 +99,24 @@ pub(super) fn curve_cell(line: usize) -> GridFocus {
     }
 }
 
-/// What the status line says while the keys are on `cell`.
-pub(super) fn keys_hint(cell: GridFocus) -> &'static str {
-    match cell.lane {
-        LINES => LINE_KEYS_HINT,
-        CURVES => CURVE_KEYS_HINT,
-        _ => ROW_KEYS_HINT,
-    }
-}
-
 impl CanvasModel<'_> {
+    /// What the status line says while the keys are on `cell`.
+    pub(super) fn scene_keys_hint(&self, (module, widget): (u32, usize), cell: GridFocus) -> &'static str {
+        match cell.lane {
+            LINES => LINE_KEYS_HINT,
+            CURVES => CURVE_KEYS_HINT,
+            _ if self.scenes_on_surface(module, widget) => BUTTON_KEYS_HINT,
+            _ => ROW_KEYS_HINT,
+        }
+    }
+
+    /// True for the scenes of a Scene on a surface, which have no menu and no
+    /// lines (scene.md, On the front panel).
+    fn scenes_on_surface(&self, module: u32, widget: usize) -> bool {
+        self.scene_list_of(module, widget)
+            .is_some_and(|(value, _)| value.still.on_surface)
+    }
+
     /// True for a Scene list.
     pub(super) fn is_scene_list(&self, module: u32, widget: usize) -> bool {
         matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Scenes))
@@ -291,6 +303,13 @@ impl CanvasModel<'_> {
                 }
             }
             Key::Up | Key::Down | Key::Home | Key::End | Key::PageUp | Key::PageDown => {
+                if let ScenePart::Letter(scene) = part
+                    && let Some(next) = value.across(scene, matches!(key, Key::Down))
+                    && matches!(key, Key::Up | Key::Down)
+                {
+                    self.go_to_scene_part(state, at, ScenePart::Letter(next), out);
+                    return true;
+                }
                 let ScenePart::Line(line) = part else {
                     // From the row, only Up goes anywhere: to the lowest line
                     // that shows.
@@ -384,7 +403,7 @@ impl CanvasModel<'_> {
     /// The letter under `world`, as a cell, for its menu.
     pub(super) fn scene_menu_cell(&self, module: u32, widget: usize, world: Point) -> Option<(usize, usize)> {
         match self.scene_part_at(module, widget, world)? {
-            ScenePart::Letter(scene) => Some((ROW, scene)),
+            ScenePart::Letter(scene) if !self.scenes_on_surface(module, widget) => Some((ROW, scene)),
             _ => None,
         }
     }
@@ -397,6 +416,9 @@ impl CanvasModel<'_> {
         (module, widget): (u32, usize),
     ) -> Option<((usize, usize), Rect)> {
         let (value, rect) = self.scene_list_of(module, widget)?;
+        if value.still.on_surface {
+            return None;
+        }
         let part = state
             .focus
             .grid_cell()
@@ -446,6 +468,7 @@ impl CanvasModel<'_> {
         let (value, rect) = self.scene_list_of(module, widget)?;
         let part = part_at(rect, value, world, self.style)?;
         value.enabled(part).then(|| match part {
+            ScenePart::Letter(_) if value.still.on_surface => BUTTON_HINT,
             ScenePart::Letter(_) => LETTER_HINT,
             ScenePart::Add => ADD_HINT,
             ScenePart::Pick if value.still.picking => PICKING_HINT,
@@ -525,7 +548,7 @@ impl CanvasModel<'_> {
     /// True when `world` is over the lines, where the wheel scrolls.
     pub(super) fn over_scene_lines(&self, module: u32, widget: usize, world: Point) -> bool {
         self.scene_list_of(module, widget)
-            .is_some_and(|(_, rect)| well(rect, self.style).contains(world))
+            .is_some_and(|(value, rect)| !value.still.on_surface && well(rect, self.style).contains(world))
     }
 }
 
