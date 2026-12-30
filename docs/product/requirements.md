@@ -141,7 +141,7 @@ Kudelma is a grid for building living musical systems: patches that play, evolve
 | FR-CANVAS-04 | Undo and redo for every edit, including parameter changes. | Must | M1 | Users experiment. Mistakes must be cheap. |
 | FR-CANVAS-05 | Copy, paste, and duplicate, including across patches. | Must | M1 | Basic editing. |
 | FR-CANVAS-06 | Keyboard navigation and shortcuts for common actions. | Should | M1 | Speed, and part of accessibility. |
-| FR-CANVAS-07 | Comments and colour groups on the canvas. | Should | M3 | Documentation inside the patch. |
+| FR-CANVAS-07 | Comments and colour groups on the canvas. | Should | M3.5 to Later | Documentation inside the patch. Notes on the canvas are M3.5 (#512), and groups are Later (#953). |
 | FR-CANVAS-08 | Insert a module onto an existing cable by dropping it there. | Could | Later | Common workflow in Bitwig Grid. |
 | FR-CANVAS-09 | Our own canvas widget (ADR-0010): compact module tiles on a snap grid, ports on tile edges, signal flowing left to right. | Must | M1 | The canvas is the centre of the product. Its look and speed must be ours to control. |
 | FR-CANVAS-10 | Each tile shows its module's panel: controls and displays, edited directly on the canvas (ADR-0013). An inspector shows every parameter of the selected module, for exact values and settings that do not fit on the tile. | Must | M1 | Direct manipulation: users edit things where they see them, as in Bitwig's Grid and Eurorack. |
@@ -169,7 +169,7 @@ Kudelma is a grid for building living musical systems: patches that play, evolve
 | FR-PANEL-03 | Widgets bind to exposed items: parameters and displays. One parameter can have several widgets. | Must | M2 to M3 | Flexible layout. Built: several controls on tiles and sub-patch surfaces (M2), displays on surfaces (M3, #701), and front panels (M3, #795). |
 | FR-PANEL-04 | Widgets support value mappings: linear, logarithmic frequency, decibels, stepped/enumerated. | Must | M2 | Controls must feel right. A linear cutoff knob is unusable. |
 | FR-PANEL-05 | Panel editor with grid snapping, alignment, grouping, and resizing. | Must | M3 | Panels must look tidy without pixel-pushing. Built: the Panel pane's Edit mode, a widget's inspector rows, and exposing by drag (M3, #76). |
-| FR-PANEL-06 | Global themes: colours, fonts, and contrast, the same for every panel. Light and dark defaults. No per-module or per-patch widget styles (ADR-0025). | Should | M2 to M3 | Stage visibility. Built in M2: one dark theme from the style tokens. In M2.5 every colour and size the app and the canvas draw moves into one style definition, so a theme becomes a change of data, not of code (NFR-OSS-09, [#942](https://github.com/brylie/LoomDSP/issues/942), [#948](https://github.com/brylie/LoomDSP/issues/948)). The light theme is M3. |
+| FR-PANEL-06 | Global themes: colours, fonts, and contrast, the same for every panel. Light and dark defaults. No per-module or per-patch widget styles (ADR-0025). | Should | M2 to Later | Stage visibility. Built in M2: one dark theme from the style tokens. In M2.5 every colour and size the app and the canvas draw moves into one style definition, so a theme becomes a change of data, not of code (NFR-OSS-09, [#942](https://github.com/brylie/LoomDSP/issues/942), [#948](https://github.com/brylie/LoomDSP/issues/948)). The light theme is Later. |
 | FR-PANEL-07 | Vector rendering that scales cleanly on high-DPI screens. No custom images as backgrounds or widget skins (ADR-0025). | Should | M2 | Professional look. |
 | FR-PANEL-08 | A sub-patch panel can be embedded in its parent panel. | Should | M3 | Panels compose the same way patches do. |
 | FR-PANEL-09 | One panel model: module tiles, sub-patch tiles, and patch front panels use the same widgets, the same layout format, and the same panel editor. | Must | M2 to M3 | Users learn one vocabulary. Abstraction feels the same at every level (ADR-0013). Built: tiles and sub-patch tiles share widgets and layout (M2), and so do front panels (M3, #795). The Panel pane arranges sub-patch and front panels (M3, #76). |
@@ -198,9 +198,9 @@ Live performance is the top priority after the core patcher works.
 | FR-MIDI-01 | Receive MIDI notes, CC, pitch bend, and aftertouch from hardware (standalone) or host (plugin). | Must | M1 | Basic instrument need. |
 | FR-MIDI-02 | MIDI learn for any parameter: touch a control, move a knob, done. | Must | M1 | Fast controller mapping is central to live use. |
 | FR-MIDI-03 | MPE support. | Should | M2 | Expressive controllers are common among the target audience. |
-| FR-MIDI-04 | Send MIDI out from a patch (notes, CC, clock). | Should | M2 to M3 | Live rigs drive other gear from sequencers. Built in M2: clock out. Notes and controllers are M3 (#510). |
+| FR-MIDI-04 | Send MIDI out from a patch (notes, CC, clock). | Should | M2 to M3.5 | Live rigs drive other gear from sequencers. Built in M2: clock out. Notes and controllers are M3.5 (#510). |
 | FR-MIDI-05 | OSC input. | Could | M4 | Common in live coding and installation work. |
-| FR-MIDI-06 | Controller mappings are saved per device, separate from patches, and restored when the device connects. | Must | M3 | The same controller is used across many patches. Remapping every time is slow. |
+| FR-MIDI-06 | Controller mappings are saved per device, separate from patches, and restored when the device connects. | Must | M3.5 | The same controller is used across many patches. Remapping every time is slow. |
 | FR-MIDI-07 | Sync tempo to incoming MIDI clock, and send MIDI clock. | Should | M2 | Playing with drum machines and other performers. |
 | FR-MIDI-08 | MIDI devices can connect and disconnect while the app runs, without a restart. | Must | M1 | Cables get unplugged on stage. |
 | FR-MIDI-09 | Mapping modes for relative encoders, value pickup (soft takeover), and value scaling/inversion. | Should | M2 | Prevents parameter jumps when a knob position does not match the current value. |

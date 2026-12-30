@@ -375,6 +375,7 @@ The dock:
 - [ ] Only the large lane, and a small one that is pointed at or focused, has orange and points (canvas test).
 - [ ] Show on Selected tile shows only that tile's lanes, and All lanes keeps the place in the list when another tile is selected (headless `Ui` test).
 - [ ] Moving a tile changes no lane's place in the list. Move up and Move down do, and a lane keeps its UI ID (headless `Ui` test).
+- [ ] The dock's list changes between the lanes, a Note Cycle, and a Phrase Sequencer, and the focus stays in the dock (headless `Ui` test).
 - [ ] While the dock has the focus, none of its keys reaches the canvas: Delete never deletes the tile (test).
 - [ ] Deleting a module's lane removes its points, label, cables, and assignments in one undo step, and the status line says how many links went (test).
 - [ ] A module's lane header lists its targets; dragging from it onto a control makes the same assignment as a drag from the port, and onto a control at another level makes none (headless `Ui` tests).
