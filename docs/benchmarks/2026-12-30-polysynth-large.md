@@ -1,6 +1,6 @@
 # Layered polysynth: back within its budget
 
-On 2026-12-30 the layered polysynth, the second reference patch of [NFR-PERF-01](../product/non-functional-requirements.md#performance-perf), took 33.6% of real time, over the budget of 25%. With the change this record belongs to, it takes **19.0%**, and every patch gives the same samples as before, bit for bit.
+On 2026-12-30 the layered polysynth, the second reference patch of [NFR-PERF-01](../product/non-functional-requirements.md#performance-perf), took 33.7% of real time, over the budget of 25%. With the change this record belongs to, it takes **19.0%**, and every patch gives the same samples as before, bit for bit.
 
 - **Machine:** Apple M1 Pro, MacBookPro18,1 (10 cores, 32 GB). The maintainer's laptop, the same machine as [the first record](2026-11-16-polysynth-large.md).
 - **Build:** `cargo bench`, the release profile, Rust 1.100.1. "Before" is `main` at `dcdf560db`.
@@ -43,11 +43,11 @@ The modules skip work that changes no sample ([architecture](../dev/architecture
 
 ## How the sound was checked
 
-All 134 patches of the library, the examples, the built-in sub-patches, and the website were rendered with both builds, four notes one after another, at 128 and at 37 frames per buffer. Every file was the same, byte for byte. 25 of them are silent when played alone. `tests/settings_at_rest.rs` compares most of the shorter loops with the full ones.
+All 134 patches of the library, the examples, the built-in sub-patches, and the website were rendered with both builds, four notes one after another, at 128 and at 37 frames per buffer. Every file was the same, byte for byte. 25 of them are silent when played alone. `tests/settings_at_rest.rs` compares the shorter loops with the full ones, also while a knob turns. `tests/unread_outputs.rs` patches into a skipped LFO wave while it plays.
 
 ## How much to trust it
 
-The laptop was busy: the load average was between 9 and 15. The three rounds agree within 1%. Processor cycles for a fixed number of blocks tell the same story and depend less on other work: 3,100 thousand per block before, and 1,860 to 1,970 after.
+The laptop was busy: the load average was between 9 and 15. The three rounds agree within 1%. Processor cycles for a fixed number of blocks tell the same story and depend less on other work: 3,100 to 3,460 thousand per block before, and 1,860 to 1,970 after.
 
 ## How to run it
 

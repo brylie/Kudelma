@@ -214,3 +214,18 @@ fn a_detector_knows_when_it_stays_low() {
     detector.rising(1.0);
     assert!(!detector.stays_low(&[0.0]));
 }
+
+/// A wrap between two frames is what the detector finds from one to the next.
+#[test]
+fn a_wrap_between_two_frames_is_the_detectors_wrap() {
+    let phases = [0.0, 0.4, 0.9, 0.1, 0.6, 0.0, 0.5, 0.95, 0.4];
+    let mut detector = WrapDetector::default();
+    detector.wrapped(phases[0]);
+    for pair in phases.windows(2) {
+        assert_eq!(
+            WrapDetector::between(pair[0], pair[1]),
+            detector.wrapped(pair[1]),
+            "{pair:?}"
+        );
+    }
+}
