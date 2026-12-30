@@ -284,14 +284,14 @@ impl CanvasModel<'_> {
             .focused_grid_hint(state)
             .or_else(|| self.focused_curve_hint(state))
             .filter(|_| idle);
-        let hint = focused.or(match state.hover {
+        let hint = focused.or_else(|| match state.hover {
             Some(Hit::Grid {
                 module,
                 widget,
                 cell: Some((lane, _)),
             }) if idle => {
                 if self.learn.is_some() {
-                    return self.say_hint(state, Some(SAFE_HINT), out);
+                    return Some(SAFE_HINT);
                 }
                 let scrolls = self.grid_can_scroll(module, widget);
                 let picks = self.grid_picks(module, widget);

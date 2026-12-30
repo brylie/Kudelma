@@ -49,7 +49,7 @@ The user touches the control on screen, then moves the hardware control. Learn m
   - **Moving still works.** The keys go into a grid or a curve, from part to part, and out. A part that was grabbed when the mode began is let go.
   - **In a menu,** the items that would change a value or a pattern are off, with the same reason: **Set value…**, **Set level…**, **Mute**, **Reset to default**, **Remove step**, the items of a curve's point, and a phrase's Paste and Remove. *Why off and not hidden:* an item that cannot act keeps its place ([canvas context menu](panels.md#canvas-context-menu)).
   - **It holds in the [note editor](note-editor.md) too,** for the pointer, the keys, the number fields, and a screen reader. Selecting, copying, scrolling, zooming, hearing a note, and closing still work. *Why:* the dock is open beside the patch, maybe since before the mode began, so a hand on its way to a knob can touch it.
-  - **An edit on its way when the mode begins ends there.** What a drag did stays, as one undo step, and the rest of it does nothing. A field that is open closes with no change.
+  - **An edit on its way when the mode begins ends there.** What a drag did stays, as one undo step, and the rest of it does nothing. The drag does not go on after the mode. A field that is open closes with no change.
   - **Undo, Redo, and the transport work as always.** They are no touch of a control.
   - **A [Scene](scene.md)'s Store, and the menu of a scene, work too.** *Why:* a player chooses them on purpose, and they change the value of no control.
 - **Learn mode stays on after a mapping.** *Why:* the common task is to map several knobs in a row (the M1 goal maps four). Leaving the mode after each one would add a click per knob.

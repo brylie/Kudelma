@@ -634,6 +634,7 @@ impl CanvasModel<'_> {
             }
             Event::Pointer(PointerEvent::Moved) => {
                 state.focus_first = false;
+                self.end_drag_in_a_mode(state, now, out);
                 // A move with no place is the pointer leaving the canvas's
                 // view, as into a panel above it: it is over nothing now.
                 let Some(screen) = screen else {

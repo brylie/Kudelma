@@ -391,3 +391,62 @@ fn a_phrase_s_letters_change_nothing() {
         assert_eq!(status(&ui) == SAFE_HINT, learning, "{}", status(&ui));
     }
 }
+
+/// A drag that is held when learn mode begins ends there. Moves during the mode
+/// change nothing, and after it the held button moves nothing, so the value
+/// never jumps by what the drag missed.
+#[test]
+fn a_held_drag_ends_when_the_mode_begins() {
+    let mut knob = window(&eq::EQ);
+    let place = knob.control(1, "low_freq");
+    let mut face = window(&eq::EQ);
+    let on_face = handle(&mut face);
+    for (mut ui, at, what) in [(knob, place, "a knob"), (face, on_face, "a handle")] {
+        let now = |ui: &Ui| {
+            let graph = ui.app().session.controller.graph();
+            graph.node(ModuleId(1)).expect("the module").params.to_vec()
+        };
+        let first = now(&ui);
+        let before = steps(&ui);
+        let _ = ui.move_to(at);
+        let _ = ui.press();
+        let _ = ui.move_to(away(at));
+        let _ = ui.redraw();
+        let dragged = now(&ui);
+        assert_ne!(dragged, first, "{what} moves");
+        learn(&mut ui);
+        let _ = ui.move_to(away(away(at)));
+        learn(&mut ui);
+        let _ = ui.move_to(away(away(away(at))));
+        let _ = ui.release();
+        let _ = ui.redraw();
+        assert_eq!(now(&ui), dragged, "{what} moved after learn mode began");
+        assert_eq!(steps(&ui), before + 1, "{what}: one undo step");
+    }
+}
+
+/// The same for the point of a curve.
+#[test]
+fn a_held_point_ends_when_the_mode_begins() {
+    let mut ui = window(&test_modules::SEQUENCE);
+    let (at, slot) = curve(&mut ui);
+    let now = |ui: &Ui| {
+        let shown = ui.app().shown_curve(ModuleId(1), slot).expect("its data");
+        shown.points().to_vec()
+    };
+    let first = now(&ui);
+    let to = |n: f32| Point::new(at.x, at.y - 8.0 * n);
+    let _ = ui.move_to(at);
+    let _ = ui.press();
+    let _ = ui.move_to(to(2.0));
+    let _ = ui.redraw();
+    let dragged = now(&ui);
+    assert_ne!(dragged, first, "the point moves");
+    learn(&mut ui);
+    let _ = ui.move_to(to(4.0));
+    learn(&mut ui);
+    let _ = ui.move_to(to(5.0));
+    let _ = ui.release();
+    let _ = ui.redraw();
+    assert_eq!(now(&ui), dragged);
+}

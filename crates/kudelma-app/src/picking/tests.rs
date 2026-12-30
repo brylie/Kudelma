@@ -8,7 +8,7 @@ use crate::scene_lists::tests::{keys_to, with_scene};
 use crate::ui_test::Ui;
 use kudelma_canvas::{CanvasEvent, SceneAction, ScenePart};
 use kudelma_core::{ModuleDescriptor, ModuleId, param};
-use kudelma_modules::{env::ENVELOPE, math::CONSTANT, transport::TRANSPORT, ui::SCENE, ui::XY_PAD};
+use kudelma_modules::{env::ENVELOPE, math::CONSTANT, osc::OSCILLATOR, transport::TRANSPORT, ui::SCENE, ui::XY_PAD};
 use kudelma_ui_core::{Key, Modifiers, Point};
 
 const PICK_SAFE: &str = "Picking is on, so nothing changes here. Escape ends it.";
@@ -549,4 +549,21 @@ fn a_menu_is_safe() {
         assert_eq!(item(label).description.as_deref(), Some(PICK_SAFE), "{label}");
     }
     assert!(item("Help").message.is_some());
+}
+
+/// A screen reader that asks for a control's list in Pick mode picks the
+/// control, as a press does, and no list opens.
+#[test]
+fn a_request_for_a_list_picks() {
+    let (mut ui, scene, _) = with_scene();
+    let oscillator = add(&mut ui, &OSCILLATOR);
+    ui.centre_on(oscillator);
+    press_pick(&mut ui, scene);
+    let list = crate::a11y::tree::tile_id(oscillator).with("param").with("shape");
+    let before = held(&ui, scene);
+    ui.a11y_action(&list, accesskit::Action::Expand);
+    let _ = ui.redraw();
+    assert_eq!(held(&ui, scene), before + 1);
+    let tree = crate::parity_tests::tree_text(&mut ui);
+    assert!(!tree.contains("Expanded"), "no list is open: {tree}");
 }
