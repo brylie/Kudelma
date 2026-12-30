@@ -213,7 +213,7 @@ A control that its module does not smooth moves in steps of one grid point. A mo
 
 ## On the front panel
 
-A player on stage works from the [front panel](panels.md), so the scenes can be there too, with their names on large buttons. **Status:** the form with From and To in the item is the navigator's choice (2026-12-30), and Brylie has not yet seen it built.
+A player on stage works from the [front panel](panels.md), so the scenes can be there too, with their names on large buttons. From, Position, and To are part of the item. *Why:* a player on stage can then fade by hand to any scene.
 
 - **One item.** Expose on the letters, from their menu, from the inspector, or by a Cmd-drag, puts the buttons, the words, From, Position, and To on the panel as one item, "Scenes". *Why one:* the words say what the buttons and the bar do, and half of them would say half of it. It moves, is renamed, and comes off as one, as a whole [crossing grid](sub-patches.md#exposing-a-whole-crossing-grid) does. From, Position, or To that was exposed alone becomes part of it.
 - **No "+", no Pick, no Store, and no lines.** *Why:* on stage the player changes scenes, and a press on Store by accident would overwrite one. A right click on a button never has Copy, Paste, Rename, or Remove of a scene, for the same reason. In Edit mode it has the menu of the panel's item, and on a sub-patch's tile the menu of the tile. While the panel is played it has none, as on every other control there.
