@@ -110,6 +110,30 @@ fn click(ui: &mut Ui, at: Point) {
     let _ = ui.release();
 }
 
+/// The hint of a letter goes when its menu opens, and does not come back when an
+/// item is picked and the pointer is away from the letter.
+#[test]
+fn the_hint_of_a_letter_goes_with_its_menu() {
+    let (mut ui, scene, _) = with_scene();
+    ui.resize(1700.0, 1000.0);
+    play(&mut ui, 8);
+    let at = letter_on_tile(&mut ui, scene, 0);
+    let hint = |ui: &Ui| ui.app().session.grid.hint;
+    let _ = ui.move_to(at);
+    assert!(hint(&ui).is_some_and(|hint| hint.starts_with("Click to go to this scene.")));
+    right_click(&mut ui, at);
+    let item = ui.a11y_tree().node(EXPOSE).ui_id().cloned().expect("an ID");
+    let item = ui.box_of(&item).center();
+    click(&mut ui, item);
+    let _ = ui.redraw();
+    assert!(ui.app().menu_model().is_none(), "the item is picked");
+    assert_eq!(hint(&ui), None, "after the pick");
+    let _ = ui.move_to(Point::new(1.0, 1.0));
+    assert_eq!(hint(&ui), None);
+    let _ = ui.move_to(at);
+    assert!(hint(&ui).is_some(), "back on the letter");
+}
+
 /// Sets a morph of `morph` seconds.
 fn seconds(ui: &mut Ui, scene: u32, morph: f32) {
     let c = &mut ui.app_mut().session.controller;

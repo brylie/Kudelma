@@ -1361,6 +1361,12 @@ impl<'a> CanvasModel<'a> {
         if !far_took && (owned_elsewhere || !self.join_event(state, event, over, bounds, now, out)) {
             self.handle(state, event, pointer, bounds, now, out);
         }
+        // The pointer goes to an open menu, and nothing on the canvas is under
+        // it. Without this the hint of the old place comes back with the keys.
+        if !self.focus_policy.interactive && matches!(event, Some(Event::Pointer(PointerEvent::Moved))) {
+            state.hover = None;
+            state.cursor = None;
+        }
         self.follow_far(state, out);
         self.sync_join(state, over, bounds, now, out);
         self.leave_gone_map_tile(state, bounds, out);
