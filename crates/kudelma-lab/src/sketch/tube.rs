@@ -114,26 +114,24 @@ impl<const CELLS: usize, const HISTORY: usize> Tube<CELLS, HISTORY> {
                 1
             };
         }
-        match self.stride {
-            4 => self.sample::<4>(hz, mouth, radius),
-            2 => self.sample::<2>(hz, mouth, radius),
-            _ if radius.is_none() => self.tick(hz, mouth),
-            _ => self.sample::<1>(hz, mouth, radius),
-        }
+        self.sample(hz, self.stride, mouth, radius)
     }
 
-    /// Keep a position at every step for the lower notes.
-    #[inline]
-    pub fn tick(&mut self, hz: f32, mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
-        self.sample::<1>(hz, mouth, None)
+    /// Count every step for the full grid test.
+    #[cfg(test)]
+    fn tick(&mut self, hz: f32, mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
+        self.sample(hz, 1, mouth, None)
     }
 
     /// The mouth returns the outgoing wave and the sound radiated in one
     /// step. The phasor caps the rate below half a cycle per audio sample.
+    /// Keep the stride as data. A separate copy of the mouth calculation
+    /// for each stride costs more when many players share an audio block.
     #[inline(always)]
-    fn sample<const STRIDE: usize>(
+    fn sample(
         &mut self,
         hz: f32,
+        stride: usize,
         mut mouth: impl FnMut(&Wave) -> (f32, f32),
         radius: Option<f32>,
     ) -> f32 {
@@ -154,19 +152,19 @@ impl<const CELLS: usize, const HISTORY: usize> Tube<CELLS, HISTORY> {
             // The nearest tap is further back than the skipped cells.
             // Read the wave as of the end of the group, then fill it in.
             let start = self.wave.next;
-            self.wave.next = (start + STRIDE - 1) & (self.wave.samples.len() - 1);
+            self.wave.next = (start + stride - 1) & (self.wave.samples.len() - 1);
             let (out, sound) = mouth(&self.wave);
             let out = kudelma_dsp::filter::flushed(out);
             self.wave.next = start;
             let previous = self.wave.at(1);
             let heard = self.sound[write as usize & (HISTORY - 1)];
-            for i in 1..STRIDE {
-                let part = i as f32 / STRIDE as f32;
+            for i in 1..stride {
+                let part = i as f32 / stride as f32;
                 self.wave
                     .push(kudelma_dsp::filter::flushed(previous + (out - previous) * part));
                 self.sound[(write as usize + i) & (HISTORY - 1)] = heard + (sound - heard) * part;
             }
-            write += STRIDE as u32;
+            write += stride as u32;
             self.wave.push(out);
             self.sound[write as usize & (HISTORY - 1)] = sound;
         }

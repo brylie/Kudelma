@@ -140,7 +140,17 @@ The [lab tests](../../crates/kudelma-lab/src/sketch/tests/motion/clarinets.rs) n
 
 Of 55 instruments in the release report, the only changes outside cost and memory are on the two clarinets. Each takes 1,152 bytes for one voice. Under 20 seconds of random controls neither reaches the limit or produces a non-finite value. Peak levels are 0.472 on the bass and 0.652 on the B flat.
 
-On this machine the bass reaches 16.01% of real time for 64 voices while other measurements run. This exceeds the [16% limit](../design/physical-instruments.md#limits). In five runs of `kudelma-lab report bass-clarinet reed` on their own, the bass takes 15.53% to 15.92% and the B flat 14.10% to 14.97%. The highest single voice costs are 0.229% and 0.212% respectively.
+With 64 bass clarinets the [first revision](https://github.com/brylie/Kudelma/commit/4f698c95f9e03c47277467cb3fa9a4300c62d367) reached 16.01% of real time while other measurements ran. This exceeded the [16% limit](../design/physical-instruments.md#limits). The [tube](../../crates/kudelma-lab/src/sketch/tube.rs) visits every position on low notes, then every second or fourth position as the pitch rises. Giving the compiler a separate copy of the mouth calculation for each spacing cost more on a group of players. Pass the spacing to the same loop. It still fills in the same positions between readings.
+
+Run `kudelma-lab report bass-clarinet reed flute` on both release builds at 48 kHz. Alternate which build runs first over five pairs. These are percentages of real time for 64 voices. The concert flute shares the tube.
+
+| Instrument | Median before | Median now | Range now |
+|---|---:|---:|---:|
+| Bass clarinet | 16.32 | 13.00 | 12.93 to 13.66 |
+| B flat clarinet | 15.06 | 11.69 | 11.42 to 12.63 |
+| Concert flute | 14.05 | 13.20 | 13.17 to 13.33 |
+
+For one voice the highest figures now are 0.226% for bass clarinet, 0.207% for B flat and 0.198% for flute. Across all 55 players the two reports agree on every number except timing. All 30 scenes keep exactly their native samples and exactly their WebAssembly samples. Also bend the pitch by up to 20 semitones in both directions while the pressure varies at 1.9 Hz. On these three instruments at 44.1, 48 and 96 kHz all 1,805,952 WebAssembly samples match across builds.
 
 The [orchestra](../../crates/kudelma-lab/scenes/orchestra.scene), its [phase-driven version](../../crates/kudelma-lab/scenes/orchestra-turns.scene) and the [nine swells](../../crates/kudelma-lab/scenes/wind-swells.scene) have small changes of gain. Every part in the [seven earlier scenes](2026-12-29-breath-and-harmonics.md#cost-and-scenes) stays within 0.07 dB of its earlier K-weighted level. Those scenes and the six holds give identical samples in blocks of 128, one sample at a time and as the sum of the separate parts.
 
