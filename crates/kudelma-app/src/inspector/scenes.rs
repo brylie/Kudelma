@@ -96,7 +96,7 @@ pub(super) fn chose(tile: u32, rows: &[SceneRows], id: &UiId, index: usize) -> O
 
 impl App {
     /// The Scenes on the level that is open, in the order of the patch.
-    fn scenes_here(&self) -> Vec<ModuleId> {
+    pub(crate) fn scenes_here(&self) -> Vec<ModuleId> {
         let session = &self.session;
         let here = |id: ModuleId| {
             let path = session.hierarchy.path_of(id);
@@ -164,7 +164,7 @@ impl App {
     }
 
     /// True when `scene` holds the control.
-    fn scene_holds(&self, scene: ModuleId, (module, index): (u32, usize)) -> bool {
+    pub(crate) fn scene_holds(&self, scene: ModuleId, (module, index): (u32, usize)) -> bool {
         let list = self.session.controller.graph().scenes(scene);
         list.is_some_and(|list| {
             (list.controls.iter()).any(|control| control.target == ModuleId(module) && control.param == index)
@@ -173,7 +173,7 @@ impl App {
 
     /// The controls that the widget moves which a Scene can hold: both of an
     /// XY pad or a range.
-    fn scene_targets(&self, tile: u32, widget: usize) -> Vec<(u32, usize)> {
+    pub(crate) fn scene_targets(&self, tile: u32, widget: usize) -> Vec<(u32, usize)> {
         let widget = crate::surface::WidgetIndex(widget);
         [ControlPart::Main, ControlPart::Second]
             .into_iter()
@@ -263,6 +263,7 @@ impl App {
                     param,
                     values: Vec::new(),
                     curve: None,
+                    now: None,
                 };
                 if let Some(now) = crate::scene_lists::saved_now(controller, &control) {
                     control.values = vec![now; count];
@@ -273,7 +274,10 @@ impl App {
         if done {
             let words = if add { "Added" } else { "Removed" };
             let way = if add { "to" } else { "from" };
-            self.alerts.announce(format!("{words} {name} {way} Scene"));
+            // In Pick mode the status line shows the count, so a screen reader
+            // hears it with the result.
+            let count = self.pick_count().map(|count| format!(". {count}")).unwrap_or_default();
+            self.alerts.announce(format!("{words} {name} {way} Scene{count}"));
             self.keep_scene_focus(focused);
         }
     }

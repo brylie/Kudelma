@@ -438,7 +438,7 @@ impl Harness {
                     if let Some(voices) = port.channels.output_voices(voices) {
                         kudelma_core::Width { voices, sides: 1 }
                     } else if bundle_aware {
-                        let sides = if port.channels == kudelma_core::Channels::Stereo
+                        let sides = if port.channels.is_stereo()
                             || (port.channels == kudelma_core::Channels::PerChannel && sides == 2)
                         {
                             2

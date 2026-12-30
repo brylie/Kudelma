@@ -973,22 +973,7 @@ impl CanvasModel<'_> {
                         applied,
                         click: Some(action),
                         ..
-                    } if applied == Vector::ZERO => match action {
-                        ChoiceClick::Set(module, widget, position) => self.set_control(out, module, widget, position),
-                        ChoiceClick::Open(module, widget) => self.open_select(state, module, widget),
-                        ChoiceClick::ClearClip(module, widget) => {
-                            self.emit(out, CanvasEvent::ClearClip { module, widget });
-                        }
-                        ChoiceClick::CurveAdd(module, widget, x) => {
-                            self.click_curve_space(state, (module, widget, x), screen, now, out);
-                        }
-                        ChoiceClick::OpenLarger(module, widget) => {
-                            self.emit(out, CanvasEvent::OpenLarger { module, widget });
-                        }
-                        ChoiceClick::AddStep(module, widget) => {
-                            self.emit(out, CanvasEvent::AddStep { module, widget });
-                        }
-                    },
+                    } if applied == Vector::ZERO => self.choice_click(state, action, (screen, now), out),
                     // A number is its own field: a click that did not move
                     // opens it for typing (panel-widgets.md, Number).
                     Interaction::Turning {
@@ -1187,6 +1172,9 @@ impl CanvasModel<'_> {
         // grab (panel-widgets.md, rule 4).
         state.focus.pressed();
         state.focus_first = false;
+        if self.press_to_pick(state, &hit, out) {
+            return;
+        }
         // The ring of a modulated knob reaches a little past the knob's
         // cell, so it is found before the hit test's answer is used.
         if let Some((module, widget, part)) = self.depth_drag_at(state, &hit, world) {
@@ -1468,6 +1456,7 @@ impl CanvasModel<'_> {
                         .scene
                         .module(id)
                         .is_some_and(|m| world.y >= m.position.y && world.y < m.position.y + HEADER);
+                let names = on_header && !far && self.picks_tile(id);
                 let last = state.last_header_click.take();
                 if on_header {
                     let again =
@@ -1476,7 +1465,7 @@ impl CanvasModel<'_> {
                         self.go_to_tile(state, id, false, bounds, out);
                         return;
                     }
-                    if again {
+                    if again && !names {
                         self.emit(out, CanvasEvent::OpenTile(id));
                         return;
                     }
@@ -1513,6 +1502,7 @@ impl CanvasModel<'_> {
                     module
                         .and_then(|m| m.clip_light_at(world))
                         .map(|widget| ChoiceClick::ClearClip(id, widget))
+                        .or(names.then_some(ChoiceClick::PickTile(id)))
                 };
                 if selection.contains(&id) {
                     self.begin(
@@ -1707,6 +1697,10 @@ impl CanvasModel<'_> {
                     },
                 );
                 return;
+            }
+            // On a letter, the menu is for its phrase.
+            Hit::Key { module, widget, key } if self.letters_of(module, widget).is_some() => {
+                return self.letter_menu((module, widget, key), (screen, bounds), out);
             }
             // On a step grid, the menu is for the grid, and for the cell
             // under the pointer, but for a chord only where its step can be

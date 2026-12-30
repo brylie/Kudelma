@@ -359,8 +359,12 @@ impl crate::App {
                 | FaceDraw::Slice(_)
                 | FaceDraw::Stems(_)
                 | FaceDraw::Lane(_)
+                | FaceDraw::Slides(_)
                 | FaceDraw::Waveform(_) => true,
-                FaceDraw::NumberLine { form } => matches!(form, kudelma_core::LineForm::Follow { .. }),
+                FaceDraw::NumberLine { form } => matches!(
+                    form,
+                    kudelma_core::LineForm::Follow { .. } | kudelma_core::LineForm::NoteRange(_)
+                ),
                 FaceDraw::Taps { sweep, .. } => sweep.is_some(),
                 FaceDraw::TimeTrace(draw) => draw.gap.is_some(),
                 FaceDraw::Function(_)
@@ -378,7 +382,7 @@ impl crate::App {
                 | FaceDraw::ValueBars(_)
                 | FaceDraw::Parts(_)
                 | FaceDraw::Fan(_)
-                | FaceDraw::Copies
+                | FaceDraw::Copies(_)
                 | FaceDraw::StateSpace(_)
                 | FaceDraw::Splits(_) => false,
             })
@@ -412,7 +416,7 @@ impl crate::App {
             return words;
         }
         if let Some(draw) = d.panel.widgets.get(widget).and_then(|w| w.face_spec()?.time_trace()) {
-            let mut words = time_trace::lines_words(d, draw.lines);
+            let mut words = time_trace::lines_words(d, draw.lines, &node.params);
             words.extend(self.trace_live_words(module, widget, node));
             return words;
         }
@@ -472,7 +476,7 @@ impl crate::App {
             };
             self.session.controller.graph().source_of(to).is_some()
         });
-        let mut words = time_trace::live_words(d, (draw.lines, draw.scale), now, &adds);
+        let mut words = time_trace::live_words(d, (draw.lines, draw.scale), now, &adds, &node.params);
         if draw.gap.is_some() {
             let gap = self.session.values.gap_live(module, widget).unwrap_or_default();
             words.insert(0, format!("{}.", gap.words()));
@@ -571,11 +575,7 @@ impl crate::App {
             }
             FaceDraw::Chain { .. } => {
                 let state = chain::state_now(controller, id, face);
-                let value = chain::value(
-                    name(d, face, &node.params),
-                    chain::words(&state, voices(controller, id)),
-                );
-                return Some(value.line);
+                return Some(chain::node_value(face, node, &state, voices(controller, id)).line);
             }
             FaceDraw::Fan(draw) => return fan::line_now(controller, id, face, &draw),
             FaceDraw::ValueBars(draw) => {
@@ -586,10 +586,7 @@ impl crate::App {
                 return Some(format!("{}. {words}", value.line).trim_end().to_string());
             }
             FaceDraw::Lane(_) => return Some(lane::line_now(controller, (id, node), face)),
-            FaceDraw::Phrase(_) => {
-                line.push(phrase::live_words(&value.picture, &phrase::state_now(controller, id)));
-                return Some(line.join(" "));
-            }
+            FaceDraw::Phrase(_) => return phrase::line_now(controller, id, face, tempo),
             FaceDraw::Slice(_) | FaceDraw::Stems(_) => {
                 line.push(read_out_words(controller, (id, node), face));
                 return Some(line.join(" "));
@@ -640,7 +637,11 @@ impl crate::App {
                 return Some(line.join(" "));
             }
             // The copies strip is no stop, so it has no line of its own.
-            FaceDraw::Copies => return None,
+            FaceDraw::Copies(_) => return None,
+            FaceDraw::Slides(draw) => {
+                let from = (id, node, widget, face);
+                return Some(slides::line_now(controller, from, &draw, &self.face_readings()));
+            }
             FaceDraw::Splits(_) => return Some(line.join(" ")),
             // With a cable its words name no Frequency.
             FaceDraw::Split(_) => {

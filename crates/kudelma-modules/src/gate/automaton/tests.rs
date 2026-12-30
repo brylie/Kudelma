@@ -1,6 +1,5 @@
 use super::*;
 use kudelma_core::ModuleConfig;
-use kudelma_core::testing::run;
 
 /// What the module sent over a render.
 struct Outputs {
@@ -40,17 +39,20 @@ fn clocked(steps: f32, rule: f32) -> Box<dyn Module> {
 }
 
 /// `module` over the inputs, in one block, with or without a cable in
-/// `phase`; `clock` and `reset` have cables. With no cable the transport is
-/// stopped, which only Clock mode ignores.
+/// `phase`; `clock` and `reset` have cables. The transport runs.
 fn process(m: &mut dyn Module, cabled: bool, phase: &[f32], clock: &[f32], reset: &[f32]) -> Outputs {
     let (mut trigger, mut gate, mut grown) = (vec![0.0; phase.len()], vec![0.0; phase.len()], vec![0.0; phase.len()]);
-    run(
-        m,
+    let ctx = ProcessContext::new(48_000.0, phase.len(), &[]).with_transport(kudelma_core::TransportInfo::new(
         48_000.0,
+        kudelma_core::TransportSettings::default(),
+        0.0,
+    ));
+    kudelma_core::testing::run_with_context(
+        m,
+        &ctx,
         &[phase, clock, reset],
         &[cabled, true, true],
         &mut [&mut trigger, &mut gate, &mut grown],
-        &[],
     );
     Outputs { trigger, gate, grown }
 }
@@ -401,7 +403,12 @@ fn sides_and_voices_draw_their_own_rows() {
         let (mut trigger, mut gate, mut grown) = (zeros.clone(), zeros.clone(), zeros.clone());
         let ctx = ProcessContext::new(48_000.0, clock.len(), &[])
             .with_channel(side)
-            .with_voice(voice, 2);
+            .with_voice(voice, 2)
+            .with_transport(kudelma_core::TransportInfo::new(
+                48_000.0,
+                kudelma_core::TransportSettings::default(),
+                0.0,
+            ));
         kudelma_core::testing::run_with_context(
             m.as_mut(),
             &ctx,

@@ -235,6 +235,9 @@ impl CanvasModel<'_> {
         state: &CanvasInput,
         (module, widget): (u32, usize),
     ) -> Option<((usize, usize), Rect)> {
+        if self.letters_of(module, widget).is_some() {
+            return self.letter_cell((module, widget), self.roving_key(state, module, widget));
+        }
         if self.is_scene_list(module, widget) {
             return self.scene_key_menu(state, (module, widget));
         }

@@ -110,6 +110,21 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// A number line's labels, each centred at its place (module-faces.md, The
+    /// number line).
+    pub(super) fn paint_line_labels<'a>(
+        &self,
+        labels: impl Iterator<Item = (&'a str, Point)>,
+        (label_px, room, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for (text, anchor) in labels {
+            let (at, dim) = (to_screen(anchor), self.style.surfaces.text_dim);
+            painter.text(&one_line(text, label_px, room, Align::Center, at, dim, clip));
+        }
+    }
+
     /// The words of a table's waves, in the row under them: which wave plays
     /// at the left, and the table's name at the right (module-faces.md, A
     /// table's waves).
@@ -456,6 +471,24 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// The word beside a lamp column's arrow (module-faces.md, The arrow in
+    /// a lamp column).
+    pub(super) fn paint_lamp_arrow(
+        &self,
+        picture: &crate::face::lamps::LampPicture,
+        live: Option<&crate::face::lamps::LampsLive>,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        if let Some((word, at)) = crate::face::lamps::arrow_word(layout, picture, live, self.style) {
+            let room = crate::text_width(word, self.style.canvas.text.label) * 2.0 * zoom;
+            let dim = self.style.surfaces.text_dim;
+            painter.text(&one_line(word, label_px, room, Align::Right, to_screen(at), dim, clip));
+        }
+    }
+
     /// The voice cells' words: each voice's number in its cell, and what
     /// goes to the output at the bottom right (module-faces.md, The voice
     /// cells).
@@ -553,6 +586,38 @@ impl CanvasModel<'_> {
                 align,
                 to_screen(at),
                 self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
+    /// The numbers of slide rows and the words under them (module-faces.md,
+    /// The slide rows).
+    pub(super) fn paint_slides_words(
+        &self,
+        (picture, live): (
+            &crate::face::slides::SlidesPicture,
+            Option<&crate::face::slides::SlidesLive>,
+        ),
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for word in crate::face::slides::labels(layout, picture, live) {
+            let align = match word.side {
+                crate::face::taps::Side::Start => Align::Left,
+                crate::face::taps::Side::Centre => Align::Center,
+                crate::face::taps::Side::End => Align::Right,
+            };
+            let surfaces = &self.style.surfaces;
+            painter.text(&one_line(
+                &word.text,
+                label_px,
+                layout.area.width * zoom,
+                align,
+                to_screen(word.at),
+                if word.value { surfaces.text } else { surfaces.text_dim },
                 clip,
             ));
         }

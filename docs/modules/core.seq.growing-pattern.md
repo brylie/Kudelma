@@ -15,7 +15,7 @@ A cellular automaton: plays a row of steps as gates, and each time round grows t
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Phase** (`phase`) | phase | bar phase | One cycle plays the whole row, and each wrap grows the next one. A cable here drives it in either mode. With no cable, Phase mode follows the bar and waits while the transport is stopped. |
+| **Phase** (`phase`) | phase | bar phase | One cycle plays the whole row, and each wrap grows the next one. A cable here drives it in either mode. With no cable, Phase mode follows the bar. It waits while the transport is stopped. |
 | **Clock** (`clock`) | gate | 0 | Each rising edge moves one step, in Clock mode while the phase input has no cable. The clock that goes from the last step to the first grows the next row. |
 | **Reset** (`reset`) | gate | transport reset | A rising edge goes back to the start row. In Clock mode the next clock then plays step 1. With no cable, the transport's return to bar 1 resets it. |
 

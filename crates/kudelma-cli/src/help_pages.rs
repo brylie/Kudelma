@@ -484,6 +484,7 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             "Scene list: a line for each chosen control, a letter for each scene, + to add one, and Store".to_string()
         }
         WidgetKind::Cases => format!("Rule squares: the 8 cases of {}, each on or off", param(w.bind())),
+        WidgetKind::Letters => format!("Letters: one for each of {}, previous, next, and add", param(w.bind())),
         WidgetKind::Light => {
             let light = d.displays.iter().find(|v| v.name == w.bind()).map_or_else(
                 || format!("`{}`", w.bind()),

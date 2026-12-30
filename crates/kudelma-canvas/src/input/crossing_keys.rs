@@ -66,7 +66,7 @@ impl CanvasModel<'_> {
         // In learn mode Space and Enter are learn's, which arms nothing on
         // the grid and says to use the inspector (panel-widgets.md,
         // Crossing grid, MIDI learn).
-        if self.learn.is_some() && matches!(key, Key::Space | Key::Enter) {
+        if self.touch_is_safe() && matches!(key, Key::Space | Key::Enter) {
             return false;
         }
         let Some(cell) = state.focus.grid_cell() else {

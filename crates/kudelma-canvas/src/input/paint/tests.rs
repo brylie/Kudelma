@@ -1445,3 +1445,34 @@ fn an_unused_ports_label_is_dim() {
     send(&model, &mut input, Event::Pointer(PointerEvent::Moved), jack);
     assert_eq!(colour(&input, "In 2"), style.surfaces.text);
 }
+
+/// A list that takes no edit now shows the text that the app gives it, such as
+/// a dash for no choice. One that takes edits shows its choice.
+#[test]
+fn a_list_that_takes_no_edit_paints_its_own_text() {
+    let kind = WidgetViewKind::Select {
+        words: Default::default(),
+        icons: Vec::new(),
+        held: &[],
+        name: crate::NameSide::Above,
+        app: None,
+        options: vec!["A".into(), "B".into()],
+    };
+    let scene = scene(vec![widget(kind, "to")]);
+    let none = BTreeSet::new();
+    let shows = |driven: Option<String>, text: &str| {
+        let mut values = PanelValues::new();
+        let value = WidgetValue {
+            position: 1.0,
+            text: text.into(),
+            driven,
+            ..WidgetValue::default()
+        };
+        values.set(1, 0, value);
+        let model = CanvasModel::new(&scene, &none).values(&values);
+        let recorder = painted(&model, &still(&model, Still::default()));
+        recorder.texts().contains(&"\u{2013}")
+    };
+    assert!(shows(Some("Add a second scene first".into()), "\u{2013}"));
+    assert!(!shows(None, "\u{2013}"));
+}

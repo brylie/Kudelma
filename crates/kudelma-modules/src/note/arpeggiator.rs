@@ -5,7 +5,7 @@
 //! `crate::note::stream` and Chord's step reader (`crate::steps`). Each frame
 //! runs in this order: `reset`; the keys' note-offs and note-ons, which
 //! change the held set, and the end of the note that plays when the last key
-//! is released or the transport stops under the bar phase; the end of the
+//! is released or the transport stops; the end of the
 //! note that plays, when its gate length has passed; then the step, which
 //! starts the next note and ends the one before. A step on a frame where a
 //! key is let go waits one frame, for the rest of a chord that changes.
@@ -648,6 +648,7 @@ impl Module for Arpeggiator {
                 phase: io.input(Self::PHASE_IN)[frame],
                 bars: transport.position_at(frame) / transport.quarters_per_bar(),
                 jumped: frame == 0 && transport.jumped(),
+                playing: transport.playing(),
                 clock: io.input(Self::CLOCK_IN)[frame],
                 reset: io.input(Self::RESET_IN)[frame],
                 select: 0.0,
@@ -664,9 +665,9 @@ impl Module for Arpeggiator {
             // The keys.
             let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
             self.take_keys(&edges, inputs);
-            // With no key down, or the transport stopped while nothing is on
-            // `phase`, the note that plays ends.
-            let halted = frame == 0 && stopped && !cabled;
+            // With no key down, or when the transport stops, the note that
+            // plays ends.
+            let halted = frame == 0 && stopped;
             if self.keys.iter().all(Option::is_none) {
                 self.end_playing();
                 self.end_page();
@@ -700,21 +701,20 @@ impl Module for Arpeggiator {
                 self.touch();
             }
             // The step: the note that plays ends, and the next one starts.
-            // With nothing on `phase`, no step plays while the transport is
-            // stopped, but every clock still measures the interval.
-            let held_back = !cabled && !transport.playing();
+            // No step plays while the transport is stopped, but every clock
+            // still measures the interval.
             let stepped = self.lane.frame(&step_frame, 1, division).is_some();
-            if stepped && let Position::Clock(_) = step_frame.position {
+            if step_frame.position == Position::Clock(true) {
                 self.interval = self.last_clock.map(|last| now - last);
                 self.last_clock = Some(now);
             }
             // A key let go on the step's frame may belong to a chord that
             // changes, whose new notes rise on the next frame. The step waits
-            // for that one frame and no more, whatever comes then. A step
-            // that is held back does not wait, or it would play on the start.
-            let waits = stepped && !held_back && edges.falls.contains(&true);
+            // for that one frame and no more, whatever comes then. A stop on
+            // that frame drops the step.
+            let waits = stepped && edges.falls.contains(&true);
             let waited = std::mem::replace(&mut self.waiting, waits);
-            if (waited || stepped && !waits) && !held_back {
+            if (waited || stepped && !waits) && transport.playing() {
                 let entering = std::mem::replace(&mut self.entering, false);
                 // The next note starts before the one that plays ends, so in
                 // Legato on one voice a note that lasts to its step ties.

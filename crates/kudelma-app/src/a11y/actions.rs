@@ -55,6 +55,19 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
     let Some(detail) = ids.detail(module, index) else {
         return Vec::new();
     };
+    // In Pick mode a click picks the control, and no action changes a value. A
+    // Scene list and an app list work as usual (scene.md, Picking on the
+    // canvas).
+    let as_usual = detail.scenes.is_some() || matches!(detail.kind, WidgetViewKind::Select { app: Some(_), .. });
+    if snapshot.picking && !as_usual {
+        // Also on one that cannot be picked, so that the reader hears why.
+        let picks = request.action == Action::Click;
+        let pick = CanvasEvent::Pick {
+            module,
+            widget: Some(index),
+        };
+        return picks.then_some(pick).into_iter().collect();
+    }
     match piece {
         // Its list is closed by the caller, as a select's is.
         Piece::CurveOption { line, choice } => {
@@ -101,6 +114,9 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
             };
         }
         _ => {}
+    }
+    if widget.driven.is_some() {
+        return Vec::new();
     }
     let main = widget.position;
     let second = widget.second.as_ref().map_or(0.0, |second| second.position);
@@ -187,9 +203,7 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         ),
         // One a cable decides over takes no press (panel-widgets.md, A
         // toggle a cable drives).
-        (Action::Click, Piece::Whole)
-            if matches!(detail.kind, WidgetViewKind::Toggle { .. }) && widget.driven.is_none() =>
-        {
+        (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Toggle { .. }) => {
             set(ControlPart::Main, if main >= 0.5 { 0.0 } else { 1.0 })
         }
         (Action::Click, Piece::Key(key)) if matches!(detail.kind, WidgetViewKind::Keys) => {
@@ -199,6 +213,14 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
                 key: key as u8,
             }]
         }
+        (Action::Click, Piece::Key(number)) if matches!(detail.kind, WidgetViewKind::Letters(_)) => match detail.kind {
+            WidgetViewKind::Letters(view) => vec![CanvasEvent::LetterPressed {
+                module,
+                widget: index,
+                part: view.part(number),
+            }],
+            _ => Vec::new(),
+        },
         (Action::Click, Piece::Key(place)) if matches!(detail.kind, WidgetViewKind::Cases) => {
             let rule = kudelma_canvas::rule_at(main);
             set(ControlPart::Main, kudelma_canvas::case_flipped(rule, place))
@@ -584,6 +606,13 @@ pub(crate) fn menu_target(ids: &WidgetIds, id: &UiId) -> Option<MenuTarget> {
         (module, widget, Piece::Cell { lane, step }) => Some((module, Some(widget), Some((lane, step)), None)),
         (module, widget, Piece::Crossing { .. }) => Some((module, Some(widget), focus_cell(ids, id), None)),
         (module, widget, Piece::CurvePoint { point, .. }) => Some((module, Some(widget), None, Some(point))),
+        (module, widget, Piece::Key(number)) => match ids.detail(module, widget)?.kind {
+            WidgetViewKind::Letters(view) => match view.part(number) {
+                kudelma_canvas::LetterPart::Phrase(phrase) => Some((module, Some(widget), Some((0, phrase)), None)),
+                _ => None,
+            },
+            _ => None,
+        },
         _ => None,
     }
 }

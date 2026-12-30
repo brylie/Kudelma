@@ -376,6 +376,7 @@ impl App {
             | CanvasEvent::KeyLatch { .. }
             | CanvasEvent::KeysUnlatch { .. }
             | CanvasEvent::KeysOctave { .. }
+            | CanvasEvent::LetterPressed { .. }
             | CanvasEvent::SetControl { .. }
             | CanvasEvent::HoldAxis { .. }
             | CanvasEvent::SetValue { .. }
@@ -390,6 +391,7 @@ impl App {
             | CanvasEvent::ResetMeter { .. }
             | CanvasEvent::DragDepth { .. }
             | CanvasEvent::Learn { .. }
+            | CanvasEvent::Pick { .. }
             | CanvasEvent::ArrowStep { .. }
             | CanvasEvent::ArrowPressed { .. }
             | CanvasEvent::ArrowReleased { .. }

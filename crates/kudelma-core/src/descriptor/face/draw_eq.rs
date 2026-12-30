@@ -36,38 +36,16 @@ impl PartialEq for FaceDraw {
                     && a.output() == b.output()
             }
             (Self::Taps { .. }, Self::Taps { .. }) => same_taps(self, other),
-            (Self::Chain { words: a, .. }, Self::Chain { words: b, .. }) => a == b,
-            (Self::ChordKeys { words: a, .. }, Self::ChordKeys { words: b, .. }) => a == b,
             (
-                Self::Body {
-                    glow: ag,
-                    swing: a,
-                    rings: ar,
-                    rattle: at,
-                    moves: am,
-                    hardness: ah,
-                    tones: an,
-                    ..
+                Self::Chain {
+                    words: a, range: ar, ..
                 },
-                Self::Body {
-                    glow: bg,
-                    swing: b,
-                    rings: br,
-                    rattle: bt,
-                    moves: bm,
-                    hardness: bh,
-                    tones: bn,
-                    ..
+                Self::Chain {
+                    words: b, range: br, ..
                 },
-            ) => {
-                ag == bg
-                    && a == b
-                    && ar == br
-                    && at == bt
-                    && am == bm
-                    && ah == bh
-                    && an.map(|t| (t.beats, t.hardness)) == bn.map(|t| (t.beats, t.hardness))
-            }
+            ) => a == b && ar == br,
+            (Self::ChordKeys { words: a, .. }, Self::ChordKeys { words: b, .. }) => a == b,
+            (Self::Body { .. }, Self::Body { .. }) => same_body(self, other),
             (Self::Rows(a), Self::Rows(b)) => a == b,
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place && a.target == b.target,
             (Self::Bar(a), Self::Bar(b)) => a == b,
@@ -77,7 +55,8 @@ impl PartialEq for FaceDraw {
             (Self::Voices(a), Self::Voices(b)) => a.words == b.words && a.notes == b.notes,
             (Self::Parts(a), Self::Parts(b)) => a.words == b.words && a.first == b.first,
             (Self::Fan(a), Self::Fan(b)) => a.amount == b.amount,
-            (Self::Copies, Self::Copies) => true,
+            (Self::Copies(a), Self::Copies(b)) => a == b,
+            (Self::Slides(a), Self::Slides(b)) => a == b,
             (Self::Transfer(a), Self::Transfer(b)) => {
                 a.range == b.range && a.form.reads() == b.form.reads() && a.band == b.band
             }
@@ -128,7 +107,8 @@ impl PartialEq for FaceDraw {
                 | Self::ValueBars(_)
                 | Self::Parts(_)
                 | Self::Fan(_)
-                | Self::Copies
+                | Self::Copies(_)
+                | Self::Slides(_)
                 | Self::Transfer(_)
                 | Self::Function(_)
                 | Self::Waveform(_)
@@ -172,6 +152,29 @@ fn same_taps(one: &FaceDraw, other: &FaceDraw) -> bool {
             (axis, direct),
             [follows_tempo, beats, signed, choice_place.is_some()],
             sweep.map(|sweep| (sweep.depth, sweep.copies)),
+        )),
+        _ => None,
+    };
+    form(one) == form(other)
+}
+
+/// True for two body draws with one visible form: what glows, swings, rings,
+/// rattles and moves, and how hard and in which tones it is struck.
+fn same_body(one: &FaceDraw, other: &FaceDraw) -> bool {
+    let form = |draw: &FaceDraw| match *draw {
+        FaceDraw::Body {
+            glow,
+            swing,
+            rings,
+            rattle,
+            moves,
+            hardness,
+            tones,
+            ..
+        } => Some((
+            (glow, swing, rings, rattle),
+            (moves, hardness),
+            tones.map(|tones| (tones.beats, tones.hardness)),
         )),
         _ => None,
     };

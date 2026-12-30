@@ -8,7 +8,7 @@ use crate::gpu::Arc as ArcShape;
 use crate::input::ControlPart;
 use crate::scene::{GRID, NameSide, Scene, SymbolLines, WidgetView, WidgetViewKind};
 use crate::trace::Segment;
-use crate::{cases, crossings};
+use crate::{cases, crossings, letters};
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -141,11 +141,18 @@ pub struct WidgetValue {
     /// Set while the value is past an end of the control's travel: an arrow
     /// at that end points past it (panels.md, Values on the front panel).
     pub beyond: Option<Beyond>,
-    /// A toggle that a cable decides over now: why it takes no press, as
-    /// "Set by the cable in Mute gate". Its position is then the state the
-    /// cable sets. `None` while the player sets it (panel-widgets.md, A
-    /// toggle a cable drives).
+    /// A control that takes no edit now, and why. A toggle that a cable
+    /// decides over says "Set by the cable in Mute gate", and its position is
+    /// then the state the cable sets (panel-widgets.md, A toggle a cable
+    /// drives). The controls of a Scene's bar say more (scene.md, The bar on
+    /// the tile). `None` while the player sets it.
     pub driven: Option<String>,
+    /// True for a control drawn under the veil while it takes no edit. It
+    /// still shows its value.
+    pub veiled: bool,
+    /// Select: the options that its list leaves out now, one bit each. The one
+    /// that is chosen always has a row.
+    pub left_out: u16,
     /// The second value of an XY pad or a range. The fields above then hold
     /// the first value, and `text` holds both, as the widget says them.
     pub second: Option<PartValue>,
@@ -155,6 +162,9 @@ pub struct WidgetValue {
     /// The Keys widget: which keys are held and latched, and its C's name.
     /// `None` for every other widget.
     pub keys: Option<KeysValue>,
+    /// The Letters widget: which phrase plays, comes next, and is edited.
+    /// `None` for every other widget.
+    pub letters: Option<crate::LettersValue>,
     /// A crossing grid: each crossing's level and mute. `None` for every
     /// other widget.
     pub crossings: Option<crate::CrossingsValue>,
@@ -426,6 +436,8 @@ pub struct PanelValues {
     voices_live: HashMap<(u32, usize), crate::VoicesLive>,
     /// What each copies strip shows now, by module and widget.
     copies_live: HashMap<(u32, usize), crate::CopiesLive>,
+    /// What each face of slide rows shows now, by module and widget.
+    slides_live: HashMap<(u32, usize), crate::SlidesLive>,
     /// What each face of part cells shows now, by module and widget.
     parts_live: HashMap<(u32, usize), crate::PartsLive>,
     /// What each slice face shows now (module-faces.md, The slice form).
@@ -511,6 +523,7 @@ impl PanelValues {
             levels_live: HashMap::new(),
             voices_live: HashMap::new(),
             copies_live: HashMap::new(),
+            slides_live: HashMap::new(),
             parts_live: HashMap::new(),
             slice_live: HashMap::new(),
             stems_live: HashMap::new(),
@@ -570,7 +583,7 @@ impl PanelValues {
         }
     }
 
-    /// True for a toggle a cable decides over now ([`WidgetValue::driven`]).
+    /// True for a control that takes no edit now ([`WidgetValue::driven`]).
     pub fn is_driven(&self, module: u32, widget: usize) -> bool {
         self.get(module, widget).is_some_and(|value| value.driven.is_some())
     }
@@ -1425,9 +1438,8 @@ impl ControlGeometry {
                         lines.extend(live_line(plot, live, style));
                     }
                     // A note is text only: its caption is the whole widget.
-                    // A step grid's cells are in a buffer of their own
-                    // (`data_view.rs`).
-                    // A curve's picture is in that buffer too.
+                    // The cells of a step grid and the picture of a curve are
+                    // in a buffer of their own (`data_view.rs`).
                     WidgetViewKind::Note { .. } | WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {}
                     WidgetViewKind::Crossings(view) => shapes.extend(crossings::shapes(rect, view, value, style)),
                     WidgetViewKind::Scenes => {
@@ -1435,9 +1447,11 @@ impl ControlGeometry {
                         shapes.extend(crate::scene_list::shapes(rect, list, style));
                     }
                     WidgetViewKind::Cases => shapes.extend(cases::shapes(rect, position, steps.of(module.id), style)),
+                    WidgetViewKind::Letters(view) => {
+                        letters::shapes(rect, *view, value, style, &mut shapes, &mut lines)
+                    }
                     WidgetViewKind::Keys => {
-                        let keys = values.get(module.id, index).and_then(|v| v.keys.as_ref());
-                        shapes.extend(keys_shapes(rect, keys, style));
+                        shapes.extend(keys_shapes(rect, value.and_then(|v| v.keys.as_ref()), style));
                     }
                     WidgetViewKind::Face(face) => {
                         let value = values.get(module.id, index).and_then(|v| v.face.as_ref());
@@ -1454,7 +1468,7 @@ impl ControlGeometry {
                         crate::face::draw(&layout, at, (values, &bands), full, style, &mut picture);
                         let key = (module.id, index);
                         images.extend(crate::face::face_image(&layout, key, value, values, style));
-                        meshes.extend(crate::face::decay::mesh(&layout, key, value, style));
+                        meshes.extend(crate::face::face_mesh(&layout, key, value, style));
                     }
                 }
                 if let Some(beyond) = values.get(module.id, index).and_then(|v| v.beyond) {
@@ -1476,7 +1490,11 @@ impl ControlGeometry {
                 let Some(rect) = module.widget_bounds(index) else {
                     continue;
                 };
-                if widget.unused.is_some() || values.get(module.id, index).is_some_and(|v| v.dimmed || v.quiet) {
+                if widget.unused.is_some()
+                    || values
+                        .get(module.id, index)
+                        .is_some_and(|v| v.dimmed || v.quiet || v.veiled)
+                {
                     let veil = style.veil();
                     shapes.push(Shape::new(
                         rect,
@@ -2092,7 +2110,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         WidgetViewKind::Button => (button_body(rect, style).expand(round.gap), round.radius),
         // Round the whole keyboard; the focused key has its own ring and
         // bar inside (panel-widgets.md, Keys).
-        WidgetViewKind::Keys | WidgetViewKind::Cases => (rect.expand(plain.gap), plain.radius),
+        WidgetViewKind::Keys | WidgetViewKind::Cases | WidgetViewKind::Letters(_) => (rect.expand(plain.gap), plain.radius),
         // Displays and notes never take focus.
         WidgetViewKind::Light { .. }
         | WidgetViewKind::Ring { .. }

@@ -243,7 +243,9 @@ impl PitchedPhase {
 /// read from its descriptor when the crate builds.
 #[derive(Clone, Copy)]
 pub(crate) struct OwnPhasePorts {
+    pitch_in: usize,
     phase_in: usize,
+    pm_in: usize,
     /// The `sync` input, or `None` for a module with no hard sync.
     sync_in: Option<usize>,
     tune: usize,
@@ -297,20 +299,16 @@ impl OwnPhasePorts {
     )]
     const fn shared(descriptor: &ModuleDescriptor) -> Self {
         use kudelma_core::shared_names::own_phase::{OCTAVE, PHASE, PHASE_MOD, PITCH, TUNE};
-        assert!(
-            matches!(descriptor.input_index(PITCH), Some(0)),
-            "pitch must be input 0"
-        );
-        assert!(
-            matches!(descriptor.input_index(PHASE), Some(1)),
-            "phase must be input 1"
-        );
-        assert!(
-            matches!(descriptor.input_index(PHASE_MOD), Some(2)),
-            "phase_mod must be input 2"
-        );
+        let pitch_in = descriptor.input_index(PITCH).unwrap();
+        let phase_in = descriptor.input_index(PHASE).unwrap();
+        let pm_in = descriptor.input_index(PHASE_MOD).unwrap();
+        assert!(pitch_in == 0, "pitch must be input 0");
+        assert!(phase_in == 1, "phase must be input 1");
+        assert!(pm_in == 2, "phase_mod must be input 2");
         Self {
-            phase_in: 1,
+            pitch_in,
+            phase_in,
+            pm_in,
             sync_in: None,
             tune: descriptor.param_index(TUNE).unwrap(),
             octave: descriptor.param_index(OCTAVE).unwrap(),
@@ -427,6 +425,39 @@ impl PhaseIn<'_> {
 pub(crate) fn split<'a>(io: &'a mut PortIo<'_>, ports: OwnPhasePorts) -> (PhaseIn<'a>, &'a mut [f32]) {
     let (phase_in, [out]) = split_outputs::<1>(io, ports);
     (phase_in, out)
+}
+
+/// The ports of a module whose output `out` a control opens ([`split`]): that
+/// output, and its right side while it is stereo.
+#[inline]
+pub(crate) fn split_wide<'a, 'b>(
+    io: &'a mut PortIo<'b>,
+    ports: OwnPhasePorts,
+    out: usize,
+) -> (PhaseIn<'b>, &'a mut [f32], Option<&'a mut [f32]>) {
+    let own = io.uses_default(ports.phase_in);
+    let syncing = own && ports.sync_in.is_some_and(|sync| !io.uses_default(sync));
+    let (tune, octave) = (io.param(ports.tune), io.param(ports.octave));
+    // The left side of an input holds no borrow of `io`.
+    let left = |port: usize| {
+        let [left, _] = io.stereo_input(port);
+        left
+    };
+    let [pitch, cable, pm] = [ports.pitch_in, ports.phase_in, ports.pm_in].map(left);
+    let sync = ports.sync_in.map_or(&[][..], left);
+    let phase_in = PhaseIn {
+        own,
+        pitch,
+        cable,
+        pm,
+        sync,
+        syncing,
+        still: pm.iter().all(|&v| v == 0.0),
+        tune,
+        octave,
+    };
+    let (out, right) = io.wide_output(out);
+    (phase_in, out, right)
 }
 
 /// [`split`] for a module with `N` outputs, all of them returned.

@@ -52,7 +52,7 @@ fn no_light_sits_above_a_knob() {
 /// number for one that is set to an exact amount. A read-only shape or a
 /// named choice does not change that input grammar. Only the controls with
 /// a task for another widget differ: tempo, mixer levels and pans, a crossfade, the
-/// point of an XY pad, and two ends of a range (panel-widgets.md, Which modules use which widget).
+/// bar of a Scene, the point of an XY pad, and two ends of a range (panel-widgets.md, Which modules use which widget).
 #[test]
 #[expect(
     clippy::disallowed_methods,
@@ -80,6 +80,7 @@ fn continuous_panel_controls_are_knobs_or_numbers() {
         param!(note::FILTER, "lowest_note"),
         param!(note::FILTER, "lowest_velocity"),
         param!(ui::XY_PAD, "x"),
+        param!(ui::SCENE, "position"),
     ];
     let task = |descriptor: &kudelma_core::ModuleDescriptor, name: &str| {
         tasks.iter().any(|key| key.is_of(descriptor) && key.name() == name)

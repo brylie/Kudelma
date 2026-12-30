@@ -208,6 +208,9 @@ pub struct Alerts {
     /// A result that keeps the line also from a hint with new words, until
     /// [`Alerts::release_result`].
     held_result: Option<String>,
+    /// What the line says for as long as Pick mode is on. It shows in place of
+    /// any info, and a warning shows over it (scene.md, Picking on the canvas).
+    picking: Option<String>,
     /// How the status line reads: info, a warning, or an error.
     severity: Severity,
     /// The problems kept on screen, one per cause, oldest first.
@@ -294,6 +297,9 @@ impl Alerts {
     pub fn status(&self) -> &str {
         if self.severity != Severity::Normal {
             return &self.status;
+        }
+        if let Some(line) = &self.picking {
+            return line;
         }
         match (
             self.expose_hint.as_ref().filter(|_| !self.hint_covered),
@@ -423,8 +429,24 @@ impl Alerts {
         // a player finds it).
         self.hint_covered = true;
         self.spoken_since_hint = true;
-        self.announced = Some((self.status.clone(), self.next_message()));
-        self.announced_words = None;
+        // While Pick mode has the line, a screen reader still hears the result.
+        let hidden = self.picking.is_some() && self.status() != self.status;
+        self.announced = Some((self.status().to_string(), self.next_message()));
+        self.announced_words = hidden.then(|| self.status.clone());
+    }
+
+    /// Sets what the line says while Pick mode is on, or `None` when it ends. A
+    /// result that was spoken in its place stays spoken as the count changes.
+    pub(crate) fn set_picking(&mut self, line: Option<String>) {
+        if self.picking == line {
+            return;
+        }
+        if let (Some(old), Some(new), Some((shown, _))) = (&self.picking, &line, &mut self.announced)
+            && shown == old
+        {
+            shown.clone_from(new);
+        }
+        self.picking = line;
     }
 
     /// [`Alerts::announce`] with `shown` on the line and `words` for a

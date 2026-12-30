@@ -80,6 +80,8 @@ A stack copies a whole sub-patch: its filters and envelopes too. The Oscillator 
 
 **Between two whole numbers.** Unison can be 3.4. Three copies are full, and the fourth is at 0.4 of their level. For the loudness to hold, the squares of the gains must add up to 1, so each gain is divided by `√(3 + 0.4²)`. The new copy comes in at the top of the spread. Alone, it would pull the sound sharp, so the others move down a little, just enough that the centre of all the pitches, weighted by power, stays on the note.
 
+**Between left and right.** The Oscillator's **Stereo** places the copies in the order of their pitches, the lowest at one side and the highest at the other. Every second voice goes the other way round, because voices on one note share a copy that starts in step, and it would pull the sound to one side. A copy in the middle is as loud on each side as in mono, so at 0 nothing changes. As a copy moves to one side, its power there grows by as much as it falls on the other. The places balance as the pitches do, so each side stays as loud as the mono sound. Each ear then hears other beats, and that is what makes the sound wide.
+
 ## Spreading across stereo
 
 With stereo spread on, copy k is also panned by its offset: -1 hard left, +1 hard right. The pan uses the **constant-power law**: with θ = (offset + 1)·π/4, the left gain is cos θ and the right gain is sin θ.

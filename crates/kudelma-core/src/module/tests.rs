@@ -11,6 +11,7 @@ fn with_three_outputs(check: impl FnOnce(&mut PortIo<'_>)) -> [[f32; 3]; 4] {
         output: true,
         ptr: right.as_mut_ptr(),
         stereo: true,
+        opened: false,
     }];
     // SAFETY: each buffer holds `offset + frames` = 3 floats and outlives `io`,
     // and all four are distinct.
@@ -89,6 +90,7 @@ fn stereo_output_refuses_an_aliased_right_buffer() {
         output: true,
         ptr: buffer.as_mut_ptr(),
         stereo: true,
+        opened: false,
     }];
     // SAFETY: the buffer holds `offset + frames` = 2 floats and outlives `io`.
     // The right pointer breaks the aliasing rule on purpose, and the check

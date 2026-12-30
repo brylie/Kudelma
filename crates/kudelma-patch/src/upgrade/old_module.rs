@@ -10,7 +10,8 @@ mod ports;
 use super::UpgradeNote;
 use crate::hierarchy::is_span;
 use crate::{
-    DesignedPanel, Exposed, PartKey, Patch, PatchData, PatchMidiMapping, PatchModulation, PatchModule, PatchScene,
+    DesignedPanel, Exposed, ItemRef, PartKey, Patch, PatchData, PatchMidiMapping, PatchModulation, PatchModule,
+    PatchScene,
 };
 use kudelma_core::SavedValue;
 pub(crate) use ports::Sent;
@@ -113,6 +114,13 @@ impl LevelMut<'_> {
     fn movers(&self) -> usize {
         let in_scenes: usize = self.scenes.iter().map(|scene| scene.controls.len()).sum();
         self.modulation.len() + self.midi.len() + in_scenes
+    }
+}
+
+/// Moves what `map` has under `old` to `new`, unless it has something there.
+fn move_key<V>(map: &mut BTreeMap<String, V>, old: &str, new: &str) {
+    if let Some(value) = map.remove(old) {
+        map.entry(new.to_string()).or_insert(value);
     }
 }
 
@@ -291,6 +299,51 @@ impl<'a> OldModule<'a> {
         if let Some(values) = self.values_mut(&place) {
             values.params.entry(name.to_string()).or_insert_with(|| value.into());
         }
+    }
+
+    /// Gives setting `old` the name `new`, with its value and range, and with
+    /// all that moves it or shows it. A slot has the names of the part that it
+    /// plays, so it is changed too. A sub-patch that shows the setting has a
+    /// name of its own for it, which the player chose, so that name stays.
+    pub(crate) fn rename(&mut self, old: &str, new: &str) {
+        let mut places = vec![self.own(old)];
+        places.extend(self.slots_playing().into_iter().map(|at| Setting {
+            at,
+            name: old.to_string(),
+        }));
+        for setting in places {
+            if let Some(values) = self.values_mut(&setting.at) {
+                move_key(values.params, old, new);
+                move_key(values.ranges, old, new);
+            }
+            let Some(level) = self.level_mut(&setting.at.level) else {
+                continue;
+            };
+            let controls = level.scenes.iter_mut().flat_map(|scene| &mut scene.controls);
+            let targets = (level.modulation.iter_mut().map(|a| &mut a.target))
+                .chain(level.midi.iter_mut().map(|m| &mut m.target))
+                .chain(controls.map(|control| &mut control.target));
+            for target in targets.filter(|target| setting.is(target)) {
+                target.1 = new.to_string();
+            }
+            for exposed in level.exposed.iter_mut().filter(|exposed| setting.is_shown_by(exposed)) {
+                exposed.item = ItemRef::param(new);
+            }
+        }
+    }
+
+    /// The slots that play the module, on its own level.
+    fn slots_playing(&self) -> Vec<Place> {
+        let Place { level, module, held } = &self.place;
+        let plays = |slot: &PatchModule| slot.slot.as_ref().is_some_and(|slot| slot.part == Some(*module));
+        modules(self.patch)
+            .filter(|(at, slot)| held.is_none() && *at == level.as_ref() && plays(slot))
+            .map(|(_, slot)| Place {
+                level: level.clone(),
+                module: slot.id,
+                held: None,
+            })
+            .collect()
     }
 
     /// Takes setting `name` out, which the player knew as `label`, with all

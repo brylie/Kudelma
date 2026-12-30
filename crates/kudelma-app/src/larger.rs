@@ -629,6 +629,7 @@ impl App {
             | CanvasEvent::SetControl { .. }
             | CanvasEvent::ResetControl { .. }
             | CanvasEvent::Learn { .. }
+            | CanvasEvent::Pick { .. }
             | CanvasEvent::CurveEdit { .. }
             | CanvasEvent::TabOut { .. }
             | CanvasEvent::TileMenu { .. }

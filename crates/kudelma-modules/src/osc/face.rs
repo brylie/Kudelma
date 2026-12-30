@@ -1,9 +1,11 @@
 //! The Waveform face of the Oscillator (module-faces.md, Waveform): one still
 //! cycle of the chosen wave, with each voice's note as text.
 
+mod cloud;
+
 use kudelma_core::{
-    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, SlotData, WaveCycle,
-    WaveformDraw, Widget, param_index,
+    CopiesDraw, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, SlotData,
+    WaveCycle, WaveformDraw, Widget, param_index,
 };
 use kudelma_dsp::oscillator::{self, Basic};
 
@@ -61,7 +63,7 @@ pub(super) static OSCILLATOR_FACE: FaceSpec = FaceSpec {
         note: None,
         place: None,
         said: &["width"],
-        copies: Some(("unison", &["detune", "drift", "drift_speed"])),
+        copies: Some(("unison", &["detune", "stereo", "drift", "drift_speed"])),
         capture: None,
         stack: None,
     }),
@@ -74,16 +76,22 @@ static COPIES_STRIP: FaceSpec = FaceSpec {
     handles: &[],
     reads: &[],
     mode: None,
-    draws: FaceDraw::Copies,
+    draws: FaceDraw::Copies(CopiesDraw {
+        cloud: cloud::cloud,
+        follows: &["unison", "detune", "drift"],
+        ripples: cloud::ripples,
+        ripples_follow: ["drift", "drift_speed"],
+    }),
 };
 
 /// The Oscillator's panel: its face across the tile, 4 units high with the
 /// notes row, then Shape and Unison, then Tune, Octave, and Width. Width shows
 /// only on Pulse. Shape and Unison have their row alone, so neither moves
-/// under the pointer (oscillators.md, The Oscillator). The copies, Detune,
-/// Drift, and Drift speed stand at the bottom, and are there while Unison is above 1 or
-/// something is assigned to it, so nothing above them ever moves.
-pub(super) static OSCILLATOR_WIDGETS: [Widget; 10] = [
+/// under the pointer (oscillators.md, The Oscillator). The copies stand
+/// at the bottom, then Detune and Stereo, which say where each one is, and
+/// Drift and Drift speed, which say how it moves. They are there while Unison
+/// is above 1 or something is assigned to it, so nothing above them ever moves.
+pub(super) static OSCILLATOR_WIDGETS: [Widget; 11] = [
     Widget::face(0, 0, 11, 4, &OSCILLATOR_FACE),
     Widget::select(0, 4, "shape").wide(7),
     Widget::number(7, 4, "unison").wide(4),
@@ -91,9 +99,10 @@ pub(super) static OSCILLATOR_WIDGETS: [Widget; 10] = [
     Widget::knob(0, 7, "tune"),
     Widget::number(3, 7, "octave").wide(4),
     Widget::face(0, 10, 11, 2, &COPIES_STRIP).shown_above_min("unison"),
-    Widget::knob(0, 12, "detune"),
-    Widget::knob(4, 12, "drift"),
-    Widget::knob(8, 12, "drift_speed"),
+    Widget::knob(2, 12, "detune"),
+    Widget::knob(6, 12, "stereo"),
+    Widget::knob(2, 15, "drift"),
+    Widget::knob(6, 15, "drift_speed"),
 ];
 
 /// The parameter `index` of the Oscillator at `params`, or its default.

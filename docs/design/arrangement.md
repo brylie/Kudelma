@@ -27,7 +27,7 @@ All primitives follow the signal model: timing is **phase**, events are **gates*
 | **Counter** | trigger, reset | phase, wrap (trigger) | Counts triggers from 0 to N-1. The first trigger after the start or a reset plays step 1 (count 0). The phase output is count ÷ N, so any phase-reading module can follow it. Wrap fires when the count returns to 0. |
 | **Step Select** | phase, enable (gate) | N gates | Exactly one output is high: the step that the phase points at (step = floor(phase × N)). All outputs are low while enable is low. Enable counts as high when not connected. |
 
-**Status:** the Counter and Step Select rows are Implemented (details below), and Clock Divide is ([clock](clock.md#clock-divide-details)). The Note Cycle is built ([its specification](note-cycle.md)), and the Phrase Sequencer is Agreed and not built. The Audio Cycle is Draft.
+**Status:** the Counter and Step Select rows are Implemented (details below), and Clock Divide is ([clock](clock.md#clock-divide-details)). The Note Cycle is built ([its specification](note-cycle.md)), and so is the Phrase Sequencer ([its specification](phrase-sequencer.md)). The Audio Cycle is Draft.
 
 Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 
@@ -89,7 +89,7 @@ Acceptance criteria:
 - [x] A count k of n, as Counter's phase, is on step k for n from 2 to 8 (test).
 - [x] A bad phase holds the step, and a held step past the end is the last step (test).
 - [x] Three steps follow each other in a loop through Gate Shaper's `end` and a Counter, each on its exact frame (`steps_follow_each_other_in_a_loop`).
-- [x] Two parts of two loops, each loop twice and each part two rounds, take turns: A, B, A, with exactly one gate high on every frame (`two_parts_take_turns`, FR-LIB-22). A bar trigger stands in for a loop's end, until the cycles are built.
+- [x] Two parts of two loops, each loop twice and each part two rounds, take turns: A, B, A, with exactly one gate high on every frame (`two_parts_take_turns`, FR-LIB-22). A bar trigger stands in for a loop's end, to test the logic alone. The [worked example](#worked-example) has real cycles.
 - [x] The Transport's Reset sends the song to part A's first loop one frame after the reset, running on B, stopped on B and then Run, and during A2, with no frame of the old loop after it and no frame of B2 when B comes back; one gate is high on every later frame, at block sizes 1, 77, and 512 (`a_reset_sends_the_song_to_the_top`).
 - [x] The output is the same at block sizes 1, 77, and 512 (reference test).
 
@@ -158,7 +158,14 @@ The Transport's Reset sends the song back to the top, to part A's first loop, on
 - A NOT of it goes into the parts Step Select's `enable`, so every part's gate is low for that one frame. The part that stays enabled then restarts through its own restart, and so do its cycles.
 - In each part, an OR of the restart's start and the reset goes into the resets of both Clock Divides and the Counter. The part is then on its first loop from the reset's own frame. Without it, the part would show its old loop for one frame while its restart is on its way, and that frame could start a cycle.
 
-The automated version of this example is the M3 exit test ([#55](https://github.com/brylie/LoomDSP/issues/55)).
+**The patch** is `patch-library/patches/marimba-relay.ron`, and it is the M3 exit test ([#55](https://github.com/brylie/Kudelma/issues/55)). Each part is one sub-patch tile, and so is the song level. The Transport's Reset goes into the Song tile, which passes it on to the parts, so the top level has fewer long cables. A loop is one bar long, so part A takes 16 bars and part B 8. Part A is on marimbas and part B on soft saws, and each cycle has an instrument of its own. *Why so different:* the ear alone must tell which part plays.
+
+Acceptance criteria:
+
+- [x] The patch plays the 24 bars in order, each loop on its bar line, then starts part A again. In each bar only the expected cycle is heard (`the_song_plays_its_parts_in_order_and_again_after_a_reset`).
+- [x] After a Reset in the middle of part B, it plays the same order from the top (the same test).
+- [x] Both are the same, frame for frame, at block sizes 1, 77, and 512 (the same test).
+- [x] The compiler adds no delay to the patch, and there is one on the way from each End to its Play (`the_patch_places_its_own_delays`).
 
 ## Built-in abstractions
 
@@ -168,13 +175,23 @@ Working with only primitives is powerful but slow, as Pure Data shows. Kudelma k
 2. **Built-in abstractions,** shipped as patches made from primitives (FR-LIB-24). They work as one module, show a small view of what is playing, and open up to learn from or change.
 3. **Panels** on top, for performance (FR-PANEL-*).
 
-| Abstraction | Made from | Ports |
-|---|---|---|
-| **Looper Group** | N cycles, an OR of their ends, Clock Divide (loops per cycle, Offset one less), an OR of its output and the restart as a trigger, Counter, Step Select, and an OR of the restart and the reset into the resets of the Clock Divides and the Counter | bar phase (for audio), enable, reset; round done (trigger); mixed audio or notes |
-| **Part** | A Looper Group plus a rounds counter | bar phase (for audio), start; done (trigger) |
-| **Song Sequencer** | Counter and Step Select over parts, with the reset into the Counter's reset, an AND of the reset and playing into its clock, and a NOT of the reset into the Step Select's `enable` | done triggers, reset, playing in; enable gates out |
+There is no built-in for a group of loops, a part, or a song ([ADR-0121](../adr/0121-an-example-patch-shows-an-arrangement.md)). *Why:* for notes, a Phrase Sequencer is a part in one tile, and a State Machine holds which part plays. A box round them would hide the two things a player most wants to change: what ends a part, and what comes after it. Users' own saved abstractions use the same format as the built-in ones, which is how the shared library grows (FR-SHARE-*).
 
-Rule options for Looper Group: round robin, random, or chosen by an input. Users' own saved abstractions use the same format, which is how the shared library grows (FR-SHARE-*).
+### Two parts that take turns
+
+An example patch in the library (`patch-library/patches/two-parts-that-take-turns.ron`). Two parts of four bars take turns. Each part has a Phrase Sequencer with two phrases, and a Note Cycle that goes round under it.
+
+```mermaid
+flowchart LR
+    state[State Machine<br/>which part plays] -- "gate 1: play" --> tuneA[Phrase Sequencer A<br/>stops after 1 round] & bassA[Note Cycle A]
+    state -- "gate 2: play" --> tuneB[Phrase Sequencer B<br/>stops after 1 round] & drumB[Note Cycle B]
+    tuneA -- done --> state
+    tuneB -- done --> state
+```
+
+- **A part says itself when it is done:** its Phrase Sequencer stops after its rounds and fires Done.
+- **The State Machine holds which part plays.** Its gate goes into the Play of every tile of that part.
+- **More parts** take more states and more cables of the same kind.
 
 ### Fade (MT-ARR-06)
 
@@ -221,9 +238,20 @@ A built-in abstraction that fades a signal, usually the whole patch before Audio
 
 ## Performance note
 
-End → counter → select → play is a cycle in the graph. The compiler inserts a one-sample delay and runs the loop one sample at a time (ADR-0002). The logic modules are cheap, but an Audio Cycle inside such a loop also runs per sample. Measure this with the M3 exit test, and consider giving end outputs a one-block delay if it costs too much.
+End → counter → select → play is a cycle in the graph, so its modules run one sample at a time (ADR-0002). In the [worked example](#worked-example) that is 32 modules: the logic of the song and of both parts, and the six Note Cycles. The instruments, the mixers, and the reverb are outside the loop and run in blocks. An Audio Cycle in such a loop also runs per sample.
+
+**The loop costs about 64 µs per block of 128 frames, or 2.4 % of real time at 48 kHz.** The patch takes 427 µs per block with its loop and 363 µs with the loop cut open (the fastest of 60 runs of each, on an Apple M1 Pro with other work running; the medians are 645 and 541 µs). Both play the same samples. Measure it with `cargo bench -p kudelma-modules --bench arrangement`. So the loop is cheap, and most of the patch's cost is outside it.
+
+**An End output has no delay of its own.** The patch places a 1-Sample Delay where the loop waits. *Why not one block:* it would save little, and it would do harm:
+
+- A Note Cycle holds back its first note for only 0.2 ms after a loop line when Play is cabled. An End that came a block later would let the finished loop strike its first note again before it stops.
+- The next loop would start late by a block, on every change.
+- If the block were the host's, the result would depend on the buffer size, and a module's output must not.
+
+## Out of scope
+
+- **A tile that says "Part B, bar 5 of 16".** The State Machine shows which state it is in, and each Phrase Sequencer shows its own phrase and what comes next.
 
 ## Open points
 
-- Whether Looper Group's "random" rule avoids repeating the same loop twice in a row. For notes it is settled: Random in a Phrase Sequencer never picks the phrase that plays.
-- How a Looper Group's view shows which loop is next.
+- Whether a group of Audio Cycles needs a tile of its own.

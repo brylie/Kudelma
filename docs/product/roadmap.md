@@ -166,7 +166,7 @@ Scope:
 - Arrangement from phase-driven primitives (ADR-0012, [specification](../design/arrangement.md)):
   - Note and audio cycles that follow the clock and output an end trigger (FR-LIB-20), and a Phrase Sequencer for phrases that take turns (FR-LIB-21, [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md)).
   - Counter (with phase output) and Step Select (FR-LIB-22), with Clock Divide from M1 (FR-LIB-27). These small logic modules can be built as early as M1.
-  - Built-in abstractions made from them: Looper Group, Part, Song Sequencer (FR-LIB-21, FR-LIB-24).
+  - An example patch with two parts that take turns, in place of built-in abstractions for them (FR-LIB-21, [ADR-0121](../adr/0121-an-example-patch-shows-an-arrangement.md)).
 - Scenes: snapshots of module states, switched by triggers, with morph time (FR-LIB-23).
 - Sequencers, including polymetric multi-output step sequencers (FR-LIB-14).
 - Note effects, on per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md), FR-LIB-13).
@@ -184,7 +184,7 @@ Exit criteria:
 - [x] The 8-voice polysynth from M2 has a 6-knob front panel (Detune, Cutoff, Resonance, LFO rate, LFO depth, Release) ([#795](https://github.com/brylie/LoomDSP/issues/795); the CPU budget is the [#643](https://github.com/brylie/LoomDSP/issues/643) box above). Moved from M2.
 - [ ] One-hour live soak test with edits during playback: zero dropouts, no memory growth. Moved from M2.
 - [ ] First real live performance with Kudelma. Moved from M2.
-- [ ] A patch plays group A round robin, each loop twice; after two rounds it plays group B the same way, then returns to A, with no manual action (the [worked example](../design/arrangement.md#worked-example)).
+- [x] A patch plays group A round robin, each loop twice; after two rounds it plays group B the same way, then returns to A, with no manual action (the [worked example](../design/arrangement.md#worked-example), `patch-library/patches/marimba-relay.ron`).
 - [ ] A polymetric step sequencer with lanes of different lengths drives notes and modulation in the same patch.
 - [ ] A 30-minute self-arranging set runs live with zero dropouts.
 

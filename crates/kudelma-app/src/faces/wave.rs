@@ -391,7 +391,8 @@ fn sentence(said: &[String]) -> Option<String> {
 }
 
 /// The copies of the wave at `params`, and their settings: "Unison 7 copies,
-/// detune 14 cents, drift 30%, drift speed 6 cents/s." `None` for one copy.
+/// detune 14 cents, stereo 0%, drift 30%, drift speed 6 cents/s." `None` for
+/// one copy.
 fn copies_words(d: &ModuleDescriptor, params: &[f32], (count, settings): (&str, &[&str])) -> Option<String> {
     let words = |name: &str| {
         let index = d.param_index(name)?;

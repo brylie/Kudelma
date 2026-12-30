@@ -37,6 +37,15 @@ pub(crate) struct Widths {
     pub per_channel: BTreeSet<ModuleId>,
     /// Outputs with two sides per voice.
     pub stereo_outputs: BTreeSet<OutputRef>,
+    /// The stereo outputs whose only source of width is a control that opens
+    /// an output (ADR-0114). They play what a mono cable does while each
+    /// control is at its lowest, so a module that tells the widths apart
+    /// treats them as mono on each side.
+    pub opened_outputs: BTreeSet<OutputRef>,
+    /// The modules copied per stereo side only because a control opened an
+    /// output. Their inputs read an ordinary stereo cable as they did while
+    /// the module ran as one (stereo.md, rule 32).
+    pub opened_copies: BTreeSet<ModuleId>,
     /// Voice copies per module; bundle-aware modules have one.
     pub voices: BTreeMap<ModuleId, usize>,
     /// Width of every output.
@@ -65,7 +74,61 @@ fn can_copy(descriptor: &ModuleDescriptor) -> bool {
                 .inputs
                 .iter()
                 .chain(descriptor.outputs)
-                .any(|port| port.channels == Channels::Stereo)
+                .any(|port| port.channels.is_stereo())
+}
+
+/// True when a MIDI mapping or a Scene holds the parameter `at`. Every value
+/// they set reaches its followers too.
+fn is_mapped(graph: &Graph, at: (ModuleId, usize)) -> bool {
+    graph
+        .midi_mappings
+        .values()
+        .any(|mapping| (mapping.target, mapping.param) == at)
+        || graph
+            .scenes
+            .values()
+            .flat_map(|list| &list.controls)
+            .any(|control| (control.target, control.param) == at)
+}
+
+/// True when something other than a hand can move parameter `param` of
+/// `module`: an assignment, a MIDI mapping, or a Scene, or one of the last two
+/// on a parameter that it follows. They move it on the
+/// audio thread, so the patch must be ready before they do. An assignment
+/// counts also while it is off or at depth 0, since neither of those edits
+/// compiles.
+fn is_moved(graph: &Graph, module: ModuleId, param: usize) -> bool {
+    graph
+        .assignments
+        .values()
+        .any(|assignment| (assignment.target, assignment.param) == (module, param))
+        || is_mapped(graph, (module, param))
+        || graph
+            .midi_followers
+            .iter()
+            .any(|(&source, followers)| followers.contains(&(module, param)) && is_mapped(graph, source))
+}
+
+/// True while a `StereoWhen` output is stereo: it was before, or its
+/// parameter can be above its lowest value (ADR-0114).
+fn opens(graph: &Graph, module: ModuleId, port: usize) -> bool {
+    let Some(node) = graph.node(module) else { return false };
+    let Some(param) = node.descriptor.opened_by(port) else {
+        return false;
+    };
+    graph.opened.contains(&OutputRef { module, port })
+        || node.params[param] > node.descriptor.params[param].min
+        || is_moved(graph, module, param)
+}
+
+/// True when setting parameter `param` of `module` to `value` makes one of
+/// its outputs stereo that is mono now, which takes a new schedule.
+pub(crate) fn would_open(graph: &Graph, module: ModuleId, param: usize, value: f32) -> bool {
+    graph.node(module).is_some_and(|node| {
+        value > node.descriptor.params[param].min
+            && (0..node.descriptor.outputs.len())
+                .any(|port| node.descriptor.opened_by(port) == Some(param) && !opens(graph, module, port))
+    })
 }
 
 /// Computes output widths from this module's current input and copy widths.
@@ -73,7 +136,7 @@ fn can_copy(descriptor: &ModuleDescriptor) -> bool {
     clippy::expect_used,
     reason = "control thread (ADR-0001): a broken invariant here is a bug to stop on, and no audio runs on this thread"
 )]
-fn outputs(graph: &Graph, widths: &Widths, id: ModuleId) -> Vec<Width> {
+fn outputs(graph: &Graph, widths: &Widths, id: ModuleId, opening: bool) -> Vec<Width> {
     let node = graph.node(id).expect("queued modules exist");
     #[expect(
         clippy::disallowed_methods,
@@ -104,6 +167,7 @@ fn outputs(graph: &Graph, widths: &Widths, id: ModuleId) -> Vec<Width> {
             Width {
                 voices: channels.output_voices(declared).unwrap_or_else(|| widths.voices[&id]),
                 sides: if channels == Channels::Stereo
+                    || opening && opens(graph, id, index)
                     || widths.per_channel.contains(&id)
                     || channels == Channels::PerChannel && bundle_sides == 2
                 {
@@ -117,7 +181,28 @@ fn outputs(graph: &Graph, widths: &Widths, id: ModuleId) -> Vec<Width> {
 }
 
 /// Finds every output's width. Mono graphs retain the existing schedule shape.
+///
+/// When a control has opened an output, the widths are worked out a second
+/// time with those outputs mono. What is stereo only the first time has its
+/// width from such controls alone, and a module copied only the first time is
+/// copied by them alone.
 pub(crate) fn infer(graph: &Graph) -> Widths {
+    let mut widths = infer_with(graph, true);
+    let any_opened = graph
+        .nodes()
+        .any(|(id, node)| (0..node.descriptor.outputs.len()).any(|port| opens(graph, id, port)));
+    if any_opened {
+        let closed = infer_with(graph, false);
+        let outputs = widths.stereo_outputs.difference(&closed.stereo_outputs);
+        widths.opened_outputs = outputs.copied().collect();
+        widths.opened_copies = widths.per_channel.difference(&closed.per_channel).copied().collect();
+    }
+    widths
+}
+
+/// The widths, with the outputs that a control opens as they are, or with
+/// `opening` false, as if none were open.
+fn infer_with(graph: &Graph, opening: bool) -> Widths {
     let mut leaving: BTreeMap<ModuleId, Vec<(usize, InputRef)>> = BTreeMap::new();
     for (from, to) in graph.cables() {
         leaving.entry(from.module).or_default().push((from.port, to));
@@ -135,7 +220,7 @@ pub(crate) fn infer(graph: &Graph) -> Widths {
             node.descriptor.outputs.iter().any(|port| {
                 matches!(
                     port.channels,
-                    Channels::Stereo | Channels::Voices | Channels::FixedVoices(_)
+                    Channels::Stereo | Channels::StereoWhen(_) | Channels::Voices | Channels::FixedVoices(_)
                 )
             })
         })
@@ -145,7 +230,7 @@ pub(crate) fn infer(graph: &Graph) -> Widths {
     while let Some(id) = queue.pop_front() {
         queued.remove(&id);
         widths.visited += 1;
-        for (port, width) in outputs(graph, &widths, id).into_iter().enumerate() {
+        for (port, width) in outputs(graph, &widths, id, opening).into_iter().enumerate() {
             widths.outputs.insert(OutputRef { module: id, port }, width);
         }
         for &(port, to) in leaving.get(&id).into_iter().flatten() {
@@ -171,7 +256,7 @@ pub(crate) fn infer(graph: &Graph) -> Widths {
             // A consumer such as Voice merge owns its sides and emits a stereo
             // result when its bundle input is stereo, without stereo copies.
             if spec.channels == Channels::Voices && from_width.sides == 2 {
-                changed |= outputs(graph, &widths, to.module)
+                changed |= outputs(graph, &widths, to.module, opening)
                     .iter()
                     .enumerate()
                     .any(|(port, width)| {

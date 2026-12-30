@@ -2849,6 +2849,80 @@
           }
         }
       },
+      "letter": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "The side of a button of the Letters widget (panel-widgets.md, Letters).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "letter_gap": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "Between two of its buttons.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "letter_apart": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "Between previous and next and the letters, and round the words.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "letter_line": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The line under the letter that is edited, the dashed ring of the one that comes next, and the strokes of \"+\".",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "letter_line_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "Between a letter and the line under it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "letter_wedge": {
+        "$description": "The base and the depth of the triangle on previous and next. \"+\" is as wide as the base.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 12, "unit": "px" },
+          "$description": "The base and the depth of the triangle on previous and next. \"+\" is as wide as the base.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 9, "unit": "px" },
+          "$description": "The base and the depth of the triangle on previous and next. \"+\" is as wide as the base.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
       "key_black": {
         "$description": "A black key's width and height: a 24 px target.",
         "0": {
@@ -3830,6 +3904,16 @@
           }
         }
       },
+      "pick_width": {
+        "$type": "dimension",
+        "$value": { "value": 52, "unit": "px" },
+        "$description": "The width of Pick.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "store_width": {
         "$type": "dimension",
         "$value": { "value": 60, "unit": "px" },
@@ -3952,6 +4036,87 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      }
+    },
+    "pick": {
+      "$description": "The tick on a control that a Scene holds, in Pick mode.",
+      "disc": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "How wide the disc behind the tick is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "disc_edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The edge round the disc, in the tile's colour, so it parts from the ring.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "overlap": {
+        "$description": "How far the disc's middle stands in from the corner of the ring: left, and down.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 2, "unit": "px" },
+          "$description": "How far the disc's middle stands in from the corner of the ring: left, and down.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 2, "unit": "px" },
+          "$description": "How far the disc's middle stands in from the corner of the ring: left, and down.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "spacing"
+            }
+          }
+        }
+      },
+      "tick": {
+        "$description": "How far the short and the long arm of the tick go, each as far across as up.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 2.5, "unit": "px" },
+          "$description": "How far the short and the long arm of the tick go, each as far across as up.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "How far the short and the long arm of the tick go, each as far across as up.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "tick_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.8, "unit": "px" },
+        "$description": "How thick the tick is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
       }
@@ -7373,7 +7538,7 @@
       },
       "keys": {
         "$type": "dimension",
-        "$value": { "value": 52, "unit": "px" },
+        "$value": { "value": 58, "unit": "px" },
         "$description": "The column of keys, with the names beside them.",
         "$extensions": {
           "org.kudelma": {
@@ -7383,7 +7548,7 @@
       },
       "key_names": {
         "$type": "dimension",
-        "$value": { "value": 28, "unit": "px" },
+        "$value": { "value": 34, "unit": "px" },
         "$description": "The names' share of that column.",
         "$extensions": {
           "org.kudelma": {
@@ -10341,6 +10506,26 @@
             "kind": "size"
           }
         }
+      },
+      "strip_band": {
+        "$type": "dimension",
+        "$value": { "value": 22, "unit": "px" },
+        "$description": "The keyboard under the chain: the height of the row its range band stands in, and of its keys. Layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "strip_keys": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "A chain face's notes, moves, and marks (module-faces.md, The chain form).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
       }
     },
     "rows": {
@@ -10972,6 +11157,26 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      },
+      "arrow": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "How far an arrow from cell to cell stands out from the column.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "past": {
+        "$type": "number",
+        "$value": 0.45,
+        "$description": "How strongly a stage past the end of its loop is lit: less than one in the loop, as it only copies the loop.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
           }
         }
       }
@@ -11914,7 +12119,7 @@
       "$description": "The copies strip (module-faces.md, The copies strip).",
       "pad": {
         "$type": "dimension",
-        "$value": { "value": 16, "unit": "px" },
+        "$value": { "value": 12, "unit": "px" },
         "$description": "The room between the strip's edge and each end of the axis.",
         "$extensions": {
           "org.kudelma": {
@@ -11924,7 +12129,7 @@
       },
       "top": {
         "$type": "dimension",
-        "$value": { "value": 3, "unit": "px" },
+        "$value": { "value": 1, "unit": "px" },
         "$description": "The room over the line at the pitch.",
         "$extensions": {
           "org.kudelma": {
@@ -11934,8 +12139,392 @@
       },
       "pitch": {
         "$type": "dimension",
-        "$value": { "value": 20, "unit": "px" },
+        "$value": { "value": 24, "unit": "px" },
         "$description": "The height of the line at the pitch.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "tick": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The height of a tick on the axis.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "cloud": {
+        "$type": "dimension",
+        "$value": { "value": 26, "unit": "px" },
+        "$description": "The height of the cloud.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "cloud_light": {
+        "$type": "number",
+        "$value": 0.13,
+        "$description": "The most light of the cloud: its relative luminance on the well, the same for every hue.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "cloud_most": {
+        "$type": "number",
+        "$value": 0.94,
+        "$description": "The most of a hue the cloud takes to come to that light.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "band_width": {
+        "$description": "The bars of a band, from the widest and highest to the thinnest: their widths, their heights, and the light of each.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 11, "unit": "px" },
+          "$description": "The bars of a band, from the widest and highest to the thinnest: their widths, their heights, and the light of each.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 9, "unit": "px" },
+          "$description": "The bars of a band, from the widest and highest to the thinnest: their widths, their heights, and the light of each.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "2": {
+          "$type": "dimension",
+          "$value": { "value": 7, "unit": "px" },
+          "$description": "The bars of a band, from the widest and highest to the thinnest: their widths, their heights, and the light of each.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "3": {
+          "$type": "dimension",
+          "$value": { "value": 5.2, "unit": "px" },
+          "$description": "The bars of a band, from the widest and highest to the thinnest: their widths, their heights, and the light of each.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "4": {
+          "$type": "dimension",
+          "$value": { "value": 3.5, "unit": "px" },
+          "$description": "The bars of a band, from the widest and highest to the thinnest: their widths, their heights, and the light of each.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "5": {
+          "$type": "dimension",
+          "$value": { "value": 2, "unit": "px" },
+          "$description": "The bars of a band, from the widest and highest to the thinnest: their widths, their heights, and the light of each.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "band_height": {
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 20.5, "unit": "px" },
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 18.8, "unit": "px" },
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "2": {
+          "$type": "dimension",
+          "$value": { "value": 17, "unit": "px" },
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "3": {
+          "$type": "dimension",
+          "$value": { "value": 15.2, "unit": "px" },
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "4": {
+          "$type": "dimension",
+          "$value": { "value": 13.4, "unit": "px" },
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "5": {
+          "$type": "dimension",
+          "$value": { "value": 11.4, "unit": "px" },
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "band_light": {
+        "0": {
+          "$type": "number",
+          "$value": 0.04,
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "1": {
+          "$type": "number",
+          "$value": 0.08,
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "2": {
+          "$type": "number",
+          "$value": 0.14,
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "3": {
+          "$type": "number",
+          "$value": 0.19,
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "4": {
+          "$type": "number",
+          "$value": 0.23,
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "5": {
+          "$type": "number",
+          "$value": 0.25,
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "ratio"
+            }
+          }
+        }
+      },
+      "lighter": {
+        "$type": "number",
+        "$value": 0.42,
+        "$description": "How much lighter than the hue of its place a band is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "shortest": {
+        "$type": "number",
+        "$value": 0.25,
+        "$description": "The height of a band that is hardly in, as a share of a full one.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "ripple_at": {
+        "$description": "How far the ripples are from their band.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "How far the ripples are from their band.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 15, "unit": "px" },
+          "$description": "How far the ripples are from their band.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "ripple_light": {
+        "$description": "The light of each ripple, as a share of a bar's.",
+        "0": {
+          "$type": "number",
+          "$value": 0.13,
+          "$description": "The light of each ripple, as a share of a bar's.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "1": {
+          "$type": "number",
+          "$value": 0.06,
+          "$description": "The light of each ripple, as a share of a bar's.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "ratio"
+            }
+          }
+        }
+      },
+      "ripple_width": {
+        "$description": "The two bars of a ripple: their widths, their heights, and the light of each.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$description": "The two bars of a ripple: their widths, their heights, and the light of each.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3.2, "unit": "px" },
+          "$description": "The two bars of a ripple: their widths, their heights, and the light of each.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "ripple_height": {
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 16, "unit": "px" },
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 13, "unit": "px" },
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "ripple_bar": {
+        "$type": "number",
+        "$value": 0.5,
+        "$description": "The copies strip (module-faces.md, The copies strip).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "ripple_lighter": {
+        "$type": "number",
+        "$value": 0.294,
+        "$description": "How much lighter than the hue of its place a ripple is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "ripple_carried": {
+        "$type": "number",
+        "$value": 1.6,
+        "$description": "How much of a ripple the cloud carries for its own brightness, up to all of it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "ripple_least": {
+        "$type": "number",
+        "$value": 0.02,
+        "$description": "The share under which a ripple is too faint to draw.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "crisp": {
+        "$type": "number",
+        "$value": 0,
+        "$description": "1 when each copy is a crisp mark and the cloud has an outline, as when the system asks for more contrast ([`crate::more_contrast`]), and else 0.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A crisp mark's width, the height of a full copy's, and of the least.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -11945,7 +12534,7 @@
       "mark": {
         "$type": "dimension",
         "$value": { "value": 14, "unit": "px" },
-        "$description": "The height of a full copy's mark, and of the least one.",
+        "$description": "The copies strip (module-faces.md, The copies strip).",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -11962,20 +12551,126 @@
           }
         }
       },
-      "line": {
+      "outline": {
         "$type": "dimension",
-        "$value": { "value": 2, "unit": "px" },
-        "$description": "A mark's width.",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the cloud's outline.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "outline_height": {
+        "$type": "dimension",
+        "$value": { "value": 22, "unit": "px" },
+        "$description": "The outline's height, and the radius of its corners.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
           }
         }
       },
-      "tick": {
+      "outline_radius": {
         "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
-        "$description": "The height of a tick on the axis.",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The copies strip (module-faces.md, The copies strip).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
+          }
+        }
+      }
+    },
+    "slides": {
+      "$description": "The slide rows (module-faces.md, The slide rows).",
+      "pad": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room at the well's edges.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "row": {
+        "$type": "dimension",
+        "$value": { "value": 22, "unit": "px" },
+        "$description": "The most height of a row.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "named": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least height of a row that has its voice's number.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "names": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The width of the column of the numbers.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 9, "unit": "px" },
+        "$description": "The width of a dot.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the well's edge round a dot.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "bar": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The height of the bar from a dot to its note.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "goal": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the line of the new notes.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "arrival": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "The width of the dot where a line of the example arrives.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -12171,7 +12866,7 @@
       "names": {
         "$type": "dimension",
         "$value": { "value": 48, "unit": "px" },
-        "$description": "The column left of a plot whose rows are named.",
+        "$description": "The column left of a plot whose rows are named, and left of the lanes of a face whose lines are all gates.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -13146,7 +13841,7 @@
         },
         "1": {
           "$type": "dimension",
-          "$value": { "value": 85.25, "unit": "px" },
+          "$value": { "value": 151.25, "unit": "px" },
           "$description": "A chain face with its row of readouts: width and height.",
           "$extensions": {
             "org.kudelma": {
@@ -13459,6 +14154,29 @@
           "$type": "dimension",
           "$value": { "value": 38, "unit": "px" },
           "$description": "The copies strip: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "slides": {
+        "$description": "The slide rows: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 200, "unit": "px" },
+          "$description": "The slide rows: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 98, "unit": "px" },
+          "$description": "The slide rows: width and height.",
           "$extensions": {
             "org.kudelma": {
               "kind": "size"

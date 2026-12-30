@@ -5,7 +5,7 @@
 use crate::common;
 
 use common::{SAMPLE_RATE, patch_path, render};
-use kudelma_core::{EngineConfig, OutputSafety, SavedValue, create_engine};
+use kudelma_core::{EngineConfig, ModuleId, OutputSafety, ProbeKind, SavedValue, create_engine, output};
 use kudelma_modules::{io, math};
 use kudelma_patch::{Patch, PatchModule};
 
@@ -185,8 +185,9 @@ fn a_reset_takes_the_once_a_bar_lanes_back_to_the_start() {
     }
 }
 
-/// The example of the Scene module goes to its chorus from bar 4, is there at bar 5, and
-/// is back in the verse at bar 9. The choice changes at the arrival.
+/// The example of the Scene module starts for its chorus at bar 5, is there at bar 9,
+/// and is back in the verse at bar 17. The change creeps in, and on the way back its
+/// curve runs backwards.
 #[test]
 fn the_verse_opens_into_the_chorus_and_back() {
     let patch = common::load_patch(&patch_path("verse-and-chorus.ron"));
@@ -194,7 +195,7 @@ fn the_verse_opens_into_the_chorus_and_back() {
         let controls = &patch.scenes[0].controls;
         controls.iter().find(|c| c.target.1 == name).expect("a held control")
     };
-    let (cutoff, shape) = (control("cutoff"), control("shape"));
+    let (cutoff, kick) = (control("cutoff"), control("level2"));
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     patch.load_into(&mut parts.controller).expect("the patch loads");
     let bar = (4.0 * 60.0 / 104.0 * SAMPLE_RATE) as usize;
@@ -205,23 +206,95 @@ fn the_verse_opens_into_the_chorus_and_back() {
         played = until;
         parts.controller.sync_midi();
         let read = |control: &kudelma_patch::PatchSceneControl| {
-            let node = parts.controller.graph().node(kudelma_core::ModuleId(control.target.0));
+            let node = parts.controller.graph().node(ModuleId(control.target.0));
             let node = node.expect("the module");
             // By name, as the patch file has it.
             let index = node.descriptor.params.iter().position(|p| p.name == control.target.1);
             node.params[index.expect("the parameter")]
         };
-        (read(cutoff), read(shape))
+        (read(cutoff), read(kick))
     };
-    let verse = reads(2.9);
-    assert_eq!(verse.0, 420.0, "the verse");
-    let half = reads(3.5);
-    // Half of the travel of a logarithmic knob is the geometric mean.
-    let middle = (420.0_f32 * 3800.0).sqrt();
-    assert!((half.0 / middle - 1.0).abs() < 0.02, "half way: {}", half.0);
-    assert_eq!(half.1, verse.1, "the wave waits");
-    let chorus = reads(4.1);
-    assert_eq!(chorus.0, 3800.0, "the chorus");
-    assert_ne!(chorus.1, verse.1, "the wave has changed");
-    assert_eq!(reads(8.1), verse, "back in the verse");
+    let verse = reads(3.9);
+    assert_eq!(verse, (240.0, 0.0), "the verse");
+    // Half of the time is a quarter of the way: Slow start. The knob of the cutoff
+    // is logarithmic.
+    let quarter = 240.0 * (4200.0_f32 / 240.0).powf(0.25);
+    let half = reads(6.0);
+    assert!((half.0 / quarter - 1.0).abs() < 0.02, "half of the time: {}", half.0);
+    assert!(half.1 > 0.0 && half.1 < 0.9, "the kick comes in: {}", half.1);
+    let chorus = reads(8.1);
+    assert_eq!(chorus, (4200.0, 0.9), "the chorus");
+    assert_eq!(reads(11.9), chorus, "the chorus stays");
+    let back = reads(14.0);
+    assert!((back.0 / quarter - 1.0).abs() < 0.02, "the way back: {}", back.0);
+    assert_eq!(reads(16.1), verse, "back in the verse");
+}
+
+/// A library patch with scenes opens in its first scene: each control's own value is
+/// the one the scene holds. With another value the way to the next scene starts from
+/// there, and the way back does not end where the patch began.
+#[test]
+fn a_patch_with_scenes_opens_in_its_first() {
+    let mut seen = 0;
+    for entry in std::fs::read_dir(patch_path("")).expect("the library's folder") {
+        let path = entry.expect("a folder entry").path();
+        if path.extension().is_none_or(|e| e != "ron") {
+            continue;
+        }
+        let patch = common::load_patch(&path);
+        for control in patch.scenes.iter().flat_map(|scene| &scene.controls) {
+            let (id, name) = &control.target;
+            let module = patch.modules.iter().find(|m| m.id == *id).expect("the module");
+            let own = module.params.get(name);
+            assert_eq!(own, control.values.first(), "{}: {name} of {id}", path.display());
+            seen += 1;
+        }
+    }
+    assert!(seen > 0, "a library patch has scenes");
+}
+
+/// In the example of two parts that take turns, part A plays for four bars, then part
+/// B for four, and then part A again, and never both: by the gates that go into the Play
+/// of their tiles, and by the notes of the tune and the harp.
+#[test]
+fn the_two_parts_take_turns() {
+    use kudelma_modules::logic::STATE_MACHINE;
+    use kudelma_modules::seq::PHRASE_SEQUENCER;
+    let patch = common::load_patch(&patch_path("two-parts-that-take-turns.ron"));
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    patch.load_into(&mut parts.controller).expect("the patch loads");
+    let tiles = [
+        ("Which part plays", output!(STATE_MACHINE, "state1")),
+        ("Part A, tune", output!(PHRASE_SEQUENCER, "gate")),
+        ("Which part plays", output!(STATE_MACHINE, "state2")),
+        ("Part B, harp", output!(PHRASE_SEQUENCER, "gate")),
+    ];
+    let probes = tiles.map(|(label, gate)| {
+        let named = |module: &&PatchModule| module.label.as_deref() == Some(label);
+        let tile = patch.modules.iter().find(named).expect(label);
+        let port = parts.controller.output(ModuleId(tile.id), gate).unwrap();
+        parts.controller.add_probe(port, ProbeKind::Scope).unwrap()
+    });
+    parts.controller.commit().unwrap();
+    let bar = f64::from(SAMPLE_RATE) * 4.0 * 60.0 / 104.0;
+    let mut gates: [Vec<f32>; 4] = Default::default();
+    let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
+    while (gates[0].len() as f64) < 11.0 * bar {
+        parts.engine.process(&mut left, &mut right);
+        for chunk in parts.telemetry.scope() {
+            let tile = probes.iter().position(|&id| id == chunk.probe).unwrap();
+            gates[tile].extend_from_slice(chunk.samples());
+        }
+    }
+    // Whether each gate is high at some time between two bars. The few frames after a
+    // line are for the logic that hands over.
+    let plays = |from: f64, to: f64| {
+        let span = (from * bar) as usize + 64..(to * bar) as usize - 64;
+        gates
+            .each_ref()
+            .map(|gate| gate[span.clone()].iter().any(|&gate| gate > 0.5))
+    };
+    assert_eq!(plays(0.0, 4.0), [true, true, false, false], "part A");
+    assert_eq!(plays(4.0, 8.0), [false, false, true, true], "part B");
+    assert_eq!(plays(8.0, 11.0), [true, true, false, false], "part A again");
 }

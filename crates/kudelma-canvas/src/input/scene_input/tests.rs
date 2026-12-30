@@ -29,7 +29,10 @@ fn value(lines: usize) -> SceneListValue {
         tile: Some(7),
         track: SceneTrack::Travel {
             from: None,
-            to: SceneMark { scene: 0, at: 0.5 },
+            to: SceneMark {
+                scene: Some(0),
+                at: 0.5,
+            },
         },
         curve: Some(0),
     };
@@ -44,6 +47,8 @@ fn value(lines: usize) -> SceneListValue {
             },
             there: 0,
             coming: None,
+            adds: true,
+            picking: false,
         }),
         live: vec![SceneLive::default(); lines],
         name: "Quiet verse".into(),
@@ -120,6 +125,7 @@ fn a_press_asks_for_the_part_under_it() {
     for part in [
         ScenePart::Letter(1),
         ScenePart::Add,
+        ScenePart::Pick,
         ScenePart::Store,
         ScenePart::Line(1),
     ] {
@@ -137,11 +143,34 @@ fn a_press_asks_for_the_part_under_it() {
     assert!(asked(press(&canvas, &mut state(), at, Instant::now())).is_empty());
 }
 
+/// The row holds the most letters with Pick and Store beside them: no part covers
+/// another, and all are inside the list.
+#[test]
+fn the_most_letters_fit_beside_pick_and_store() {
+    let mut list = value(1);
+    Arc::make_mut(&mut list.still).names = vec!["Verse".into(); crate::MOST_SCENES];
+    let (scene, values, selected) = (scene(), values(list), BTreeSet::from([AT.0]));
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let (value, rect) = canvas.scene_list_of(AT.0, AT.1).expect("the list");
+    let letters = (0..crate::MOST_SCENES).map(ScenePart::Letter);
+    let parts: Vec<Rect> = letters
+        .chain([ScenePart::Pick, ScenePart::Store])
+        .map(|part| part_rect(rect, value, part, canvas.style).expect("a part that shows"))
+        .collect();
+    for pair in parts.windows(2) {
+        let gap = pair[1].x - (pair[0].x + pair[0].width);
+        assert!(gap >= canvas.style.canvas.scene_list.letter_gap - 0.01, "{pair:?}");
+    }
+    let last = parts.last().expect("Store");
+    assert!(last.x + last.width <= rect.x + rect.width + 0.01);
+}
+
 /// "+" and Store wait for the scene that comes, and the letters do not.
 #[test]
 fn add_and_store_do_nothing_during_a_change() {
     let mut list = value(1);
-    Arc::make_mut(&mut list.still).coming = Some(1);
+    let still = Arc::make_mut(&mut list.still);
+    (still.coming, still.adds) = (Some(1), false);
     let (scene, values, selected) = (scene(), values(list), BTreeSet::from([AT.0]));
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let mut state = state();
@@ -160,7 +189,13 @@ fn the_arrows_move_over_the_row_and_start_nothing() {
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let mut state = state();
     state.focus.set(AT.0, AT.1, true);
-    for part in [ScenePart::Letter(1), ScenePart::Add, ScenePart::Store, ScenePart::Store] {
+    for part in [
+        ScenePart::Letter(1),
+        ScenePart::Add,
+        ScenePart::Pick,
+        ScenePart::Store,
+        ScenePart::Store,
+    ] {
         assert!(key(&canvas, &mut state, Key::Right).is_empty());
         assert_eq!(focused(&canvas, &state), Some(part));
     }

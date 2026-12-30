@@ -5,23 +5,21 @@
 //! phrase (`place.rs`), the ends and starts of notes there
 //! ([`NotePlayer`]), and the outputs of the voices.
 
+use super::voices::{Playing, Shown, Voices};
 use crate::rand::{Streams, seed_from, seed_param};
-use crate::voice::{OLDEST, UNUSED_PITCH, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
-use heard::Heard;
+use crate::voice::{OLDEST, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
     BlockFlag, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, FaceDraw,
-    FaceKind, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Note, NoteEvent, NotePlayer, Notes, Panel,
-    ParamOptions, ParamSpec, PhraseDraw, PhraseState, PortDefault, PortIo, PortRange, PortSpec, ProcessContext,
+    FaceKind, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Note, Panel, ParamOptions, ParamSpec,
+    PhraseDraw, PhraseOrder, PhraseSlot, PhraseState, PortDefault, PortIo, PortRange, PortSpec, ProcessContext,
     SignalType, Widget, data_index, input_index, output_index, param_index,
 };
-use kudelma_dsp::random::Rng;
-use kudelma_dsp::voice::{Allocator, MAX_VOICES, Note as Voiced, NoteId};
-use place::{Gate, Move, Own, Settings, Swept};
+use kudelma_dsp::voice::MAX_VOICES;
+use place::{Gate, Own, Settings, Swept};
 
-mod heard;
-mod phrase;
-mod place;
+pub(in crate::seq) mod phrase;
+pub(in crate::seq) mod place;
 
 /// What an unplugged Phase plays, whatever Loop says.
 const OWN_PHASE: &str = "its own phase, one turn in {length}";
@@ -36,9 +34,11 @@ static FACE: FaceSpec = FaceSpec {
     reads: &["moving"],
     mode: None,
     draws: FaceDraw::Phrase(PhraseDraw {
-        clip: "clip",
-        length: "length",
-        round: "loop",
+        phrases: &[PhraseSlot {
+            clip: "clip",
+            length: "length",
+        }],
+        order: PhraseOrder::Round("loop"),
         moving: "moving",
     }),
 };
@@ -56,7 +56,7 @@ pub static NOTE_CYCLE: ModuleDescriptor = ModuleDescriptor {
             name: "phase",
             label: "Phase",
             signal: SignalType::Phase,
-            description: "One turn plays the whole phrase, forward or backward, also while the transport is stopped.",
+            description: "One turn plays the whole phrase, forward or backward. Nothing plays while the transport is stopped.",
             default: PortDefault::OwnPhase,
             range: PortRange::Signal,
             channels: Channels::Downmix,
@@ -179,62 +179,6 @@ pub static NOTE_CYCLE: ModuleDescriptor = ModuleDescriptor {
 /// The Note Cycle's streams: one lane, the chances of its notes.
 pub(crate) const NOTE_CYCLE_STREAMS: Streams = Streams::of(&NOTE_CYCLE, 1);
 
-/// The notes the module holds: the player of the clip, the voices, and the
-/// chances.
-struct Voices {
-    player: NotePlayer,
-    allocator: Allocator,
-    chances: Rng,
-}
-
-impl Voices {
-    /// Plays one frame of `clip`, whose loop is `length` quarter notes long.
-    fn play(&mut self, clip: &Notes, length: f64, play: Move) {
-        let Self {
-            player,
-            allocator,
-            chances,
-        } = self;
-        let mut event = |event: NoteEvent| match event {
-            NoteEvent::Start { note, .. } => {
-                // Drawn for each note, so one with a chance of 1 moves the
-                // others' draws no differently than any other does.
-                let plays = chances.draw() < note.chance;
-                if plays {
-                    allocator.note_on(Voiced {
-                        id: id_of(note.pitch),
-                        pitch: note.pitch,
-                        velocity: note.velocity,
-                        pressure: 0.0,
-                        timbre: 0.0,
-                    });
-                }
-                plays
-            }
-            NoteEvent::End { pitch, .. } => {
-                allocator.note_off(id_of(pitch));
-                true
-            }
-        };
-        let mut playing = player.with(clip, length);
-        match play {
-            Move::Silent => playing.stop(event),
-            Move::Start { from, origin, to } => {
-                playing.jump_to(from, origin, &mut event);
-                playing.go_to(to, event);
-            }
-            Move::Go { to } => playing.go_to(to, event),
-            Move::Wait { to } => playing.end_to(to, event),
-        }
-    }
-}
-
-/// A note is known by its pitch: two notes of one pitch are one voice
-/// (`docs/design/module-data.md`, Notes). Adding 0 makes -0 the same pitch as 0.
-fn id_of(pitch: f32) -> NoteId {
-    NoteId(u64::from((pitch + 0.0).to_bits()))
-}
-
 /// State for `core.seq.note-cycle`.
 struct NoteCycle {
     rate: f32,
@@ -251,18 +195,11 @@ struct NoteCycle {
     /// Whether Phase had a cable in the last call.
     cabled: bool,
     voices: Voices,
-    /// The note that the player hears as they draw it.
-    heard: Heard,
     lit: BlockFlag,
     ended: BlockFlag,
     /// The place in the phrase, in quarter notes.
     place: f32,
-    /// What the read-out says since the last call.
-    shown: PhraseState,
-    /// Whether the read-out changed in the last call.
-    moving: bool,
-    /// Moves on when the read-out changes.
-    version: u32,
+    shown: Shown,
 }
 
 impl NoteCycle {
@@ -292,18 +229,11 @@ impl NoteCycle {
             own: Own::new(),
             swept: Swept::default(),
             cabled: false,
-            voices: Voices {
-                player: NotePlayer::new(),
-                allocator: Allocator::new(1),
-                chances: NOTE_CYCLE_STREAMS.rng(1, 0, 0),
-            },
-            heard: Heard::default(),
+            voices: Voices::new(NOTE_CYCLE_STREAMS.rng(1, 0, 0)),
             lit: BlockFlag::default(),
             ended: BlockFlag::default(),
             place: 0.0,
-            shown: PhraseState::default(),
-            moving: false,
-            version: 0,
+            shown: Shown::default(),
         }
     }
 
@@ -320,7 +250,7 @@ impl NoteCycle {
     /// Starts the chances from `seed` again.
     fn restart(&mut self, seed: u32) {
         self.active = seed;
-        self.voices.chances = NOTE_CYCLE_STREAMS.rng(seed, 0, 0);
+        self.voices.restart(NOTE_CYCLE_STREAMS.rng(seed, 0, 0));
     }
 
     /// The place, and the notes that a voice plays now: not one that a newer
@@ -328,15 +258,7 @@ impl NoteCycle {
     fn state(&self) -> PhraseState {
         let mut state = PhraseState::default();
         state.place = self.place;
-        let voices = self.voices.allocator.voices();
-        for (index, pitch) in self.voices.player.sounding() {
-            let plays = |voice: &kudelma_dsp::voice::Voice| {
-                voice.gate && voice.note.is_some_and(|note| note.id == id_of(pitch))
-            };
-            if voices.iter().any(plays) {
-                state.sound(index);
-            }
-        }
+        self.voices.show(&mut state);
         state
     }
 }
@@ -388,27 +310,19 @@ impl Module for NoteCycle {
                 self.own.frame(&transport, frame, settings, gate, reset)
             };
             let mode = allocator_mode_of_three(mode.map_or(frame, self.mode, Self::mode));
-            let voices = &mut self.voices;
-            voices.allocator.configure(capacity, mode, 1);
-            voices.allocator.begin_frame(None);
-            self.heard.frame(&mut voices.allocator, self.rate);
-            voices.play(clip, settings.length, step.play);
+            let playing = Playing {
+                clip,
+                length: settings.length,
+                play: step.play,
+            };
+            self.voices.frame(capacity, mode, self.rate, playing);
             self.place = (f64::from(step.phase) * settings.length) as f32;
             self.ended.record(step.ended);
             io.output(Self::END_OUT)[frame] = trigger(step.ended);
-            for (voice, state) in voices.allocator.voices().iter().enumerate() {
-                let note = state.note;
-                self.lit.record(state.gate);
-                io.voice_output(Self::PITCH_OUT, voice, 0)[frame] = note.map_or(UNUSED_PITCH, |note| note.pitch);
-                io.voice_output(Self::GATE_OUT, voice, 0)[frame] = if state.gate { 1.0 } else { 0.0 };
-                io.voice_output(Self::VELOCITY_OUT, voice, 0)[frame] = note.map_or(0.0, |note| note.velocity);
-            }
+            let outputs = [Self::PITCH_OUT, Self::GATE_OUT, Self::VELOCITY_OUT];
+            self.lit.record(self.voices.write(io, outputs, frame));
         }
-        // A phrase that stands still costs the app nothing.
-        let state = self.state();
-        self.moving = state != self.shown;
-        self.shown = state;
-        self.version = self.version.wrapping_add(u32::from(self.moving));
+        self.shown.take(self.state());
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -422,7 +336,7 @@ impl Module for NoteCycle {
     }
 
     fn hear(&mut self, note: Note) {
-        self.heard.ask(note);
+        self.voices.hear(note);
     }
 
     fn reset(&mut self) {
@@ -442,28 +356,21 @@ impl Module for NoteCycle {
             swept,
             cabled,
             voices,
-            heard,
             lit,
             ended,
             place,
             shown,
-            moving,
-            version,
         } = self;
         *play = EdgeDetector::new();
         *reset = EdgeDetector::new();
         *own = Own::new();
         *swept = Swept::default();
         *cabled = false;
-        voices.player.reset();
-        voices.allocator = Allocator::new(1);
-        *heard = Heard::default();
+        voices.reset();
         *lit = BlockFlag::default();
         *ended = BlockFlag::default();
         *place = 0.0;
-        *shown = PhraseState::default();
-        *moving = false;
-        *version = version.wrapping_add(1);
+        shown.clear();
         let seed = *seed;
         self.restart(seed);
     }
@@ -472,7 +379,7 @@ impl Module for NoteCycle {
         let Some(other) = other.as_any().downcast_ref::<Self>() else {
             return false;
         };
-        // Each field by itself, as a clone of the player allocates. Every one is
+        // Each field by itself, as a clone of the voices allocates. Every one is
         // named, so a new field does not build until it is copied.
         let Self {
             rate,
@@ -487,22 +394,12 @@ impl Module for NoteCycle {
             swept,
             cabled,
             voices,
-            heard,
             lit,
             ended,
             place,
             shown,
-            moving,
-            version,
         } = other;
-        let Voices {
-            player,
-            allocator,
-            chances,
-        } = voices;
-        self.voices.player.clone_from(player);
-        self.voices.allocator.clone_from(allocator);
-        self.voices.chances.clone_from(chances);
+        self.voices.copy_from(voices);
         self.rate.clone_from(rate);
         self.bars.clone_from(bars);
         self.loops.clone_from(loops);
@@ -514,18 +411,15 @@ impl Module for NoteCycle {
         self.own.clone_from(own);
         self.swept.clone_from(swept);
         self.cabled.clone_from(cabled);
-        self.heard.clone_from(heard);
         self.lit.clone_from(lit);
         self.ended.clone_from(ended);
         self.place.clone_from(place);
         self.shown.clone_from(shown);
-        self.moving.clone_from(moving);
-        self.version.clone_from(version);
         true
     }
 
     fn readout_version(&self) -> u32 {
-        self.version
+        self.shown.version()
     }
 
     fn readout(&self, words: &mut [u32]) {
@@ -535,6 +429,6 @@ impl Module for NoteCycle {
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.lit.take();
         values[1] = self.ended.take();
-        values[2] = f32::from(u8::from(self.moving));
+        values[2] = self.shown.moving();
     }
 }

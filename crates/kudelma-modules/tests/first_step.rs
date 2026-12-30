@@ -90,6 +90,7 @@ fn selector_plays_its_first_input_on_the_first_clock() {
 fn euclidean_rhythm_plays_its_first_step_on_the_first_clock() {
     let render = clocked(
         Harness::new(&gate::EUCLID)
+            .transport(kudelma_core::TransportSettings::default())
             .param(param!(gate::EUCLID, "source"), 1.0)
             .param(param!(gate::EUCLID, "steps"), 4.0)
             .param(param!(gate::EUCLID, "hits"), 1.0),

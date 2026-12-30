@@ -96,6 +96,7 @@ fn button(list: &SceneListValue, part: ScenePart) -> Access {
             }
         }
         ScenePart::Add => Access::new(Role::Button, "Add a scene".to_string()),
+        ScenePart::Pick => Access::new(Role::Button, "Pick controls".to_string()).value(Value::On(list.still.picking)),
         ScenePart::Store => Access::new(Role::Button, "Store".to_string()),
         ScenePart::Line(line) => {
             let name = list.still.lines.get(line).map_or("", |line| line.name.as_str());

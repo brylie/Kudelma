@@ -8,8 +8,9 @@ use crate::scene_list::ScenePart;
 
 /// The choice list that is open above the canvas, for the focused control.
 /// Its rows are fixed while it is open ([`CanvasModel::list_rows`]), so a
-/// value that moves behind it moves no row under the pointer.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// value that moves behind it moves no row under the pointer. When something
+/// else changes the rows, the list closes ([`CanvasModel::sync_popup`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub(crate) struct SelectPopup {
     /// The line of a Scene list whose curve the list sets, or `None` for a
     /// control's own list (panel-widgets.md, Scene list).
@@ -22,6 +23,9 @@ pub(crate) struct SelectPopup {
     /// The app list's generation when the list opened, which a pick in it
     /// carries ([`crate::AppList::generation`]). 0 for a parameter's list.
     pub(crate) generation: u64,
+    /// The choices that the control left out when the list opened
+    /// ([`crate::WidgetValue::left_out`]).
+    pub(crate) left_out: u16,
     /// The first row that shows, for a list longer than it can show.
     pub(crate) scroll: usize,
     /// Wheel movement that has not yet made a whole row.
@@ -143,6 +147,9 @@ impl CanvasModel<'_> {
 
     /// Opens a select list at its current value.
     pub(super) fn open_select(&self, state: &mut CanvasInput, module: u32, widget: usize) {
+        if self.values.is_some_and(|values| values.is_driven(module, widget)) {
+            return;
+        }
         let list = self.app_list(module, widget);
         let kept = self.position(module, widget).round().max(0.0) as usize;
         let rows = self.list_rows(module, widget, kept);
@@ -177,6 +184,7 @@ impl CanvasModel<'_> {
             highlight: rows.iter().position(|&option| option == kept).unwrap_or(0),
             kept,
             generation,
+            left_out: self.left_out(module, widget),
             scroll: 0,
             wheel: 0.0,
         };
@@ -184,19 +192,24 @@ impl CanvasModel<'_> {
         state.focus.open_popup(module, widget, popup);
     }
 
+    /// The choices that a control leaves out now, one bit for each.
+    fn left_out(&self, module: u32, widget: usize) -> u16 {
+        (self.values.and_then(|values| values.get(module, widget))).map_or(0, |value| value.left_out)
+    }
+
     /// Closes an open app list whose generation moved since it opened, as
-    /// when a chord list's cell moves or the scale changes: its rows are no longer the ones
-    /// the player opened, and a pick in them would be dropped. It closes
+    /// when a chord list's cell moves or the scale changes, and any list whose
+    /// control leaves out other choices now, as when a Scene's bar gets another
+    /// end. Its rows are no longer the ones the player opened, and a pick in
+    /// them would be dropped. It closes
     /// silently, and the focus stays on the list, so the next Enter opens
     /// the new rows (panel-widgets.md, App list).
     pub(super) fn sync_popup(&self, state: &mut CanvasInput, out: &mut Reaction) {
         let (Some(popup), Some((module, widget))) = (state.focus.popup().copied(), state.focus.control()) else {
             return;
         };
-        let Some(list) = self.app_list(module, widget) else {
-            return;
-        };
-        if list.generation == popup.generation {
+        let generation = self.app_list(module, widget).map(|list| list.generation);
+        if generation.is_none_or(|now| now == popup.generation) && self.left_out(module, widget) == popup.left_out {
             return;
         }
         state.focus.close_popup();
@@ -217,9 +230,10 @@ impl CanvasModel<'_> {
             if !has_choices || !self.scene.is_live_control(module, widget) {
                 return;
             }
-            if self.learn.is_some() && self.learns(module, widget) {
-                // Arms the control, as Space and a press do (midi-learn.md).
-                self.emit(out, CanvasEvent::Learn { module, widget });
+            if self.touch_is_safe() && self.learns(module, widget) {
+                // As Space and a press do (midi-learn.md; scene.md, Picking on
+                // the canvas).
+                self.emit(out, self.touched(module, widget));
             } else {
                 self.open_select(state, module, widget);
             }
@@ -269,7 +283,10 @@ impl CanvasModel<'_> {
     pub(crate) fn list_rows(&self, module: u32, widget: usize, kept: usize) -> Vec<usize> {
         match self.widget_kind(module, widget) {
             Some(WidgetViewKind::Select { options, held, .. }) => {
-                crate::controls::listed_options(options.len(), held, kept)
+                let out = self.left_out(module, widget);
+                let mut rows = crate::controls::listed_options(options.len(), held, kept);
+                rows.retain(|&row| row == kept || out.checked_shr(row as u32).unwrap_or(0) & 1 == 0);
+                rows
             }
             Some(WidgetViewKind::Scenes) => self
                 .scene_list_of(module, widget)

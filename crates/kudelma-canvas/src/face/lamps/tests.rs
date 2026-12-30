@@ -53,6 +53,7 @@ fn each_cell_is_centred_on_its_row() {
         keys: false,
         bare: 0,
         voices: false,
+        ..LampPicture::EMPTY
     };
     let cells = cells(&layout(8), &picture, &DARK);
     assert_eq!(cells.len(), 8);
@@ -80,6 +81,7 @@ fn no_cell_past_the_count() {
             keys: false,
             bare: 0,
             voices: false,
+            ..LampPicture::EMPTY
         },
         &DARK,
     );
@@ -91,6 +93,7 @@ fn no_cell_past_the_count() {
             keys: false,
             bare: 0,
             voices: false,
+            ..LampPicture::EMPTY
         },
         &DARK,
     );
@@ -110,6 +113,7 @@ fn the_still_picture_is_one_slot_per_cell() {
             keys: false,
             bare: 0,
             voices: false,
+            ..LampPicture::EMPTY
         },
         &DARK,
         &mut shapes,
@@ -127,6 +131,7 @@ fn lit_cells_fill_in_the_light_colour() {
         keys: false,
         bare: 0,
         voices: false,
+        ..LampPicture::EMPTY
     };
     let mut live = LampsLive::default();
     live.fills[1] = 1.0;
@@ -155,6 +160,7 @@ fn a_fill_past_the_count_draws_its_cell_in_its_row() {
             keys: false,
             bare: 0,
             voices: false,
+            ..LampPicture::EMPTY
         },
         &live,
     );
@@ -166,6 +172,7 @@ fn a_fill_past_the_count_draws_its_cell_in_its_row() {
             keys: false,
             bare: 0,
             voices: false,
+            ..LampPicture::EMPTY
         },
         &DARK,
     );
@@ -181,6 +188,7 @@ fn a_fill_past_the_count_draws_its_cell_in_its_row() {
             keys: false,
             bare: 0,
             voices: false,
+            ..LampPicture::EMPTY
         },
         &DARK,
         &mut slots,
@@ -200,6 +208,7 @@ const KEYS: LampPicture = LampPicture {
     keys: true,
     bare: 0,
     voices: false,
+    ..LampPicture::EMPTY
 };
 
 /// A key is `faces.keys.width` wide and a cell high, centred on its row,
@@ -265,6 +274,7 @@ fn square_cells_have_no_names() {
         keys: false,
         bare: 0,
         voices: false,
+        ..LampPicture::EMPTY
     };
     assert!(key_names(&layout(8), &picture, None, &DARK).is_empty());
 }
@@ -300,6 +310,7 @@ fn a_cell_with_a_voice_shows_its_number() {
         keys: false,
         bare: 0,
         voices: true,
+        ..LampPicture::EMPTY
     };
     let mut live = LampsLive::default();
     for (cell, voice) in [(0, 3), (1, 14)] {
@@ -325,4 +336,73 @@ fn a_cell_with_a_voice_shows_its_number() {
         ..picture
     };
     assert!(voice_numbers(&layout(8), &lights, Some(&live), &DARK).is_empty());
+}
+
+/// A level fills its cell from the bottom above 0 and from the top under
+/// it, never past the cell, and is dimmer past the end of its loop
+/// (module-faces.md, Levels in the lamps).
+#[test]
+fn a_level_fills_its_cell_by_its_value() {
+    let picture = LampPicture {
+        rows: 5,
+        cells: 5,
+        levels: Some(4),
+        ..LampPicture::EMPTY
+    };
+    let mut live = LampsLive::default();
+    live.fills[..5].copy_from_slice(&[0.5, -0.25, 0.0, 3.0, 1.0]);
+    let layout = layout(5);
+    let cell = |i: usize| cells(&layout, &picture, &DARK)[i];
+    let marks = marks(&layout, &picture, &live, &DARK);
+    assert_eq!(marks.len(), 4, "0 fills nothing");
+    let fill = |i: usize, y: f32, high: f32, bright: f32| {
+        let at = Rect::new(Point::new(cell(i).x, y), Size::new(cell(i).width, high));
+        let r = radius(&DARK).min(high * 0.5);
+        Shape::new(at, r, DARK.lamp_fill(bright), Color::TRANSPARENT, 0.0)
+    };
+    let quad = |shape: &Shape| (shape.rect(), shape.fill());
+    let side = cell(0).height;
+    assert_eq!(quad(&marks[0]), quad(&fill(0, cell(0).y + side * 0.5, side * 0.5, 1.0)));
+    assert_eq!(quad(&marks[1]), quad(&fill(1, cell(1).y, side * 0.25, 1.0)));
+    assert_eq!(quad(&marks[2]), quad(&fill(3, cell(3).y, side, 1.0)));
+    assert_eq!(quad(&marks[3]), quad(&fill(4, cell(4).y, side, DARK.faces.lamp.past)));
+}
+
+/// The arrow stands left of the cells and their names, from its row to its
+/// tip, with its word beside its middle, or beside its tail below the column
+/// (module-faces.md, The arrow in a lamp column).
+#[test]
+fn the_arrow_stands_clear_of_the_names() {
+    let row = DARK.canvas.tile.row;
+    let picture = LampPicture {
+        rows: 8,
+        cells: 8,
+        clear: 50,
+        ..LampPicture::EMPTY
+    };
+    let layout = layout(8);
+    let mut live = LampsLive {
+        arrow: Some(LampArrow {
+            from: Some(2),
+            to: 5,
+            word: "Event 2",
+        }),
+        ..LampsLive::default()
+    };
+    assert_eq!(
+        marks(&layout, &picture, &live, &DARK).len(),
+        5,
+        "three lines and two arms"
+    );
+    let (word, at) = arrow_word(&layout, &picture, Some(&live), &DARK).unwrap();
+    assert_eq!(word, "Event 2");
+    assert!(at.x < layout.area.x - 50.0);
+    assert!((at.y - (layout.area.y + row * 4.0)).abs() < 0.01);
+    live.arrow = Some(LampArrow {
+        from: None,
+        to: 0,
+        word: "16",
+    });
+    let (_, at) = arrow_word(&layout, &picture, Some(&live), &DARK).unwrap();
+    assert!((at.y - (layout.area.y + layout.area.height)).abs() < 0.01);
 }

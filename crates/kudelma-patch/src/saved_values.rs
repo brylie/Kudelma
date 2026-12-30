@@ -94,5 +94,22 @@ pub mod list {
     }
 }
 
+/// The same for one value that a file can leave out.
+pub mod optional {
+    use super::{Entry, SavedValue};
+    use serde::de::{Deserialize, Deserializer};
+    use serde::ser::{Serialize, Serializer};
+
+    /// Writes the value.
+    pub fn serialize<S: Serializer>(value: &Option<SavedValue>, serializer: S) -> Result<S::Ok, S::Error> {
+        value.clone().map(Entry).serialize(serializer)
+    }
+
+    /// Reads the value.
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<SavedValue>, D::Error> {
+        Ok(Option::<Entry>::deserialize(deserializer)?.map(|entry| entry.0))
+    }
+}
+
 #[cfg(test)]
 mod tests;

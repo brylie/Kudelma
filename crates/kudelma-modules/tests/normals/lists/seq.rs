@@ -13,4 +13,8 @@ pub(super) const SWITCHED: &[(InputKey, &str)] = &[
         input!(seq::NOTE_CYCLE, "phase"),
         "its own phase counts from where Play or Reset started it, which a phase alone cannot say",
     ),
+    (
+        input!(seq::PHRASE_SEQUENCER, "select"),
+        "with no cable it asks for no phrase, and any value would ask for one",
+    ),
 ];

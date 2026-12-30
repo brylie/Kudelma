@@ -22,7 +22,7 @@ A **step** changes the modules of one kind from their old form to the present on
 ```ron
 Patch(
     version: 1,
-    upgrades: 7,
+    upgrades: 9,
     ...
 )
 ```
@@ -43,7 +43,7 @@ A step sees one module, and names a setting by the module's own name. That cover
 - its value on the module, on each sub-patch around it that [exposes](sub-patches.md) it, and on a slot that holds the module or such a sub-patch. The outermost value is the one that plays, held to the range of each entry that it comes in through;
 - its ranges, its assignments, its MIDI mappings, its place in a [Scene](scene.md), the spread of a stack, and its widget on a panel, on each of those levels.
 
-When a step gives a setting a new value, what moves it stays. A range that does not hold the new value goes. When a step takes a setting out, all that moved it or showed it goes too.
+When a step gives a setting a new value, what moves it stays. A range that does not hold the new value goes. When a step takes a setting out, all that moved it or showed it goes too. When a step gives a setting another name, all that moves it or shows it follows.
 
 A step can also take a **port** out, with its cables, and with the assignments from it. What a cable led to then plays as with no cable. So the step asks whether the port sent the value that the input reads on its own: 0 into most inputs, and 1 into a `velocity` input. The way there goes through the ports of sub-patches and through slots. A port of a sub-patch that loses its inner cable stays, with nothing behind it, and its outer cables stay too. *Why:* the player made that port.
 
@@ -61,6 +61,7 @@ A sub-patch can be used more than once, and its copies share the data of the mod
 | 6, Strum | The same as Note Hold. | The same |
 | 7, Note Repeat | The same as Note Hold. | The same |
 | 8, Chord Sequencer | It gets Hold shared notes, On, unless the file has a value for it. A new module has it Off. | Nothing: it plays as before |
+| 9, Wandering Particle | Glide is called Momentum, with its value, its range, and all that moves it or shows it. A name that a player gave it on a sub-patch stays. | Nothing: it plays as before |
 
 - **A Velocity was in use** when it came from a cable and went somewhere, or when its steady 1 went to an input that is no `velocity`, or to an assignment.
 - **Pressure and Timbre sent 0,** so they are named only where an input does not read 0 on its own, or an assignment read them as Bipolar.
@@ -99,6 +100,7 @@ The first save of an updated patch into its own file keeps the older file beside
 - [x] A patch without the field gets every step once, and one with the full count gets none (`upgrade/tests.rs`: `a_patch_gets_the_steps_it_has_not_had`).
 - [x] A patch that no step changes says nothing (`a_patch_that_no_step_changes_is_not_updated`).
 - [x] A step finds a value on a sub-patch and in a slot, and takes a setting out at every level (`the_outermost_value_plays`, `a_setting_goes_with_all_that_named_it`, `a_setting_that_goes_leaves_the_scenes`, `a_part_that_a_slot_holds_is_changed`).
+- [x] A renamed setting keeps its value, its range, and all that moves it or shows it, at the top, in a sub-patch, and in a slot (`upgrade/wandering_particle/tests.rs`).
 - [x] A step can tell that copies of a sub-patch play a setting with different values, also through nested sub-patches and slots (`copies_that_play_different_values_are_found`).
 - [x] An updated patch counts as changed and says why (`file_commands/tests.rs`: `an_updated_patch_is_unsaved_and_says_why`).
 - [x] Only an update that lost something is a warning (`file_commands/tests.rs`: `only_an_update_that_lost_something_is_a_warning`, `a_load_says_an_update_that_lost_nothing_as_info`).

@@ -12,7 +12,7 @@ mod phrase;
 mod step_answer;
 mod stereo_pair;
 pub(crate) use gate_lane::fill_lane;
-pub(crate) use phrase::move_phrase;
+pub(crate) use phrase::{fill_phrase, move_phrase};
 
 /// Each parameter's modulation reaches, by module and parameter, as
 /// `crate::modulation::reaches` gives them.
@@ -168,8 +168,7 @@ pub(super) fn fill_chain(
 ) {
     let state = crate::faces::chain::state_now(controller, id, face);
     let voices = crate::faces::voices(controller, id);
-    let name = crate::faces::name(node.descriptor, face, &node.params);
-    let face_value = crate::faces::chain::value(name, crate::faces::chain::words(&state, voices));
+    let face_value = crate::faces::chain::node_value(face, node, &state, voices);
     let text = face_value.parts.iter().skip(1).cloned().collect::<Vec<_>>().join(" ");
     let value = WidgetValue {
         face: Some(face_value),
@@ -1210,7 +1209,7 @@ fn fill_read_out(
         let state = readings.phrases.get(&key).copied();
         let state = state.unwrap_or_else(|| crate::faces::phrase::state_now(controller, id));
         let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
-        phrase::fill(values, (hierarchy, tempo), from, &state);
+        fill_phrase(values, (hierarchy, tempo), from, &state);
     } else {
         let shown = readings.stems.get(&key).copied().unwrap_or_else(|| {
             let state = stems::state_now(controller, id);
@@ -1263,9 +1262,19 @@ fn fill_undashed(
         kudelma_core::FaceDraw::Voices(_) | kudelma_core::FaceDraw::Parts(_) => {
             fill_voices(values, controller, hierarchy, (id, node, index, face), readings);
         }
-        kudelma_core::FaceDraw::Copies => {
+        kudelma_core::FaceDraw::Copies(draw) => {
             let name = crate::faces::name(node.descriptor, face, &node.params);
-            crate::faces::copies::fill(values, controller, hierarchy, (id, index), (name, readings));
+            crate::faces::copies::fill(
+                values,
+                controller,
+                hierarchy,
+                (id, node, index),
+                (name, &draw, readings),
+            );
+        }
+        kudelma_core::FaceDraw::Slides(draw) => {
+            let from = (id, node, index, face);
+            crate::faces::slides::fill(values, controller, hierarchy, from, (&draw, readings));
         }
         kudelma_core::FaceDraw::ChordKeys { .. } => {
             fill_chord_keys(values, controller, hierarchy, (id, node, index, face));
@@ -1422,7 +1431,8 @@ pub(super) fn fill_any_face(
         | kudelma_core::FaceDraw::Chain { .. }
         | kudelma_core::FaceDraw::Voices(_)
         | kudelma_core::FaceDraw::Parts(_)
-        | kudelma_core::FaceDraw::Copies
+        | kudelma_core::FaceDraw::Copies(_)
+        | kudelma_core::FaceDraw::Slides(_)
         | kudelma_core::FaceDraw::ChordKeys { .. }
         | kudelma_core::FaceDraw::Rows(_)
         | kudelma_core::FaceDraw::Slice(_)

@@ -16,7 +16,7 @@ fn bounds() -> Rect {
 /// A list of `scenes` scenes and `lines` controls, each at 0.2 in scene A and
 /// at 0.8 in scene B, with scene A there.
 fn list(scenes: usize, lines: usize) -> SceneListValue {
-    let mark = |scene, at| SceneMark { scene, at };
+    let mark = |scene, at| SceneMark { scene: Some(scene), at };
     let line = |n: usize| SceneLine {
         name: format!("Filter Control {n}"),
         control: format!("Control {n}"),
@@ -34,15 +34,18 @@ fn list(scenes: usize, lines: usize) -> SceneListValue {
             curves: SceneCurves::default(),
             there: 0,
             coming: None,
+            adds: true,
+            picking: false,
         }),
         live: vec![SceneLive::default(); lines],
         ..SceneListValue::default()
     }
 }
 
-/// `value` with scene B on its way.
+/// `value` with scene B on its way in a timed change.
 fn coming(mut value: SceneListValue) -> SceneListValue {
-    Arc::make_mut(&mut value.still).coming = Some(1);
+    let still = Arc::make_mut(&mut value.still);
+    (still.coming, still.adds) = (Some(1), false);
     value
 }
 
@@ -96,12 +99,16 @@ fn a_press_finds_the_part_that_shows() {
     assert_eq!(value.shown(), 4..9, "the lines stop at the last one");
 }
 
-/// Eight scenes have no "+". While a scene comes, "+" and Store wait.
+/// Eight scenes have no "+". While a scene comes, "+" and Store wait. A bar
+/// that a hand holds between two scenes takes a "+" and no Store.
 #[test]
 fn what_cannot_be_pressed_is_dim() {
     assert!(!list(8, 0).row().contains(&ScenePart::Add));
     let value = list(2, 1);
     assert!(value.enabled(ScenePart::Add) && value.enabled(ScenePart::Store));
+    let mut held = coming(value.clone());
+    Arc::make_mut(&mut held.still).adds = true;
+    assert!(held.enabled(ScenePart::Add) && !held.enabled(ScenePart::Store));
     let value = coming(value);
     assert!(!value.enabled(ScenePart::Add) && !value.enabled(ScenePart::Store));
     assert!(value.enabled(ScenePart::Letter(0)));
@@ -173,12 +180,36 @@ fn a_bar_says_that_there_are_more_lines() {
     assert!((low[1] + low[3] - (well.y + well.height - inset)).abs() < 0.01);
 }
 
+/// Long names of the two ends lose their ends, and the place never does. A
+/// short name leaves its room to the other.
+#[test]
+fn the_place_between_two_scenes_is_never_cut() {
+    let long = "The very quiet verse before the last chorus";
+    let words = |ends: [&str; 2]| {
+        let between = SceneBetween {
+            place: "0.40".into(),
+            ends: ends.map(String::from),
+        };
+        between.fitted(300.0, 13.0)
+    };
+    assert_eq!(words(["Quiet", "Loud"]), "0.40 from Quiet to Loud");
+    let both = words([long, long]);
+    assert!(
+        both.starts_with("0.40 from The") && both.matches('\u{2026}').count() == 2,
+        "{both}"
+    );
+    assert!(text_width(&both, 13.0) <= 300.0, "{both}");
+    let one = words([long, "Loud"]);
+    assert!(one.ends_with("\u{2026} to Loud"), "{one}");
+    assert!(one.len() > both.len() / 2 + 8, "{one}");
+}
+
 /// The letter of a changed scene stands on the side of its mark that the dot is
 /// not on, and between two close marks it stays outside.
 #[test]
 fn a_letter_makes_room_for_the_dot() {
     let room = Rect::new(Point::new(0.0, 0.0), Size::new(120.0, 28.0));
-    let mark = |scene, at| SceneMark { scene, at };
+    let mark = |scene, at| SceneMark { scene: Some(scene), at };
     let left = |from, dot| {
         let letters = mark_letters(room, from, mark(1, 0.5), dot, &DARK);
         letters.last().expect("a letter").2

@@ -100,6 +100,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Frame meter](frame-meter.md) | None (extends the [M1 canvas benchmarks](../benchmarks/p1-canvas.md)) | Implemented, developer tooling, with the `lights` cause (M2, [#730](https://github.com/brylie/LoomDSP/issues/730)) |
 | [Free places](free-places.md) | None (builds on [ADR-0010](../adr/0010-own-patch-canvas.md)) | Agreed and Implemented |
 | [Generators](generators.md) | None (builds on [ADR-0081](../adr/0081-a-module-does-its-job-once.md)) | Growing Pattern, Melody Chain (a prototype that learns), Scale melody, and Changing melody Implemented, M3; Fugue waits for the Note cycle, M4 |
+| [Glide](glide.md) | None (builds on [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
 | [Instrument lab](instrument-lab.md) | None | Implemented, developer tooling |
 | [Join](join.md) | None (builds on [ADR-0013](../adr/0013-modules-carry-their-own-panel.md)) | Agreed and Implemented |
 | [Living systems](living-systems.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), [ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md), and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
@@ -128,7 +129,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Patch metadata](patch-metadata.md) | [ADR-0023](../adr/0023-patch-licences-spdx-and-creative-commons.md) | Implemented, M2; the library browser's filters M3.5 |
 | [Patch upgrades](patch-upgrades.md) | [ADR-0112](../adr/0112-a-patch-counts-its-upgrades.md) | Implemented, 0.2 |
 | [Phaser](phaser.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md), and [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)) | Agreed, M3 |
-| [Phrase Sequencer](phrase-sequencer.md) | [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) | Agreed, M3; not built |
+| [Phrase Sequencer](phrase-sequencer.md) | [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) | Agreed, M3; the module is built, its tile is not |
 | [Physical instruments](physical-instruments.md) | [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md) | Outcome, limits, and way of working Agreed, 2026-12-15; the recipes and the architecture are open on purpose. The struck, plucked, shaken, and bowed families are built; the blown ones are not (M4) |
 | [Plucked String](plucked-string.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
 | [Polyphony and voice allocation](polyphony.md) | [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md), refining [ADR-0020](../adr/0020-inferred-channel-count.md); [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) | Agreed, M2; the M3 sources are followed as checks only |
@@ -143,7 +144,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Shaker](shaker.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
 | [Shapers and Drive](shapers.md) | None (builds on [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
 | [Sound source built-ins](sound-source-built-ins.md) | None (built-ins are sub-patches, [built-in abstractions](sub-patches.md#built-in-abstractions-agreed-2026-11-14)) | Implemented, M3 |
-| [Stereo cables](stereo.md) | [ADR-0020](../adr/0020-inferred-channel-count.md), [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md), [ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md) | Agreed, M1 |
+| [Stereo cables](stereo.md) | [ADR-0020](../adr/0020-inferred-channel-count.md), [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md), [ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md), [ADR-0114](../adr/0114-an-output-may-be-stereo-only-while-a-control-asks-for-it.md) | Agreed, M1 |
 | [Stutter](buffer-repeat.md) | None (builds on [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) and [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md)) | Implemented, M3 |
 | [Sub-patches](sub-patches.md) | [ADR-0031](../adr/0031-sub-patches-stored-as-definitions-and-flattened.md), [ADR-0039](../adr/0039-editor-keeps-the-hierarchy-as-an-overlay.md), [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) | Agreed, M2; the file, flattening, the editor, exposing, the library, and linking Implemented; roles, slots, and modes Implemented; empty-slot swaps inside a stack Implemented ([#768](https://github.com/brylie/LoomDSP/issues/768)) |
 | [Subharmonic](subharmonic.md) | None | Agreed, M3 |

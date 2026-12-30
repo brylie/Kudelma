@@ -150,6 +150,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(level::SLEW, "fall"),
             param!(note::CHORD_SEQUENCER, "octave"),
             param!(pitch::CHORD, "octave"),
+            param!(pitch::GLIDE, "time"),
+            param!(pitch::GLIDE, "one_octave"),
             param!(osc::OSCILLATOR, "octave"),
             param!(osc::WAVETABLE, "octave"),
             param!(osc::SWEEP, "start"),
@@ -199,6 +201,16 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(filter::formant::FORMANT, "peaks"),
             param!(seq::NOTE_CYCLE, "length"),
             param!(seq::NOTE_CYCLE, "voices"),
+            param!(seq::PHRASE_SEQUENCER, "length_a"),
+            param!(seq::PHRASE_SEQUENCER, "length_b"),
+            param!(seq::PHRASE_SEQUENCER, "length_c"),
+            param!(seq::PHRASE_SEQUENCER, "length_d"),
+            param!(seq::PHRASE_SEQUENCER, "length_e"),
+            param!(seq::PHRASE_SEQUENCER, "length_f"),
+            param!(seq::PHRASE_SEQUENCER, "length_g"),
+            param!(seq::PHRASE_SEQUENCER, "length_h"),
+            param!(seq::PHRASE_SEQUENCER, "stop_count"),
+            param!(seq::PHRASE_SEQUENCER, "voices"),
         ],
         Number { symbol: None },
     ),
@@ -232,6 +244,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
     ),
     (
         &[
+            param!(crate::ui::SCENE, "position"),
             param!(mix::STEREO_MIXER, "pan1"),
             param!(mix::STEREO_MIXER, "pan2"),
             param!(mix::STEREO_MIXER, "pan3"),
@@ -304,6 +317,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&logic::DIVIDE], &["fired"]),
     (&[&phase::SPAN], &["fired", "ended"]),
     (&[&seq::NOTE_CYCLE], &["gate", "ended"]),
+    (&[&seq::PHRASE_SEQUENCER], &["gate", "started", "finished"]),
     (&[&phase::PHASE, &phase::WRAP, &phase::SCALE, &phase::SHIFT], &["fired"]),
     (&[&phase::WARP, &phase::MIRROR, &phase::SPLIT], &["fired"]),
     (&[&clock::QUANTISE], &["waiting", "fired"]),
@@ -646,6 +660,16 @@ fn on_port_rows(d: &kudelma_core::ModuleDescriptor) -> bool {
     })
 }
 
+/// True when `d`'s lamps have an arrow, which stands in the panel to the
+/// right of its widgets, so the panel is wider than they are
+/// (module-faces.md, The arrow in a lamp column).
+fn has_arrow(d: &kudelma_core::ModuleDescriptor) -> bool {
+    d.panel.widgets.iter().any(|w| {
+        w.face_spec()
+            .is_some_and(|face| matches!(face.draws, kudelma_core::FaceDraw::Lamps(draw) if draw.arrow.is_some()))
+    })
+}
+
 /// No built-in panel is more than one grid unit wider than its widest
 /// row of widgets needs (principle 7: no empty quarters).
 #[test]
@@ -659,7 +683,7 @@ fn panels_are_no_wider_than_their_rows() {
             .max()
             .unwrap_or(0);
         assert!(
-            d.panel.width <= widest + 1 || d.panel.widgets.is_empty() || on_port_rows(d),
+            d.panel.width <= widest + 1 || d.panel.widgets.is_empty() || on_port_rows(d) || has_arrow(d),
             "{}: the panel is {} wide, its widest row {widest}",
             d.id,
             d.panel.width

@@ -16,7 +16,7 @@ Holds a trigger or a gate until the next grid point, so a launch lands on time: 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Trigger** (`trigger`) | gate | 0 | The event to hold. A rising edge waits for the next grid point, and a gate ends on one too. |
-| **Phase** (`phase`) | phase | bar phase | The grid: a grid point each time the phase enters one of its steps. A cable here sets the grid in every mode, with Steps grid points in each cycle. With no cable, Phase mode follows the bar and waits while the transport is stopped. |
+| **Phase** (`phase`) | phase | bar phase | The grid: a grid point each time the phase enters one of its steps. A cable here sets the grid in every mode, with Steps grid points in each cycle. With no cable, Phase mode follows the bar. It waits while the transport is stopped. |
 | **Clock** (`clock`) | gate | 0 | Each rising edge is a grid point, in Clock mode while the phase input has no cable. |
 | **Reset** (`reset`) | gate | 0 | A rising edge drops a held event and ends the output gate, with no trigger. |
 

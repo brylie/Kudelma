@@ -7,6 +7,21 @@ use super::*;
 use crate::{BarDraw, DataKind, WaveCycle};
 
 impl ModuleDescriptor {
+    /// Checks a note range: its two ends are parameters, the face has no
+    /// handles, and it reads the note and its route.
+    fn check_note_range(&self, face: &FaceSpec, draw: crate::NoteRangeDraw) -> Result<(), String> {
+        if let Some(end) = draw.ends.iter().find(|end| self.param_index(end).is_none()) {
+            return Err(format!("a note range ends at `{end}`: no such parameter"));
+        }
+        if !face.handles.is_empty() {
+            return Err("a note range has no handles: the panel's range sets its ends".to_string());
+        }
+        match [draw.note, draw.route].iter().find(|read| !face.reads.contains(read)) {
+            Some(read) => Err(format!("a note range draws `{read}`, so it must read it")),
+            None => Ok(()),
+        }
+    }
+
     /// Checks what `face`'s kind of drawing needs of this module, and
     /// gives the first problem found.
     pub(super) fn check_face_draws(&self, face: &FaceSpec) -> Result<(), String> {
@@ -20,6 +35,7 @@ impl ModuleDescriptor {
             FaceDraw::LevelCurve(draw) => draw.check(self, face)?,
             FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
             FaceDraw::Split(draw) => draw.check(self, face)?,
+            FaceDraw::Slides(draw) => draw.check(self, face)?,
             FaceDraw::Slopes(draw) => draw.check(self, face)?,
             FaceDraw::Sweep(draw) => draw.check(self, face)?,
             FaceDraw::Blend(draw) => draw.check(self, face)?,
@@ -41,7 +57,8 @@ impl ModuleDescriptor {
                     return Err(format!("a voice fan has one handle, on `{}`", draw.amount));
                 }
             }
-            FaceDraw::Copies => {
+            FaceDraw::Copies(draw) => {
+                draw.check(self)?;
                 if !face.handles.is_empty() {
                     return Err("a copies strip has no handles: its settings are controls of their own".to_string());
                 }
@@ -63,12 +80,16 @@ impl ModuleDescriptor {
             FaceDraw::Stems(draw) => self.check_stems_draw(face, &draw)?,
             FaceDraw::Lane(draw) => draw.check(face)?,
             FaceDraw::Phrase(draw) => self.check_phrase_draw(face, &draw)?,
-            FaceDraw::Chain { words, .. } => {
+            FaceDraw::Chain { words, range, .. } => {
                 if words == 0 || words > crate::MAX_READOUT {
                     return Err(format!(
                         "a chain face reads 1 to {} words, not {words}",
                         crate::MAX_READOUT
                     ));
+                }
+                let mut ends = range.as_slice().iter().flatten();
+                if let Some(end) = ends.find(|end| self.param_index(end).is_none()) {
+                    return Err(format!("a chain's range is set by `{end}`: no such parameter"));
                 }
                 if !face.handles.is_empty() {
                     return Err("a chain face has no handles: its table is learned".to_string());
@@ -100,38 +121,7 @@ impl ModuleDescriptor {
                     return Err(format!("measures `{output}`: no such output"));
                 }
             }
-            FaceDraw::NumberLine { form } => {
-                if let Some(missing) = form
-                    .inputs()
-                    .into_iter()
-                    .find(|i| !self.inputs.iter().any(|p| p.name == *i))
-                {
-                    return Err(format!("draws input `{missing}`: no such input"));
-                }
-                if !self.outputs.iter().any(|p| p.name == form.output()) {
-                    return Err(format!("draws output `{}`: no such output", form.output()));
-                }
-                if let crate::LineForm::Follow { arriving, heard, .. } = form
-                    && let Some(read) = [arriving, heard].into_iter().find(|r| !face.reads.contains(r))
-                {
-                    return Err(format!(
-                        "draws the display value `{read}`, which its face does not read"
-                    ));
-                }
-                if let crate::LineForm::Pitch(draw) = form
-                    && let Some(slot) = draw
-                        .own_scale
-                        .filter(|slot| !self.data.iter().any(|data| data.name == *slot))
-                {
-                    return Err(format!("draws the scale in `{slot}`: no such data slot"));
-                }
-                if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
-                    return Err(format!(
-                        "handle on `{}`: a number line's handles have one axis",
-                        handle.along
-                    ));
-                }
-            }
+            FaceDraw::NumberLine { form } => self.check_line_draw(face, form)?,
             FaceDraw::Taps { .. } => self.check_taps_draw(face)?,
             FaceDraw::PhaseRing { form } => {
                 if let Some(input) = form.input().filter(|i| !self.inputs.iter().any(|p| p.name == *i)) {
@@ -154,6 +144,45 @@ impl ModuleDescriptor {
                     ));
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Checks a number line: its form's ports, readings and scale exist, and
+    /// its handles have one axis.
+    fn check_line_draw(&self, face: &FaceSpec, form: crate::LineForm) -> Result<(), String> {
+        if let Some(missing) = form
+            .inputs()
+            .into_iter()
+            .find(|i| !self.inputs.iter().any(|p| p.name == *i))
+        {
+            return Err(format!("draws input `{missing}`: no such input"));
+        }
+        if !self.outputs.iter().any(|p| p.name == form.output()) {
+            return Err(format!("draws output `{}`: no such output", form.output()));
+        }
+        if let crate::LineForm::NoteRange(draw) = form {
+            self.check_note_range(face, draw)?;
+        }
+        if let crate::LineForm::Follow { arriving, heard, .. } = form
+            && let Some(read) = [arriving, heard].into_iter().find(|r| !face.reads.contains(r))
+        {
+            return Err(format!(
+                "draws the display value `{read}`, which its face does not read"
+            ));
+        }
+        if let crate::LineForm::Pitch(draw) = form
+            && let Some(slot) = draw
+                .own_scale
+                .filter(|slot| !self.data.iter().any(|data| data.name == *slot))
+        {
+            return Err(format!("draws the scale in `{slot}`: no such data slot"));
+        }
+        if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
+            return Err(format!(
+                "handle on `{}`: a number line's handles have one axis",
+                handle.along
+            ));
         }
         Ok(())
     }
@@ -226,17 +255,42 @@ impl ModuleDescriptor {
         Ok(())
     }
 
-    /// Checks a phrase picture: its clip holds notes, its length and its loop
-    /// are parameters, it reads what moves it, and it has no handle.
+    /// Checks a phrase picture: each clip holds notes, each length, its loop or its
+    /// count, and what takes a press are parameters, it reads what moves it, and it
+    /// has no handle.
     fn check_phrase_draw(&self, face: &FaceSpec, draw: &crate::PhraseDraw) -> Result<(), String> {
-        let holds = |slot: &crate::DataSlotSpec| slot.name == draw.clip && slot.kind == DataKind::Notes;
-        if !self.data.iter().any(holds) {
-            return Err(format!("a phrase picture draws `{}`: no such slot of notes", draw.clip));
+        for phrase in draw.phrases {
+            let holds = |slot: &crate::DataSlotSpec| slot.name == phrase.clip && slot.kind == DataKind::Notes;
+            if !self.data.iter().any(holds) {
+                return Err(format!(
+                    "a phrase picture draws `{}`: no such slot of notes",
+                    phrase.clip
+                ));
+            }
         }
-        for name in [draw.length, draw.round] {
+        let most = draw.phrases.len();
+        let order = match draw.order {
+            crate::PhraseOrder::Round(round) => [round; 2],
+            crate::PhraseOrder::Turns { count, by_hand } => [count, by_hand],
+        };
+        for name in draw.phrases.iter().map(|phrase| phrase.length).chain(order) {
             if self.param_index(name).is_none() {
                 return Err(format!("a phrase picture draws `{name}`: no such parameter"));
             }
+        }
+        match draw.order {
+            crate::PhraseOrder::Round(_) if most != 1 => {
+                return Err("a phrase picture that goes round has one phrase".to_string());
+            }
+            crate::PhraseOrder::Turns { count, by_hand } => {
+                let max = |name| self.param_index(name).map(|index| self.params[index].max);
+                if max(count) != Some(most as f32) || max(by_hand) != Some(crate::PhrasePress::last(most)) {
+                    return Err(format!(
+                        "`{count}` and `{by_hand}` must go up to what {most} phrases need"
+                    ));
+                }
+            }
+            crate::PhraseOrder::Round(_) => {}
         }
         if !face.reads.contains(&draw.moving) {
             return Err(format!(

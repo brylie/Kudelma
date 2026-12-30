@@ -627,6 +627,8 @@ fn the_number_of_cells_follows_the_modes() {
         let shown = shown_choices(module).len();
         // A Keys widget has a cell with keys held and latched.
         let keys = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Keys { .. })));
+        // The letters of phrases have two with a phrase that is next.
+        let letters = 2 * usize::from(module.phrases().is_some());
         // A picture with handles has one cell with the pointer on none of them.
         let in_picture = usize::from(handles > 0);
         // A fork focuses each input after the first, as every row ends at its path.
@@ -636,7 +638,18 @@ fn the_number_of_cells_follows_the_modes() {
             .map_or(0, |_| module.inputs.len().saturating_sub(1));
         assert_eq!(
             sheet.cells.len(),
-            21 + 3 * handles + in_picture + chosen + cases + small + 4 * pickers + curve + marks + shown + keys + fork
+            21 + 3 * handles
+                + in_picture
+                + chosen
+                + cases
+                + small
+                + 4 * pickers
+                + curve
+                + marks
+                + shown
+                + keys
+                + letters
+                + fork
                 - left_out,
             "{}",
             module.id
@@ -1137,6 +1150,7 @@ fn each_case_holds_what_it_names() {
         in_major: false,
         level_db: None,
         chord: None,
+        new_notes: None,
         midi: None,
         face_hover: false,
         more_contrast: false,
@@ -1248,6 +1262,7 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             in_major: false,
             level_db: None,
             chord: None,
+            new_notes: None,
             midi: None,
             face_hover: false,
             more_contrast: false,

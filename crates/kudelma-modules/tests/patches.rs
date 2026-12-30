@@ -273,12 +273,28 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 1.2 s holds the first two beats of the verse at 104 BPM. The way to
         // the chorus is checked in `tests/tours.rs`.
         Some("verse-and-chorus") => (57_600, &[]),
+        // 2 s holds the first notes of the dark scene: the harp over the bass at
+        // 78 BPM, and the riff and the kick at 122. How a scene changes is checked
+        // in `tests/scene.rs`.
+        Some("slow-shutters" | "rolling-dunes") => (96_000, &[]),
+        // 2 s holds one bar in three-four time at 96 BPM, under the clouds.
+        Some("changing-weather") => (96_000, &[]),
         // 1 s holds the glissando and the drone as they start.
         Some("shepard-drift") => (48_000, &[]),
         // 1 s holds two beats of the two drums and the start of the riser.
         Some("mandelbrot-kit") => (48_000, &[]),
         // 2 s holds the first bar of the phrase: four notes over a long bass.
         Some("nine-notes-round") => (96_000, &[]),
+        // 2 s holds nearly the first bar of part A. The way to part B is checked
+        // in `tests/tours.rs`.
+        Some("two-parts-that-take-turns") => (96_000, &[]),
+        // 2 s holds most of the first loop, at 108 BPM. Which loop plays in each
+        // bar is checked in `tests/arrangement.rs`.
+        Some("marimba-relay") => (96_000, &[]),
+        // 2 s holds the first chord as it fades in, a third of the way up its
+        // 6 s attack. The slides, one every 19 s, are checked by Glide's own
+        // tests, not by this render.
+        Some("slow-glass-tide") => (96_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
@@ -514,12 +530,18 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("patch-library/patches/shepard-drift.ron", &[4, 14], ONE, ONE),
     ("patch-library/patches/shepard-drift.ron", &[4, 17], ONE, ONE),
     ("patch-library/patches/shepard-drift.ron", &[10], ONE, ONE),
+    ("patch-library/patches/slow-glass-tide.ron", &[11], ONE, ONE),
+    ("patch-library/patches/slow-glass-tide.ron", &[12], ONE, ONE),
+    ("patch-library/patches/slow-glass-tide.ron", &[13], ONE, ONE),
+    ("patch-library/patches/slow-glass-tide.ron", &[14], ONE, ONE),
+    ("patch-library/patches/slow-glass-tide.ron", &[15], ONE, ONE),
     ("examples/held/bowed-plates.ron", &[6], TENTH, ONE),
     ("examples/held/bowed-plates.ron", &[9], TEN, ONE),
     ("examples/held/pizzicato-and-bow.ron", &[7], ONE, ONE),
     ("examples/held/pizzicato-and-bow.ron", &[11], HUNDREDTH, ONE),
     ("examples/held/six-bowed-strings-one-tune.ron", &[6], ONE, ONE),
     ("patch-library/patches/six-plucked-strings-one-tune.ron", &[6], ONE, ONE),
+    ("patch-library/patches/rolling-dunes.ron", &[34], ONE, ONE),
 ];
 
 /// Every Scale in the example patches, the dev patches, and the app's

@@ -211,3 +211,46 @@ fn the_part_list_steps_down_to_no_part_and_back() {
     assert_eq!(part_step(&empty, false), None, "nothing below No part");
     assert_eq!(part_step(&empty, true), Some(first_part), "up swaps the first part in");
 }
+
+/// Text that is no value draws an outline round its field, which the field
+/// has at no other time, and resting the pointer on it says the reason
+/// (panel-widgets.md, Typing a value, Bad text).
+#[test]
+fn a_refused_field_has_an_outline_and_says_why_on_hover() {
+    let (mut ui, rows) = filter_inspector();
+    let field = ids::part(&rows.params[0].ui, "value");
+    ui.focus(&field);
+    ui.tap(kudelma_ui_core::Key::Enter, kudelma_ui_core::Modifiers::NONE);
+    let _ = ui.redraw();
+    // The colour of the line round the field, or none.
+    let outline = |ui: &mut crate::ui_test::Ui| {
+        let at = ui.box_of(&field);
+        ui.painted_quads(kudelma_ui::Layer::Panels)
+            .into_iter()
+            .find(|quad| quad.rect == at && quad.border_width == crate::style::INVALID_BORDER)
+            .map(|quad| quad.border)
+    };
+    let _ = ui.typewrite("12");
+    let clean = outline(&mut ui);
+    let _ = ui.typewrite("abc");
+    let refused = outline(&mut ui);
+    assert!(refused.is_some(), "a line round the field");
+    assert_ne!(refused, clean, "it was not there for a number");
+
+    let at = ui.box_of(&field).center();
+    let _ = ui.move_to(at);
+    ui.lay_out_panels();
+    let Inspector::Module(rows) = ui.app().inspector_model() else {
+        panic!("a module's inspector");
+    };
+    let error = (rows.params[0].field.as_ref())
+        .and_then(|field| field.error.clone())
+        .expect("abc is no value");
+    let (shown, rect) = ui.runtime().hover_text().expect("hover text");
+    assert_eq!(shown, &field);
+    let said: String = (ui.shown_texts(kudelma_ui::Layer::Overlays).into_iter())
+        .filter(|(_, at)| rect.contains(at.center()))
+        .map(|(text, _)| text)
+        .collect();
+    assert!(said.contains(error.as_str()), "{said:?} says {error:?}");
+}

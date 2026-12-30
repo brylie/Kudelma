@@ -126,6 +126,15 @@ pub enum Channels {
     /// `Stereo` port is never copied, and its other inputs must be
     /// `Downmix`.
     Stereo,
+    /// Outputs only: `Stereo` while the named parameter of the module can be
+    /// above its lowest value, and mono otherwise (ADR-0114). It can when it
+    /// is set above it, or when an assignment, a MIDI mapping, or a Scene is
+    /// on it. Once stereo, the output stays stereo until the patch is opened
+    /// again. The module writes it through
+    /// [`PortIo::wide_output`](crate::PortIo::wide_output), and promises that
+    /// the two sides are the same, bit for bit, while the parameter is at its
+    /// lowest. The other rules of `Stereo` hold for it too.
+    StereoWhen(&'static str),
     /// Reads all voices itself on an input; writes the structural `voices`
     /// count on an output. A module with any Voices port is never copied;
     /// all of its inputs must be Voices or Downmix. Ordinary outputs follow
@@ -145,7 +154,16 @@ impl Channels {
     pub const fn is_voices(self) -> bool {
         match self {
             Self::Voices | Self::FixedVoices(_) => true,
-            Self::PerChannel | Self::Downmix | Self::Stereo => false,
+            Self::PerChannel | Self::Downmix | Self::Stereo | Self::StereoWhen(_) => false,
+        }
+    }
+
+    /// True for a port whose module handles both sides itself, always or
+    /// while a parameter asks for it, so the module is never copied per side.
+    pub const fn is_stereo(self) -> bool {
+        match self {
+            Self::Stereo | Self::StereoWhen(_) => true,
+            Self::PerChannel | Self::Downmix | Self::Voices | Self::FixedVoices(_) => false,
         }
     }
 
@@ -157,7 +175,7 @@ impl Channels {
         match self {
             Self::Voices => Some(declared),
             Self::FixedVoices(fixed) => Some(fixed as usize),
-            Self::PerChannel | Self::Downmix | Self::Stereo => None,
+            Self::PerChannel | Self::Downmix | Self::Stereo | Self::StereoWhen(_) => None,
         }
     }
 }
@@ -271,6 +289,17 @@ impl PortDefault {
             Self::Playing => "play gate".to_string(),
             Self::TransportReset => "transport reset".to_string(),
             Self::OwnPhase => "own phase".to_string(),
+        }
+    }
+}
+
+impl super::ModuleDescriptor {
+    /// The parameter that makes output `port` stereo (ADR-0114), by index, or
+    /// `None` for an output whose width follows from its cables alone.
+    pub(crate) fn opened_by(&self, port: usize) -> Option<usize> {
+        match self.outputs.get(port)?.channels {
+            Channels::StereoWhen(param) => self.param_index(param),
+            _ => None,
         }
     }
 }

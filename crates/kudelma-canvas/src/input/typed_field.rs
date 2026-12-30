@@ -350,7 +350,7 @@ impl CanvasModel<'_> {
         text: Option<&str>,
         repeat: bool,
     ) -> bool {
-        if self.learn.is_some()
+        if self.touch_is_safe()
             || modifiers.shortcut()
             || modifiers.control
             || modifiers.alt

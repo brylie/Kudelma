@@ -284,6 +284,23 @@ impl PanelValues {
         self.copies_live.get(&(module, widget))
     }
 
+    /// Sets what a face of slide rows shows. Gives whether it changed. No
+    /// generation moves: the overlay and the paint list draw it on every
+    /// frame.
+    pub fn set_slides_live(&mut self, module: u32, widget: usize, live: crate::SlidesLive) -> bool {
+        if self.slides_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.slides_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// What a face of slide rows shows, if it has read anything.
+    pub fn slides_live(&self, module: u32, widget: usize) -> Option<&crate::SlidesLive> {
+        self.slides_live.get(&(module, widget))
+    }
+
     /// Sets what a face of part cells shows. Gives whether it changed. No
     /// generation moves: the overlay and the paint list draw it on every
     /// frame.
@@ -435,7 +452,8 @@ impl PanelValues {
             FacePicture::LevelCurve(_) => self.levels_live.get(&key).map(Newest::Levels),
             FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
             FacePicture::Parts(_) => self.parts_live.get(&key).map(Newest::Parts),
-            FacePicture::Copies => self.copies_live.get(&key).map(Newest::Copies),
+            FacePicture::Copies(_) => self.copies_live.get(&key).map(Newest::Copies),
+            FacePicture::Slides(_) => self.slides_live.get(&key).map(Newest::Slides),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Decay(_) => self.decay_live.get(&key).filter(|live| live.shows()).map(Newest::Decay),
             FacePicture::Circle(_) => self.measured_live.circle.get(&key).map(Newest::Circle),

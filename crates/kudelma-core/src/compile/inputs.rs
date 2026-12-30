@@ -186,12 +186,12 @@ impl Inputs {
                     .iter()
                     .map(|&i| {
                         let assignment = &compiled[i];
-                        let buffer = if !layout.is_stereo(assignment.source) || layout.copied[node] {
+                        let buffer = if !layout.reads_downmix(node, assignment.source) {
                             plan.assignment_buffer(layout, assignment, layout.copy_channel(node, ch))
                         } else {
                             // A stereo source into a module that runs as one
                             // gives the mean, because a parameter has no signal
-                            // type (stereo spec, rule 17).
+                            // type (stereo spec, rule 17). Two copies share it.
                             let channel = layout.copy_channel(node, ch) / 2 * 2;
                             let left = plan.assignment_buffer(layout, assignment, channel);
                             let right = plan.assignment_buffer(layout, assignment, channel + 1);
@@ -216,9 +216,10 @@ impl Inputs {
 
     /// Where stereo meets an input of a module that runs as one, a downmix
     /// fills a buffer of its own (stereo spec, rule 11). A `Stereo` input
-    /// reads both channels itself instead.
+    /// reads both channels itself instead. The copies of a module that only a
+    /// control made run twice share one downmix (rule 32).
     fn add_downmixes(&mut self, layout: &Layout, plan: &Plan, buffers: &mut Buffers) {
-        for v in (0..layout.ids.len()).filter(|&v| !layout.copied[v]) {
+        for v in 0..layout.ids.len() {
             for (port, spec) in layout.nodes[v].descriptor.inputs.iter().enumerate() {
                 let input = InputRef {
                     module: layout.ids[v],
@@ -227,7 +228,7 @@ impl Inputs {
                 let Some(&from) = layout.graph.cables.get(&input) else {
                     continue;
                 };
-                if !layout.is_stereo(from) || spec.channels == Channels::Stereo {
+                if !layout.reads_downmix(v, from) || spec.channels == Channels::Stereo {
                     continue;
                 }
                 if spec.channels == Channels::Voices {

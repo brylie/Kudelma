@@ -1,14 +1,16 @@
 //! `core.control.scene` (MT-STATE-01): goes from one set of control values to
 //! another, at once or over some bars. Spec: `docs/design/scene.md`.
 //!
-//! The module holds no values. It says when a change starts, how much of it is
-//! done, and when it is over ([`SceneDriver`]). The engine sets the controls.
+//! The module holds no values. It says when a change starts and how much of its
+//! time is gone, and its [`SceneBar`] says where that puts the bar. The engine
+//! sets the controls ([`SceneDriver`]).
 
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_SCENES, Module, ModuleDescriptor, ModuleRole,
-    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SceneCurve, SceneDriver,
-    SceneState, SceneStep, SignalType, TRANSPORT_GRID, TransportInfo, Widget, input_index, param_index,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SCENE_ENDS, SceneBar,
+    SceneCurve, SceneDoing, SceneDriver, SceneParams, SceneState, SceneStep, SignalType, TRANSPORT_GRID, TransportInfo,
+    Widget, input_index, param_index,
 };
 
 /// The longest morph, in its unit.
@@ -104,6 +106,12 @@ const SCENE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             SignalType::Phase,
             "Asks for a scene when its step changes: with N scenes, 0 is the first and 1 / N the second. The first value asks for nothing.",
         ),
+        input(
+            "position",
+            "Position",
+            SignalType::Modulation,
+            "Holds the bar: 0 is the scene in From, and 1 the one in To. It takes the place of the Position control. Use a level, not a phase: a phase falls back to 0 at its end, which is a cut.",
+        ),
     ],
     outputs: &[
         output(
@@ -160,17 +168,47 @@ const SCENE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         )
         .integer()
         .choices(SceneCurve::NAMES),
+        param(
+            "from",
+            "From",
+            "What is at the left end of the bar: a scene, or Now, the values as they were when the bar left it.",
+            MAX_SCENES as f32,
+            1.0,
+        )
+        .integer()
+        .choices(SCENE_ENDS)
+        .unmodulated(),
+        param(
+            "position",
+            "Position",
+            "Where the bar is between the two scenes: 0 is From, and 1 is To. The controls follow it.",
+            1.0,
+            0.0,
+        ),
+        param(
+            "to",
+            "To",
+            "What is at the right end of the bar: a scene, or Now, the values as they were when the bar left it.",
+            MAX_SCENES as f32,
+            2.0,
+        )
+        .integer()
+        .choices(SCENE_ENDS)
+        .unmodulated(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Scene::new(config.sample_rate))),
     panel: Panel::new(
         25,
-        15,
+        18,
         &[
             Widget::scenes(0, 0),
-            Widget::select(0, 12, "start_at").wide(6),
-            Widget::number(6, 12, "morph").wide(4),
-            Widget::select(10, 12, "unit").wide(6),
-            Widget::select(16, 12, "curve").wide(9),
+            Widget::select(0, 12, "from").wide(4),
+            Widget::fader_horizontal(4, 12, "position").wide(17),
+            Widget::select(21, 12, "to").wide(4),
+            Widget::select(0, 15, "start_at").wide(6),
+            Widget::number(6, 15, "morph").wide(4),
+            Widget::select(10, 15, "unit").wide(6),
+            Widget::select(16, 15, "curve").wide(9),
         ],
     ),
     displays: &[
@@ -179,11 +217,6 @@ const SCENE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             "coming",
             "Coming",
             "The scene that comes, counted from 1; 0 when none does.",
-        ),
-        count(
-            "from",
-            "From",
-            "The scene that was there before this one, counted from 1; 0 when there was none.",
         ),
         DisplaySpec {
             name: "travel",
@@ -198,28 +231,49 @@ const SCENE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             },
             text: None,
         },
+        DisplaySpec {
+            name: "doing",
+            label: "Doing",
+            description: "What the bar does: 0 at an end, 1 a scene waits for its line, 2 a morph runs, 3 held between two scenes, 4 the same while a scene waits for an end.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: (SceneDoing::ALL.len() - 1) as f32,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        },
     ],
     data: &[],
     roles: &[],
+};
+
+/// The parameters that the module moves by itself.
+const OWN: SceneParams = SceneParams {
+    scene: param_index!(SCENE_LAYOUT, "scene"),
+    from: param_index!(SCENE_LAYOUT, "from"),
+    position: param_index!(SCENE_LAYOUT, "position"),
+    to: param_index!(SCENE_LAYOUT, "to"),
 };
 
 /// `core.control.scene`: goes from one set of control values to another.
 pub static SCENE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Scene {
         create: SCENE_LAYOUT.role.factory().unwrap(),
-        param: param_index!(SCENE_LAYOUT, "scene"),
+        params: OWN,
     },
     ..SCENE_LAYOUT
 };
 
 /// Parameter indices.
-const THERE: usize = param_index!(SCENE, "scene");
 const START_AT: usize = param_index!(SCENE, "start_at");
 const MORPH: usize = param_index!(SCENE, "morph");
 const UNIT: usize = param_index!(SCENE, "unit");
 const CURVE: usize = param_index!(SCENE, "curve");
-/// The input that takes no part with no cable.
+/// The inputs that take no part with no cable.
 const SELECT_IN: usize = input_index!(SCENE, "select");
+const POSITION_IN: usize = input_index!(SCENE, "position");
 
 /// The grid step, as a number of frames.
 const GRID: f64 = TRANSPORT_GRID as f64;
@@ -256,9 +310,8 @@ enum Span {
 /// A change that runs.
 #[derive(Clone, Copy)]
 struct Change {
-    to: usize,
     span: Span,
-    /// The part that is done, from 0 to 1.
+    /// The part of its time that is gone, from 0 to 1.
     travel: f64,
 }
 
@@ -270,25 +323,12 @@ struct Scene {
     unit: Unit,
     start_at: StartAt,
     curve: SceneCurve,
-    count: usize,
-    there: usize,
-    /// The scene that was there before.
-    before: Option<usize>,
-    /// The scene asked for last, from which Next and Previous count.
-    asked: usize,
-    waiting: Option<usize>,
+    bar: SceneBar,
     /// True until the request that waits has seen one grid point: until then a
     /// line just behind it still counts.
     fresh: bool,
-    change: Option<Change>,
-    /// True in a copy that shows what another Scene does.
-    following: bool,
-    /// How much of its change the Scene that this copy follows has done.
-    followed: f32,
-    /// Counts the arrivals, so a copy that follows fires with the first.
-    arrivals: u32,
-    /// Done fires at the next frame.
-    done: bool,
+    /// The time of the change that runs. The bar knows whether one does.
+    change: Change,
     next: EdgeDetector,
     previous: EdgeDetector,
     /// The step Select read last. `None` before its first value.
@@ -304,17 +344,12 @@ impl Scene {
             unit: Unit::Bars,
             start_at: StartAt::Bar,
             curve: SceneCurve::Even,
-            count: 1,
-            there: 0,
-            before: None,
-            asked: 0,
-            waiting: None,
+            bar: SceneBar::default(),
             fresh: false,
-            change: None,
-            following: false,
-            followed: 0.0,
-            arrivals: 0,
-            done: false,
+            change: Change {
+                span: Span::Frames { from: 0, length: 0 },
+                travel: 0.0,
+            },
             next: EdgeDetector::new(),
             previous: EdgeDetector::new(),
             step: None,
@@ -393,35 +428,25 @@ impl Scene {
     /// step first.
     fn keep_done(&mut self, transport: &TransportInfo) {
         if transport.jumped()
-            && let Some(Change {
+            && self.bar.runs()
+            && let Change {
                 span: Span::Beats { from, length },
                 travel,
-                ..
-            }) = &mut self.change
+            } = &mut self.change
         {
             *from = transport.position() - *travel * *length;
         }
     }
 
-    /// Scene `to` is there.
-    fn arrive(&mut self, to: usize) {
-        if to != self.there {
-            self.before = Some(self.there);
-            self.there = to;
-        }
-        self.change = None;
-        self.arrivals = self.arrivals.wrapping_add(1);
-        self.done = true;
-    }
-
     /// Reads the inputs of one frame.
     fn read(&mut self, next: f32, previous: f32, select: Option<f32>) {
-        let count = self.count;
+        let count = self.bar.count();
+        // Each counts from the last request, so also from one on this frame.
         if self.next.rising(next) {
-            self.ask((self.asked + 1) % count);
+            self.ask((self.bar.asked() + 1) % count);
         }
         if self.previous.rising(previous) {
-            self.ask((self.asked + count - 1) % count);
+            self.ask((self.bar.asked() + count - 1) % count);
         }
         // A value that is no number picks nothing.
         let Some(select) = select.filter(|select| select.is_finite()) else {
@@ -436,46 +461,35 @@ impl Scene {
 
 impl SceneDriver for Scene {
     fn set_count(&mut self, count: usize) {
-        self.following = false;
-        self.followed = 0.0;
-        if count == self.count {
-            return;
+        if count != self.bar.count() {
+            // The steps of Select have another size now, so its next value is a
+            // first value.
+            self.step = None;
         }
-        self.count = count.clamp(1, MAX_SCENES);
-        let last = self.count - 1;
-        self.there = self.there.min(last);
-        self.asked = self.asked.min(last);
-        self.before = self.before.filter(|&scene| scene <= last && scene != self.there);
-        self.waiting = self.waiting.filter(|&scene| scene <= last);
-        if let Some(change) = &mut self.change {
-            change.to = change.to.min(last);
-        }
-        // The steps of Select have another size now, so its next value is a
-        // first value.
-        self.step = None;
+        self.bar.set_count(count);
     }
 
     fn ask(&mut self, scene: usize) {
-        let scene = scene.min(self.count - 1);
-        self.asked = scene;
-        let present = self.change.map_or(self.there, |change| change.to);
-        if self.waiting.is_some() && scene == present {
-            self.waiting = None;
-        } else if self.change.is_none_or(|change| change.to != scene) {
-            self.fresh |= self.waiting != Some(scene);
-            self.waiting = Some(scene);
-        }
+        self.fresh |= self.bar.ask(scene);
+    }
+
+    fn hold(&mut self, place: f32) {
+        self.bar.hold(place);
+    }
+
+    fn choose(&mut self, side: usize, end: Option<usize>) {
+        self.bar.choose(side, end);
     }
 
     fn wake(&self, frame: u64, transport: &TransportInfo, cabled: bool) -> Option<u64> {
-        if self.following {
+        if self.bar.follows() {
             return None;
         }
         let next = frame.next_multiple_of(TRANSPORT_GRID as u64);
-        if cabled || self.change.is_some() {
+        if cabled || self.bar.has_work() {
             return Some(next);
         }
-        self.waiting?;
+        self.bar.waiting()?;
         // `step` starts a scene at a line that is just behind too, so a line
         // on this very frame is work now, not one bar later.
         let due = self.fresh || self.starts_from(transport).is_some();
@@ -489,58 +503,33 @@ impl SceneDriver for Scene {
         Some(next.max((frame + frames) / grid * grid))
     }
 
-    fn step(&mut self, frame: u64, transport: &TransportInfo) -> SceneStep {
+    fn step(&mut self, frame: u64, transport: &TransportInfo, changed: bool) -> SceneStep {
         self.keep_done(transport);
-        let mut step = SceneStep::default();
-        if let Some(to) = self.waiting {
-            self.fresh = false;
-            if let Some(from) = self.starts_from(transport) {
-                self.waiting = None;
-                self.change = Some(Change {
-                    to,
-                    span: self.span(frame, from, transport),
-                    travel: 0.0,
-                });
-                step.start = Some(to);
-                step.curve = self.curve;
+        let mut step = self.bar.begin_step(self.curve);
+        if !step.placed {
+            if self.bar.waiting().is_some() {
+                self.fresh = false;
+                if let Some(from) = self.starts_from(transport) {
+                    self.bar.start(changed, &mut step);
+                    self.change.span = self.span(frame, from, transport);
+                }
+            }
+            if self.bar.runs() {
+                let (travel, ends) = Self::progress(self.change.span, frame, transport);
+                self.change.travel = travel.clamp(0.0, 1.0);
+                self.bar.travel(self.change.travel as f32, ends, &mut step);
             }
         }
-        if let Some(change) = &mut self.change {
-            let (travel, ends) = Self::progress(change.span, frame, transport);
-            change.travel = travel.clamp(0.0, 1.0);
-            let to = change.to;
-            if ends {
-                step.arrived = true;
-                self.arrive(to);
-            } else {
-                step.travel = Some(change.travel as f32);
-            }
-        }
+        self.bar.end_step(changed, &mut step);
         step
     }
 
     fn state(&self) -> SceneState {
-        SceneState {
-            count: self.count,
-            there: self.there,
-            before: self.before,
-            coming: self.waiting.or(self.change.map(|change| change.to)),
-            travel: self.change.map_or(self.followed, |change| change.travel as f32),
-            arrivals: self.arrivals,
-        }
+        self.bar.state()
     }
 
     fn follow(&mut self, state: &SceneState) {
-        self.done |= self.following && self.arrivals != state.arrivals;
-        self.following = true;
-        self.count = state.count.max(1);
-        self.there = state.there;
-        self.before = state.before;
-        self.asked = state.there;
-        self.arrivals = state.arrivals;
-        self.waiting = state.coming;
-        self.followed = state.travel;
-        self.change = None;
+        self.bar.follow(state);
     }
 }
 
@@ -552,27 +541,38 @@ impl Module for Scene {
         if !select_cabled {
             self.step = None;
         }
-        let ([next, previous, select], [scene, done]) = io.split::<3, 2>();
-        for i in 0..scene.len() {
-            if !self.following {
+        let position_cabled = io.is_connected(POSITION_IN);
+        let modulated = io.modulated(OWN.position);
+        let ([next, previous, select, position], [scene, done]) = io.split::<4, 2>();
+        let frames = scene.len();
+        // A request means another thing with a cable, so the bar knows of one
+        // from the first frame, and not from the end of its first block.
+        if !self.bar.follows() && self.bar.has_cable() != position_cabled {
+            self.bar.read_cable(position_cabled.then(|| position[0]));
+        }
+        for i in 0..frames {
+            if !self.bar.follows() {
                 self.read(next[i], previous[i], select_cabled.then_some(select[i]));
             }
-            scene[i] = (self.there as f32 + 0.5) / self.count as f32;
-            done[i] = trigger(std::mem::take(&mut self.done));
+            scene[i] = (self.bar.there() as f32 + 0.5) / self.bar.count() as f32;
+            done[i] = trigger(self.bar.take_done());
+        }
+        // The next grid point goes by the last value before it. A block never
+        // goes over a grid point while there is a cable or modulation.
+        if let Some(last) = frames.checked_sub(1).filter(|_| !self.bar.follows()) {
+            self.bar.read_cable(position_cabled.then(|| position[last]));
+            self.bar.read_modulation(modulated.map(|values| values[last]));
         }
     }
 
-    /// The letter is set without a change, as when a patch opens or an edit is
-    /// undone, so it ends a change that runs.
+    /// The letter and the bar are put somewhere without a change, as when a
+    /// patch opens or an edit is undone.
     fn set_param(&mut self, index: usize, value: f32) {
+        if let Some(own) = OWN.all().iter().position(|&own| own == index) {
+            self.bar.put(own, value);
+            return;
+        }
         match index {
-            THERE => {
-                self.there = (value as usize).min(MAX_SCENES - 1);
-                self.asked = self.there;
-                self.before = self.before.filter(|&scene| scene != self.there);
-                self.waiting = None;
-                self.change = None;
-            }
             MORPH => self.morph = value,
             UNIT => {
                 self.unit = match value as usize {
@@ -599,8 +599,8 @@ impl Module for Scene {
         let shown = [
             number(Some(state.there)),
             number(state.coming),
-            number(state.before),
             state.travel,
+            state.doing as usize as f32,
         ];
         for (value, shown) in values.iter_mut().zip(shown) {
             *value = shown;
@@ -609,10 +609,7 @@ impl Module for Scene {
 
     /// Nothing comes and nothing was read. The scene that is there stays.
     fn reset(&mut self) {
-        self.asked = self.there;
-        self.waiting = None;
-        self.change = None;
-        self.done = false;
+        self.bar.reset();
         self.next.reset();
         self.previous.reset();
         self.step = None;

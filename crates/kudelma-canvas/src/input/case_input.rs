@@ -101,7 +101,7 @@ impl CanvasModel<'_> {
             // An arrow on the squares never moves the tile.
             Key::Up | Key::Down => place,
             // In learn mode these are learn's, which arms the parameter.
-            Key::Space | Key::Enter if self.learn.is_none() => {
+            Key::Space | Key::Enter if !self.touch_is_safe() => {
                 self.rove_to(state, at, place);
                 if !repeat {
                     self.set_control(out, at.0, at.1, cases::case_flipped(self.rule_of(at.0, at.1), place));

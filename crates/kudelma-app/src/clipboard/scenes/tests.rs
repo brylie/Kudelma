@@ -16,6 +16,7 @@ fn rig() -> (Controller, ModuleId, [ModuleId; 2]) {
         param: param!(math::CONSTANT, "value").index(),
         values: vec![0.25.into(), 0.5.into()],
         curve: Some(SceneCurve::SlowEnd),
+        now: None,
     });
     let list = SceneList {
         names: vec!["Verse".to_string(), String::new()],

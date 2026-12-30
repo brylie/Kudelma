@@ -232,6 +232,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         gestures,
         value_draft,
         learn,
+        picking,
         matrix,
         run_driven,
         one_module,
@@ -368,6 +369,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         "the new engine's watchers start on the next update"
     );
     assert!(!learn.is_on());
+    assert!(picking.scene().is_none());
     assert!(edits.history.undo_step().is_none());
     assert_eq!(
         edits.arrow_group(),

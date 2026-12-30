@@ -235,7 +235,7 @@ impl Module for StereoMixer {
         let pan_mod: [Param<'_>; MIXER_INPUTS] = std::array::from_fn(|n| io.param(Self::PAN1 + n));
         let inputs: [[&[f32]; 2]; MIXER_INPUTS] = std::array::from_fn(|n| io.stereo_input(Self::IN1 + n));
         for (n, strip) in self.pans.iter_mut().enumerate() {
-            strip.follow_width(io.is_stereo_input(Self::IN1 + n), self.started);
+            strip.follow_width(io.has_image(Self::IN1 + n), self.started);
         }
         self.started = true;
         let [out_left, out_right] = io.stereo_output(Self::OUT);

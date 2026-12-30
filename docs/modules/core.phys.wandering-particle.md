@@ -29,7 +29,7 @@ Brownian motion: a particle that wanders smoothly between two walls: random push
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Speed** (`speed`) | 0.01 to 10, logarithmic | 0.2 | How fast the particle typically moves, in units of position per second. The box is 2 units wide. |
-| **Glide** (`glide`) | 0.01 to 10 s, logarithmic | 0.5 s | How long a direction lasts before drag and new pushes turn it. Short is jittery, long sweeps. |
+| **Momentum** (`momentum`) | 0.01 to 10 s, logarithmic | 0.5 s | How long a direction lasts before drag and new pushes turn it. Short is jittery, long sweeps. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the pushes. The same seed gives the same path. |
 
 ## Panel
@@ -38,13 +38,13 @@ Brownian motion: a particle that wanders smoothly between two walls: random push
 
 - State space face
 - Knob: **Speed** (`speed`)
-- Knob: **Glide** (`glide`)
+- Knob: **Momentum** (`momentum`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 
-A particle that drifts at random, with weight. **Speed** is how far it typically moves in a second, and **Glide** is how long it keeps moving the same way, so a long glide gives slow, smooth swings and a short one a nervous jitter. It stays between -1 and 1 and bounces off the edges.
+A particle that drifts at random, with weight. **Speed** is how far it typically moves in a second, and **Momentum** is how long it keeps moving the same way, so a long one gives slow, smooth swings and a short one a nervous jitter. It stays between -1 and 1 and bounces off the edges.
 
 **Position** is the place, and **Velocity** how fast it moves and which way, which is useful as a second curve that changes sign at each turn. A reset puts the particle back in the middle at rest, and the seed makes the drift repeatable.
 
@@ -60,7 +60,7 @@ Patch(
     metadata: Metadata(name: "Drifting Tone"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
-        PatchModule(id: 2, kind: "core.phys.wandering-particle@1", params: {"speed": 0.3, "glide": 1.0}),
+        PatchModule(id: 2, kind: "core.phys.wandering-particle@1", params: {"speed": 0.3, "momentum": 1.0}),
         PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.1}),
         PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.3}),

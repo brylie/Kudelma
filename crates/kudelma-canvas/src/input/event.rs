@@ -383,6 +383,16 @@ pub enum CanvasEvent {
         /// The grid's index in the module's panel widgets.
         widget: usize,
     },
+    /// A press on a button of a Letters widget (panel-widgets.md, Letters).
+    /// Sent once per press, never on repeat, and not for "+" with no room.
+    LetterPressed {
+        /// Module ID.
+        module: u32,
+        /// The widget's index in the module's panel widgets.
+        widget: usize,
+        /// The button.
+        part: crate::LetterPart,
+    },
     /// S on a focused face: the app posts the face's whole line, with every
     /// live value as it is now, as a status message (module-faces.md,
     /// Reading a face's whole state). Sent once per press, never on repeat.
@@ -488,6 +498,15 @@ pub enum CanvasEvent {
         module: u32,
         /// Index in the module's panel widgets.
         widget: usize,
+    },
+    /// In Pick mode, a control or a tile's name was pressed: its controls go
+    /// into the Scene, or out of it. No value changes (`docs/design/scene.md`,
+    /// Picking on the canvas).
+    Pick {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets, or `None` for the tile's name.
+        widget: Option<usize>,
     },
     /// The pointer did this on a panel that is edited (panels.md, Edit).
     Edit(super::EditEvent),

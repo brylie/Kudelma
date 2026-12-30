@@ -278,6 +278,7 @@ fn no_change_moves_a_place() {
             detune: if i / 500 % 2 == 0 { 0.0 } else { MOST_DETUNE },
             drift: if i / 700 % 2 == 0 { 0.0 } else { 1.0 },
             drift_speed: DRIFT_SPEEDS[i / 900 % 2],
+            stereo: 0.0,
         };
         for copy in unison.tick(settings, step).iter() {
             let moved = copy.now - copy.before;
@@ -437,11 +438,101 @@ fn wild_values_stay_finite() {
                 detune: value,
                 drift: value,
                 drift_speed: value,
+                stereo: value as f32,
             };
             for copy in unison.tick(settings, value).iter() {
                 assert!((0.0..1.0).contains(&copy.now), "{copy:?}");
                 assert!(copy.gain.is_finite(), "{copy:?}");
             }
         }
+    }
+}
+
+/// At 0 both sides are the mono copies, to the bit, and the left side is the
+/// mono one's code at every setting.
+#[test]
+fn with_no_stereo_both_sides_are_the_mono_one() {
+    let mut unison = Unison::new(RATE, 3);
+    for i in 0..20_000 {
+        let copies = 1.0 + 7.0 * (i as f32 / 20_000.0);
+        for copy in unison.tick(still(copies, 14.0), 0.004).iter() {
+            assert_eq!(copy.gain.to_bits(), copy.right.to_bits());
+        }
+    }
+}
+
+/// At every number of copies each side alone has the power of the mono sum, so
+/// the image leans to neither side, and the outer copies of a full stereo play
+/// on one side alone.
+#[test]
+fn the_sides_keep_the_power_and_the_middle() {
+    for tenth in 10..=80 {
+        for stereo in [0.3, 1.0] {
+            let settings = Settings {
+                stereo,
+                ..still(tenth as f32 / 10.0, 14.0)
+            };
+            let mut unison = Unison::new(RATE, 1);
+            let copies = unison.tick(settings, 0.004);
+            let power = |gain: fn(&CopyAt) -> f32| copies.iter().map(|copy| gain(copy).powi(2)).sum::<f32>();
+            for side in [power(|copy| copy.gain), power(|copy| copy.right)] {
+                assert!((side - 1.0).abs() < 1e-4, "{tenth}, {stereo}: {side}");
+            }
+            if stereo == 1.0 && tenth >= 20 {
+                let outer = copies.iter().next().unwrap();
+                assert!(outer.right < 1e-3 && outer.gain > 0.0, "{outer:?}");
+            }
+        }
+    }
+}
+
+/// Over half a minute, with the copies at rest in their places, each side of a
+/// sine measures as loud as the mono sum of it, not only by its gains.
+#[test]
+fn each_side_sounds_as_loud_as_mono() {
+    let settings = Settings {
+        stereo: 1.0,
+        ..still(7.0, 14.0)
+    };
+    let mut unison = Unison::new(RATE, 1);
+    let (mut power, mut phase) = ([0.0f64; 2], 0.0f64);
+    let frames = (30.0 * RATE) as usize;
+    let step = 440.0 / f64::from(RATE);
+    for _ in 0..frames {
+        let mut sides = [0.0; 2];
+        for copy in unison.tick(settings, step).iter() {
+            let value = (core::f64::consts::TAU * (phase + copy.now)).sin();
+            sides[0] += f64::from(copy.gain) * value;
+            sides[1] += f64::from(copy.right) * value;
+        }
+        for (power, side) in power.iter_mut().zip(sides) {
+            *power += side * side;
+        }
+        phase = wrap(phase + step);
+    }
+    for power in power {
+        // A sine's own power is a half.
+        let level = 10.0 * (2.0 * power / frames as f64).log10();
+        assert!(level.abs() < 0.2, "{level} dB");
+    }
+}
+
+/// A stereo below 0 is the same spread with the sides changed over, to the
+/// bit.
+#[test]
+fn a_negative_stereo_mirrors_the_sides() {
+    let play = |stereo| {
+        let mut unison = Unison::new(RATE, 3);
+        let settings = Settings {
+            stereo,
+            ..still(3.4, 14.0)
+        };
+        let frames: Vec<Vec<CopyAt>> = (0..2_000)
+            .map(|_| unison.tick(settings, 0.004).iter().copied().collect())
+            .collect();
+        frames.concat()
+    };
+    for (one, other) in play(0.7).iter().zip(play(-0.7)) {
+        assert_eq!((one.gain, one.right, one.now), (other.right, other.gain, other.now));
     }
 }

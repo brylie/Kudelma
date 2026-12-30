@@ -32,6 +32,10 @@ const CHANGES_AT_THE_END: &str = "changes at the end";
 const LETTER_HINT: &str = "Click to go to this scene. Right-click to name, copy, or remove it.";
 /// What it says over "+".
 const ADD_HINT: &str = "Click to add a scene with the values as they are now.";
+/// What it says over Pick.
+const PICK_HINT: &str = "Click to pick controls on the canvas.";
+/// What it says over Pick while it is on.
+const PICKING_HINT: &str = "Click to end picking.";
 /// What it says over Store.
 const STORE_HINT: &str = "Click to store the values in the scene that is there.";
 /// What it says over a line.
@@ -444,6 +448,8 @@ impl CanvasModel<'_> {
         value.enabled(part).then(|| match part {
             ScenePart::Letter(_) => LETTER_HINT,
             ScenePart::Add => ADD_HINT,
+            ScenePart::Pick if value.still.picking => PICKING_HINT,
+            ScenePart::Pick => PICK_HINT,
             ScenePart::Store => STORE_HINT,
             ScenePart::Curve(_) => CURVE_HINT,
             ScenePart::Line(_) if value.last_first() > 0 => LINE_SCROLL_HINT,
@@ -466,7 +472,7 @@ impl CanvasModel<'_> {
         let (value, rect) = self.scene_list_of(module, widget)?;
         let none = &crate::hover::GRIP_HOVER;
         if cell.0 == WORDS {
-            let words = format!("{}{}", value.name, value.end());
+            let words = value.words(f32::INFINITY, self.style.type_scale.body);
             return Some((words.into(), none, None, words_rect(rect, self.style)));
         }
         let part = part_of(value, cell)?;
@@ -474,6 +480,7 @@ impl CanvasModel<'_> {
         let title: Cow<'_, str> = match part {
             ScenePart::Letter(scene) => value.still.names.get(scene)?.as_str().into(),
             ScenePart::Add => "Add a scene".into(),
+            ScenePart::Pick => "Pick controls".into(),
             ScenePart::Store => "Store".into(),
             ScenePart::Line(line) => value.still.lines.get(line)?.name.as_str().into(),
             ScenePart::Curve(line) => {

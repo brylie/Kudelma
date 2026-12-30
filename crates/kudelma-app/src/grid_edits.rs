@@ -827,7 +827,7 @@ impl App {
 
     /// Sets or removes the text from a newer build that `module`'s slot
     /// `slot` keeps, in each stack copy too.
-    fn set_raw_entry(&mut self, module: ModuleId, slot: usize, raw: Option<RawData>) {
+    pub(crate) fn set_raw_entry(&mut self, module: ModuleId, slot: usize, raw: Option<RawData>) {
         let Some(name) = self
             .session
             .controller

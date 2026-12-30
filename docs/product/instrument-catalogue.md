@@ -3,13 +3,13 @@
 The acoustic instruments Kudelma aims to play, in families, with their playing techniques and the order to build them.
 
 - **Kind:** living plan. The outcome, the limits, and the way of working are in the [physical instruments specification](../design/physical-instruments.md).
-- **Where the list comes from:** Brylie's research on General MIDI 1 and 2, the Western orchestra, and folk, regional, and historical instruments, given on 2026-12-15. It is sorted here by how the sound is made, as instruments that make sound in the same way share a model.
+- **Where the list comes from:** Brylie's research on General MIDI 1 and 2, the Western orchestra, and folk, regional, and historical instruments, given on 2026-12-15. It is sorted here by how the sound is made, as instruments that make sound in the same way can share research and code.
 - **Where each instrument stands:** [instrument progress](instrument-progress.md): built, compared with a recording, refined, or accepted by ear.
 - **Evidence for each model:** [coverage by mechanism](../research/2026-12-15-physical-modelling.md#coverage-by-mechanism).
 
 ## How to read it
 
-Each family has an [entry in the module catalogue](module-catalogue/acoustic-instruments.md). Give each instrument its own module and ID. Variations of the same instrument can share a module when the controls and techniques suit them all. [The order](#the-order) says which instrument comes first. A family can take several steps. The other instruments are examples of its reach.
+Each family has an [entry in the module catalogue](module-catalogue/acoustic-instruments.md). A family is a way to sort the work, not a module. As a strong guideline, each instrument has a module and an ID of its own, and the controls work alike within a family where they can ([the guideline and its reasons](../design/physical-instruments.md#recommended-architecture), point 2). Variations of the same instrument can share a module when the controls and techniques suit them all. [The order](#the-order) says which instrument comes first. A family can take several steps. The other instruments are examples of its reach.
 
 A name in this list is a working name. Before an instrument from a living tradition is built, its name, tuning, and techniques are checked with sources from that tradition ([limits](../design/physical-instruments.md#limits), rule 6).
 
@@ -20,7 +20,7 @@ Two things set the order:
 - **Foundations.** Each step builds parts that later steps use again, so early work is never thrown away.
 - **Music.** Each stage ends with instruments that belong together in a piece, so there is always something to play and to judge as a whole.
 
-A step is finished when it passes its [gate](../design/physical-instruments.md#the-gate-of-a-step). The first instrument of a step comes first. The others are its near relatives, mostly the same code with other numbers.
+A step is finished when it passes its [gate](../design/physical-instruments.md#the-gate-of-a-step). The first instrument of a step comes first. The others are its near relatives. Each starts from the code and the findings of the first, and its model differs where the instrument does.
 
 **Places to stop, review, and merge:**
 
@@ -52,7 +52,7 @@ Hit or pluck them and let go. The player's movement is short, so these are the s
 |---|---|---|---|---|
 | B1 | **Viola**, with one good long note | Friction, and the gesture layer: speed, force, and place that move together. An LFO can be the bow. The bow's length as a [cycle](../design/physical-instruments.md#breath-and-bow-are-cycles). | A3 | B2, C1, D3, E3 |
 | B2 | **Viola** techniques: long, joined, short, and coloured notes | Techniques as settings, and switching between them while playing. *Pizzicato* comes from A3. | B1 | C1 to C4, D2 |
-| B3 | **Cello**, violin, double bass | One model over a whole family of sizes | B2 | C1, C4 |
+| B3 | **Cello**, violin, double bass | A model that carries over to a whole family of sizes | B2 | C1, C4 |
 | B4 | **String section** | Many players who differ a little | B3 | C4, E5 |
 | B5 | **Erhu**, viola da gamba, fiddle | Other bodies, bows, and tunings | B3 | D3 |
 

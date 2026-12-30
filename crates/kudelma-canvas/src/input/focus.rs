@@ -482,7 +482,7 @@ impl CanvasModel<'_> {
                     })
             }
             FocusMode::Typing(_) => {
-                self.learn.is_none() && selected && widget.is_some_and(|widget| widget.number_steps().is_some())
+                !self.touch_is_safe() && selected && widget.is_some_and(|widget| widget.number_steps().is_some())
             }
             // A handle a mode hides hands its focus to the face
             // (module-faces.md, A face as a focus stop).
@@ -502,9 +502,12 @@ impl CanvasModel<'_> {
                     })
             }
             FocusMode::AddStep => selected && self.add_step_at(focused.module, focused.widget).is_some(),
-            FocusMode::Keys(_) => {
-                widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Keys | WidgetViewKind::Cases))
-            }
+            FocusMode::Keys(_) => widget.is_some_and(|widget| {
+                matches!(
+                    widget.kind,
+                    WidgetViewKind::Keys | WidgetViewKind::Cases | WidgetViewKind::Letters(_)
+                )
+            }),
             // A part stays selected while its curve shows on the selected
             // tile with data: one moved past the end moves below.
             FocusMode::Curve(_) => {

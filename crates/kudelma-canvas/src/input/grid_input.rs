@@ -318,7 +318,11 @@ impl CanvasModel<'_> {
             }
             // In learn mode a press on the keys does nothing, and the
             // line says why (panel-widgets.md, Keys).
-            Some(Hit::Key { .. }) if idle && self.learn.is_some() => Some(KEYS_LEARN_HINT),
+            Some(Hit::Key { module, widget, .. })
+                if idle && self.learn.is_some() && self.letters_of(module, widget).is_none() =>
+            {
+                Some(KEYS_LEARN_HINT)
+            }
             // Over the scrollbar's row or the lane names of a grid that
             // can scroll, the line says how.
             Some(Hit::Grid {

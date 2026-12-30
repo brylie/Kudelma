@@ -99,6 +99,8 @@ pub(crate) struct PatchSession {
     pub(crate) value_draft: Option<controls::ValueDraft>,
     /// MIDI learn mode, the armed parameter, and what the canvas shows.
     pub(crate) learn: learn::Learn,
+    /// Pick mode, and what the canvas shows of it.
+    pub(crate) picking: crate::picking::Picking,
     /// The matrix's filters, selection, and pending edit, for this patch.
     pub(crate) matrix: matrix::State,
     /// True when the last commit had a cable on the Transport's `run`
@@ -454,6 +456,7 @@ impl PatchSession {
             gestures: gestures::Gestures::default(),
             value_draft: None,
             learn: learn::Learn::default(),
+            picking: crate::picking::Picking::default(),
             matrix: matrix::State::default(),
             run_driven,
             one_module: false,

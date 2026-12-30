@@ -215,16 +215,20 @@ impl Layout {
 
     /// Where the bars of `notes` are, across. The bars of notes that
     /// start together stand side by side, the lowest note first. They stand
-    /// closer where the next note starts soon, so none passes its start.
-    pub(super) fn bars(&self, notes: &[Note]) -> Vec<f32> {
+    /// closer where the next note starts soon, or the loop ends at `end`, so none
+    /// passes either.
+    pub(super) fn bars(&self, notes: &[Note], end: f32) -> Vec<f32> {
         let mut xs = vec![0.0; notes.len()];
         let order: Vec<usize> = super::edits::in_time(notes);
         let mut groups = order.chunk_by(|a, b| notes[*a].start == notes[*b].start).peekable();
         while let Some(group) = groups.next() {
-            let x = self.x(notes[group[0]].start);
+            let start = notes[group[0]].start;
+            let x = self.x(start);
+            let next = groups.peek().map(|next| notes[next[0]].start);
+            // A note after the end has no end to stop at.
+            let stops = next.into_iter().chain((start < end).then_some(end));
             let wide = style::DOCK.head[0];
-            let next = groups.peek().map(|next| self.x(notes[next[0]].start));
-            let apart = next.map_or(wide, |next| wide.min((next - x) / group.len() as f32));
+            let apart = stops.fold(wide, |apart, stop| apart.min((self.x(stop) - x) / group.len() as f32));
             for (place, &at) in group.iter().enumerate() {
                 xs[at] = x + apart * place as f32;
             }

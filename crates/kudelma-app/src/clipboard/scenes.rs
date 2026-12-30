@@ -14,9 +14,21 @@ pub(super) struct Copied {
     module: u32,
     /// The name of each scene.
     names: Vec<String>,
-    /// Each control, inside the group or outside it, with its values and its
-    /// own curve.
-    controls: Vec<(Source, Vec<SavedValue>, Option<SceneCurve>)>,
+    /// Its controls.
+    controls: Vec<CopiedControl>,
+}
+
+/// One control of a copied Scene.
+#[derive(Clone, Debug)]
+struct CopiedControl {
+    /// Where it is, inside the group or outside it.
+    place: Source,
+    /// Its value in each scene.
+    values: Vec<SavedValue>,
+    /// Its own curve.
+    curve: Option<SceneCurve>,
+    /// Its value at an end that is "Now".
+    now: Option<SavedValue>,
 }
 
 /// The Scenes of a level that the group takes. `place` says where a control is, or `None` for one that the
@@ -36,11 +48,12 @@ pub(super) fn from_level(scenes: &[PatchScene], place: &dyn Fn(&End) -> Option<S
                     .controls
                     .iter()
                     .filter_map(|control| {
-                        Some((
-                            place(&control.target)?,
-                            control.values.clone(),
-                            control.own_curve().ok()?,
-                        ))
+                        Some(CopiedControl {
+                            place: place(&control.target)?,
+                            values: control.values.clone(),
+                            curve: control.own_curve().ok()?,
+                            now: control.now.clone(),
+                        })
                     })
                     .collect(),
             })
@@ -65,7 +78,12 @@ pub(super) fn from_patch(scenes: &[PatchScene], group: &Group) -> Result<Vec<Cop
                     return Err(format!("{} has no parameter `{name}`", group.name_of(*id)?));
                 }
                 let curve = control.own_curve().map_err(|error| error.to_string())?;
-                controls.push((Source::Inside(*id, name.clone()), control.values.clone(), curve));
+                controls.push(CopiedControl {
+                    place: Source::Inside(*id, name.clone()),
+                    values: control.values.clone(),
+                    curve,
+                    now: control.now.clone(),
+                });
             }
             Ok(Copied {
                 module: scene.module,
@@ -78,11 +96,12 @@ pub(super) fn from_patch(scenes: &[PatchScene], group: &Group) -> Result<Vec<Cop
 
 /// The Scenes as patch text holds them, without the controls outside.
 pub(super) fn to_patch(scenes: &[Copied]) -> Vec<PatchScene> {
-    let inside = |(place, values, curve): &(Source, Vec<SavedValue>, Option<SceneCurve>)| match place {
+    let inside = |control: &CopiedControl| match &control.place {
         Source::Inside(id, name) => Some(PatchSceneControl {
             target: (*id, name.clone()),
-            values: values.clone(),
-            curve: curve.map(|curve| curve.name().to_string()),
+            values: control.values.clone(),
+            curve: control.curve.map(|curve| curve.name().to_string()),
+            now: control.now.clone(),
         }),
         Source::Outside(_) => None,
     };
@@ -126,9 +145,9 @@ pub(super) fn add(
 ) -> Result<(), String> {
     for scene in scenes {
         let mut controls: Vec<SceneControl> = Vec::with_capacity(scene.controls.len());
-        for (place, values, curve) in &scene.controls {
-            let (Source::Inside(_, name) | Source::Outside((_, name))) = place;
-            let tile = match place {
+        for control in &scene.controls {
+            let (Source::Inside(_, name) | Source::Outside((_, name))) = &control.place;
+            let tile = match &control.place {
                 Source::Inside(id, _) => ids.get(id).copied(),
                 Source::Outside(end) => hierarchy.id_at(level, end.0),
             };
@@ -140,8 +159,9 @@ pub(super) fn add(
             controls.push(SceneControl {
                 target,
                 param,
-                values: values.clone(),
-                curve: *curve,
+                values: control.values.clone(),
+                curve: control.curve,
+                now: control.now.clone(),
             });
         }
         let list = SceneList {

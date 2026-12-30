@@ -29,8 +29,8 @@ pub const MOST_SCENES: usize = 8;
 /// A mark on a line's track: a scene's letter, and its place from 0 to 1.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SceneMark {
-    /// The scene, counted from 0.
-    pub scene: usize,
+    /// The scene, counted from 0. `None` is "Now", whose mark has no letter.
+    pub scene: Option<usize>,
     /// Where it stored the control, on the travel of its knob.
     pub at: f32,
 }
@@ -38,12 +38,12 @@ pub struct SceneMark {
 /// What stands between a line's name and its value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SceneTrack {
-    /// The travel of a knob, with the mark of the scene that is left, if there
-    /// is one, and then the mark of the scene that is there or comes.
+    /// The travel of a knob, with the marks of the two ends of the bar. With one
+    /// scene only its own mark is there.
     Travel {
-        /// The scene that is left.
+        /// The left end.
         from: Option<SceneMark>,
-        /// The scene that is there, or that comes.
+        /// The right end.
         to: SceneMark,
     },
     /// The names of the two values of a control that has no way between them,
@@ -114,8 +114,13 @@ pub struct SceneListStill {
     pub curves: SceneCurves,
     /// The scene that is there, counted from 0.
     pub there: usize,
-    /// The scene that comes.
+    /// The scene that comes, or the one at the other end while the bar is
+    /// between two.
     pub coming: Option<usize>,
+    /// True while "+" adds a scene: not in a timed change.
+    pub adds: bool,
+    /// True while Pick is on for this Scene.
+    pub picking: bool,
 }
 
 /// The part of a line that moves.
@@ -125,6 +130,32 @@ pub struct SceneLive {
     pub at: f32,
     /// The value as its knob says it.
     pub text: String,
+}
+
+/// A bar that a hand or a cable holds between two scenes.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SceneBetween {
+    /// The place as its control says it, never cut: "0.40".
+    pub place: String,
+    /// The names of the two ends.
+    pub ends: [String; 2],
+}
+
+impl SceneBetween {
+    /// "0.40 from Quiet verse to Loud chorus", with these names.
+    fn words(&self, [from, to]: [&str; 2]) -> String {
+        format!("{} from {from} to {to}", self.place)
+    }
+
+    /// The words cut to `width` at `size`. A name takes at most half of the
+    /// room, and more only where the other leaves some.
+    fn fitted(&self, width: f32, size: f32) -> String {
+        let [from, to] = &self.ends;
+        let room = (width - text_width(&self.words(["", ""]), size)).max(0.0);
+        let wide = [from, to].map(|name| text_width(name, size));
+        let most = [0, 1].map(|end: usize| (room - wide[1 - end]).max(room / 2.0));
+        self.words([&fit_label(from, most[0], size), &fit_label(to, most[1], size)])
+    }
 }
 
 /// All that a Scene list shows.
@@ -137,6 +168,8 @@ pub struct SceneListValue {
     /// The scene that the words under the letters name: "Loud chorus". This
     /// part is cut when they are too long.
     pub name: String,
+    /// The bar between two scenes, which the words say in place of the name.
+    pub between: Option<SceneBetween>,
     /// What the words say after the name, never cut: " in 2 bars".
     pub when: String,
     /// True when a control differs from what the scene that is there stored.
@@ -156,12 +189,15 @@ pub enum ScenePart {
     Letter(usize),
     /// "+".
     Add,
+    /// Pick, which starts and ends the mode that picks controls.
+    Pick,
     /// Store.
     Store,
 }
 
 impl SceneListValue {
-    /// The parts under the lines, from the left. "+" is left out when there is
+    /// The parts under the lines, from the left: the letters, "+", Pick, and
+    /// Store, in the order of the work. "+" is left out when there is
     /// no room for one more scene.
     pub fn row(&self) -> Vec<ScenePart> {
         let scenes = self.still.names.len();
@@ -169,19 +205,20 @@ impl SceneListValue {
         (0..scenes)
             .map(ScenePart::Letter)
             .chain(add)
-            .chain([ScenePart::Store])
+            .chain([ScenePart::Pick, ScenePart::Store])
             .collect()
     }
 
-    /// True while a press on `part` does something. "+" and Store wait for the
-    /// scene that comes, because the values are then half way. Store also needs
-    /// a control.
+    /// True while a press on `part` does something. Store waits until the bar is
+    /// at an end, because the values are half way before that, and it needs a
+    /// control.
     pub fn enabled(&self, part: ScenePart) -> bool {
         match part {
             ScenePart::Line(line) => self.still.lines.get(line).is_some_and(|line| line.tile.is_some()),
             ScenePart::Curve(line) => self.curve(line).is_some(),
             ScenePart::Letter(scene) => scene < self.still.names.len(),
-            ScenePart::Add => self.still.coming.is_none(),
+            ScenePart::Add => self.still.adds,
+            ScenePart::Pick => true,
             ScenePart::Store => self.still.coming.is_none() && !self.still.lines.is_empty(),
         }
     }
@@ -189,6 +226,17 @@ impl SceneListValue {
     /// The choice of [`SceneCurves`] that `line` is at, if it has a curve.
     pub fn curve(&self, line: usize) -> Option<usize> {
         self.still.lines.get(line)?.curve
+    }
+
+    /// The words under the letters, cut to `width` at `size`. The name is cut
+    /// and the time never is, so the time takes its room first (scene.md, The
+    /// tile).
+    pub fn words(&self, width: f32, size: f32) -> String {
+        if let Some(between) = &self.between {
+            return between.fitted(width, size);
+        }
+        let end = self.end();
+        format!("{}{end}", fit_label(&self.name, width - text_width(&end, size), size))
     }
 
     /// The words after the scene's name. They are never cut.
@@ -325,10 +373,22 @@ pub fn part_rect(rect: Rect, value: &SceneListValue, part: ScenePart, style: &St
         }
         ScenePart::Letter(scene) => (scene < scenes).then(|| letter(scene)),
         ScenePart::Add => (scenes < MOST_SCENES).then(|| letter(scenes)),
-        ScenePart::Store => Some(Rect::new(
-            Point::new(rect.x + rect.width - list.store_width, top),
-            Size::new(list.store_width, height),
-        )),
+        ScenePart::Pick | ScenePart::Store => {
+            let from_right = if part == ScenePart::Pick {
+                list.store_width + list.letter_gap + list.pick_width
+            } else {
+                list.store_width
+            };
+            let wide = if part == ScenePart::Pick {
+                list.pick_width
+            } else {
+                list.store_width
+            };
+            Some(Rect::new(
+                Point::new(rect.x + rect.width - from_right, top),
+                Size::new(wide, height),
+            ))
+        }
     }
 }
 
@@ -566,7 +626,10 @@ fn track_shapes(room: Rect, track: &SceneTrack, live: Option<&SceneLive>, coming
 fn button_shapes(area: Rect, part: ScenePart, value: &SceneListValue, style: &Style) -> Vec<Shape> {
     let (controls, list) = (&style.canvas.controls, &style.canvas.scene_list);
     let there = part == ScenePart::Letter(value.still.there);
-    let body = if there {
+    let lit = part == ScenePart::Pick && value.still.picking;
+    let body = if lit {
+        style.buttons.lit.normal.fill
+    } else if there {
         style.roles.light_on
     } else {
         style.surfaces.control_body
