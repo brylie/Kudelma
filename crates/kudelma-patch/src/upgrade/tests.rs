@@ -88,6 +88,27 @@ fn a_patch_gets_the_steps_it_has_not_had() {
     }
 }
 
+/// Each merged step keeps its number, because patches count their steps. A new
+/// step goes at the end of both lists. A merge that puts one before a step of
+/// `main` fails here: saved patches would skip one step and get another twice.
+#[test]
+fn every_step_keeps_its_number() {
+    let titles: Vec<&str> = STEPS.iter().map(|step| step.title).collect();
+    let merged = [
+        "Phase Warp",
+        "Chord Sequencer",
+        "Arpeggiator",
+        "Keyboard",
+        "Note Hold",
+        "Strum",
+        "Note Repeat",
+        "Chord Sequencer",
+        "Wandering Particle",
+        "Escape-Time Fractal",
+    ];
+    assert_eq!(titles, merged);
+}
+
 /// A patch with nothing that a step changes is not an updated one.
 #[test]
 fn a_patch_that_no_step_changes_is_not_updated() {

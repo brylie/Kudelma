@@ -22,7 +22,7 @@ A **step** changes the modules of one kind from their old form to the present on
 ```ron
 Patch(
     version: 1,
-    upgrades: 9,
+    upgrades: 10,
     ...
 )
 ```
@@ -61,8 +61,8 @@ A sub-patch can be used more than once, and its copies share the data of the mod
 | 6, Strum | The same as Note Hold. | The same |
 | 7, Note Repeat | The same as Note Hold. | The same |
 | 8, Chord Sequencer | It gets Hold shared notes, On, unless the file has a value for it. A new module has it Off. | Nothing: it plays as before |
-| 9, Escape-Time Fractal | It gets X 0 and Y 0, unless the file has a value for them. A new module starts at the set's edge ([living systems](living-systems.md)). | Nothing: it plays as before |
 | 9, Wandering Particle | Glide is called Momentum, with its value, its range, and all that moves it or shows it. A name that a player gave it on a sub-patch stays. | Nothing: it plays as before |
+| 10, Escape-Time Fractal | It gets X 0 and Y 0, unless the file has a value for them. A new module starts at the set's edge ([living systems](living-systems.md)). | Nothing: it plays as before |
 
 - **A Velocity was in use** when it came from a cable and went somewhere, or when its steady 1 went to an input that is no `velocity`, or to an assignment.
 - **Pressure and Timbre sent 0,** so they are named only where an input does not read 0 on its own, or an assignment read them as Bipolar.
@@ -99,6 +99,7 @@ The first save of an updated patch into its own file keeps the older file beside
 ## Acceptance criteria
 
 - [x] A patch without the field gets every step once, and one with the full count gets none (`upgrade/tests.rs`: `a_patch_gets_the_steps_it_has_not_had`).
+- [x] A merged step keeps its number (`every_step_keeps_its_number`).
 - [x] A patch that no step changes says nothing (`a_patch_that_no_step_changes_is_not_updated`).
 - [x] A step finds a value on a sub-patch and in a slot, and takes a setting out at every level (`the_outermost_value_plays`, `a_setting_goes_with_all_that_named_it`, `a_setting_that_goes_leaves_the_scenes`, `a_part_that_a_slot_holds_is_changed`).
 - [x] A renamed setting keeps its value, its range, and all that moves it or shows it, at the top, in a sub-patch, and in a slot (`upgrade/wandering_particle/tests.rs`).

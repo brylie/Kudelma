@@ -21,5 +21,11 @@ fn place(head: &str, params: &str) -> [Option<f64>; 2] {
 fn a_saved_fractal_keeps_its_place() {
     assert_eq!(place("", ""), [Some(0.0); 2]);
     assert_eq!(place("", "\"x\": 0.5"), [Some(0.5), Some(0.0)]);
-    assert_eq!(place("upgrades: 9,", ""), [None; 2], "a new one has the default");
+    assert_eq!(place("upgrades: 10,", ""), [None; 2], "a new one has the default");
+}
+
+/// A patch that has had the nine steps before this one still gets it.
+#[test]
+fn a_patch_with_the_steps_before_it_gets_this_one() {
+    assert_eq!(place("upgrades: 9,", ""), [Some(0.0); 2]);
 }

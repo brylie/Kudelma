@@ -35,8 +35,8 @@ const STEPS: &[Step] = &[
     note_ports::STRUM,
     note_ports::REPEAT,
     note_ports::CHORD_SEQUENCER_HOLDS,
-    escape_time::PLACE,
     wandering_particle::MOMENTUM,
+    escape_time::PLACE,
 ];
 
 /// One change of one kind of module.
