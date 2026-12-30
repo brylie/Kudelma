@@ -86,6 +86,9 @@ impl FaceLayout {
             layout.plot.x += column;
             layout.plot.width -= column;
         }
+        if matches!(face.archetype, Archetype::Contour { named: true, .. }) {
+            layout.plot = contour::clear(layout.plot);
+        }
         if matches!(face.archetype, Archetype::Function) {
             layout.plot = function::clear(layout.plot);
         }

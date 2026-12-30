@@ -62,7 +62,7 @@ pub(super) const SLOPE: &[Case] = &[
     Case::of("An LFO on Threshold", &[]).assigned("threshold"),
 ];
 
-/// The Envelope's modes, a loop with the pointer on its repeats, and its parts
+/// The Envelope's modes, its loops with the pointer on their lower level, and its parts
 /// at their shortest: every stage before the release as short as it goes and a
 /// 10 s release, so they all meet at the left edge, and the keys on one of no
 /// length (module-faces.md, The contour form).
@@ -71,6 +71,38 @@ pub(super) const ENVELOPE: &[Case] = &[
     Case::of("Mode AR", &[("mode", Choice("AR"))]),
     Case::of("Looping ADSR", &[("loop", Choice("On"))]),
     Case::of("Looping ADSR, the sustain hovered", &[("loop", Choice("On"))]).hovered("sustain"),
+    Case::of("Looping ADSR, the sustain focused", &[("loop", Choice("On"))]).focused("sustain"),
+    Case::of(
+        "Looping ADSR, sustain 0",
+        &[("loop", Choice("On")), ("sustain", Number(0.0))],
+    ),
+    Case::of(
+        "Looping ADSR, sustain 0.45",
+        &[("loop", Choice("On")), ("sustain", Number(0.45))],
+    ),
+    Case::of(
+        "Looping ADSR, sustain 0.9",
+        &[("loop", Choice("On")), ("sustain", Number(0.9))],
+    ),
+    Case::of(
+        "Looping ADSR, sustain 1",
+        &[("loop", Choice("On")), ("sustain", Number(1.0))],
+    ),
+    Case::of(
+        "Looping ADSR, a slow attack, a delay, and a hold",
+        &[
+            ("loop", Choice("On")),
+            ("delay", Number(0.05)),
+            ("attack", Number(0.12)),
+            ("hold", Number(0.08)),
+        ],
+    ),
+    Case::of(
+        "Looping ADSR, release 3 s",
+        &[("loop", Choice("On")), ("release", Number(3.0))],
+    ),
+    Case::of("Looping ADSR, an LFO on Sustain", &[("loop", Choice("On"))]).assigned("sustain"),
+    Case::of("Looping AD", &[("mode", Choice("AD")), ("loop", Choice("On"))]),
     // The gate is high for 125 ms, so a round of 60 ms is in its second time.
     Case::of(
         "Looping ADSR, playing, second round",

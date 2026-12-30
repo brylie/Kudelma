@@ -112,6 +112,66 @@ fn a_press_near_a_line_takes_its_nearest_part() {
     assert_eq!(part(&[[50.0, 50.0]]).distance(Point::new(50.0, 50.0)), None);
 }
 
+/// The lower level of a part that repeats is taken from up to 12 px away under
+/// the fall that ends there, between the outline's sides, so also from the
+/// outline's own lower edge. Over the fall, and on it, a press takes the fall.
+/// Where the two meet, the level is the later and takes it (module-faces.md, The
+/// part that repeats).
+#[test]
+fn a_press_under_the_fall_takes_the_level() {
+    let fall = part(&[[0.0, 0.0], [50.0, 60.0], [100.0, 80.0], [200.0, 80.0]]);
+    let Grip::Part { line, .. } = fall.clone() else {
+        panic!("a part");
+    };
+    let level = Grip::Level {
+        line: vec![Point::new(0.0, 80.0), Point::new(200.0, 80.0)],
+        fall: line,
+        end: Point::new(100.0, 80.0),
+    };
+    // The later of two that are as near takes a press.
+    let takes_level = |x: f32, y: f32| {
+        let at = Point::new(x, y);
+        match (fall.distance(at), level.distance(at)) {
+            (Some(fall), Some(level)) => level <= fall,
+            (fall, level) => fall.is_none() && level.is_some(),
+        }
+    };
+    let gap = DARK.faces.contour.repeat_gap;
+    for (x, y) in [
+        (20.0, 80.0 + gap),
+        (150.0, 80.0 + gap),
+        (150.0, 92.0),
+        (60.0, 72.0),
+        (150.0, 80.0),
+    ] {
+        assert!(takes_level(x, y), "the level at {x}, {y}");
+    }
+    for (x, y) in [(75.0, 70.0), (75.0, 66.0), (75.0, 60.0), (30.0, 40.0)] {
+        assert!(!takes_level(x, y), "the fall at {x}, {y}");
+    }
+    let far = |x: f32, y: f32| level.distance(Point::new(x, y));
+    assert_eq!(
+        (far(100.0, 92.1), far(205.1, 82.0), far(-5.1, 82.0)),
+        (None, None, None)
+    );
+}
+
+/// The level is a plain orange line while it is lit, with no gap to cut the end
+/// of the fall off, and nothing at rest.
+#[test]
+fn a_level_shows_only_while_it_is_lit() {
+    let level = Grip::Level {
+        line: vec![Point::new(0.0, 80.0), Point::new(200.0, 80.0)],
+        fall: Vec::new(),
+        end: Point::new(100.0, 80.0),
+    };
+    assert!(level.marks(false, DARK.surfaces.text, 1.0, &DARK).is_empty());
+    let [line] = level.marks(true, DARK.surfaces.text, 1.0, &DARK)[..] else {
+        panic!("one line");
+    };
+    assert_eq!(line.fill(), packed(DARK.roles.value));
+}
+
 /// A part shows nothing of its own at rest, as the line is there. While it is
 /// lit it is a thick orange line over a gap, and one of no length is an upright
 /// mark at its place, so the keys can show which one they chose.

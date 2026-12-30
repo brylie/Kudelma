@@ -27,7 +27,7 @@ fn times(params: &[f32]) -> (f32, f32) {
 
 /// The shape: the rise to 1 and the fall back to the input, at 0 here since
 /// the face lays it from the input's level. With Hold on, the top is a
-/// plateau and there is no fall. With Loop on and Hold off, it starts again.
+/// plateau and there is no fall. With Loop on and Hold off, it repeats.
 pub(super) fn contour(params: &[f32]) -> Contour {
     if params.len() != FUNCTION_GENERATOR.params.len() {
         return Contour::new(1.0);

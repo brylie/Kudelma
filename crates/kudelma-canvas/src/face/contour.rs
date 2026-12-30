@@ -5,13 +5,13 @@
 
 use super::{FaceLayout, FaceValue, Picture};
 use crate::trace::Segment;
-use kudelma_style::{SignalRole, Style};
+use kudelma_style::{DARK, SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
 /// What a contour face draws beyond its curve: the colour of its line,
-/// and
-/// the parts of it that a player drags.
+/// the parts of it that a player drags, and the outline of the part that
+/// repeats.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ContourPicture {
     /// The signal colour of the module's output, which the line takes.
@@ -35,12 +35,20 @@ pub struct ContourPicture {
     /// falls to an input: a dashed line at its height with its name at its
     /// left (module-faces.md, The contour form, A rise and a fall).
     pub rest: Option<&'static str>,
-    /// Where a shape that loops starts again, along the axis: a thin upright
-    /// line.
-    pub seam: Option<f32>,
-    /// The start of the next round of a shape that loops, after the seam,
-    /// drawn dim. Empty draws none.
-    pub next: Vec<[f32; 2]>,
+    /// The part that repeats, for a shape that loops.
+    pub repeat: Option<RepeatPicture>,
+}
+
+/// The part of a contour that repeats, `[x, y]` on the plot from 0 to 1
+/// (module-faces.md, The contour form, The part that repeats).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RepeatPicture {
+    /// Its left and its foot, then its right and its top. A dotted outline
+    /// stands round it.
+    pub corners: [[f32; 2]; 2],
+    /// The handle that sets its lower level, whose part is a level with no
+    /// line of its own, and the points of the fall that ends there.
+    pub level: Option<(usize, Vec<[f32; 2]>)>,
 }
 
 impl Default for ContourPicture {
@@ -52,8 +60,7 @@ impl Default for ContourPicture {
             zero: 0.0,
             ends: [0.0, 1.0],
             rest: None,
-            seam: None,
-            next: Vec::new(),
+            repeat: None,
         }
     }
 }
@@ -106,7 +113,8 @@ pub(crate) fn build(
     ));
     let colour = style.signal(picture.signal);
     let (line, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);
-    loop_and_rest(layout, picture, style, pictures);
+    rest_line(layout, picture, style, pictures);
+    outline(layout, picture, style, pictures);
     // While a drag holds the axis, the shape can run past the plot's right
     // edge. It is cut where it crosses the edge, keeping its slope, and its
     // last stretch fades out, so it reads as going on (module-faces.md, The
@@ -148,44 +156,75 @@ pub(crate) fn build(
     }
 }
 
-/// What stands behind the shape of a module that falls to an input: the
-/// dashed line at the input's level, and with Loop on the seam where the
-/// shape starts again and the next round, dim.
-fn loop_and_rest(layout: &FaceLayout, picture: &ContourPicture, style: &Style, pictures: &mut Picture<'_>) {
+/// The dashed line behind the shape of a module that falls to an input, at the
+/// input's level.
+fn rest_line(layout: &FaceLayout, picture: &ContourPicture, style: &Style, pictures: &mut Picture<'_>) {
     let (min_px, trace) = (style.canvas.trace.min_px, &style.faces.trace);
-    let dim = style.surfaces.text_dim;
     let height = picture.ends[0];
     if picture.rest.is_some() {
         let ends = [layout.at(0.0, height), layout.at(1.0, height)];
         pictures.lines.extend(
             crate::controls::dashes::dashes(&ends, trace.edge_dash)
                 .into_iter()
-                .map(|(from, to)| Segment::with_width(from, to, dim, layout.area, trace.edge_width, min_px)),
+                .map(|(from, to)| {
+                    let dim = style.surfaces.text_dim;
+                    Segment::with_width(from, to, dim, layout.area, trace.edge_width, min_px)
+                }),
         );
     }
-    if let Some(seam) = picture.seam.filter(|seam| *seam < 1.0) {
-        let (foot, top) = (layout.at(seam, 0.0), layout.at(seam, 1.0));
-        pictures.lines.push(Segment::with_width(
-            foot,
-            top,
-            dim,
-            layout.area,
-            style.faces.grid_width,
-            min_px,
-        ));
+}
+
+/// How far the sum of the stages' shares can come out past the axis's end: far
+/// less than a pixel.
+const ROUNDING: f32 = 1e-4;
+
+/// The outline of the part that repeats: round light dots, a little outside it
+/// on every side. Dots, because each dashed line on a face means something else.
+/// It never takes a player's colour, so it does not look like a control. Past
+/// the plot's right edge, which a held axis can give, it has no right side: the
+/// part goes on (module-faces.md, The contour form, The part that repeats).
+fn outline(layout: &FaceLayout, picture: &ContourPicture, style: &Style, pictures: &mut Picture<'_>) {
+    let Some([[left, foot], [right, top]]) = picture.repeat.as_ref().map(|repeat| repeat.corners) else {
+        return;
+    };
+    if left > 1.0 + ROUNDING {
+        return;
     }
-    let colour = style.trace_faint(picture.signal);
-    let points: Vec<Point> = picture.next.iter().map(|&[x, y]| layout.at(x, y)).collect();
-    pictures.lines.extend(
-        points
-            .windows(2)
-            .map(|pair| Segment::with_width(pair[0], pair[1], colour, layout.area, style.faces.curve.width, min_px)),
-    );
+    let look = &style.faces.contour;
+    let gap = look.repeat_gap;
+    let (goes_on, right) = (right > 1.0 + ROUNDING, right.min(1.0));
+    let (low, high) = (layout.at(left, foot), layout.at(right, top));
+    let beyond = if goes_on { 0.0 } else { gap };
+    let corners = [
+        Point::new(high.x + beyond, low.y + gap),
+        Point::new(low.x - gap, low.y + gap),
+        Point::new(low.x - gap, high.y - gap),
+        Point::new(high.x + beyond, high.y - gap),
+    ];
+    let mut dots = vec![corners[0]];
+    let sides = if goes_on { 3 } else { 4 };
+    for side in 0..sides {
+        let (from, to) = (corners[side], corners[(side + 1) % 4]);
+        let steps = (from.distance(to) / look.repeat_step).round().max(1.0) as usize;
+        // The outline ends where it began, on a dot that is there already.
+        let last = if side == 3 { steps - 1 } else { steps };
+        dots.extend((1..=last).map(|n| from + (to - from) * (n as f32 / steps as f32)));
+    }
+    let size = look.repeat_dot;
+    pictures.shapes.extend(dots.into_iter().map(|at| {
+        Shape::new(
+            Rect::new(Point::new(at.x - size * 0.5, at.y - size * 0.5), Size::new(size, size)),
+            size * 0.5,
+            style.canvas.port_label,
+            Color::TRANSPARENT,
+            0.0,
+        )
+    }));
 }
 
 /// The name of the level the shape falls to, at the left of its line.
 pub(crate) fn label(layout: &FaceLayout, picture: &ContourPicture) -> Option<(&'static str, Point)> {
-    let x = layout.plot.x - super::sweep::LABEL_GAP;
+    let x = layout.plot.x - DARK.faces.contour.repeat_room - super::sweep::LABEL_GAP;
     picture
         .rest
         .map(|name| (name, Point::new(x, layout.at(0.0, picture.ends[0]).y)))
@@ -294,3 +333,14 @@ pub fn corner_words(live: &ContourLive, voices: usize) -> Option<String> {
 
 #[cfg(test)]
 mod tests;
+
+/// The plot of a face that names its level, moved clear of the name, so that
+/// the outline of a part that repeats does not touch it. It moves with Loop
+/// off too, so that the switch does not move the plot.
+pub(super) fn clear(plot: Rect) -> Rect {
+    let room = DARK.faces.contour.repeat_room.min(plot.width);
+    Rect::new(
+        Point::new(plot.x + room, plot.y),
+        Size::new(plot.width - room, plot.height),
+    )
+}

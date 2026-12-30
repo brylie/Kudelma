@@ -7,12 +7,8 @@ fn params(mode: f32, looping: f32) -> [f32; 9] {
 }
 
 /// The parts each mode draws, in order.
-fn parts(params: &[f32]) -> Vec<(ContourPart, bool)> {
-    envelope_contour(params)
-        .stages()
-        .iter()
-        .map(|s| (s.part, s.again))
-        .collect()
+fn parts(params: &[f32]) -> Vec<ContourPart> {
+    envelope_contour(params).stages().iter().map(|s| s.part).collect()
 }
 
 /// ADSR draws every stage with a plateau; AD stops after its decay; AR has
@@ -20,47 +16,33 @@ fn parts(params: &[f32]) -> Vec<(ContourPart, bool)> {
 #[test]
 fn each_mode_draws_its_stages() {
     use ContourPart::*;
-    assert_eq!(
-        parts(&params(0.0, 0.0)),
-        [
-            (Delay, false),
-            (Attack, false),
-            (Hold, false),
-            (Decay, false),
-            (Sustain, false),
-            (Release, false)
-        ]
-    );
-    assert_eq!(
-        parts(&params(1.0, 0.0)),
-        [(Delay, false), (Attack, false), (Hold, false), (Decay, false)]
-    );
-    assert_eq!(
-        parts(&params(2.0, 0.0)),
-        [(Delay, false), (Attack, false), (Sustain, false), (Release, false)]
-    );
+    assert_eq!(parts(&params(0.0, 0.0)), [Delay, Attack, Hold, Decay, Sustain, Release]);
+    assert_eq!(parts(&params(1.0, 0.0)), [Delay, Attack, Hold, Decay]);
+    assert_eq!(parts(&params(2.0, 0.0)), [Delay, Attack, Sustain, Release]);
     let ar = envelope_contour(&params(2.0, 0.0));
     assert_eq!(ar.stages()[2].from, 1.0);
 }
 
-/// A loop in ADSR draws one repeat in the plateau's place, marked as a
-/// repeat, so the handles stay on the first cycle.
+/// A loop in ADSR has no plateau, and the part from the sustain level up to 1
+/// and back repeats. In AD the whole shape does. AR has no loop, and nothing
+/// else about its shape changes.
 #[test]
-fn an_adsr_loop_draws_one_repeat() {
+fn a_loop_repeats_a_part_of_the_shape() {
     use ContourPart::*;
-    assert_eq!(
-        parts(&params(0.0, 1.0)),
-        [
-            (Delay, false),
-            (Attack, false),
-            (Hold, false),
-            (Decay, false),
-            (Attack, true),
-            (Hold, true),
-            (Decay, true),
-            (Release, false)
-        ]
-    );
+    let repeat = |params: &[f32]| {
+        let contour = envelope_contour(params);
+        contour.repeat(&contour.axis(contour.seconds()))
+    };
+    assert_eq!(parts(&params(0.0, 1.0)), [Delay, Attack, Hold, Decay, Release]);
+    let adsr = repeat(&params(0.0, 1.0)).expect("a part that repeats");
+    assert_eq!(adsr.level, 0.6);
+    // The delay is 50 of the 650 ms, and does not repeat.
+    assert!(adsr.start > 50.0 / 650.0 && adsr.end < 1.0, "{adsr:?}");
+    let ad = repeat(&params(1.0, 1.0)).expect("a part that repeats");
+    assert!(ad.level == 0.0 && (ad.end - 1.0).abs() < 1e-6, "{ad:?}");
+    assert!((ad.start - 50.0 / 350.0).abs() < 1e-6, "{ad:?}");
+    assert_eq!(envelope_contour(&params(2.0, 1.0)), envelope_contour(&params(2.0, 0.0)));
+    assert_eq!(repeat(&params(0.0, 0.0)), None);
 }
 
 /// AD never releases, so the hidden Release box leaves its shape alone.

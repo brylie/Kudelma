@@ -95,7 +95,7 @@ pub use face::chord_keys::{
     ChordKeysPicture, RootMark as ChordRootMark, c_names as chord_keys_c_names, key_count as chord_keys_count,
 };
 pub use face::circle::CircleLive;
-pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
+pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture, RepeatPicture};
 pub use face::copies::{CopiesLive, CopiesPicture, CopyMark, MAX_COPY_MARKS, place as copy_place};
 pub use face::decay::{DecayLive, DecayPicture};
 pub use face::fan::FanPicture;

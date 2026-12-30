@@ -2,8 +2,10 @@
 //! its `place` display value (module-faces.md, The contour form).
 
 use super::FaceReadings;
-use kudelma_canvas::{ContourLive, ContourPicture, FaceCurve, FacePicture, FaceValue, HandlePlace};
-use kudelma_core::{ContourPart, FaceDraw, FaceSpec, MAX_VOICE_VALUES, ModuleDescriptor, ModuleId, Node};
+use kudelma_canvas::{ContourLive, ContourPicture, FaceCurve, FacePicture, FaceValue, HandlePlace, RepeatPicture};
+use kudelma_core::{
+    Contour, ContourAxis, ContourPart, FaceDraw, FaceSpec, MAX_VOICE_VALUES, ModuleDescriptor, ModuleId, Node,
+};
 
 /// The first read index of a contour face's voice lights: voice `n` (from
 /// 0) is read `VOICE_READS + n`, and the count is read
@@ -57,9 +59,17 @@ const POINTS_PER_STAGE: usize = 24;
 pub(crate) fn live_points(draw: kudelma_core::ContourDraw, set: &[f32], live: &[f32], ends: [f32; 2]) -> Vec<[f32; 2]> {
     let (solid, moved) = ((draw.contour)(set), (draw.contour)(live));
     let axis = solid.axis(solid.seconds());
+    let stages = |contour: &Contour| contour.stages().iter().map(|stage| stage.part).collect::<Vec<_>>();
+    // A modulated Loop or mode plays other stages, which have no place on the
+    // set shape's axis: they take their own, at the same scale.
+    let moved_axis = if stages(&solid) == stages(&moved) {
+        axis
+    } else {
+        moved.axis(solid.seconds())
+    };
     let (mut a, mut b) = (Vec::new(), Vec::new());
     solid.points(&axis, POINTS_PER_STAGE, &mut a);
-    moved.points(&axis, POINTS_PER_STAGE, &mut b);
+    moved.points(&moved_axis, POINTS_PER_STAGE, &mut b);
     // A difference under a thousandth of the face is not seen.
     let same = a.len() == b.len()
         && a.iter()
@@ -221,7 +231,7 @@ pub(crate) fn value(
     if draw.target.is_some() && contour.has_plateau() {
         said.push("holds at the top".to_string());
     }
-    if contour.loops {
+    if draw.target.is_some() && contour.loops {
         said.push("loops".to_string());
     }
     if let Some(first) = said.first_mut() {
@@ -235,8 +245,6 @@ pub(crate) fn value(
     let mut points = Vec::new();
     contour.points(&axis, POINTS_PER_STAGE, &mut points);
     let points = placed(points, levels.ends());
-    let mut next = Vec::new();
-    contour.next_points(&axis, POINTS_PER_STAGE, &mut next);
     let picture = ContourPicture {
         signal: signal(d),
         parts: lines,
@@ -247,12 +255,12 @@ pub(crate) fn value(
             .and_then(|name| d.display_index(name))
             .map(|index| d.displays[index].label),
         ends: levels.ends(),
-        seam: contour.seam(&axis),
-        next: placed(next, levels.ends()),
+        repeat: repeat(&contour, &axis, draw.parts, levels.ends()),
     };
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
-    for [x, y] in points.iter().chain(&picture.next) {
+    let corners = picture.repeat.iter().flat_map(|repeat| &repeat.corners);
+    for [x, y] in points.iter().chain(corners) {
         x.to_bits().hash(&mut hasher);
         y.to_bits().hash(&mut hasher);
     }
@@ -277,6 +285,23 @@ pub(crate) fn value(
         picture: FacePicture::Contour(picture),
         ..FaceValue::default()
     }
+}
+
+/// The part of `contour` that repeats, as the face draws it, for a contour that
+/// loops. `parts` are the stages that the face's handles move.
+fn repeat(contour: &Contour, axis: &ContourAxis, parts: &[ContourPart], ends: [f32; 2]) -> Option<RepeatPicture> {
+    let round = contour.repeat(axis)?;
+    let (level, top) = (up(round.level, ends), up(1.0, ends));
+    let sustain = parts.iter().position(|part| *part == ContourPart::Sustain);
+    Some(RepeatPicture {
+        // An input over 1 puts the level that the fall goes to over the peak.
+        corners: [[round.start, level.min(top)], [round.end, level.max(top)]],
+        level: sustain.map(|handle| {
+            let mut fall = Vec::new();
+            contour.part(axis, ContourPart::Decay, POINTS_PER_STAGE, &mut fall);
+            (handle, placed(fall, ends))
+        }),
+    })
 }
 
 /// The signal colour of the module's first output, which the line takes.

@@ -566,6 +566,16 @@ crate::group! {
         /// The ring in the well's colour round the dot, which keeps it clear
         /// of the line and a handle under it.
         dot_edge: Stroke,
+        /// How far the outline of the part that repeats stands from it
+        /// (module-faces.md, The part that repeats).
+        repeat_gap: Spacing,
+        /// How wide each round dot of that outline is.
+        repeat_dot: Size,
+        /// From the middle of one of its dots to the next: a little more or
+        /// less, so that each corner has a dot.
+        repeat_step: Spacing,
+        /// The room between that outline and a name at the plot's left.
+        repeat_room: Spacing,
     }
 }
 

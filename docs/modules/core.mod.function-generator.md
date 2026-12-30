@@ -61,7 +61,7 @@ Use the Function generator for a rise and a fall you start with a trigger, such 
 
 Turn Loop on and it starts a new rise each time a fall ends: an LFO whose rise and fall you set apart, such as a slow rise and a fast fall. In Notes the two times follow the tempo. While nothing runs, the output slides toward its input at one unit per rise or fall time, so it also smooths a jumpy control. A trigger during a fall starts the rise from where the level is, so it never jumps. See [Envelopes](../learn/envelopes.md) for the curve.
 
-The picture is the shape you hear. The boxes under it set how long it rises and falls. The dashed line, In, is the level the fall goes to, so it moves with a cable there. A white dot shows where the level is now. It leaves the line when a rise starts from another level than In. With Loop on, the next round shows dimmed after a thin line.
+The picture is the shape you hear. The boxes under it set how long it rises and falls. The dashed line, In, is the level the fall goes to, so it moves with a cable there. A white dot shows where the level is now. It leaves the line when a rise starts from another level than In. With Loop on, a dotted outline stands round the shape, because all of it repeats.
 
 ## Example patch
 

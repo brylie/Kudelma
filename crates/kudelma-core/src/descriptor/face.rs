@@ -44,7 +44,7 @@ pub use blend::BlendDraw;
 pub use body::{BodyShape, BodyTone, BodyTones, BodyWords};
 pub use chain::{CHAIN_NOTES, ChainState};
 pub use circle::CircleDraw;
-pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
+pub use contour::{Contour, ContourAxis, ContourPart, ContourRepeat, ContourStage};
 pub use copies::{CopiesCloud, CopiesDraw, CopiesNow, CopyNow, MOST_COPIES_SHOWN};
 pub use decay::{DecayDraw, DecayPicture};
 pub use fan::{FanDraw, VoiceFan};

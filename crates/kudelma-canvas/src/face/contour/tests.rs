@@ -166,3 +166,105 @@ fn a_banded_face_too_short_for_its_plot_shows_text() {
     let least = (0..400).map(|h| h as f32).find(|h| at(*h).fits).unwrap();
     assert!(least > kind && at(least).plot.height >= DARK.faces.min.band_plot);
 }
+
+/// The dots of the outline round the part between `corners`: their middles, on
+/// the plot of [`layout`].
+fn outlined(corners: [[f32; 2]; 2]) -> Vec<Point> {
+    let picture = ContourPicture {
+        repeat: Some(RepeatPicture { corners, level: None }),
+        ..ContourPicture::default()
+    };
+    let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
+    let mut pictures = Picture {
+        shapes: &mut shapes,
+        lines: &mut lines,
+        over: &mut over,
+    };
+    outline(&layout(), &picture, &DARK, &mut pictures);
+    assert!(lines.is_empty(), "round dots and no dashes");
+    for dot in &shapes {
+        let [_, _, wide, high] = dot.rect();
+        assert_eq!([wide, high], [DARK.faces.contour.repeat_dot; 2]);
+        assert_eq!(dot.fill(), kudelma_ui::paint::packed(DARK.canvas.port_label));
+    }
+    let middle = |shape: &Shape| {
+        let [x, y, wide, high] = shape.rect();
+        Point::new(x + wide * 0.5, y + high * 0.5)
+    };
+    shapes.iter().map(middle).collect()
+}
+
+/// The outline stands 5 px outside the part that repeats on every side, with
+/// one dot on each corner and the rest evenly about 5 px apart. A part of no
+/// height has a flat one, 10 px high.
+#[test]
+fn the_outline_stands_outside_the_part_that_repeats() {
+    let (layout, look) = (layout(), &DARK.faces.contour);
+    for foot in [0.0, 0.4, 1.0] {
+        let dots = outlined([[0.1, foot], [0.6, 1.0]]);
+        let (low, high) = (layout.at(0.1, foot), layout.at(0.6, 1.0));
+        let (left, right) = (low.x - look.repeat_gap, high.x + look.repeat_gap);
+        let (top, bottom) = (high.y - look.repeat_gap, low.y + look.repeat_gap);
+        for corner in [(left, top), (left, bottom), (right, top), (right, bottom)] {
+            let corner = Point::new(corner.0, corner.1);
+            let on = dots.iter().filter(|dot| dot.distance(corner) < 0.01).count();
+            assert_eq!(on, 1, "a dot on {corner:?}, foot {foot}");
+        }
+        let round = dots.iter().zip(dots.iter().cycle().skip(1));
+        for (a, b) in round {
+            let apart = a.distance(*b);
+            assert!((apart - look.repeat_step).abs() < 0.5, "{apart} px apart, foot {foot}");
+        }
+    }
+}
+
+/// While a drag holds the axis, the part can go on past the plot's right edge.
+/// The outline stops there with no right side, and one that starts past the edge
+/// is not drawn.
+#[test]
+fn an_outline_past_the_edge_is_open() {
+    let edge = layout().at(1.0, 0.0).x;
+    let dots = outlined([[0.1, 0.4], [1.5, 1.0]]);
+    assert!(dots.iter().all(|dot| dot.x <= edge + 0.01));
+    let at_edge = dots.iter().filter(|dot| (dot.x - edge).abs() < 0.01).count();
+    assert_eq!(at_edge, 2, "the ends of its top and its foot");
+    assert!(outlined([[1.1, 0.4], [1.5, 1.0]]).is_empty());
+    // A sum of shares that rounds to just over 1 still ends on the edge.
+    let whole = outlined([[0.0, 0.0], [1.000_001, 1.0]]).len();
+    assert_eq!(whole, outlined([[0.0, 0.0], [1.0, 1.0]]).len());
+}
+
+/// The outline fits in the well under the controls of the title band, on a face
+/// with a name at the plot's left too, and stands clear of that name.
+#[test]
+fn an_outline_clears_the_controls_and_the_name() {
+    let grid = kudelma_style::tile::GRID;
+    let look = &DARK.faces.contour;
+    let reach = look.repeat_gap + look.repeat_dot * 0.5;
+    for named in [false, true] {
+        let view = FaceView {
+            archetype: Archetype::Contour { band: 2, named },
+            width: 21,
+            height: 9,
+            handles: Vec::new(),
+            readout_rows: 0,
+            readout_widths: Vec::new(),
+            measured: false,
+            bars_below: 0,
+            name: String::new(),
+        };
+        let area = Rect::new(Point::new(0.0, 0.0), Size::new(21.0 * grid, 9.0 * grid));
+        let layout = FaceLayout::new(area, &view);
+        let (low, high) = (layout.at(0.0, 0.0), layout.at(1.0, 1.0));
+        let controls = DARK.chrome.space.row + DARK.canvas.controls.button_height;
+        assert!(high.y - reach >= controls, "{} under {controls}", high.y - reach);
+        assert!(low.y + reach <= area.height && high.x + reach <= area.width);
+        let picture = ContourPicture {
+            rest: Some("In"),
+            ..ContourPicture::default()
+        };
+        let name = label(&layout, &picture).expect("a name").1.x;
+        let left = if named { name + DARK.faces.handle.gap } else { 0.0 };
+        assert!(low.x - reach >= left, "{} past {left}", low.x - reach);
+    }
+}

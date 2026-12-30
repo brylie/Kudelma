@@ -34,6 +34,12 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "SAME",
         "how close two distances are when they count as a tie, not a size",
     ),
+    // The outline of the part that repeats (module-faces.md, The contour form).
+    behaviour(
+        "crates/kudelma-canvas/src/face/contour.rs",
+        "ROUNDING",
+        "how far past the axis's end a part still counts as inside it: a number tolerance",
+    ),
     // Joining two modules (join.md).
     behaviour(
         "crates/kudelma-canvas/src/input/join.rs",
