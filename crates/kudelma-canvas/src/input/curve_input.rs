@@ -263,6 +263,9 @@ impl CanvasModel<'_> {
                 .focus
                 .set_curve_part(Some(focus::CurveFocus { part, grab: false }));
         }
+        if self.kept_by_learn((module, widget), out) {
+            return;
+        }
         let again = click.is_some_and(|click| click.part == part);
         let mut pressed = false;
         let drag = match part {

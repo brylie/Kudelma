@@ -94,6 +94,7 @@ impl App {
         }
         self.close_slider_gesture();
         self.session.picking.scene = Some(scene);
+        self.session.dock.notes.let_go_for_a_mode();
         self.refresh_picking();
         self.fill_scene_lists();
         if let Some(line) = self.pick_line() {
@@ -198,7 +199,7 @@ impl App {
     }
 
     /// True for the Transport's Run switch, on its tile or on a panel.
-    fn is_run(&self, tile: u32, widget: usize) -> bool {
+    pub(crate) fn is_run(&self, tile: u32, widget: usize) -> bool {
         let target = self.control_target(tile, crate::surface::WidgetIndex(widget), ControlPart::Main);
         let target = target.map(|target| (target.module, target.index));
         target.is_some() && target == crate::transport_run(&self.session.controller)

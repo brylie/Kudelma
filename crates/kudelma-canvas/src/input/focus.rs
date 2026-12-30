@@ -472,8 +472,11 @@ impl CanvasModel<'_> {
                 }
                 None => widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Select { .. })),
             },
+            // In learn mode a cell takes no value, so its field closes. The
+            // one of a Scene list takes a name.
             FocusMode::Typing(field) if field.cell.is_some() => {
-                selected
+                (self.learn.is_none() || self.is_scene_list(focused.module, focused.widget))
+                    && selected
                     && widget.is_some_and(|widget| {
                         matches!(
                             widget.kind,

@@ -755,10 +755,10 @@ fn the_pressed_fill_asks_for_a_frame_when_it_changes() {
 }
 
 /// A press on a grid selects its tile and never moves it, on a cell that
-/// takes the press and on one that does not. In learn mode a press acts as
-/// usual and arms nothing (panel-widgets.md, Step grid, Pointer).
+/// takes the press and on one that does not. In learn mode a press changes
+/// nothing, and tells the app, which says why (midi-learn.md).
 #[test]
-fn a_press_selects_the_tile_never_moves_it_and_arms_nothing() {
+fn a_press_selects_the_tile_and_never_moves_it() {
     let (scene, views, selected) = (scene(), views(), BTreeSet::new());
     let learn = crate::input::LearnView::default();
     for learning in [None, Some(&learn)] {
@@ -772,13 +772,21 @@ fn a_press_selects_the_tile_never_moves_it_and_arms_nothing() {
             events.extend(release(&canvas, &mut state, at + Vector::new(60.0, 60.0), now));
             let case = format!("lane {lane}, learning {}", learning.is_some());
             assert!(events.contains(&CanvasEvent::Select(vec![TILE])), "{case}");
-            assert_eq!(events.contains(&pressed(lane, 1, false)), takes, "{case}");
-            assert!(
-                !events
-                    .iter()
-                    .any(|event| matches!(event, CanvasEvent::Move { .. } | CanvasEvent::Learn { .. })),
+            assert_eq!(
+                events.contains(&pressed(lane, 1, false)),
+                takes && learning.is_none(),
+                "{case}"
+            );
+            let any = |found: fn(&CanvasEvent) -> bool| events.iter().any(found);
+            assert!(!any(|event| matches!(event, CanvasEvent::Move { .. })), "{case}");
+            assert_eq!(
+                any(|event| matches!(event, CanvasEvent::Learn { .. })),
+                takes && learning.is_some(),
                 "{case}: {events:?}"
             );
+            if learning.is_some() {
+                assert!(!any(|event| matches!(event, CanvasEvent::GridEdit { .. })), "{case}");
+            }
         }
     }
 }

@@ -419,6 +419,9 @@ pub struct AppList {
     /// (p2-modules.md, The chord picker). 0 for a list whose choices never
     /// change.
     pub generation: u64,
+    /// True when a pick edits the patch, as on a chord list, and not only the
+    /// view. Such a list opens nothing in learn mode (midi-learn.md).
+    pub edits: bool,
 }
 
 /// One widget on a panel, placed in grid units from the panel's corner.

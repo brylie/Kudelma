@@ -92,6 +92,7 @@ A Scene sets the same values that a hand on the knobs sets. So the knobs move, t
 7. **In the mode, a press on a control picks it, or lets it go.** No press and no key changes a value. An XY pad or a range takes or lets go both of its values with one press.
    - **A control that is picked** has a whole green ring, with a tick at its corner. *Why a tick:* the difference does not rest on colour. One that can be picked has the dashed blue ring of MIDI learn.
    - **A control that cannot be picked** has no ring. A press on it changes nothing and says why ([Scene list](panel-widgets.md#scene-list), Pick mode).
+   - **The rest is as in MIDI learn mode** ([Making a mapping](midi-learn.md#making-a-mapping)): the menu items that would change a value are off, and the [note editor](note-editor.md) and a chord's lists change nothing. They say "Picking is on, so nothing changes here. Escape ends it." *Why:* both modes make a touch safe, so they are safe in the same places.
    - **The controls in the Panel pane** can be picked as those on the canvas. The inspector stays as it is, because it has a list of its own.
 8. **A press on a tile's name picks all the controls that it shows,** as one step. If all are picked, it lets them go. A drag from the name still moves the tile, and a double click does not open a sub-patch.
 9. **With the keyboard:** Tab to a control, then Enter or Space. For all the controls of a tile, its menu has "Pick all controls", or "Let go of all controls". Escape, or Pick again, ends the mode, from wherever the keys are. MIDI learn ends it too, and it ends MIDI learn, so the two are never on at once.
@@ -260,6 +261,7 @@ Not built yet.
 - [x] In Pick mode one press on an XY pad or a range takes both of its values, and one on a tile's name takes all the controls that the tile shows (test).
 - [x] Pick mode works with the keyboard alone and with a screen reader, and one Escape ends it from every place on the canvas (test).
 - [x] In Pick mode a press on a part that cannot be picked is never silent, for the eye and for a screen reader (test).
+- [x] In Pick mode the note editor, a chord's lists, and the items of a menu change no value, and say why (test).
 - [x] In Pick mode the player can stop the song, and Store stores (test).
 - [x] Eight letters, Pick, and Store fit in the tile's row, and the tile keeps its size (test).
 

@@ -630,6 +630,7 @@ impl CanvasModel<'_> {
             }
             Event::Pointer(PointerEvent::Moved) => {
                 state.focus_first = false;
+                self.end_drag_in_a_mode(state, now, out);
                 // A move with no place is the pointer leaving the canvas's
                 // view, as into a panel above it: it is over nothing now.
                 let Some(screen) = screen else {
@@ -1219,7 +1220,7 @@ impl CanvasModel<'_> {
             }
             Hit::Widget { module, widget }
                 if self.learn.is_some()
-                    && self.learns(module, widget)
+                    && self.learn_takes(module, widget)
                     && self.scene.is_live_control(module, widget) =>
             {
                 self.select_for_edit(module, out);

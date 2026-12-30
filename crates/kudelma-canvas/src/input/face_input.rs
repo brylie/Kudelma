@@ -374,12 +374,16 @@ impl CanvasModel<'_> {
     ) {
         self.select_for_edit(module, out);
         state.focus.set(module, widget, false);
+        state.focus.set_face_handle(Some(FaceFocus::on(handle)));
+        // In learn mode a touch is safe: nothing on screen changes a value
+        // (midi-learn.md). The keys on a handle stop there too. No knob moves,
+        // so the focus stays on the handle, where the keys are.
+        if self.kept_by_learn((module, widget), out) {
+            return;
+        }
         let axes = self.handle_axes(module, widget, handle);
         let told = ToldAxis::of(&axes);
-        state.focus.set_face_handle(Some(FaceFocus {
-            spoken: told.twin(&axes),
-            ..FaceFocus::on(handle)
-        }));
+        Self::speak_through(state, told.twin(&axes));
         let twins = self.handle_twins(module, widget, handle);
         // A double-click is two presses on the same handle: two handles of
         // one face are two targets.

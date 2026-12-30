@@ -441,5 +441,6 @@ pub fn mapped_status(
     status
 }
 
+mod safe;
 #[cfg(test)]
 mod tests;

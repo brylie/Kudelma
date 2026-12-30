@@ -11,7 +11,7 @@ use kudelma_ui_core::{Key, Modifiers, Point};
 
 /// The window point at the centre of cell `(row, column)` of the grid,
 /// moved by `by` in world units.
-pub(super) fn cell(ui: &mut Ui, matrix: u32, (row, column): (usize, usize), by: Point) -> Point {
+pub(crate) fn cell(ui: &mut Ui, matrix: u32, (row, column): (usize, usize), by: Point) -> Point {
     ui.centre_on(matrix);
     let rect = ui.control_bounds(matrix, "in1_to_out1");
     let scene = &ui.app().session.scene;

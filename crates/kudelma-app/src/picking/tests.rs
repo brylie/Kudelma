@@ -9,10 +9,12 @@ use crate::ui_test::Ui;
 use kudelma_canvas::{CanvasEvent, SceneAction, ScenePart};
 use kudelma_core::{ModuleDescriptor, ModuleId, param};
 use kudelma_modules::{
-    env::ENVELOPE, eq::EQ, field::VORONOI, math::CONSTANT, pattern::ESCAPE_TIME, transport::TRANSPORT, ui::SCENE,
-    ui::XY_PAD,
+    env::ENVELOPE, eq::EQ, field::VORONOI, math::CONSTANT, osc::OSCILLATOR, pattern::ESCAPE_TIME, transport::TRANSPORT,
+    ui::SCENE, ui::XY_PAD,
 };
 use kudelma_ui_core::{Key, Modifiers, Point};
+
+const PICK_SAFE: &str = "Picking is on, so nothing changes here. Escape ends it.";
 
 /// Presses Pick on the Scene's tile.
 fn press_pick(ui: &mut Ui, scene: u32) {
@@ -487,4 +489,98 @@ fn the_whole_way_is_heard() {
     ui.tap(Key::Escape, none);
     assert_eq!(heard(&ui).1, "Picking ended.");
     assert!(!on(&ui));
+}
+
+/// What the module `id` holds: its parameters and its data, as text.
+fn contents(ui: &Ui, id: u32) -> String {
+    let graph = ui.app().session.controller.graph();
+    let node = graph.node(ModuleId(id)).expect("the module");
+    let data: Vec<_> = (0..node.descriptor.data.len()).map(|slot| node.data(slot)).collect();
+    format!("{:?} {data:?}", node.params)
+}
+
+/// The note editor changes nothing in Pick mode and says why, by the pointer and
+/// by the keys. Escape in it ends the mode.
+#[test]
+fn the_note_editor_is_safe() {
+    let (mut ui, scene, _) = with_scene();
+    ui.resize(1280.0, 900.0);
+    let notes = add(&mut ui, &kudelma_modules::seq::NOTE_CYCLE);
+    ui.app_mut().open_dock(notes);
+    let _ = ui.redraw();
+    press_pick(&mut ui, scene);
+    let before = (contents(&ui, notes), steps(&ui));
+    let place = ui.box_of(&crate::dock::editor_id()).center();
+    let _ = ui.move_to(place);
+    let _ = ui.press();
+    let _ = ui.release();
+    let _ = ui.redraw();
+    assert_eq!((contents(&ui, notes), steps(&ui)), before, "a click");
+    refused(&ui, PICK_SAFE);
+    let _ = ui.typewrite("+");
+    let _ = ui.redraw();
+    assert_eq!((contents(&ui, notes), steps(&ui)), before, "a key");
+    let _ = ui.tap(Key::Escape, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(!on(&ui), "Escape ends the mode");
+}
+
+/// A chord's Root list changes no chord in Pick mode, and says why.
+#[test]
+fn a_chord_list_is_safe() {
+    let (mut ui, scene, _) = with_scene();
+    let chords = add(&mut ui, &kudelma_modules::note::CHORD_SEQUENCER);
+    ui.centre_on(chords);
+    press_pick(&mut ui, scene);
+    let before = (contents(&ui, chords), steps(&ui));
+    let list = crate::a11y::tree::tile_id(chords)
+        .with("chord")
+        .with("root")
+        .with("chords");
+    ui.a11y_action(&list, accesskit::Action::Focus);
+    let _ = ui.redraw();
+    let _ = ui.tap(Key::Down, Modifiers::NONE);
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.tap(Key::Down, Modifiers::NONE);
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    ui.a11y_action(&list, accesskit::Action::Increment);
+    assert_eq!((contents(&ui, chords), steps(&ui)), before);
+    refused(&ui, PICK_SAFE);
+}
+
+/// The items of a menu that would change a value are off in Pick mode, and say
+/// why. The others act.
+#[test]
+fn a_menu_is_safe() {
+    let (mut ui, scene, _) = with_scene();
+    let matrix = add(&mut ui, &kudelma_modules::route::MATRIX);
+    ui.centre_on(matrix);
+    press_pick(&mut ui, scene);
+    let at = crate::crossings::input_tests::cell(&mut ui, matrix, (1, 2), Point::ORIGIN);
+    right_click(&mut ui, at);
+    let menu = ui.app().menu_model().expect("the cell's menu");
+    let item = |label: &str| menu.items.iter().find(|item| item.label == label).expect("an item");
+    for label in [crate::crossings::SET_LEVEL, "Mute", crate::menus::RESET_CELL] {
+        assert!(item(label).message.is_none(), "{label} is off");
+        assert_eq!(item(label).description.as_deref(), Some(PICK_SAFE), "{label}");
+    }
+    assert!(item("Help").message.is_some());
+}
+
+/// A screen reader that asks for a control's list in Pick mode picks the
+/// control, as a press does, and no list opens.
+#[test]
+fn a_request_for_a_list_picks() {
+    let (mut ui, scene, _) = with_scene();
+    let oscillator = add(&mut ui, &OSCILLATOR);
+    ui.centre_on(oscillator);
+    press_pick(&mut ui, scene);
+    let list = crate::a11y::tree::tile_id(oscillator).with("param").with("shape");
+    let before = held(&ui, scene);
+    ui.a11y_action(&list, accesskit::Action::Expand);
+    let _ = ui.redraw();
+    assert_eq!(held(&ui, scene), before + 1);
+    let tree = crate::parity_tests::tree_text(&mut ui);
+    assert!(!tree.contains("Expanded"), "no list is open: {tree}");
 }

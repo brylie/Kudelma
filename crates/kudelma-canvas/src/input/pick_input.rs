@@ -54,13 +54,9 @@ impl CanvasModel<'_> {
     }
 
     /// True for a widget that works as usual in Pick mode: a Scene list, where
-    /// Pick itself is, and an app list, which binds no parameter.
+    /// Pick itself is, and an app list that changes only the view.
     fn works_while_picking(&self, module: u32, widget: usize) -> bool {
-        self.is_scene_list(module, widget)
-            || matches!(
-                self.widget_kind(module, widget),
-                Some(WidgetViewKind::Select { app: Some(_), .. })
-            )
+        self.is_scene_list(module, widget) || self.app_list(module, widget).is_some_and(|list| !list.edits)
     }
 
     /// Asks the app to pick `widget`. It also hears of a part that cannot be

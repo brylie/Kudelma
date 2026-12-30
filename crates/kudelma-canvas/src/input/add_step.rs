@@ -71,7 +71,7 @@ impl CanvasModel<'_> {
             }
             _ if command => false,
             Key::Enter | Key::Space => {
-                if !repeat {
+                if !repeat && !self.kept_by_learn((module, widget), out) {
                     self.emit(out, CanvasEvent::AddStep { module, widget });
                 }
                 true
