@@ -112,6 +112,32 @@ fn a_press_near_a_line_takes_its_nearest_part() {
     assert_eq!(part(&[[50.0, 50.0]]).distance(Point::new(50.0, 50.0)), None);
 }
 
+/// A press on a steep fall as it is drawn takes the fall, also where it is well
+/// below the line at its own place across. Beside the line it takes the level
+/// (module-faces.md, The part that repeats).
+#[test]
+fn a_press_on_a_steep_fall_takes_the_fall() {
+    let line = vec![Point::new(20.0, 0.0), Point::new(24.0, 80.0)];
+    let fall = part(&[[20.0, 0.0], [24.0, 80.0]]);
+    let level = Grip::Level {
+        line: vec![Point::new(0.0, 80.0), Point::new(24.0, 80.0)],
+        fall: line,
+        end: Point::new(24.0, 80.0),
+    };
+    let far = |x: f32| {
+        let at = Point::new(x, 72.0);
+        (
+            fall.distance(at).expect("near the fall"),
+            level.distance(at).expect("near the level"),
+        )
+    };
+    // The line is at 23.6 there, and 22.9 is 14 px under it.
+    let (on, other) = far(22.9);
+    assert!(on < other, "on the line: {on} and {other}");
+    let (beside, level) = far(21.0);
+    assert!(level <= beside, "beside the line: {beside} and {level}");
+}
+
 /// The lower level of a part that repeats is taken from up to 12 px away under
 /// the fall that ends there, between the outline's sides, so also from the
 /// outline's own lower edge. Over the fall, and on it, a press takes the fall.

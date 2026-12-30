@@ -197,9 +197,12 @@ impl Grip {
                 let far = from_line(world, line)?;
                 // Between the fall and the level it ends at, a press takes the
                 // level: it counts as no farther than the fall, and the later
-                // of two that are as near takes it.
-                let over = is_under(world, fall).then(|| from_line(world, fall)).flatten();
-                Some(over.map_or(far, |fall| far.min(fall)))
+                // of two that are as near takes it. On the fall as it is drawn,
+                // a press takes the fall, however steep it is.
+                let drawn = DARK.faces.curve.width * 0.5;
+                let under = from_line(world, fall).filter(|&fall| fall > drawn);
+                let under = under.filter(|_| is_under(world, fall));
+                Some(under.map_or(far, |fall| far.min(fall)))
             }
         }
     }
@@ -308,15 +311,14 @@ fn from_line(world: Point, line: &[Point]) -> Option<f32> {
     far.reduce(f32::min).filter(|&far| far <= DARK.faces.handle.reach)
 }
 
-/// Whether `world` is under `line`, which runs from left to right, and not on
-/// it as it is drawn.
+/// Whether `world` is under `line`, which runs from left to right.
 fn is_under(world: Point, line: &[Point]) -> bool {
     line.windows(2)
         .find(|pair| pair[0].x < pair[1].x && (pair[0].x..=pair[1].x).contains(&world.x))
         .is_some_and(|pair| {
             let share = (world.x - pair[0].x) / (pair[1].x - pair[0].x);
             let height = pair[0].y + (pair[1].y - pair[0].y) * share;
-            world.y > height + DARK.faces.curve.width * 0.5
+            world.y > height
         })
 }
 
