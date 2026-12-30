@@ -3,6 +3,7 @@
 
 use super::fields::{go_to, tap, type_in};
 use super::*;
+use crate::dock::notes::Message;
 use crate::dock::notes::fields::Field;
 use crate::ui_test::Ui;
 use kudelma_canvas::SAFE_HINT;
@@ -205,4 +206,32 @@ fn escape_ends_the_mode_from_the_dock() {
     let place = at(&mut ui, 1.5, 9.0);
     click(&mut ui, place);
     assert_ne!(held(&ui), before);
+}
+
+/// A paste or a cut that was asked for before the mode began changes nothing
+/// when the clipboard answers after it.
+#[test]
+fn a_late_answer_of_the_clipboard_changes_nothing() {
+    is_refused("a late paste", |ui| {
+        tap(ui, Key::Character('c'), Modifiers::platform_shortcut());
+        let text = ui.clipboard().expect("the note").to_string();
+        let app = ui.app();
+        let answer = Message::Pasted {
+            module: app.phrase().expect("a phrase").module,
+            generation: app.generation,
+            text: kudelma_ui::ClipboardText::Text(text),
+        };
+        ui.send(crate::Message::Dock(crate::dock::Message::Notes(answer)));
+    });
+    for learning in [false, true] {
+        let mut ui = three(false);
+        let before = held(&ui).0;
+        ui.app_mut().notes_message(Message::Copy(true));
+        if learning {
+            ui.app_mut().learn_message(crate::learn::Message::Toggle);
+        }
+        ui.app_mut().answer_write(kudelma_ui::ClipboardWritten::Accepted);
+        assert_eq!(held(&ui).0 == before, learning, "a late cut, learning: {learning}");
+        assert_eq!(status(&ui) == SAFE_HINT, learning, "{}", status(&ui));
+    }
 }

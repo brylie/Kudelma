@@ -131,9 +131,13 @@ impl App {
     }
 }
 
-/// True for an item of a phrase's menu that changes the phrase.
+/// True for an item of a phrase's menu that changes the phrase, and for the
+/// clipboard's answer to one, which can come after the mode began.
 fn phrase_changes(message: &phrases::Message) -> bool {
-    matches!(message, phrases::Message::Paste(..) | phrases::Message::Remove(..))
+    matches!(
+        message,
+        phrases::Message::Paste(..) | phrases::Message::Pasted { .. } | phrases::Message::Remove(..)
+    )
 }
 
 /// True for an event that sets a value, or edits a pattern, a curve, or a

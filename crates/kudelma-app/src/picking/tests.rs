@@ -525,11 +525,7 @@ fn a_chord_list_is_safe() {
     let _ = ui.redraw();
     ui.a11y_action(&list, accesskit::Action::Increment);
     assert_eq!((contents(&ui, chords), steps(&ui)), before);
-    assert_ne!(
-        ui.app().alerts.status(),
-        "Picking for Scene: 1 control. Escape ends.",
-        "it says why"
-    );
+    refused(&ui, PICK_SAFE);
 }
 
 /// The items of a menu that would change a value are off in Pick mode, and say

@@ -327,6 +327,7 @@ impl Message {
                 | Self::Remove
                 | Self::Copy(true)
                 | Self::Paste
+                | Self::Pasted { .. }
                 | Self::Repeat
                 | Self::Kept
         )

@@ -139,7 +139,10 @@ impl App {
                 notes,
                 of,
             } => {
-                if !self.cut_notes((module, phrase), &notes, &of) {
+                // Asked for before a mode began in which nothing changes.
+                if let Some(why) = self.safe_hint() {
+                    self.alerts.warn(why);
+                } else if !self.cut_notes((module, phrase), &notes, &of) {
                     self.alerts.warn(CUT_OVERTAKEN.to_string());
                 }
             }
