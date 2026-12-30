@@ -4,7 +4,7 @@
 use super::tests::{LIST, play, press as press_letter, shown, state, turn, value, with_scene};
 use crate::Message;
 use crate::canvas::View;
-use crate::crossings::input_tests::{pick, right_click};
+use crate::crossings::input_tests::{labels, pick, right_click};
 use crate::crossings::tests::steps;
 use crate::pane::tests::{into_panel, tap, toggle};
 use crate::surface::app_tests::app_of;
@@ -60,6 +60,13 @@ fn button(ui: &mut Ui, scene: usize) -> Point {
     let part = ScenePart::Letter(scene);
     let at = kudelma_canvas::scene_part_rect(rect, &buttons(ui), part, crate::canvas::canvas_style());
     let at = at.expect("a button").center();
+    ui.pane().expect("the pane").to_window(at)
+}
+
+/// The middle of the item's widget `widget` in the pane, in the window.
+fn on_item(ui: &mut Ui, widget: usize) -> Point {
+    let tile = ui.app().session.pane.tile().expect("the panel");
+    let at = tile.widget_bounds(widget).expect("the widget").center();
     ui.pane().expect("the pane").to_window(at)
 }
 
@@ -263,28 +270,40 @@ fn the_panel_moves_while_the_tile_is_away() {
     assert!(next.0 != first.0 && next.1 < first.1 - 0.2, "{first:?} {next:?}");
 }
 
-/// Only the scenes are there: no "+", Pick, or Store. The menu of a button is
-/// the one of the item, and in MIDI learn and in Pick mode a press does
+/// No item of a menu names, copies, or removes a scene.
+fn no_scene_items(labels: &[String]) {
+    for own in ["Rename scene", "Copy scene", "Paste scene", "Remove scene"] {
+        assert!(!labels.iter().any(|label| label.starts_with(own)), "{labels:?}");
+    }
+}
+
+/// Only the scenes are there: no "+", Pick, or Store. No menu
+/// changes a scene, and in MIDI learn and in Pick mode a press does
 /// nothing.
 #[test]
 fn nothing_on_the_panel_changes_a_scene() {
     let (mut ui, scene, target) = on_panel();
     assert_eq!(buttons(&ui).row(), [ScenePart::Letter(0), ScenePart::Letter(1)]);
     assert!(buttons(&ui).still.lines.is_empty());
+    // In Play a control of the pane has no menu. In Edit mode each place on the
+    // item has the one menu of the item.
+    let places = |ui: &mut Ui| [button(ui, 0), on_item(ui, FROM), on_item(ui, BAR), on_item(ui, TO)];
+    for at in places(&mut ui) {
+        right_click(&mut ui, at);
+        assert!(ui.app().menu_model().is_none(), "no menu in Play");
+    }
+    let _ = ui.click_named("Edit panel");
+    let _ = ui.redraw();
+    for at in places(&mut ui) {
+        right_click(&mut ui, at);
+        let labels = labels(&ui);
+        assert!(labels.iter().any(|label| label == "Unexpose"), "{labels:?}");
+        no_scene_items(&labels);
+        ui.tap(Key::Escape, Modifiers::NONE);
+    }
+    let _ = ui.click_named("Edit panel");
+    let _ = ui.redraw();
     let at = button(&mut ui, 0);
-    right_click(&mut ui, at);
-    let labels: Vec<_> = (ui.app().menu_model().into_iter())
-        .flat_map(|menu| menu.items)
-        .map(|item| item.label)
-        .collect();
-    let scenes = ["Rename scene", "Copy scene", "Paste scene", "Remove scene"];
-    assert!(
-        !labels
-            .iter()
-            .any(|label| scenes.iter().any(|own| label.starts_with(own))),
-        "{labels:?}"
-    );
-    ui.tap(Key::Escape, Modifiers::NONE);
 
     let (before, count) = (state(&ui, scene, target), steps(&ui));
     ui.send(Message::Learn(crate::learn::Message::Toggle));
@@ -487,6 +506,9 @@ fn the_item_plays_the_scene_inside_a_sub_patch() {
     play(&mut ui, 8);
     assert_eq!(value(&ui, inner, param!(SCENE, "scene")), 0.0);
     let at = letter_on_tile(&mut ui, 1, 1);
+    right_click(&mut ui, at);
+    no_scene_items(&labels(&ui));
+    ui.tap(Key::Escape, Modifiers::NONE);
     click(&mut ui, at);
     play(&mut ui, 8);
     assert_eq!(value(&ui, inner, param!(SCENE, "scene")), 1.0);

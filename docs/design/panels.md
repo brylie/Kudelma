@@ -483,6 +483,8 @@ A whole crossing grid exposed on a surface ([sub-patches, Exposing a whole cross
 
 ### A Scene on a designed panel
 
+**Status:** Implemented (2026-12-30). Code: `surface/scenes.rs` in `crates/kudelma-app`, and `whole.rs` in `crates/kudelma-core/src/descriptor`.
+
 The buttons, the words, and the bar of a [Scene](scene.md#on-the-front-panel) are one item of a designed panel, by the rules of [a crossing grid](#a-crossing-grid-on-a-designed-panel). Its widget in the file is `Widget(kind: Scenes, at: (0, 3), bind: "Scenes")`. The app opens it into four widgets: the buttons with the words, From, Position, and To. *Why one in the file:* the four always stand in the same places, so the file has nothing more to say.
 
 - **One size,** 25 units wide and 9 high, for any number of scenes.

@@ -119,7 +119,9 @@ A widget that binds many parameters, the crossing grid, is exposed whole: one su
 
 #### Exposing the scenes of a Scene
 
-The buttons, the words, From, Position, and To of a [Scene](scene.md#on-the-front-panel) are the second whole control: `Exposed(name: "Scenes", module: 4, control: "scenes")`. Every rule for a whole crossing grid above holds for it, with these differences:
+The buttons, the words, From, Position, and To of a [Scene](scene.md#on-the-front-panel) are the second whole control. **Status:** implemented (2026-12-30).
+
+The file has one entry for them: `Exposed(name: "Scenes", module: 4, control: "scenes")`. Every rule for a whole crossing grid above holds for it, with these differences:
 
 - **Its parts** are From, Position, and To, as "Scenes from", "Scenes position", and "Scenes to". They have values, assignments, and MIDI mappings by these names. The buttons and the words bind no parameter, so they have no name of their own. The Scene's other parameters are exposed one by one.
 - **It draws four widgets,** and stays one item: it moves, is renamed, and comes off whole.

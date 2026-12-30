@@ -213,10 +213,10 @@ A control that its module does not smooth moves in steps of one grid point. A mo
 
 ## On the front panel
 
-A player on stage works from the [front panel](panels.md), so the scenes can be there too, with their names on large buttons.
+A player on stage works from the [front panel](panels.md), so the scenes can be there too, with their names on large buttons. **Status:** the form with From and To in the item is the navigator's choice (2026-12-30), and Brylie has not yet seen it built.
 
 - **One item.** Expose on the letters, from their menu, from the inspector, or by a Cmd-drag, puts the buttons, the words, From, Position, and To on the panel as one item, "Scenes". *Why one:* the words say what the buttons and the bar do, and half of them would say half of it. It moves, is renamed, and comes off as one, as a whole [crossing grid](sub-patches.md#exposing-a-whole-crossing-grid) does. From, Position, or To that was exposed alone becomes part of it.
-- **No "+", no Pick, no Store, and no lines.** *Why:* on stage the player changes scenes, and a press on Store by accident would overwrite one. A right click has only the menu of the panel's item, with no Copy, Paste, Rename, or Remove of a scene, for the same reason.
+- **No "+", no Pick, no Store, and no lines.** *Why:* on stage the player changes scenes, and a press on Store by accident would overwrite one. A right click on a button never has Copy, Paste, Rename, or Remove of a scene, for the same reason. In Edit mode it has the menu of the panel's item, and on a sub-patch's tile the menu of the tile. While the panel is played it has none, as on every other control there.
 - **A button shows the scene's name alone,** "Loud chorus", or "Scene A" until it has one. A name that is too long loses its end, and the hover text has it whole. The one that is there is lit, the one that comes has a dashed ring, and the orange dot and the word "changed" say that a control was turned. *Why there too:* a press then loses the change.
 - **One size, 25 units wide and 9 high.** Up to four scenes are one row of tall buttons. Five to eight are two rows of low ones, four in each. *Why:* a new scene then moves nothing else on the panel.
 - **The bar is the one on [the tile](#the-bar-on-the-tile),** with the same rules, words, and keys. From and To are wider there, and their lists have the names in place of the letters. *Why:* the buttons over them show no letter. The hover text has a name that is cut in them whole.
