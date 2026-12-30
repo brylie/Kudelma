@@ -98,7 +98,8 @@ impl CanvasModel<'_> {
     }
 
     /// The modulated knob whose ring a press at `world` would grab to drag
-    /// depth, given what the hit test found there. Not in MIDI learn mode.
+    /// depth, given what the hit test found there. Not in MIDI learn or Pick
+    /// mode.
     /// `press` and the hover cursor both ask this one method, so the cursor
     /// always tells the truth about the press (#198 was the two disagreeing).
     pub(super) fn depth_drag_at(
@@ -107,7 +108,7 @@ impl CanvasModel<'_> {
         hit: &Hit,
         world: Point,
     ) -> Option<(u32, usize, ControlPart)> {
-        if self.learn.is_some() || !matches!(hit, Hit::Widget { .. } | Hit::Module(_)) {
+        if self.touch_is_safe() || !matches!(hit, Hit::Widget { .. } | Hit::Module(_)) {
             return None;
         }
         self.range_ring_at(state, world)
@@ -242,7 +243,7 @@ impl CanvasModel<'_> {
             return false;
         };
         let vertical = *vertical;
-        if self.learn.is_some() {
+        if self.touch_is_safe() {
             state.focus.set_range_part(None);
             return false;
         }
@@ -703,6 +704,14 @@ impl CanvasModel<'_> {
         {
             out.take();
             return true;
+        }
+        // In Pick mode the keys pick, and change no value.
+        if let Some(used) = self.pick_key(state, key, modifiers, repeat, out) {
+            out.redraw();
+            if used {
+                out.take();
+            }
+            return used;
         }
         // An open list or field comes before every other use of a key.
         if self.select_popup_key(state, key, modifiers, text, repeat, out) {

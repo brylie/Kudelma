@@ -53,7 +53,7 @@ impl CanvasModel<'_> {
         state.focus.set(module, widget, false);
         state.focus.set_piano_key(key);
         state.keys_last.insert((module, widget), key);
-        if self.learn.is_some() {
+        if self.touch_is_safe() {
             return;
         }
         if state.modifiers.shift {
@@ -133,7 +133,7 @@ impl CanvasModel<'_> {
                 let forward = *key == Key::Right;
                 move_to(state, crate::keys::step(usize::from(at), forward) as u8);
             }
-            Key::Up | Key::Down if self.learn.is_none() => {
+            Key::Up | Key::Down if !self.touch_is_safe() => {
                 let up = *key == Key::Up;
                 move_to(state, at);
                 self.emit(out, CanvasEvent::KeysOctave { module, widget, up });
@@ -142,13 +142,13 @@ impl CanvasModel<'_> {
             // nothing.
             Key::Space => {
                 move_to(state, at);
-                if !repeat && self.learn.is_none() {
+                if !repeat && !self.touch_is_safe() {
                     self.press_piano_key(state, (module, widget, at), out);
                 }
             }
             Key::Enter => {
                 move_to(state, at);
-                if !repeat && self.learn.is_none() {
+                if !repeat && !self.touch_is_safe() {
                     self.emit(
                         out,
                         CanvasEvent::KeyLatch {
@@ -159,7 +159,7 @@ impl CanvasModel<'_> {
                     );
                 }
             }
-            Key::Backspace | Key::Delete if self.learn.is_none() => {
+            Key::Backspace | Key::Delete if !self.touch_is_safe() => {
                 if !repeat {
                     self.emit(out, CanvasEvent::KeysUnlatch { module, widget });
                 }

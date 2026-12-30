@@ -382,7 +382,7 @@ impl crate::App {
                 | FaceDraw::ValueBars(_)
                 | FaceDraw::Parts(_)
                 | FaceDraw::Fan(_)
-                | FaceDraw::Copies
+                | FaceDraw::Copies(_)
                 | FaceDraw::StateSpace(_)
                 | FaceDraw::Splits(_) => false,
             })
@@ -637,7 +637,7 @@ impl crate::App {
                 return Some(line.join(" "));
             }
             // The copies strip is no stop, so it has no line of its own.
-            FaceDraw::Copies => return None,
+            FaceDraw::Copies(_) => return None,
             FaceDraw::Slides(draw) => {
                 let from = (id, node, widget, face);
                 return Some(slides::line_now(controller, from, &draw, &self.face_readings()));

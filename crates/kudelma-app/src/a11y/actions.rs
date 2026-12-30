@@ -55,6 +55,19 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
     let Some(detail) = ids.detail(module, index) else {
         return Vec::new();
     };
+    // In Pick mode a click picks the control, and no action changes a value. A
+    // Scene list and an app list work as usual (scene.md, Picking on the
+    // canvas).
+    let as_usual = detail.scenes.is_some() || matches!(detail.kind, WidgetViewKind::Select { app: Some(_), .. });
+    if snapshot.picking && !as_usual {
+        // Also on one that cannot be picked, so that the reader hears why.
+        let picks = request.action == Action::Click;
+        let pick = CanvasEvent::Pick {
+            module,
+            widget: Some(index),
+        };
+        return picks.then_some(pick).into_iter().collect();
+    }
     match piece {
         // Its list is closed by the caller, as a select's is.
         Piece::CurveOption { line, choice } => {

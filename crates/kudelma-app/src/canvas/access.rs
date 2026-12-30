@@ -20,6 +20,7 @@
 use self::select::{SelectList, add_list, select_access};
 use super::{View, canvas_id};
 use crate::a11y::tree::{Detail, GridCells, Piece, WidgetIds, piece_id, pieces, tile_id};
+use crate::picking::Pickable;
 use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
 use curve::curve_nodes;
 pub(crate) use curve::{SHAPED_SAID, curve_grab_said, curve_said, marker_here};
@@ -259,6 +260,15 @@ fn panel_nodes(
                 select_access(access, widget_id, kind, open)
             }
             _ => access,
+        };
+        // In Pick mode a click picks it, and it says whether the Scene holds it
+        // (scene.md, Picking on the canvas).
+        let access = match widget.picked {
+            Some(Pickable::InScene) => access.note("In the Scene").action(Action::Click),
+            Some(Pickable::NotInScene) => access.note("Not in the Scene").action(Action::Click),
+            // The click says why.
+            Some(Pickable::Cannot) => access.action(Action::Click),
+            None => access,
         };
         let built = add(nodes, widget_id, access, bounds);
         if control {

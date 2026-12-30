@@ -57,7 +57,8 @@ impl ModuleDescriptor {
                     return Err(format!("a voice fan has one handle, on `{}`", draw.amount));
                 }
             }
-            FaceDraw::Copies => {
+            FaceDraw::Copies(draw) => {
+                draw.check(self)?;
                 if !face.handles.is_empty() {
                     return Err("a copies strip has no handles: its settings are controls of their own".to_string());
                 }

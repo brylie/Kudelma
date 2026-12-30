@@ -393,3 +393,37 @@ fn a_pickup_on_an_end_that_stays_waits() {
     assert_eq!(turn(&mut rig, hardware(2.0)), 1.0);
     assert_eq!(turn(&mut rig, hardware(3.0)), 3.0);
 }
+
+/// A cable holds the bar against the hardware. When it is pulled out, a Pickup
+/// whose hardware went away in the meantime waits, so the bar does not jump: the
+/// new schedule finds that the bar is not where the hardware left it.
+#[test]
+fn a_pickup_that_moved_under_a_cable_waits() {
+    let mut rig = Rig::quick();
+    let scene = rig.scene;
+    let options = MidiMappingOptions {
+        mode: MidiMode::Pickup,
+        ..MidiMappingOptions::default()
+    };
+    let c = &mut rig.parts.controller;
+    c.map_midi_with(CC, scene, POSITION.index(), options).unwrap();
+    c.commit().unwrap();
+    let turn = |rig: &mut Rig, value: u8| {
+        assert!(rig.parts.midi.send(MidiEvent::control_change(0, 0, 74, value)));
+        rig.after(256);
+        rig.own(POSITION)
+    };
+    turn(&mut rig, 0);
+    let place = turn(&mut rig, 64);
+    assert!((place - 64.0 / 127.0).abs() < 1e-6, "it follows: {place}");
+    let cable = rig.cable(input!(ui::SCENE, "position"), place);
+    rig.after(BAR / 4);
+    assert_eq!(turn(&mut rig, 120), place, "the cable holds the bar");
+    let c = &mut rig.parts.controller;
+    c.remove_module(cable).unwrap();
+    c.commit().unwrap();
+    rig.after(BAR / 4);
+    assert_eq!(rig.own(POSITION), place, "it stays without the cable");
+    assert_eq!(turn(&mut rig, 110), place, "it waits");
+    assert!((turn(&mut rig, 60) - 60.0 / 127.0).abs() < 1e-6, "it catches");
+}

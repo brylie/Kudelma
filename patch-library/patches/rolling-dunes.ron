@@ -1,0 +1,152 @@
+// Rolling Dunes: a low riff that climbs out of the dark over eight bars (Scene,
+// MT-STATE-01). It plays on its own; if the transport is stopped, turn on Run.
+//
+// The kick keeps the beat. The riff has 13 steps of a sixteenth note, so each time round it
+// starts at another place in the bar. The answer above it has 11 steps at half the speed, and
+// the accents have 5.
+//
+// A second tune runs beside the answer: Random picks a note for every step, and the Pitch Quantiser
+// puts it on the scale. Chance tells the Selector when to play that note in place of the written
+// one. The Scene moves Chance too: in the dark the tune is as written, and in the light about one
+// note in three is another one. The rhythm stays as it is.
+//
+// A little drive gives the kick a body that small speakers can play. The two Dynamics turn the bass
+// down while it lands, and the answer a little.
+//
+// Phase Span counts thirty-two bars. Its first half picks the dark scene and its second half the
+// bright one, through Select on the Scene. Phase Shift starts the count at bar 13, so the first
+// change comes after four bars.
+//
+// One Scene holds 23 controls, so one change moves the whole patch: both filters, the fold and
+// the length of the bass, the spread and the attack of the answer, how many hats play, the
+// echoes, the room, and the levels. The curve is Slow start, so most of them hold back and move
+// most in the last bars. The echoes, the hats and the level of the answer have the curve Even,
+// so they lead the way. On the way back the curves run backwards, and the filters close first.
+//
+// Try this: press the letters on the Scene yourself. Or give the riff 16 steps, and hear it
+// stand still on the beat.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Rolling Dunes",
+        description: "One Scene opens a dark riff and a kick into a wide, bright groove, and closes it again. Listen for the hats and echoes that come in first, and for the high tune, which begins to wander. The riff has 13 steps, so it keeps moving against the beat.",
+        authors: ["Kudelma contributors"],
+        tags: ["scene", "bass", "drums", "polymeter", "groove"],
+        license: "CC0-1.0",
+        self_playing: true,
+        featured: true,
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 122.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.pitch.scale@1", data: {
+            "scales": Pattern(lanes: [Steps(on: [0, 1, 3, 5, 7, 8, 10])]),
+        }, position: Some((0.0, 460.0))),
+        PatchModule(id: 3, kind: "core.phase.span@1", label: Some("Thirty-two bars"), params: {"bars": 32.0}, position: Some((0.0, 960.0))),
+        PatchModule(id: 4, kind: "core.phase.shift@1", label: Some("Start at bar 13"), params: {"offset": 0.375}, position: Some((0.0, 1340.0))),
+        PatchModule(id: 5, kind: "core.control.scene@1", params: {"start_at": "Now", "morph": 8.0, "unit": "Bars", "curve": "Slow start"}, position: Some((420.0, 960.0))),
+        PatchModule(id: 6, kind: "core.seq.lanes@1", label: Some("Thirteen against sixteen"), params: {"type1": "Pitch", "type2": "Pitch", "type3": "Value", "type4": "Gate", "division": 16.0, "steps1": 13.0, "steps2": 11.0, "rate2": "×½", "steps3": 5.0, "steps4": 8.0, "length": 0.5, "seed": 7.0}, data: {
+            "pattern": Pattern(lanes: [
+                Steps(on: [0, 2, 3, 5, 6, 8, 10, 11], values: [0.0, 0.0, 0.5, 0.0, 0.0, 0.291667, 0.0, 0.0, 0.416667, 0.0, 0.125, 0.5, 0.0]),
+                Steps(on: [0, 3, 4, 7, 9], values: [0.5, 0.5, 0.5, 0.625, 0.791667, 0.791667, 0.791667, 0.708333, 0.708333, 0.541667, 0.541667]),
+                Steps(on: [0, 1, 2, 3, 4], values: [0.9, 0.5, 0.65, 0.8, 0.45]),
+                Steps(on: [0, 1, 2, 3, 4, 5, 6, 7]),
+            ]),
+        }, position: Some((420.0, 0.0))),
+        PatchModule(id: 7, kind: "core.osc.oscillator@1", label: Some("Bass"), params: {"shape": "Saw", "octave": -2.0}, position: Some((2000.0, 0.0))),
+        PatchModule(id: 8, kind: "core.distort.wave-shaper@2", label: Some("Bass fold"), params: {"curve": "Fold", "drive": 0.0, "mix": 0.5}, position: Some((2340.0, 0.0))),
+        PatchModule(id: 9, kind: "core.filter.ladder@1", label: Some("Bass filter"), params: {"cutoff": 280.0, "resonance": 0.2, "drive": 0.15, "slope": "24 dB"}, position: Some((2760.0, 0.0))),
+        PatchModule(id: 10, kind: "core.mod.envelope@1", label: Some("Bass level"), params: {"mode": "AD", "attack": 0.003, "decay": 0.16}, position: Some((2600.0, 620.0))),
+        PatchModule(id: 11, kind: "core.level.amplifier@1", params: {"gain": 0.75}, position: Some((3100.0, 0.0))),
+        PatchModule(id: 12, kind: "core.fx.dynamics@2", label: Some("Bass makes room"), params: {"mode": "Duck", "threshold": -24.0, "ratio": 8.0, "knee": 6.0, "range": 9.0, "attack": 0.002, "hold": 0.03, "release": 0.12}, position: Some((4500.0, 0.0))),
+        PatchModule(id: 13, kind: "core.mod.random@1", label: Some("The other tune"), params: {"low": 0.1, "high": 0.15833333333333333, "seed": 3.0}, position: Some((1500.0, 2140.0))),
+        PatchModule(id: 14, kind: "core.pitch.quantise@1", position: Some((1820.0, 2140.0))),
+        PatchModule(id: 15, kind: "core.gate.chance@1", label: Some("How much of it"), params: {"chance": 0.0, "latch": "On", "seed": 21.0}, position: Some((1500.0, 2560.0))),
+        PatchModule(id: 16, kind: "core.route.selector@1", label: Some("Written or other"), params: {"mode": "Select", "count": 2.0, "fade": 0.0}, position: Some((2180.0, 2100.0))),
+        PatchModule(id: 17, kind: "core.osc.oscillator@1", label: Some("Answer"), params: {"shape": "Pulse", "width": 0.48, "octave": 0.0, "unison": 1.0, "detune": 4.0}, position: Some((2560.0, 2100.0))),
+        PatchModule(id: 18, kind: "core.mod.envelope@1", label: Some("Answer level"), params: {"mode": "AD", "attack": 0.03, "decay": 0.14}, position: Some((2560.0, 1650.0))),
+        PatchModule(id: 19, kind: "core.level.amplifier@1", params: {"gain": 0.3}, position: Some((3100.0, 2100.0))),
+        PatchModule(id: 20, kind: "core.filter.multimode@2", label: Some("Answer filter"), params: {"cutoff": 500.0, "resonance": 0.1}, position: Some((3400.0, 2100.0))),
+        PatchModule(id: 21, kind: "core.fx.delay@2", params: {"mode": "Analog", "note": "1/8 dotted", "feedback": 0.2, "mix": 0.12, "spread": 0.2}, position: Some((3760.0, 2100.0))),
+        PatchModule(id: 22, kind: "core.fx.dynamics@2", label: Some("Answer makes room"), params: {"mode": "Duck", "threshold": -24.0, "ratio": 4.0, "knee": 6.0, "range": 6.0, "attack": 0.002, "hold": 0.03, "release": 0.12}, position: Some((4600.0, 2100.0))),
+        PatchModule(id: 23, kind: "core.gate.euclidean@1", label: Some("Four on the floor"), params: {"steps": 16.0, "hits": 4.0}, position: Some((3160.0, 700.0))),
+        PatchModule(id: 24, kind: "core.acoustic.drum@1", label: Some("Kick"), params: {"instrument": "Kick drum", "hardness": 0.4, "ring": 1.0}, position: Some((3560.0, 700.0))),
+        PatchModule(id: 25, kind: "core.distort.drive@2", label: Some("Kick drive"), params: {"mode": "Overdrive", "drive": 0.45, "low_cut": 20.0, "tone": 0.0, "match": "Off", "mix": 1.0, "output": 0.8}, position: Some((4060.0, 700.0))),
+        PatchModule(id: 26, kind: "core.gate.chance@1", label: Some("How many hats"), params: {"chance": 0.0, "seed": 11.0}, position: Some((1500.0, 2940.0))),
+        PatchModule(id: 27, kind: "core.osc.noise@1", params: {"seed": 5.0}, position: Some((4000.0, 2940.0))),
+        PatchModule(id: 28, kind: "core.filter.multimode@2", label: Some("Hat tone"), params: {"cutoff": 7500.0, "resonance": 0.1}, position: Some((4340.0, 2940.0))),
+        PatchModule(id: 29, kind: "core.mod.envelope@1", label: Some("Hat level"), params: {"mode": "AD", "attack": 0.001, "decay": 0.025}, position: Some((4340.0, 3420.0))),
+        PatchModule(id: 30, kind: "core.level.amplifier@1", params: {"gain": 0.25}, position: Some((5000.0, 2940.0))),
+        PatchModule(id: 31, kind: "core.mix.stereo@1", params: {"level1": 0.85, "level2": 0.75, "level3": 0.2, "level4": 0.0, "pan3": 0.15, "pan4": -0.2}, position: Some((5400.0, 700.0))),
+        PatchModule(id: 32, kind: "core.fx.reverb@2", params: {"mode": "Plate", "decay": 1.0, "mix": 0.1}, position: Some((5800.0, 700.0))),
+        PatchModule(id: 33, kind: "core.io.audio-out@1", position: Some((6300.0, 700.0))),
+        PatchModule(id: 34, kind: "core.level.depth-offset@1", label: Some("Accent to filter"), params: {"depth": 0.12, "offset": -0.05}, position: Some((2340.0, -320.0))),
+    ],
+    cables: [
+        PatchCable(from: (3, "phase"), to: (4, "phase")),
+        PatchCable(from: (4, "phase"), to: (5, "select")),
+        PatchCable(from: (6, "value1"), to: (7, "pitch")),
+        PatchCable(from: (6, "gate1"), to: (10, "gate")),
+        PatchCable(from: (7, "out"), to: (8, "in")),
+        PatchCable(from: (8, "out"), to: (9, "in")),
+        PatchCable(from: (9, "out"), to: (11, "in")),
+        PatchCable(from: (10, "out"), to: (11, "level")),
+        PatchCable(from: (11, "out"), to: (12, "in")),
+        PatchCable(from: (25, "out"), to: (12, "sidechain")),
+        PatchCable(from: (12, "out"), to: (31, "in1")),
+        PatchCable(from: (23, "trigger"), to: (24, "gate")),
+        PatchCable(from: (24, "out"), to: (25, "in")),
+        PatchCable(from: (25, "out"), to: (31, "in2")),
+        PatchCable(from: (6, "gate2"), to: (13, "trigger")),
+        PatchCable(from: (13, "out"), to: (14, "in")),
+        PatchCable(from: (6, "gate2"), to: (15, "trigger")),
+        PatchCable(from: (6, "value2"), to: (16, "in1")),
+        PatchCable(from: (14, "out"), to: (16, "in2")),
+        PatchCable(from: (15, "a"), to: (16, "select")),
+        PatchCable(from: (16, "out"), to: (17, "pitch")),
+        PatchCable(from: (6, "gate2"), to: (18, "gate")),
+        PatchCable(from: (17, "out"), to: (19, "in")),
+        PatchCable(from: (18, "out"), to: (19, "level")),
+        PatchCable(from: (19, "out"), to: (20, "in")),
+        PatchCable(from: (20, "low_pass"), to: (21, "in")),
+        PatchCable(from: (21, "out"), to: (22, "in")),
+        PatchCable(from: (25, "out"), to: (22, "sidechain")),
+        PatchCable(from: (22, "out"), to: (31, "in3")),
+        PatchCable(from: (27, "out"), to: (28, "in")),
+        PatchCable(from: (28, "high_pass"), to: (30, "in")),
+        PatchCable(from: (6, "gate4"), to: (26, "trigger")),
+        PatchCable(from: (26, "a"), to: (29, "gate")),
+        PatchCable(from: (29, "out"), to: (30, "level")),
+        PatchCable(from: (30, "out"), to: (31, "in4")),
+        PatchCable(from: (31, "out"), to: (32, "in")),
+        PatchCable(from: (32, "out"), to: (33, "in")),
+        PatchCable(from: (6, "value3"), to: (34, "in")),
+        PatchCable(from: (34, "out"), to: (9, "cutoff")),
+    ],
+    scenes: [
+        PatchScene(module: 5, names: ["Dark", "Bright"], controls: [
+            PatchSceneControl(target: (9, "cutoff"), values: [280.0, 2600.0]),
+            PatchSceneControl(target: (9, "resonance"), values: [0.2, 0.42]),
+            PatchSceneControl(target: (8, "drive"), values: [0.0, 0.2]),
+            PatchSceneControl(target: (10, "decay"), values: [0.16, 0.34]),
+            PatchSceneControl(target: (20, "cutoff"), values: [500.0, 6000.0]),
+            PatchSceneControl(target: (20, "resonance"), values: [0.1, 0.3]),
+            PatchSceneControl(target: (17, "unison"), values: [1.0, 4.0]),
+            PatchSceneControl(target: (17, "detune"), values: [4.0, 18.0]),
+            PatchSceneControl(target: (17, "width"), values: [0.48, 0.25]),
+            PatchSceneControl(target: (18, "attack"), values: [0.03, 0.003]),
+            PatchSceneControl(target: (18, "decay"), values: [0.14, 0.38]),
+            PatchSceneControl(target: (21, "feedback"), values: [0.2, 0.55], curve: Some("Even")),
+            PatchSceneControl(target: (21, "mix"), values: [0.12, 0.38], curve: Some("Even")),
+            PatchSceneControl(target: (21, "spread"), values: [0.2, 1.0], curve: Some("Even")),
+            PatchSceneControl(target: (15, "chance"), values: [0.0, 0.35]),
+            PatchSceneControl(target: (26, "chance"), values: [0.0, 0.75], curve: Some("Even")),
+            PatchSceneControl(target: (29, "decay"), values: [0.025, 0.07]),
+            PatchSceneControl(target: (24, "hardness"), values: [0.4, 0.65]),
+            PatchSceneControl(target: (32, "decay"), values: [1.0, 2.6]),
+            PatchSceneControl(target: (32, "mix"), values: [0.1, 0.24]),
+            PatchSceneControl(target: (31, "level1"), values: [0.85, 0.75]),
+            PatchSceneControl(target: (31, "level3"), values: [0.2, 0.6], curve: Some("Even")),
+            PatchSceneControl(target: (31, "level4"), values: [0.0, 0.6], curve: Some("Even")),
+        ]),
+    ],
+)

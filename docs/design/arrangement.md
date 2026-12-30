@@ -175,13 +175,23 @@ Working with only primitives is powerful but slow, as Pure Data shows. Kudelma k
 2. **Built-in abstractions,** shipped as patches made from primitives (FR-LIB-24). They work as one module, show a small view of what is playing, and open up to learn from or change.
 3. **Panels** on top, for performance (FR-PANEL-*).
 
-| Abstraction | Made from | Ports |
-|---|---|---|
-| **Looper Group** | N cycles, an OR of their ends, Clock Divide (loops per cycle, Offset one less), an OR of its output and the restart as a trigger, Counter, Step Select, and an OR of the restart and the reset into the resets of the Clock Divides and the Counter | bar phase (for audio), enable, reset; round done (trigger); mixed audio or notes |
-| **Part** | A Looper Group plus a rounds counter | bar phase (for audio), start; done (trigger) |
-| **Song Sequencer** | Counter and Step Select over parts, with the reset into the Counter's reset, an AND of the reset and playing into its clock, and a NOT of the reset into the Step Select's `enable` | done triggers, reset, playing in; enable gates out |
+There is no built-in for a group of loops, a part, or a song ([ADR-0121](../adr/0121-an-example-patch-shows-an-arrangement.md)). *Why:* for notes, a Phrase Sequencer is a part in one tile, and a State Machine holds which part plays. A box round them would hide the two things a player most wants to change: what ends a part, and what comes after it. Users' own saved abstractions use the same format as the built-in ones, which is how the shared library grows (FR-SHARE-*).
 
-Rule options for Looper Group: round robin, random, or chosen by an input. Users' own saved abstractions use the same format, which is how the shared library grows (FR-SHARE-*).
+### Two parts that take turns
+
+An example patch in the library (`patch-library/patches/two-parts-that-take-turns.ron`). Two parts of four bars take turns. Each part has a Phrase Sequencer with two phrases, and a Note Cycle that goes round under it.
+
+```mermaid
+flowchart LR
+    state[State Machine<br/>which part plays] -- "gate 1: play" --> tuneA[Phrase Sequencer A<br/>stops after 1 round] & bassA[Note Cycle A]
+    state -- "gate 2: play" --> tuneB[Phrase Sequencer B<br/>stops after 1 round] & drumB[Note Cycle B]
+    tuneA -- done --> state
+    tuneB -- done --> state
+```
+
+- **A part says itself when it is done:** its Phrase Sequencer stops after its rounds and fires Done.
+- **The State Machine holds which part plays.** Its gate goes into the Play of every tile of that part.
+- **More parts** take more states and more cables of the same kind.
 
 ### Fade (MT-ARR-06)
 
@@ -238,7 +248,10 @@ End → counter → select → play is a cycle in the graph, so its modules run 
 - The next loop would start late by a block, on every change.
 - If the block were the host's, the result would depend on the buffer size, and a module's output must not.
 
+## Out of scope
+
+- **A tile that says "Part B, bar 5 of 16".** The State Machine shows which state it is in, and each Phrase Sequencer shows its own phrase and what comes next.
+
 ## Open points
 
-- Whether Looper Group's "random" rule avoids repeating the same loop twice in a row. For notes it is settled: Random in a Phrase Sequencer never picks the phrase that plays.
-- How a Looper Group's view shows which loop is next.
+- Whether a group of Audio Cycles needs a tile of its own.

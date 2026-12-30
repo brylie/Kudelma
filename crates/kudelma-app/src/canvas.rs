@@ -386,7 +386,7 @@ impl CanvasElement {
 
     /// True for an Escape the Panel pane left, which goes from the pane to
     /// the canvas (panels.md, The Panel pane, Keys and focus in Play).
-    /// While MIDI learn is on, Escape ends that first.
+    /// While MIDI learn or Pick is on, Escape ends that first.
     fn leaves_pane(&self, app: &App, event: &CustomEvent, taken: bool) -> bool {
         let escape = matches!(
             event,
@@ -396,7 +396,7 @@ impl CanvasElement {
                 ..
             }) if modifiers.none()
         );
-        self.view == View::Pane && escape && !taken && !app.session.learn.is_on()
+        self.view == View::Pane && escape && !taken && !app.touch_is_safe()
     }
 }
 
@@ -1002,6 +1002,7 @@ impl App {
             .typed_request(typed_key, typed)
             .list_request(list_key, list)
             .learn(self.session.learn.shown())
+            .pick(self.session.picking.shown())
             .empty_hint(self.level_is_new().then_some(access::EMPTY_HINT))
     }
 

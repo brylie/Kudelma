@@ -2489,7 +2489,7 @@ impl ModuleDescriptor {
         let widgets = self.panel.widgets;
         // The module's own face comes first, so `ModuleDescriptor::face`
         // finds it.
-        let strip = |face: &FaceSpec| matches!(face.draws, FaceDraw::Copies);
+        let strip = |face: &FaceSpec| matches!(face.draws, FaceDraw::Copies(_));
         let mut before = widgets[..index].iter().filter_map(Widget::face_spec);
         if before.any(|earlier| !strip(face) || strip(earlier)) {
             return Err("a panel holds at most one face, and one copies strip after it".to_string());

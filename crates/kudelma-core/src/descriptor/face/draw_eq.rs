@@ -55,7 +55,7 @@ impl PartialEq for FaceDraw {
             (Self::Voices(a), Self::Voices(b)) => a.words == b.words && a.notes == b.notes,
             (Self::Parts(a), Self::Parts(b)) => a.words == b.words && a.first == b.first,
             (Self::Fan(a), Self::Fan(b)) => a.amount == b.amount,
-            (Self::Copies, Self::Copies) => true,
+            (Self::Copies(a), Self::Copies(b)) => a == b,
             (Self::Slides(a), Self::Slides(b)) => a == b,
             (Self::Transfer(a), Self::Transfer(b)) => {
                 a.range == b.range && a.form.reads() == b.form.reads() && a.band == b.band
@@ -107,7 +107,7 @@ impl PartialEq for FaceDraw {
                 | Self::ValueBars(_)
                 | Self::Parts(_)
                 | Self::Fan(_)
-                | Self::Copies
+                | Self::Copies(_)
                 | Self::Slides(_)
                 | Self::Transfer(_)
                 | Self::Function(_)

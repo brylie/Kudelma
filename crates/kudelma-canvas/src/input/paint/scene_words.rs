@@ -13,10 +13,7 @@ use kudelma_ui::paint::{Align, TextPainter};
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
 /// What the lines say while the list has no control.
-const EMPTY: [&str; 2] = [
-    "No controls yet. Right-click a control",
-    "on another tile, and choose Add to Scene.",
-];
+const EMPTY: [&str; 2] = ["Press Pick, then the", "controls that change."];
 
 /// What a line says when this build does not have its module.
 const MISSING: &str = "missing";
@@ -177,6 +174,14 @@ impl CanvasModel<'_> {
                         ink
                     };
                     write(&scene_letter(scene).to_string(), body, area, Align::Center, ink);
+                }
+                ScenePart::Pick => {
+                    let ink = if value.still.picking {
+                        style.buttons.lit.normal.text
+                    } else {
+                        ink
+                    };
+                    write("Pick", body, area, Align::Center, ink);
                 }
                 ScenePart::Store => write("Store", body, area, Align::Center, ink),
                 ScenePart::Line(_) | ScenePart::Curve(_) | ScenePart::Add => {}

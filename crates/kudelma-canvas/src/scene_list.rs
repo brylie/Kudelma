@@ -119,6 +119,8 @@ pub struct SceneListStill {
     pub coming: Option<usize>,
     /// True while "+" adds a scene: not in a timed change.
     pub adds: bool,
+    /// True while Pick is on for this Scene.
+    pub picking: bool,
 }
 
 /// The part of a line that moves.
@@ -187,12 +189,15 @@ pub enum ScenePart {
     Letter(usize),
     /// "+".
     Add,
+    /// Pick, which starts and ends the mode that picks controls.
+    Pick,
     /// Store.
     Store,
 }
 
 impl SceneListValue {
-    /// The parts under the lines, from the left. "+" is left out when there is
+    /// The parts under the lines, from the left: the letters, "+", Pick, and
+    /// Store, in the order of the work. "+" is left out when there is
     /// no room for one more scene.
     pub fn row(&self) -> Vec<ScenePart> {
         let scenes = self.still.names.len();
@@ -200,7 +205,7 @@ impl SceneListValue {
         (0..scenes)
             .map(ScenePart::Letter)
             .chain(add)
-            .chain([ScenePart::Store])
+            .chain([ScenePart::Pick, ScenePart::Store])
             .collect()
     }
 
@@ -213,6 +218,7 @@ impl SceneListValue {
             ScenePart::Curve(line) => self.curve(line).is_some(),
             ScenePart::Letter(scene) => scene < self.still.names.len(),
             ScenePart::Add => self.still.adds,
+            ScenePart::Pick => true,
             ScenePart::Store => self.still.coming.is_none() && !self.still.lines.is_empty(),
         }
     }
@@ -367,10 +373,22 @@ pub fn part_rect(rect: Rect, value: &SceneListValue, part: ScenePart, style: &St
         }
         ScenePart::Letter(scene) => (scene < scenes).then(|| letter(scene)),
         ScenePart::Add => (scenes < MOST_SCENES).then(|| letter(scenes)),
-        ScenePart::Store => Some(Rect::new(
-            Point::new(rect.x + rect.width - list.store_width, top),
-            Size::new(list.store_width, height),
-        )),
+        ScenePart::Pick | ScenePart::Store => {
+            let from_right = if part == ScenePart::Pick {
+                list.store_width + list.letter_gap + list.pick_width
+            } else {
+                list.store_width
+            };
+            let wide = if part == ScenePart::Pick {
+                list.pick_width
+            } else {
+                list.store_width
+            };
+            Some(Rect::new(
+                Point::new(rect.x + rect.width - from_right, top),
+                Size::new(wide, height),
+            ))
+        }
     }
 }
 
@@ -608,7 +626,10 @@ fn track_shapes(room: Rect, track: &SceneTrack, live: Option<&SceneLive>, coming
 fn button_shapes(area: Rect, part: ScenePart, value: &SceneListValue, style: &Style) -> Vec<Shape> {
     let (controls, list) = (&style.canvas.controls, &style.canvas.scene_list);
     let there = part == ScenePart::Letter(value.still.there);
-    let body = if there {
+    let lit = part == ScenePart::Pick && value.still.picking;
+    let body = if lit {
+        style.buttons.lit.normal.fill
+    } else if there {
         style.roles.light_on
     } else {
         style.surfaces.control_body

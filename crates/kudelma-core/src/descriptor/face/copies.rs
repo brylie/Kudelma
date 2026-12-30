@@ -2,6 +2,64 @@
 //! pitch now (module-faces.md, The copies strip). A module writes it as its
 //! read-out (telemetry.md, Module read-outs).
 
+use crate::descriptor::ModuleDescriptor;
+
+/// What a copies strip draws beside the copies that play. The module works its
+/// cloud out, so it comes from the numbers its sound uses.
+#[derive(Debug, Clone, Copy)]
+pub struct CopiesDraw {
+    /// Where the copies drift, at these parameters.
+    pub cloud: fn(&[f32]) -> CopiesCloud,
+    /// The parameters the cloud follows. A turn of any other works nothing out
+    /// again.
+    pub follows: &'static [&'static str],
+    /// How much of the ripples beside each copy shows, from 0 to 1, at these
+    /// values of [`CopiesDraw::ripples_follow`].
+    pub ripples: fn([f32; 2]) -> f32,
+    /// The two parameters the ripples follow, at the values that play.
+    pub ripples_follow: [&'static str; 2],
+}
+
+impl PartialEq for CopiesDraw {
+    /// The functions by their addresses, as every face's are compared.
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::fn_addr_eq(self.cloud, other.cloud)
+            && std::ptr::fn_addr_eq(self.ripples, other.ripples)
+            && (self.follows, self.ripples_follow) == (other.follows, other.ripples_follow)
+    }
+}
+
+impl CopiesDraw {
+    /// Checks that `d` has every parameter the strip follows.
+    pub(crate) fn check(&self, d: &ModuleDescriptor) -> Result<(), String> {
+        match self
+            .follows
+            .iter()
+            .chain(&self.ripples_follow)
+            .find(|name| d.param_index(name).is_none())
+        {
+            Some(name) => Err(format!("a copies strip follows `{name}`: no such parameter")),
+            None => Ok(()),
+        }
+    }
+}
+
+/// Where the copies of a wave drift, as a grid of points over the strip's
+/// axis: how often a copy is at each place.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CopiesCloud {
+    /// Points across; 0 while nothing drifts, when there is no cloud.
+    pub columns: usize,
+    /// Every point, row by row from the top left: how bright it is, and its
+    /// place on the scale of hues, each from 0 to 1.
+    pub points: Vec<[f32; 2]>,
+    /// How bright the cloud is in each column, from 0 to 1.
+    pub light: Vec<f32>,
+    /// The stretches of pitch that a copy can reach, from low to high, in
+    /// cents. None touches the next.
+    pub reach: Vec<[f32; 2]>,
+}
+
 /// The most copies a strip shows.
 pub const MOST_COPIES_SHOWN: usize = 8;
 

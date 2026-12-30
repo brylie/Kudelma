@@ -64,7 +64,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0009](0009-ui-stack-iced.md) | UI stack: Iced (canvas decided in ADR-0010) | Superseded by ADR-0041 |
 | [0010](0010-own-patch-canvas.md) | Our own patch canvas, built as an Iced widget | Accepted |
 | [0011](0011-everything-is-a-module.md) | Everything is a module (that a drawn curve is always a module superseded by ADR-0116) | Accepted |
-| [0012](0012-arrangement-from-phase-driven-primitives.md) | Arrangement from phase-driven primitives (that note loops read the bar phase superseded by ADR-0111) | Accepted |
+| [0012](0012-arrangement-from-phase-driven-primitives.md) | Arrangement from phase-driven primitives (that note loops read the bar phase superseded by ADR-0111, and that groups, parts, and songs ship as built-in abstractions by ADR-0121) | Accepted |
 | [0013](0013-modules-carry-their-own-panel.md) | Modules carry their own panel | Accepted |
 | [0014](0014-modulation-without-cables.md) | Modulation without cables | Accepted |
 | [0015](0015-one-transport-per-patch.md) | One transport per patch, read by modules without cables | Accepted |
@@ -169,4 +169,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0117](0117-a-module-shows-its-own-icon-wherever-it-stands-by-itself.md) | A module shows its own icon wherever it stands by itself | Accepted |
 | [0118](0118-the-note-editors-height-and-snap-are-app-settings.md) | The note editor's height and Snap are kept in the app's settings | Accepted |
 | [0119](0119-the-canvas-draws-a-soft-picture-as-a-mesh.md) | The canvas draws a soft picture as a mesh | Accepted |
+| [0121](0121-an-example-patch-shows-an-arrangement.md) | An example patch shows an arrangement, and no built-in makes one | Accepted |
 <!-- adr-index end -->

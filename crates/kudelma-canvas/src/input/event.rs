@@ -499,6 +499,15 @@ pub enum CanvasEvent {
         /// Index in the module's panel widgets.
         widget: usize,
     },
+    /// In Pick mode, a control or a tile's name was pressed: its controls go
+    /// into the Scene, or out of it. No value changes (`docs/design/scene.md`,
+    /// Picking on the canvas).
+    Pick {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets, or `None` for the tile's name.
+        widget: Option<usize>,
+    },
     /// The pointer did this on a panel that is edited (panels.md, Edit).
     Edit(super::EditEvent),
     /// Space was pressed without a control that uses it (including a focused

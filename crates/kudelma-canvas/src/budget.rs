@@ -448,7 +448,7 @@ impl Newest<'_> {
             Self::Levels(_) => crate::MAX_LEVELS as u32,
             // A fill, a bar, and a ring for each voice at most.
             Self::Voices(_) => 3 * crate::MAX_VOICE_CELLS as u32,
-            Self::Copies(_) => crate::MAX_COPY_MARKS as u32,
+            Self::Copies(copies) => copies.units(),
             // A bar and a dot for each voice at most.
             Self::Slides(_) => 2 * crate::MAX_SLIDE_ROWS as u32,
             // A fill for each part at most.

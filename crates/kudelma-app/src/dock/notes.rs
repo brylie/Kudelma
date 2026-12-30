@@ -133,9 +133,9 @@ impl View {
         self.kept.clear();
     }
 
-    /// Learn mode begins: the keys let go of the notes, and an open field closes
+    /// Learn mode or Pick begins: the keys let go of the notes, and an open field closes
     /// with no change, as a knob's does.
-    pub(crate) fn let_go_in_learn(&mut self) {
+    pub(crate) fn let_go_for_a_mode(&mut self) {
         self.held = false;
         self.draft = None;
     }
@@ -302,7 +302,7 @@ pub(crate) enum Message {
         /// Less time.
         closer: bool,
     },
-    /// A press or a drag that would change the notes in learn mode, where it
+    /// A press or a drag that would change the notes in learn mode or Pick, where it
     /// changes nothing and says why.
     Kept,
 }
@@ -310,7 +310,7 @@ pub(crate) enum Message {
 impl Message {
     /// True for what changes the phrase, or begins to: it takes hold of notes or
     /// types in a field. What ends or gives back a drag is not one, so a drag
-    /// that learn mode cuts off still ends its undo step.
+    /// that one of them cuts off still ends its undo step.
     pub(crate) fn edits(&self) -> bool {
         matches!(
             self,
@@ -1023,7 +1023,7 @@ impl App {
 
     /// What the status line says while the keys are in the note editor.
     pub(crate) fn notes_hint(&mut self) -> CanvasHint {
-        if self.session.learn.is_on() {
+        if self.touch_is_safe() {
             return CanvasHint::NotesKept;
         }
         let view = &self.session.dock.notes;

@@ -90,6 +90,10 @@ pub struct UiSnapshot {
     pub errors: Vec<crate::alerts::KeptError>,
     /// True while MIDI learn mode is on and the status bar says so.
     pub learning: bool,
+    /// True while Pick mode is on: a press picks, and changes no value
+    /// (scene.md, Picking on the canvas). Left out otherwise.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub picking: bool,
     /// The toolbar's buttons: what each says, whether it works, and its
     /// hover text.
     pub toolbar: crate::toolbar::Model,
@@ -529,6 +533,10 @@ pub struct Widget {
     /// `text`. Left out otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub words: Option<String>,
+    /// In Pick mode, what a click on the control does. Left out for a part that
+    /// is no control, and outside the mode.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub picked: Option<crate::picking::Pickable>,
     /// What a Key track switch follows while it is on, as "follows MIDI
     /// Note: Pitch" (filters.md, Key track). Left out otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1070,6 +1078,7 @@ impl App {
             driven: value.driven,
             veiled: value.veiled,
             words: value.words,
+            picked: (self.session.picking.pickable(m.id, index)).filter(|_| w.is_control()),
             follows: self.follows_words(m.id, index, &w.kind),
             quiet: value.quiet,
             hold: value.hold,
@@ -1169,6 +1178,7 @@ impl App {
             status_severity: self.alerts.severity(),
             errors: self.alerts.kept().to_vec(),
             learning: self.session.learn.is_on(),
+            picking: self.session.picking.scene().is_some(),
             toolbar: self.toolbar_model(),
             undo: self.session.edits.history.undo_step().map(|s| s.name().to_string()),
             redo: self.session.edits.history.redo_step().map(|s| s.name().to_string()),

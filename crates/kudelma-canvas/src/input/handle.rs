@@ -1172,6 +1172,9 @@ impl CanvasModel<'_> {
         // grab (panel-widgets.md, rule 4).
         state.focus.pressed();
         state.focus_first = false;
+        if self.press_to_pick(state, &hit, out) {
+            return;
+        }
         // The ring of a modulated knob reaches a little past the knob's
         // cell, so it is found before the hit test's answer is used.
         if let Some((module, widget, part)) = self.depth_drag_at(state, &hit, world) {
@@ -1453,6 +1456,7 @@ impl CanvasModel<'_> {
                         .scene
                         .module(id)
                         .is_some_and(|m| world.y >= m.position.y && world.y < m.position.y + HEADER);
+                let names = on_header && !far && self.picks_tile(id);
                 let last = state.last_header_click.take();
                 if on_header {
                     let again =
@@ -1461,7 +1465,7 @@ impl CanvasModel<'_> {
                         self.go_to_tile(state, id, false, bounds, out);
                         return;
                     }
-                    if again {
+                    if again && !names {
                         self.emit(out, CanvasEvent::OpenTile(id));
                         return;
                     }
@@ -1498,6 +1502,7 @@ impl CanvasModel<'_> {
                     module
                         .and_then(|m| m.clip_light_at(world))
                         .map(|widget| ChoiceClick::ClearClip(id, widget))
+                        .or(names.then_some(ChoiceClick::PickTile(id)))
                 };
                 if selection.contains(&id) {
                     self.begin(

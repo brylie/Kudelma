@@ -48,7 +48,7 @@ impl ModuleDescriptor {
     pub fn keeps_width(&self, widget: &Widget) -> bool {
         let strip = widget
             .face_spec()
-            .is_some_and(|face| matches!(face.draws, FaceDraw::Copies));
+            .is_some_and(|face| matches!(face.draws, FaceDraw::Copies(_)));
         widget.is_control() || widget.data_slot().is_some() || strip
     }
 

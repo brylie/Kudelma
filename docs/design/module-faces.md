@@ -1744,19 +1744,27 @@ A form of the Event lanes archetype for a module that stores values: a bar for e
 
 **Code:** `FaceDraw::Copies` in `kudelma-core`, `face/copies.rs` in `kudelma-canvas`, `faces/copies.rs` in `kudelma-app`.
 
-A form of the Voice lanes archetype for a module that plays copies of one wave: a mark for each copy, at its pitch now. The Oscillator's [Unison](oscillators.md#unison) draws it, 11 × 2 grid units, above Detune, Stereo, Drift, and Drift speed. It is a second picture beside the module's face.
+A form of the Voice lanes archetype for a module that plays copies of one wave: a band of light for each copy, at its pitch now, over a soft cloud that shows where the copies drift. The Oscillator's [Unison](oscillators.md#unison) draws it, 11 × 2 grid units, above Detune, Stereo, Drift, and Drift speed. It is a second picture beside the module's face.
 
-- **The axis** is a thin level line of cents from the pitch, the same for every setting. It is bent: a place is `sign(c) × ln(1 + |c| / 10) / ln(13)`, so it ends at 120 cents. *Why bent:* a usual detune is 5 to 20 cents and the widest is 100, and both must be read. *Why 120:* the widest detune and the widest drift together.
-- **The marks** are upright bars in the wave's colour, `faces.copies.line` (2 px) wide. A full copy's is `faces.copies.mark` (14 px) high. A copy that is part way in has a mark as high as its level, and never under `faces.copies.least` (3 px). *Why height:* a player sees a copy grow in as Unison opens.
-- **The pitch** is one longer, thinner line in `surfaces.text_dim`, behind the marks. Ticks stand at 10, 50, and 100 cents on both sides. The numbers 0, 10, and 100 stand under the line, on the right side only.
-- **What is live.** The marks are the module's own [read-out](telemetry.md#module-read-outs): each copy's cents, drift and modulation with them, and its level. So the picture is what sounds. Before the module has run, no mark shows.
+- **The axis** is a thin level line of cents from the pitch, the same for every setting. It is bent: a place is `sign(c) × ln(1 + |c| / 10) / ln(13)`, so it ends at 120 cents. *Why bent:* a usual detune is 5 to 20 cents and the widest is 100, and both must be read. *Why 120:* the widest detune and the widest drift together. Ticks stand at 10, 50, and 100 cents on both sides, and the numbers 0, 10, and 100 stand under the line, on the right side only.
+- **The bands.** Each copy is a band of light at its pitch now, in the [hue](visual-system.md#a-scale-of-hues) of its place, made 42% lighter (`faces.copies.lighter`). It is six rounded bars inside each other (`faces.copies.band_width`, `band_height`, `band_light`), so it is soft at the sides and has no line. A copy that is part way in is fainter and shorter by its level, and never under a quarter of the height (`faces.copies.shortest`). *Why height as well as light:* a player sees a copy grow in as Unison opens.
+- **Light adds up.** Where bands cross, the place is brighter than one copy is. *Why:* a crowded place then looks crowded.
+- **The cloud** behind the bands shows where each copy spends its time while it drifts: bright where copies are often, and dark where none can get. A copy's cloud is its set place, plus and minus the reach of Drift. Its hue goes from cyan at the lowest pitch to plum at the highest, as an even blend. No hue is brighter than another: each is held to a luminance of 0.13 on the well (`faces.copies.cloud_light`). It stands still.
+- **The cloud is a mesh** ([ADR-0119](../adr/0119-the-canvas-draws-a-soft-picture-as-a-mesh.md)), the one mesh of this face. The module's own code gives its points, from the places its copies stand at. It is built when Unison, Detune, or Drift is set, and at no other time. What is simplified: the share of time at each place is one measured curve for every Drift speed, and a narrow cloud is drawn less bright than its time says, or it would be a line.
+- **The cloud stays at the set values.** When a cable moves Unison, Detune, or Drift, the bands follow and can leave the cloud. The bands always show what sounds.
+- **Ripples.** Each band has two faint waves on each side, 8 and 15 px away (`faces.copies.ripple_at`, `ripple_light`). They are ornament, not a value: they move only because their band does, and where the waves of two copies meet they add up. They have 13% and 6% of the light of a band, so none is taken for a copy. They show only on the cloud, because a light outside it would say that a copy can get there. They come in over the first 10% of Drift, begin to fade at a Drift speed of 10 cents a second, and are gone at 25. Both are the values that play, with their modulation. *Why they fade:* quick bands with ripples flicker.
+- **With Drift at 0** there is no cloud and there are no ripples. The bands stand still and look the same. *Why no other form:* nothing then swaps under the player's hand as Drift opens.
+- **The pitch** is one longer, thinner line in `surfaces.text_dim`, over the cloud and behind the bands.
+- **What is live.** The bands are the module's own [read-out](telemetry.md#module-read-outs): each copy's cents, drift and modulation with them, and its level. So the picture is what sounds. Before the module has run, no band shows. With Unison set to 1 and raised by a cable, there are bands and no cloud.
 - **More than one voice.** The copies are voice 1's ([One voice](#one-voice)), and the row of numbers says "voice 1" at its left.
 - **No handle.** Detune, Drift, and Drift speed stand right under it.
 - **Its name** in the [control channel](control-channel.md) and in its UI ID is `copies`, because the module's own face is `face`.
-- **Reduced motion.** The marks step every 250 ms.
-- **Reduced zoom (68%).** The marks, the axis, and the line at the pitch stay. The numbers and "voice 1" drop.
-- **Hover:** "cents from the pitch".
-- **Screen reader.** The strip is no stop of its own. The module's face says the set values ([Unison](oscillators.md#unison)).
+- **Reduced motion.** The bands step every 250 ms, and their ripples with them.
+- **Increased contrast.** Each copy is a crisp upright bar in `faces.now`, `faces.copies.line` (2 px) wide and as high as its level: `faces.copies.mark` (14 px) when it is full, and never under `faces.copies.least` (3 px). The cloud has an outline, `faces.copies.outline` (1.5 px) wide in `surfaces.text_dim`, round each stretch of the axis that a copy can reach. There are no bands and no ripples. *Why:* a soft edge has little contrast.
+- **Reduced zoom (68%).** The picture stays. The numbers and "voice 1" drop.
+- **In the frame budget** a strip counts the bars it draws: 6 for each copy that is heard, and 8 more with ripples.
+- **Hover:** "Each copy's pitch now, in cents from the pitch. The glow is how far each copy drifts from its place."
+- **Screen reader.** The strip is no stop of its own. The module's face says the set values, Detune, Drift, and Drift speed among them ([Unison](oscillators.md#unison)), which is all that the cloud is made of.
 
 ### The slide rows
 
@@ -2554,6 +2562,16 @@ Levels on a time trace, and a rise and a fall (Agreed):
 - [x] The two numbers never touch each other or leave the well, from a decay of 0.1 s to 60 s and with a pre-delay of 0 and 250 ms. (unit test)
 - [x] With increased contrast the glow has an edge, and at no other time. (unit test)
 - [x] A face too small for its picture shows its spoken line as text, with no glow and no light. (unit test)
+
+### Acceptance criteria: the copies strip
+
+- [x] The bands are the copies that play, with their modulation and their level (`the_marks_are_the_copies_that_play`, `the_marks_follow_modulation`, `a_copy_is_a_band_of_nested_bars`).
+- [x] The cloud stands where the engine's copies do, at whole numbers of copies and between them, and there is light only where a copy can get (`the_cloud_stands_where_the_copies_do`, `light_is_only_where_a_copy_can_get`, `the_cloud_and_the_bands_share_an_axis`). Its share of time at each place is the engine's (`the_share_of_time_is_the_engines`).
+- [x] The cloud is built once when Unison, Detune, or Drift is set. Another knob, the drift itself, and a cable on Detune build none (`only_its_own_settings_build_the_cloud`).
+- [x] With Drift at 0, and with Unison set to 1, there is no cloud (`nothing_drifts_without_drift_or_a_second_copy`).
+- [x] The ripples show only on the cloud, need Drift, and are gone at a Drift speed of 25 cents a second, set or by a cable (`ripples_stand_on_the_cloud_only`, `ripples_need_drift_and_no_hurry`, `a_quick_drift_has_no_ripples`).
+- [x] With increased contrast each copy is a crisp mark and the cloud has an outline, and at no other time (`with_more_contrast_a_mark_is_as_high_as_its_level`, `the_cloud_has_an_outline_with_more_contrast_only`).
+- [ ] Checked by eye on the sheet and in motion.
 
 ### Acceptance criteria: the meter in a port row
 

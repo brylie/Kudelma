@@ -391,6 +391,7 @@ impl App {
             | CanvasEvent::ResetMeter { .. }
             | CanvasEvent::DragDepth { .. }
             | CanvasEvent::Learn { .. }
+            | CanvasEvent::Pick { .. }
             | CanvasEvent::ArrowStep { .. }
             | CanvasEvent::ArrowPressed { .. }
             | CanvasEvent::ArrowReleased { .. }

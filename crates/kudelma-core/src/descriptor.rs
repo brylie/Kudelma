@@ -32,11 +32,11 @@ pub use data::{
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
     BarDraw, BlendDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace,
-    ChordKeysState, CircleDraw, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage, CopiesNow, CopyNow,
-    DecayDraw, DecayPicture, DrawnCycle, EXAMPLE_SLIDES, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw, FieldDraw,
-    Followed, ForkDraw, FunctionDraw, FunctionShape, Handle, HandleStand, ImageView, LampCells, LampLit, LampWords,
-    LampsArrow, LampsDraw, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState,
-    LevelCurveDraw, LevelForm, LineForm, LineValue, MAX_PARTS, MAX_STORED, MAX_TONES, MAX_TRACE_LINES,
+    ChordKeysState, CircleDraw, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage, CopiesCloud, CopiesDraw,
+    CopiesNow, CopyNow, DecayDraw, DecayPicture, DrawnCycle, EXAMPLE_SLIDES, FACE_ROWS, FaceDraw, FaceKind, FaceSpec,
+    FanDraw, FieldDraw, Followed, ForkDraw, FunctionDraw, FunctionShape, Handle, HandleStand, ImageView, LampCells,
+    LampLit, LampWords, LampsArrow, LampsDraw, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene,
+    LaneState, LevelCurveDraw, LevelForm, LineForm, LineValue, MAX_PARTS, MAX_STORED, MAX_TONES, MAX_TRACE_LINES,
     MOST_COPIES_SHOWN, Magnitude, MarkLook, MotionForm, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRangeDraw,
     NoteRoute, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PhraseDraw,
     PhraseNext, PhraseOrder, PhrasePress, PhraseSlot, PhraseState, PhraseWait, PitchJoin, PitchLine, PitchLineDraw,
@@ -367,7 +367,7 @@ impl ModuleDescriptor {
                 FaceDraw::Notes(draw) => Some(draw.readout),
                 FaceDraw::Rows(draw) => Some(draw.words),
                 FaceDraw::ValueBars(_) => Some(crate::StoredValues::WORDS),
-                FaceDraw::Copies => Some(CopiesNow::WORDS),
+                FaceDraw::Copies(_) => Some(CopiesNow::WORDS),
                 _ => None,
             })
             .unwrap_or(0)

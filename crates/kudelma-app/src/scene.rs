@@ -1413,7 +1413,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::ValueBars(_)
                     | kudelma_core::FaceDraw::Parts(_)
                     | kudelma_core::FaceDraw::Fan(_)
-                    | kudelma_core::FaceDraw::Copies
+                    | kudelma_core::FaceDraw::Copies(_)
                     | kudelma_core::FaceDraw::Slides(_)
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Circle(_)

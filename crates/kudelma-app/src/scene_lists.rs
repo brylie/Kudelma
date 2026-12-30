@@ -334,6 +334,7 @@ fn value(
                 now.doing,
                 SceneDoing::Rests | SceneDoing::Held | SceneDoing::WaitsForEnd
             ),
+            picking: false,
         }),
         live,
         name: scene_name(list, now.coming.unwrap_or(now.there)),
@@ -379,7 +380,10 @@ impl App {
         let hierarchy = &self.session.hierarchy;
         for (tile, widget, (id, node)) in every_list(controller, hierarchy) {
             let first = self.session.scene_lists.first.get(&(tile, widget));
-            let next = value(controller, hierarchy, (id, node), first.copied().unwrap_or(0));
+            let mut next = value(controller, hierarchy, (id, node), first.copied().unwrap_or(0));
+            if self.session.picking.scene() == Some(id) {
+                Arc::make_mut(&mut next.still).picking = true;
+            }
             let beat = beats_done(controller, node, now(controller, id, node, kudelma_core::MAX_SCENES));
             let bar = (SCENE.panel.widgets.iter()).position(|w| w.binds(param!(SCENE, "position").name()));
             shown.push(((tile, widget, bar, id), next, beat));
@@ -438,10 +442,12 @@ impl App {
             }
             SceneAction::Curve { line, choice } => self.set_line_curve(tile, line, choice),
             SceneAction::Rename { scene, name } => self.rename_scene(tile, scene, name),
-            // In learn mode nothing on screen changes a value (midi-learn.md).
-            SceneAction::Press(ScenePart::Letter(_)) if self.session.learn.is_on() => {}
+            // In learn mode and in Pick mode nothing on screen changes a value
+            // (midi-learn.md; scene.md, Picking on the canvas).
+            SceneAction::Press(ScenePart::Letter(_)) if self.touch_is_safe() => {}
             SceneAction::Press(ScenePart::Letter(scene)) => self.press_scene(tile, scene),
             SceneAction::Press(ScenePart::Add) => self.add_scene(tile),
+            SceneAction::Press(ScenePart::Pick) => self.press_pick(tile),
             SceneAction::Press(ScenePart::Store) => self.store_scene(tile),
             SceneAction::Press(ScenePart::Line(line)) => {
                 let target = self

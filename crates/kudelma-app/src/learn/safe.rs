@@ -1,9 +1,10 @@
 //! What makes a touch safe in learn mode (`docs/design/midi-learn.md`, Making
-//! a mapping): nothing on screen changes a value, and nothing is silent.
+//! a mapping) and in Pick mode (`docs/design/scene.md`, Picking on the canvas):
+//! nothing on screen changes a value, and nothing is silent.
 //!
 //! The canvas tells of a press or a key as [`CanvasEvent::Learn`]. A menu, a
 //! typed value, and a screen reader reach the app by other ways, so
-//! [`App::kept_by_learn`] stops those here, in one place.
+//! [`App::kept_safe`] stops those here, in one place.
 
 use crate::menus::MenuItem;
 use crate::surface::WidgetIndex;
@@ -14,7 +15,20 @@ use kudelma_canvas::{CanvasEvent, ControlPart, SAFE_HINT, WidgetViewKind};
 /// its tile. Pick mode says the same with its own verb.
 const KNOBS_INSTEAD: &str = "Arm the knobs on this tile instead.";
 
+/// What the status line says in Pick mode where [`SAFE_HINT`] is learn mode's.
+const PICK_SAFE: &str = "Picking is on, so nothing changes here. Escape ends it.";
+
 impl App {
+    /// While a touch changes no value, why: the words of the mode that is on.
+    pub(crate) fn safe_hint(&self) -> Option<&'static str> {
+        let words = if self.session.learn.is_on() {
+            SAFE_HINT
+        } else {
+            PICK_SAFE
+        };
+        self.touch_is_safe().then_some(words)
+    }
+
     /// A press or a key on a control in learn mode arms its parameter, or says
     /// why it does not. One press cannot say which of two values the player
     /// means, or which of a crossing grid's, so those are armed in the
@@ -43,22 +57,22 @@ impl App {
         }
     }
 
-    /// True in learn mode for an event that would change a value or a pattern,
+    /// True in those modes for an event that would change a value or a pattern,
     /// and says why it does not. Run is the transport, so it works as always.
-    pub(crate) fn kept_by_learn(&mut self, event: &CanvasEvent) -> bool {
-        if !self.session.learn.is_on() {
+    pub(crate) fn kept_safe(&mut self, event: &CanvasEvent) -> bool {
+        let Some(why) = self.safe_hint() else {
             return false;
-        }
+        };
         match *event {
             // The edit after it says why.
             CanvasEvent::GridPress { .. } | CanvasEvent::CurvePress { .. } => return true,
-            CanvasEvent::SetControl { module, widget, .. } if self.is_run_switch(module, widget) => return false,
+            CanvasEvent::SetControl { module, widget, .. } if self.is_run(module, widget) => return false,
             // A list that only changes the view picks as always.
             CanvasEvent::AppListPicked { module, widget, .. } if !self.list_edits(module, widget) => return false,
             _ if !changes_a_value(event) => return false,
             _ => {}
         }
-        self.alerts.warn(SAFE_HINT);
+        self.alerts.warn(why);
         true
     }
 
@@ -69,40 +83,31 @@ impl App {
         shown.is_some_and(|list| list.edits)
     }
 
-    /// True in learn mode for what would change the notes or a phrase in the
+    /// True in those modes for what would change the notes or a phrase in the
     /// dock, and says why it does not. It is open beside the patch, maybe since
     /// before the mode began.
-    pub(crate) fn dock_kept_by_learn(&mut self, message: &dock::Message) -> bool {
+    pub(crate) fn dock_kept_safe(&mut self, message: &dock::Message) -> bool {
         let changes = match message {
             dock::Message::Notes(message) => message.edits(),
             dock::Message::Phrase(message) => phrase_changes(message),
             _ => false,
         };
-        let kept = changes && self.session.learn.is_on();
-        if kept {
-            self.alerts.warn(SAFE_HINT);
+        let why = self.safe_hint().filter(|_| changes);
+        if let Some(why) = why {
+            self.alerts.warn(why);
         }
-        kept
+        why.is_some()
     }
 
-    /// True for the Transport's Run switch, on its tile or on a panel.
-    fn is_run_switch(&self, tile: u32, widget: usize) -> bool {
-        let target = self.control_target(tile, WidgetIndex(widget), ControlPart::Main);
-        let target = target.map(|target| (target.module, target.index));
-        target.is_some() && target == crate::transport_run(&self.session.controller)
-    }
-
-    /// In learn mode, turns off the `items` that would change a value or a
+    /// In those modes, turns off the `items` that would change a value or a
     /// pattern. Each keeps its place and says why, as every item does that
     /// cannot act now (panels.md, Canvas context menu).
     pub(crate) fn keep_items_safe(&self, items: &mut [MenuItem]) {
-        if !self.session.learn.is_on() {
-            return;
-        }
+        let Some(why) = self.safe_hint() else { return };
         for item in items {
             if (item.message.as_ref()).is_some_and(|message| self.message_changes_a_value(message)) {
                 item.message = None;
-                item.description = Some(SAFE_HINT.to_string());
+                item.description = Some(why.to_string());
             }
         }
     }

@@ -492,7 +492,7 @@ impl App {
 
     /// Carries out a message of the dock's.
     pub(crate) fn dock_message(&mut self, message: Message) {
-        if self.dock_kept_by_learn(&message) {
+        if self.dock_kept_safe(&message) {
             return;
         }
         match message {
@@ -505,8 +505,8 @@ impl App {
                 self.settle_draft();
                 self.close_dock(true);
             }
-            // Escape ends learn mode first, as from everywhere else.
-            Message::Leave if self.session.learn.is_on() => self.stop_learning(),
+            // Escape ends learn mode or Pick first, as from everywhere else.
+            Message::Leave if self.touch_is_safe() => self.end_safe_touch(),
             Message::Leave => self.leave_dock(),
             Message::Height(height) => {
                 let (least, most) = self.dock_range();

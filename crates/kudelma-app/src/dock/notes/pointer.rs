@@ -357,7 +357,7 @@ impl Pointer {
                 self.drag = Some(Drag::new(Doing::Box, at));
                 return Used::Capture;
             }
-            None if app.session.learn.is_on() => {
+            None if app.touch_is_safe() => {
                 send(out, Message::Kept);
                 return Used::Yes;
             }
@@ -425,9 +425,9 @@ impl Pointer {
         out: &mut Out<'_, crate::Message>,
     ) {
         let Some(drag) = &mut self.drag else { return };
-        // In learn mode a drag changes nothing, and one that was on its way
+        // In learn mode or Pick a drag changes nothing, and one that was on its way
         // ends where it is. The strip and the box change only the view.
-        if app.session.learn.is_on() && !matches!(drag.doing, Doing::Look(_) | Doing::Box) {
+        if app.touch_is_safe() && !matches!(drag.doing, Doing::Look(_) | Doing::Box) {
             if drag.edited || at.distance(drag.start) > style::DOCK.still {
                 self.let_go(out);
                 send(out, Message::Kept);

@@ -72,7 +72,7 @@ Or go by hand: drag the bar between **From** and **To**, and stop anywhere on th
 
 ## Example patch
 
-One note plays all the time. Every fourth bar, a Scene opens or closes the filter and the level. The library patch "Verse and chorus" does it with a tune and drums.
+One note plays all the time. Every fourth bar, a Scene opens or closes the filter and the level. The library patch "Verse and chorus" does the same with a tune and drums, and takes four bars for each change.
 
 ```ron example
 Patch(

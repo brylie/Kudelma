@@ -166,7 +166,7 @@ pub(crate) fn band_terms(
         | FaceDraw::ValueBars(_)
         | FaceDraw::Parts(_)
         | FaceDraw::Fan(_)
-        | FaceDraw::Copies
+        | FaceDraw::Copies(_)
         | FaceDraw::Slides(_)
         | FaceDraw::Transfer(_)
         | FaceDraw::Function(_)
