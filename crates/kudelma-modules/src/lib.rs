@@ -42,6 +42,7 @@ pub mod filter;
 pub mod fx;
 pub mod gate;
 mod history;
+mod hz_run;
 pub mod io;
 mod joins;
 pub mod level;

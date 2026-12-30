@@ -11,8 +11,8 @@ use crate::symbols::{SYMBOL_AMOUNT, SYMBOL_OFFSET, SYMBOL_POSITION, SYMBOL_RATE,
 use kudelma_core::signal::{EdgeDetector, pitch};
 use kudelma_core::{
     BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, Module,
-    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, data_index, display_index, input_index, param_index,
+    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, Param, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget, data_index, display_index, input_index, output_index, param_index,
 };
 use kudelma_core::{
     Builtin, FaceDraw, FaceKind, FaceSpec, FillsRole, PanelRead, SlotData, WaveCapture, WaveCycle, WaveformDraw, roles,
@@ -661,6 +661,13 @@ impl Lfo {
     /// Where each output reads the wave, ahead of the phase: `out`, `out90`,
     /// `out180`, and `out270`.
     const OFFSETS: [f64; 4] = [0.0, 0.25, 0.5, 0.75];
+    /// The outputs of [`Self::OFFSETS`], in their order.
+    const WAVES: [usize; 4] = [
+        output_index!(LFO, "out"),
+        output_index!(LFO, "out90"),
+        output_index!(LFO, "out180"),
+        output_index!(LFO, "out270"),
+    ];
 
     /// An LFO at its defaults.
     fn new(config: &ModuleConfig) -> Self {
@@ -700,6 +707,89 @@ impl Lfo {
     fn smoothed(index: usize, config: &ModuleConfig) -> Smoothed {
         let spec = &LFO.params[index];
         Smoothed::new(spec.default, config.sample_rate, spec.options.smooth_seconds)
+    }
+
+    /// Where the wave is while `phase` drives it, with `cycles` waves per
+    /// cycle of the source from the last reset on. A whole number keeps the
+    /// wave continuous where the source wraps.
+    #[inline]
+    fn driven_place(&mut self, phase: f64, reset: bool, cycles: f64) -> f64 {
+        if reset {
+            // Inside one cycle: a huge place would swallow every later phase
+            // in the subtraction below.
+            self.origin = if phase.is_finite() { phase - phase.floor() } else { 0.0 };
+        }
+        let x = (phase - self.origin) * cycles;
+        let p = if x.is_finite() { x - x.floor() } else { 0.0 };
+        // Free running goes on from the last phase used, with no jump.
+        self.phasor.set(p);
+        self.phasor.phase()
+    }
+
+    /// Where the wave is on its own phase, which then moves on by one frame
+    /// at `hz`. The wave begins at `begin`, and a reset takes it there again,
+    /// on its own frame.
+    #[inline]
+    fn own_place(&mut self, hz: f64, reset: bool, begin: f32) -> f64 {
+        if reset || self.played.is_none() {
+            self.phasor.set(f64::from(begin));
+        }
+        let p = self.phasor.phase();
+        self.phasor.advance(hz / self.sample_rate);
+        p
+    }
+
+    /// True when no setting can move in this call, and the LFO plays a slow
+    /// wave from its cable or its own phase. Then [`Self::play_at_rest`]
+    /// plays the same bits as the full loop, with every setting read once.
+    fn rests(&self, cabled: bool, modulated: &[Param<'_>]) -> bool {
+        let smoothed = [&self.rate, &self.amount, &self.offset, &self.skew, &self.position];
+        u32::from(self.shape) != WAVETABLE_SHAPE
+            && (cabled || self.mode != RateMode::Notes)
+            && !modulated.iter().any(Param::is_modulated)
+            && smoothed.iter().all(|knob| knob.gliding().is_none())
+    }
+
+    /// One call while [`Self::rests`]: `phase` and `reset` in, the four waves
+    /// and the phase out. `read` says which waves something reads.
+    fn play_at_rest(
+        &mut self,
+        cabled: bool,
+        (phase_in, reset_in): (&[f32], &[f32]),
+        read: [bool; 4],
+        (outputs, phase_out): (&mut [&mut [f32]; 4], &mut [f32]),
+    ) {
+        let own_hz = match self.mode {
+            RateMode::Time => time_hz(self.time),
+            _ => f64::from(self.rate_hz),
+        };
+        let source = if cabled { Source::Cable } else { Source::Own };
+        if source != self.source {
+            self.source = source;
+            self.origin = 0.0;
+        }
+        let limit = if cabled { SKEW_DRIVEN } else { skew_limit(own_hz) };
+        let corner = skew_corner(self.skew.current(), limit);
+        let (amount, offset) = (self.amount.current(), self.offset.current());
+        let (shape, frames) = (self.shape, phase_out.len());
+        self.reading = false;
+        for i in 0..frames {
+            let reset = self.reset.rising(reset_in[i]);
+            let p = if cabled {
+                self.driven_place(f64::from(phase_in[i]), reset, self.cycles)
+            } else {
+                self.own_place(own_hz, reset, self.begin)
+            };
+            self.played = Some(self.mode);
+            for ((out, read), quarter) in outputs.iter_mut().zip(read).zip(Self::OFFSETS) {
+                if read || i + 1 == frames {
+                    let ahead = p + quarter;
+                    out[i] = amount * Self::wave(shape, ahead - ahead.floor(), corner) + offset;
+                }
+            }
+            self.now = (p as f32).min(LAST);
+            phase_out[i] = self.now;
+        }
     }
 
     /// The slow wave of shape `shape`, 0 to 4.
@@ -751,8 +841,28 @@ impl Module for Lfo {
         let position_mod = io.param(Self::POSITION);
         let begin_mod = io.param(Self::START);
         let table = io.wavetable(Self::TABLE);
+        // Each output is one more wave, and most patches read one of the four.
+        let read = Self::WAVES.map(|port| io.is_read(port));
         let ([phase_in, reset_in], [out, out90, out180, out270, phase_out]) = io.split::<2, 5>();
-        for i in 0..out.len() {
+        let mut outputs = [out, out90, out180, out270];
+        let frames = phase_out.len();
+        let modulated = [
+            mode_mod,
+            rate_mod,
+            time_mod,
+            cycles_mod,
+            shape_mod,
+            amount_mod,
+            offset_mod,
+            skew_mod,
+            position_mod,
+            begin_mod,
+        ];
+        if self.rests(cabled, &modulated) {
+            self.play_at_rest(cabled, (phase_in, reset_in), read, (&mut outputs, phase_out));
+            return;
+        }
+        for i in 0..frames {
             let reset = self.reset.rising(reset_in[i]);
             // Modulated values count for this frame only, so removing an
             // assignment returns to the base value in the field.
@@ -788,32 +898,13 @@ impl Module for Lfo {
             let driven = source != Source::Own;
             let corner = skew_corner(skew, if driven { SKEW_DRIVEN } else { skew_limit(own_hz) });
             let p = if driven {
-                // `cycles` waves per cycle of the source, from the last reset
-                // on. A whole number keeps the wave continuous where the
-                // source wraps.
                 let phase = f64::from(match source {
                     Source::Note(note) => transport.phase_at(i, rate_beats(note, quarters)),
                     _ => phase_in[i],
                 });
-                if reset {
-                    // Inside one cycle: a huge place would swallow every
-                    // later phase in the subtraction below.
-                    self.origin = if phase.is_finite() { phase - phase.floor() } else { 0.0 };
-                }
-                let x = (phase - self.origin) * cycles;
-                let p = if x.is_finite() { x - x.floor() } else { 0.0 };
-                // Free running goes on from the last phase used, with no jump.
-                self.phasor.set(p);
-                self.phasor.phase()
+                self.driven_place(phase, reset, cycles)
             } else {
-                // The wave begins at Start, then the phase moves on. A
-                // reset takes it there again, on its own frame.
-                if reset || self.played.is_none() {
-                    self.phasor.set(f64::from(begin_mod.at_or(i, self.begin)));
-                }
-                let p = self.phasor.phase();
-                self.phasor.advance(own_hz / self.sample_rate);
-                p
+                self.own_place(own_hz, reset, begin_mod.at_or(i, self.begin))
             };
             self.played = Some(mode);
             // The position glides on every shape, so it is where it would be
@@ -827,7 +918,8 @@ impl Module for Lfo {
                 self.readers.iter_mut().for_each(Reader::reset);
             }
             self.reading = reads;
-            let waves: [f32; 4] = if reads {
+            // Nothing is clamped: a cable carries any value (ADR-0007).
+            if reads {
                 let position = position_mod.at_or(i, base);
                 // The reader reads a position that is not a number as 0.
                 self.read = if position.is_nan() {
@@ -835,26 +927,24 @@ impl Module for Lfo {
                 } else {
                     position.clamp(0.0, 1.0)
                 };
-                let mut at = 0;
-                Self::OFFSETS.map(|quarter| {
+                // Every reader ticks, as each keeps its place in the table.
+                for ((out, reader), quarter) in outputs.iter_mut().zip(&mut self.readers).zip(Self::OFFSETS) {
                     let ahead = p + quarter;
-                    let reader = &mut self.readers[at];
-                    at += 1;
                     // A slot whose levels are not built yet plays nothing.
-                    table.as_ref().map_or(0.0, |table| {
+                    let wave = table.as_ref().map_or(0.0, |table| {
                         let ahead = skew_phase(ahead - ahead.floor(), 0.0, corner);
                         reader.tick(table, ahead as f32, position)
-                    })
-                })
+                    });
+                    out[i] = amount * wave + offset;
+                }
             } else {
-                Self::OFFSETS.map(|quarter| {
-                    let ahead = p + quarter;
-                    Self::wave(shape, ahead - ahead.floor(), corner)
-                })
-            };
-            // Nothing is clamped: a cable carries any value (ADR-0007).
-            let [at0, at90, at180, at270] = waves.map(|wave| amount * wave + offset);
-            (out[i], out90[i], out180[i], out270[i]) = (at0, at90, at180, at270);
+                for ((out, read), quarter) in outputs.iter_mut().zip(read).zip(Self::OFFSETS) {
+                    if read || i + 1 == frames {
+                        let ahead = p + quarter;
+                        out[i] = amount * Self::wave(shape, ahead - ahead.floor(), corner) + offset;
+                    }
+                }
+            }
             // Held below 1: near the end of a wave of a day, the nearest
             // `f32` is 1 for milliseconds, which is no place in the cycle.
             let p = (p as f32).min(LAST);

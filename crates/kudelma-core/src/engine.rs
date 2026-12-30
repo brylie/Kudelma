@@ -1324,9 +1324,13 @@ impl Engine {
                         len,
                     )
                     .with_defaults(op.defaulted)
+                    .with_unread(op.unread)
                     .with_data(&data[op.slot as usize])
                 };
                 module.process(&ctx, &mut io);
+                if cfg!(debug_assertions) {
+                    io.spoil_unread();
+                }
             }
         };
 

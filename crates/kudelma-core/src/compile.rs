@@ -60,6 +60,7 @@ mod order;
 mod scenes;
 mod schedule;
 mod steps;
+mod unread;
 
 use build::Builder;
 use fades::FadePlan;

@@ -201,3 +201,16 @@ fn nan_never_wraps() {
     assert!(!detector.wrapped(0.1));
     assert!(detector.wrapped(0.95));
 }
+
+/// A detector stays low only while nothing rises: not while it is high, and
+/// not over an edge. What is not a number is no edge.
+#[test]
+fn a_detector_knows_when_it_stays_low() {
+    let mut detector = EdgeDetector::new();
+    assert!(detector.stays_low(&[]));
+    assert!(detector.stays_low(&[0.0, GATE_HIGH, f32::NAN, -1.0]));
+    assert!(!detector.stays_low(&[0.0, 0.0, 1.0]));
+    assert!(!detector.stays_low(&[f32::NAN, 1.0]));
+    detector.rising(1.0);
+    assert!(!detector.stays_low(&[0.0]));
+}

@@ -4,8 +4,9 @@
 
 use super::cycle::{CycleStart, FIRED, fired_light, trigger_port};
 use super::ring_face;
+use crate::hz_run::RUN;
 use crate::own_phase::{OCTAVE_PARAM, PitchedPhase, TUNE_PARAM};
-use kudelma_core::signal::{EdgeDetector, WrapDetector, pitch};
+use kudelma_core::signal::{EdgeDetector, WrapDetector, pitch, trigger};
 use kudelma_core::{
     Channels, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PortDefault, PortIo, PortSpec,
     ProcessContext, RingForm, SignalType, Widget, input_index, param_index,
@@ -239,6 +240,20 @@ impl Phase {
             start: CycleStart::default(),
         }
     }
+
+    /// The trigger on every frame where `phase` has wrapped.
+    fn fire_on_wraps(&mut self, phase: &[f32], out: &mut [f32]) {
+        out[0] = self.start.fire(self.wrap.wrapped(phase[0]));
+        let mut any = false;
+        for (out, pair) in out[1..].iter_mut().zip(phase.windows(2)) {
+            let wrapped = WrapDetector::between(pair[0], pair[1]);
+            any |= wrapped;
+            *out = trigger(wrapped);
+        }
+        self.start.record(any);
+        // The detector goes on from the last frame.
+        self.wrap.wrapped(phase[phase.len() - 1]);
+    }
 }
 
 impl Module for Phase {
@@ -258,7 +273,20 @@ impl Module for Phase {
         self.cabled = cabled;
         let (tune, octave) = (io.param(Self::TUNE), io.param(Self::OCTAVE));
         let ([pitch_in, phase_in, reset], [phase_out, trigger_out]) = io.split::<3, 2>();
+        // With no reset in sight, the phase and the trigger each get a loop
+        // of their own, which costs half as much.
+        let quiet = self.reset_in.stays_low(reset);
+        if quiet && !cabled && !pulled && !phase_out.is_empty() {
+            self.own.fill(pitch_in, (tune, octave), phase_out);
+            self.fire_on_wraps(phase_out, trigger_out);
+            return;
+        }
+        let mut steps = [0.0; RUN];
         for i in 0..phase_out.len() {
+            if !cabled && i % RUN == 0 {
+                let frames = (phase_out.len() - i).min(RUN);
+                steps = self.own.steps(i, frames, pitch_in, (tune, octave));
+            }
             let restart = self.reset_in.rising(reset[i]);
             if cabled {
                 // A bad phase gives 0. It is no place to restart from, and
@@ -277,13 +305,12 @@ impl Module for Phase {
             } else {
                 if pulled && i == 0 {
                     // It runs on from where it is, at its own pitch.
-                    let step = self.own.step(i, pitch_in[i], tune, octave);
-                    self.own.set_phase(self.follower.last + step);
+                    self.own.set_phase(self.follower.last + steps[0]);
                 }
                 if restart {
                     self.own.reset();
                 }
-                phase_out[i] = self.own.tick(i, pitch_in[i], tune, octave);
+                phase_out[i] = self.own.tick_by(steps[i % RUN]);
             }
             let wrapped = self.wrap.wrapped(phase_out[i]);
             trigger_out[i] = self.start.fire(wrapped || restart);

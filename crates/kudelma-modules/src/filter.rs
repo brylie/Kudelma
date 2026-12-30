@@ -1,8 +1,9 @@
 //! Filters (FR-LIB-03).
 
 use crate::cached::Cached;
+use crate::hz_run::{HzRun, RUN};
 use crate::mix::stereo_port;
-use key_track::{KEY_TRACK, KEY_TRACK_AMOUNT, KeyTrack, PITCH_IN};
+use key_track::{CutoffIn, KEY_TRACK, KEY_TRACK_AMOUNT, KeyTrack, PITCH_IN};
 use kudelma_core::signal::pitch;
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module,
@@ -10,7 +11,7 @@ use kudelma_core::{
     ProcessContext, ResponseAxis, ResponseRing, ResponseShape, SignalType, Widget, param_index,
 };
 use kudelma_core::{FillsRole, roles};
-use kudelma_dsp::filter::{crossover, ladder, one_pole, svf};
+use kudelma_dsp::filter::{crossover, ladder, one_pole, prewarp, svf};
 use kudelma_rt::Smoothed;
 
 pub mod all_pass_stage;
@@ -224,6 +225,21 @@ pub(crate) fn svf_damping(resonance: f32) -> f32 {
     2.0 * (-resonance * core::f32::consts::LN_10 * 2.0).exp()
 }
 
+/// The cutoff in Hz that the Multimode Filter plays at a cutoff of `pitch`,
+/// and its integrator gain there.
+fn svf_warp(hz: f32, sample_rate: f32) -> (f32, f32) {
+    let hz = safe_cutoff(hz, 5.0, sample_rate * 0.49);
+    (hz, prewarp(hz, sample_rate))
+}
+
+/// A cutoff in Hz held from `low` to `high`. `clamp` passes NaN through, and
+/// it would reach a filter's state and stay there (#127), so a NaN plays at
+/// 1 kHz instead. Infinity is clamped as usual.
+#[inline]
+fn safe_cutoff(hz: f32, low: f32, high: f32) -> f32 {
+    if hz.is_nan() { 1_000.0 } else { hz }.clamp(low, high)
+}
+
 /// The magnitude of Multimode Filter's response `response`, in output order, for the
 /// face: the cutoff and resonance knobs' values, as the module uses them.
 fn svf_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) -> f32 {
@@ -260,6 +276,12 @@ struct Svf {
     filter: svf::Svf,
     /// The cutoff the last sample used, in Hz: the `cutoff` display value.
     used_cutoff: f32,
+    /// The cutoff pitch in Hz.
+    hz: HzRun,
+    /// The cutoff the filter plays and the integrator gain, at the last Hz.
+    warped: Cached<f32, (f32, f32)>,
+    /// The damping at the last resonance.
+    damping: Cached<f32, f32>,
     key_track: KeyTrack,
 }
 
@@ -269,6 +291,7 @@ impl Svf {
     const KEY_TRACK_AMOUNT: usize = param_index!(SVF, "key_track_amount");
     const RESONANCE: usize = param_index!(SVF, "resonance");
     fn new(config: &ModuleConfig) -> Self {
+        let sample_rate = config.sample_rate;
         Self {
             sample_rate: config.sample_rate,
             // Smooth cutoff in the pitch domain, so sweeps sound even.
@@ -286,6 +309,9 @@ impl Svf {
             ),
             filter: svf::Svf::new(),
             used_cutoff: SVF.params[Self::CUTOFF].default,
+            hz: HzRun::new(0.0),
+            warped: Cached::new(1_000.0, |hz| svf_warp(hz, sample_rate)),
+            damping: Cached::new(0.2, svf_damping),
             key_track: KeyTrack::new(config.sample_rate),
         }
     }
@@ -298,24 +324,32 @@ impl Module for Svf {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let cutoff_param = io.param(Self::CUTOFF);
-        let (track_param, amount_param) = (io.param(Self::KEY_TRACK), io.param(Self::KEY_TRACK_AMOUNT));
+        let (cutoff, on, amount) = (
+            io.param(Self::CUTOFF),
+            io.param(Self::KEY_TRACK),
+            io.param(Self::KEY_TRACK_AMOUNT),
+        );
         let resonance_param = io.param(Self::RESONANCE);
-        let ([input, cutoff_mod, note], [lp, bp, hp, notch]) = io.split::<3, 4>();
-        let nyquist_limit = self.sample_rate * 0.49;
+        let ([input, add, note], [lp, bp, hp, notch]) = io.split::<3, 4>();
+        let cutoff = CutoffIn {
+            cutoff,
+            on,
+            amount,
+            add,
+            note,
+        };
+        let sample_rate = self.sample_rate;
+        let mut hz = [0.0; RUN];
         for i in 0..input.len() {
-            // Tick even when modulated, so removing the assignment continues
-            // the glide from here. The heard value is the engine buffer.
-            let cutoff_pitch = self.cutoff.tick();
-            let cutoff_pitch = cutoff_param.map_or(i, cutoff_pitch, pitch::from_hz);
-            let tracked = self.key_track.tick(i, track_param, amount_param, note[i]);
-            let cutoff_hz = pitch::to_hz(cutoff_pitch + cutoff_mod[i] + tracked);
-            // `clamp` passes NaN through, and it would reach the state and
-            // stay there (#127). Use a safe cutoff for that frame instead.
-            // Infinity is clamped as usual.
-            let cutoff_hz = if cutoff_hz.is_nan() { 1_000.0 } else { cutoff_hz }.clamp(5.0, nyquist_limit);
+            if i % RUN == 0 {
+                let frames = (input.len() - i).min(RUN);
+                hz = self
+                    .hz
+                    .of(&cutoff.run(i, frames, &mut self.cutoff, &mut self.key_track), frames);
+            }
+            let (cutoff_hz, gain) = self.warped.get(hz[i % RUN], |hz| svf_warp(hz, sample_rate));
             let resonance = resonance_param.at_or(i, self.resonance.tick());
-            let coefficients = svf::Coefficients::new(cutoff_hz, svf_damping(resonance), self.sample_rate);
+            let coefficients = svf::Coefficients::from_gain(gain, self.damping.get(resonance, svf_damping));
             self.used_cutoff = cutoff_hz;
 
             let x = input[i];
@@ -483,6 +517,13 @@ fn onepole_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f
     one_pole::magnitude_db(response, cutoff.clamp(0.5, sample_rate * 0.49), at_hz, sample_rate)
 }
 
+/// The cutoff in Hz that the Gentle Filter plays at a cutoff of `pitch`, and
+/// its settings there.
+fn one_pole_at(hz: f32, sample_rate: f32) -> (f32, one_pole::Coefficients) {
+    let hz = safe_cutoff(hz, 0.5, sample_rate * 0.49);
+    (hz, one_pole::Coefficients::new(hz, sample_rate))
+}
+
 /// State for `core.filter.gentle`: the smoothed cutoff and the filter.
 #[derive(Clone)]
 struct OnePole {
@@ -492,6 +533,10 @@ struct OnePole {
     filter: one_pole::OnePole,
     /// The cutoff the last sample used, in Hz: the `cutoff` display value.
     used_cutoff: f32,
+    /// The cutoff pitch in Hz.
+    hz: HzRun,
+    /// The cutoff the filter plays and its settings, at the last Hz.
+    settings: Cached<f32, (f32, one_pole::Coefficients)>,
     key_track: KeyTrack,
 }
 
@@ -501,6 +546,7 @@ impl OnePole {
     const KEY_TRACK_AMOUNT: usize = param_index!(ONEPOLE, "key_track_amount");
     /// A one-pole at 1 kHz with a cleared state.
     fn new(config: &ModuleConfig) -> Self {
+        let sample_rate = config.sample_rate;
         Self {
             sample_rate: config.sample_rate,
             // Smoothed in the pitch domain, like the Multimode Filter.
@@ -511,6 +557,8 @@ impl OnePole {
             ),
             filter: one_pole::OnePole::new(),
             used_cutoff: ONEPOLE.params[Self::CUTOFF].default,
+            hz: HzRun::new(0.0),
+            settings: Cached::new(1_000.0, |hz| one_pole_at(hz, sample_rate)),
             key_track: KeyTrack::new(config.sample_rate),
         }
     }
@@ -523,21 +571,29 @@ impl Module for OnePole {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let cutoff_param = io.param(Self::CUTOFF);
-        let (track_param, amount_param) = (io.param(Self::KEY_TRACK), io.param(Self::KEY_TRACK_AMOUNT));
-        let ([input, cutoff_mod, note], [lp, hp]) = io.split::<3, 2>();
-        let nyquist_limit = self.sample_rate * 0.49;
+        let (cutoff, on, amount) = (
+            io.param(Self::CUTOFF),
+            io.param(Self::KEY_TRACK),
+            io.param(Self::KEY_TRACK_AMOUNT),
+        );
+        let ([input, add, note], [lp, hp]) = io.split::<3, 2>();
+        let cutoff = CutoffIn {
+            cutoff,
+            on,
+            amount,
+            add,
+            note,
+        };
+        let sample_rate = self.sample_rate;
+        let mut hz = [0.0; RUN];
         for i in 0..input.len() {
-            let cutoff_pitch = self.cutoff.tick();
-            let cutoff_pitch = cutoff_param.map_or(i, cutoff_pitch, pitch::from_hz);
-            let tracked = self.key_track.tick(i, track_param, amount_param, note[i]);
-            let cutoff_hz = pitch::to_hz(cutoff_pitch + cutoff_mod[i] + tracked);
-            // Cables are never clipped, so a NaN can arrive on the cutoff
-            // (after a divide upstream, say). `clamp` passes NaN through,
-            // and it would reach the state and stay there. Use a safe
-            // cutoff for that frame instead. Infinity is clamped as usual.
-            let cutoff_hz = if cutoff_hz.is_nan() { 1_000.0 } else { cutoff_hz }.clamp(0.5, nyquist_limit);
-            let coefficients = one_pole::Coefficients::new(cutoff_hz, self.sample_rate);
+            if i % RUN == 0 {
+                let frames = (input.len() - i).min(RUN);
+                hz = self
+                    .hz
+                    .of(&cutoff.run(i, frames, &mut self.cutoff, &mut self.key_track), frames);
+            }
+            let (cutoff_hz, coefficients) = self.settings.get(hz[i % RUN], |hz| one_pole_at(hz, sample_rate));
             self.used_cutoff = cutoff_hz;
             let x = input[i];
             let x = kudelma_dsp::guard(x);
@@ -745,7 +801,7 @@ fn ladder_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f3
     let settings = ladder::Settings {
         cutoff_hz: if cutoff.is_nan() { 1_000.0 } else { cutoff }.clamp(5.0, sample_rate * 0.45),
         feedback: params[Ladder::RESONANCE].clamp(0.0, 1.0) * slope.feedback_limit(),
-        input_gain: LADDER_MAX_DRIVE.powf(params[Ladder::DRIVE].clamp(0.0, 1.0)),
+        input_gain: ladder_gain(params[Ladder::DRIVE].clamp(0.0, 1.0)),
         sample_rate,
     };
     ladder::magnitude_db(slope, settings, at_hz)
@@ -763,6 +819,27 @@ fn slope_from(value: f32) -> ladder::Slope {
 
 /// The input gain at drive 1: 8 times, +18 dB.
 const LADDER_MAX_DRIVE: f32 = 8.0;
+
+/// The input gain of a Drive from 0 to 1: 1 to 8, even in dB.
+fn ladder_gain(drive: f32) -> f32 {
+    LADDER_MAX_DRIVE.powf(drive)
+}
+
+/// The cutoff in Hz that the Ladder Filter plays when `hz` is asked for.
+#[inline]
+fn ladder_cutoff(hz: f32, sample_rate: f32) -> f32 {
+    safe_cutoff(hz, 5.0, sample_rate * 0.45)
+}
+
+/// The ladder's settings at a cutoff in Hz, a feedback, and an input gain.
+fn ladder_settings((cutoff_hz, feedback, input_gain): (f32, f32, f32), sample_rate: f32) -> ladder::Coefficients {
+    ladder::Coefficients::new(ladder::Settings {
+        cutoff_hz,
+        feedback,
+        input_gain,
+        sample_rate,
+    })
+}
 
 /// The level over which a ringing Ladder counts as singing: -60 dB, the
 /// quietest that is heard beside anything else.
@@ -785,6 +862,12 @@ struct Ladder {
     filter: ladder::Ladder,
     /// The cutoff the last sample used, in Hz: the `cutoff` display value.
     used_cutoff: f32,
+    /// The cutoff pitch in Hz.
+    hz: HzRun,
+    /// The input gain at the last drive.
+    input_gain: Cached<f32, f32>,
+    /// The settings at the last cutoff, feedback, and input gain.
+    settings: Cached<(f32, f32, f32), ladder::Coefficients>,
     /// The peak level of the output while the loop's gain is enough to ring
     /// by itself, falling slowly, and 0 while it is not: the `ringing`
     /// display value.
@@ -804,6 +887,7 @@ impl Ladder {
     /// A 24 dB ladder at 1 kHz with a cleared state.
     fn new(config: &ModuleConfig) -> Self {
         let params = LADDER.params;
+        let sample_rate = config.sample_rate;
         Self {
             sample_rate: config.sample_rate,
             // Smoothed in the pitch domain, like the Multimode Filter.
@@ -817,6 +901,9 @@ impl Ladder {
             slope: ladder::Slope::Db24,
             filter: ladder::Ladder::new(config.sample_rate),
             used_cutoff: params[Self::CUTOFF].default,
+            hz: HzRun::new(0.0),
+            input_gain: Cached::new(0.0, ladder_gain),
+            settings: Cached::new((1_000.0, 0.0, 1.0), |key| ladder_settings(key, sample_rate)),
             ringing: 0.0,
             ringing_keeps: (-1.0 / (RINGING_FALL_SECONDS * config.sample_rate)).exp(),
             key_track: KeyTrack::new(config.sample_rate),
@@ -831,22 +918,32 @@ impl Module for Ladder {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let cutoff_param = io.param(Self::CUTOFF);
-        let (track_param, amount_param) = (io.param(Self::KEY_TRACK), io.param(Self::KEY_TRACK_AMOUNT));
+        let (cutoff, on, amount) = (
+            io.param(Self::CUTOFF),
+            io.param(Self::KEY_TRACK),
+            io.param(Self::KEY_TRACK_AMOUNT),
+        );
         let resonance_param = io.param(Self::RESONANCE);
         let drive_param = io.param(Self::DRIVE);
         let slope_param = io.param(Self::SLOPE);
-        let ([input, cutoff_mod, note], [out]) = io.split::<3, 1>();
-        let nyquist_limit = self.sample_rate * 0.45;
+        let ([input, add, note], [out]) = io.split::<3, 1>();
+        let cutoff = CutoffIn {
+            cutoff,
+            on,
+            amount,
+            add,
+            note,
+        };
+        let sample_rate = self.sample_rate;
+        let mut hz = [0.0; RUN];
         for i in 0..input.len() {
-            // Tick even when modulated, so removing the assignment continues
-            // the glide from here.
-            let cutoff_pitch = self.cutoff.tick();
-            let cutoff_pitch = cutoff_param.map_or(i, cutoff_pitch, pitch::from_hz);
-            let tracked = self.key_track.tick(i, track_param, amount_param, note[i]);
-            let cutoff_hz = pitch::to_hz(cutoff_pitch + cutoff_mod[i] + tracked);
-            // `clamp` passes NaN through. Use a safe cutoff for that frame.
-            let cutoff_hz = if cutoff_hz.is_nan() { 1_000.0 } else { cutoff_hz }.clamp(5.0, nyquist_limit);
+            if i % RUN == 0 {
+                let frames = (input.len() - i).min(RUN);
+                hz = self
+                    .hz
+                    .of(&cutoff.run(i, frames, &mut self.cutoff, &mut self.key_track), frames);
+            }
+            let cutoff_hz = ladder_cutoff(hz[i % RUN], sample_rate);
             self.used_cutoff = cutoff_hz;
             let resonance = resonance_param.at_or(i, self.resonance.tick()).clamp(0.0, 1.0);
             let drive = drive_param.at_or(i, self.drive.tick()).clamp(0.0, 1.0);
@@ -865,12 +962,9 @@ impl Module for Ladder {
                 continue;
             }
             let x = kudelma_dsp::guard(x);
-            let coefficients = ladder::Coefficients::new(ladder::Settings {
-                cutoff_hz,
-                feedback: resonance * limit,
-                // Drive 0 to 1 is a gain of 1 to 8, even in dB.
-                input_gain: LADDER_MAX_DRIVE.powf(drive),
-                sample_rate: self.sample_rate,
+            let gain = self.input_gain.get(drive, ladder_gain);
+            let coefficients = self.settings.get((cutoff_hz, resonance * limit, gain), |key| {
+                ladder_settings(key, sample_rate)
             });
             out[i] = self.filter.tick(x, coefficients);
             let rings = slope.rings_from().is_some_and(|from| resonance * limit >= from);
