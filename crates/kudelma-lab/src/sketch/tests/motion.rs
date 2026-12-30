@@ -2,6 +2,7 @@
 //! Listen beside the recordings. These checks catch a loss or reversal
 //! of movement. See docs/research/2026-12-29-moving-wind-harmonics.md.
 
+mod clarinets;
 mod pressure;
 mod trumpet;
 
@@ -97,6 +98,7 @@ fn frames<const N: usize>(samples: &[f32], hz: f64, harmonics: [u32; N]) -> impl
 /// How two quantities change together. The residual is the RMS
 /// distance along the second axis from a fitted straight line.
 struct Relation {
+    slope: f64,
     correlation: f64,
     residual: f64,
 }
@@ -115,6 +117,7 @@ fn relation(changes: &[[f64; 2]]) -> Relation {
     }
     let slope = together / level.max(f64::EPSILON);
     Relation {
+        slope,
         correlation: together / (level * colour).sqrt().max(f64::EPSILON),
         residual: ((colour - slope * together).max(0.0) / count).sqrt(),
     }

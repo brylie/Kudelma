@@ -48,7 +48,7 @@ random = hand 0.984 0.075
 note = 0.17 24 220 0.69
 
 instrument = bass-clarinet
-level = -3.1
+level = -1.8
 seed = 2985
 supply = Follow
 phase = 56

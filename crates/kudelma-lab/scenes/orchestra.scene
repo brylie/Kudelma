@@ -96,7 +96,7 @@ note = 23.952 1.714 184.997 0.76
 
 # The lower clarinet and the smaller pipes join the woodwind.
 instrument = bass-clarinet
-level = -1.1
+level = -0.6
 seed = 306
 note = 0.17 2.16 110 0.73
 note = 2.33 1.08 146.832 0.72

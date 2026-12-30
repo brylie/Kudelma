@@ -1,0 +1,37 @@
+# Hold each key for seven seconds without touching the controls.
+# The levels bring the six steady sounds to about the same RMS.
+# Remove the level lines to compare how loudly the two players blow.
+
+# Bass clarinet. Quiet E2, then the same fingering with more air.
+instrument = bass-clarinet
+seconds = 48
+level = 6
+supply = Endless
+note = 0.1 7.25 82.41 0.25
+
+instrument = bass-clarinet
+level = -6
+supply = Endless
+note = 8.1 7.25 82.41 0.9
+
+# F3, then C4 across the register break.
+instrument = bass-clarinet
+level = -6
+supply = Endless
+note = 16.1 7.25 174.61 0.9
+
+instrument = bass-clarinet
+level = -7
+supply = Endless
+note = 24.1 7.25 261.63 1
+
+# B flat clarinet. The same sounding C4, then C5.
+instrument = reed
+level = -10.5
+supply = Endless
+note = 32.1 7.25 261.63 0.68
+
+instrument = reed
+level = -13
+supply = Endless
+note = 40.1 7.25 523.25 1

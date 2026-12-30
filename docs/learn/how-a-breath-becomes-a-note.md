@@ -44,6 +44,12 @@ A note contains many vibrations. The fifth harmonic of middle C runs at about 1,
 
 To see this, compare each harmonic with the whole sound at the same instant. If you turn the volume knob both levels move by the same amount in decibels. Their difference holds still. When that difference moves, the tone itself is changing. The [wind study](../research/2026-12-29-moving-wind-harmonics.md) gives a way to check it.
 
+### Can two harmonics move separately?
+
+Try the [six long clarinet notes](../../crates/kudelma-lab/scenes/clarinet-holds.scene). At eight seconds the bass clarinet plays E2 again with more air. Wait until the start has passed. Follow the sound near 412 Hz, then the sound near 577 Hz. They are the fifth and seventh harmonics of the same low E.
+
+Imagine a filter that lifts one by 2 dB every time it lifts the other by 1 dB. The colour changes, yet the two traces would look the same on different scales. Try comparing moments when the whole note is equally loud. Does the fifth still tell you how strong the seventh will be? The [clarinet study](../research/2026-12-30-held-clarinets.md) shows how to check this even when the level keeps changing.
+
 ### When brightness pulls the pitch
 
 Compare the two clarinets in [nine swells](../../crates/kudelma-lab/scenes/wind-swells.scene). The B flat starts at 15 seconds and the bass at 20. Both players keep the key down. Listen as the note grows quieter and the edge fades. Then follow the edge as it comes back.

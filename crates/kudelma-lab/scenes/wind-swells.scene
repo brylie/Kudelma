@@ -30,7 +30,7 @@ note = 10.04 4.25 65.41 1
 
 # C4 at 15 s
 instrument = reed
-level = -11
+level = -11.2
 breath = 64
 supply = Endless
 lfo = breath 0.4 0.2

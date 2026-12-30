@@ -238,7 +238,7 @@ note. On the bass clarinet at E2 the third harmonic carries much of the
 sound. On a low tenor saxophone try the second against the third.
 Follow the weaker peak only while it stands clear of the noise.
 
-Keep two questions apart.
+Keep three questions apart.
 
 1. **Does a change in the control reach the sound?** Repeat the small
    wave near the top of the usable range. Read the part in step with
@@ -251,11 +251,25 @@ Keep two questions apart.
    still moves after subtracting the fitted line. Repeat with changes
    half a second apart. A fixed filter after a gain change would give
    slopes near one and almost nothing left over.
+3. **Do the remaining changes follow each other?** Take two strong
+   harmonics. Compare the changes left over from each fit. If one
+   follows the other in fixed proportion, even in the opposite
+   direction, a single moving peak can explain both. Check their
+   correlation and how much each moves. Repeat late in a long hold,
+   with other seeds, and at different strengths. A weak peak lost
+   in hiss can give a misleadingly low correlation.
 
 The [tests](../../crates/kudelma-lab/src/sketch/tests/motion/pressure.rs)
 check the direction on a few keys. The [nine players](../research/2026-12-29-breath-and-harmonics.md)
 show how to compare many notes and seeds. A recording alone does
 not tell us the pressure at the player's lips.
+
+On the [six clarinet holds](../../crates/kudelma-lab/scenes/clarinet-holds.scene)
+try the fifth and seventh harmonics of the first two notes. The
+[study](../research/2026-12-30-held-clarinets.md) compares them with
+recordings. The [test](../../crates/kudelma-lab/src/sketch/tests/motion/clarinets.rs)
+also checks a pair that mirrors a single change. Run it with
+`cargo test -p kudelma-lab --lib sketch::tests::motion::clarinets -- --nocapture`.
 
 ### Compare with several real instruments
 

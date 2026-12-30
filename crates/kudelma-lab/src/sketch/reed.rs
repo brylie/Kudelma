@@ -1,6 +1,7 @@
 //! A single reed on a cylinder, as on a clarinet. The pressure across the reed
 //! both drives air through it and presses it shut. For the changes in
 //! pressure and flow see docs/research/2026-12-29-breath-and-harmonics.md.
+//! For the returning waves see docs/research/2026-12-30-held-clarinets.md.
 
 use super::air::{Band, MovingBand};
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE, gesture_rate};
@@ -117,7 +118,7 @@ struct Reed<const BASS: bool> {
     bell: Steady,
     breath: Breath,
     bend: f32,
-    mouth: Embouchure<17>,
+    mouth: Embouchure<18>,
     tube: Tube,
     seed: u32,
     hiss: u32,
@@ -172,22 +173,23 @@ impl<const BASS: bool> Reed<BASS> {
                 if BASS { 22_287 } else { 29_179 },
                 [
                     0.0,
-                    0.8,
+                    0.8, // dull
                     0.0,
                     0.0,
                     0.0,
-                    8.0,
+                    8.0, // drive
                     0.0,
-                    1.0,
-                    0.45,
-                    0.0,
-                    0.0,
-                    0.0,
-                    wind.warp(0.0),
+                    1.0,  // direct
+                    0.45, // back
                     0.0,
                     0.0,
                     0.0,
+                    wind.warp(0.0), // warp
                     0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0, // contrast
                 ],
             ),
             tube: Tube::new(inner),
@@ -215,8 +217,12 @@ impl<const BASS: bool> Reed<BASS> {
     /// One reading of the pressure wave. Only the outgoing
     /// pressure goes round again. The taps colour what leaves.
     #[inline(always)]
-    fn return_wave(&mut self, noise: f32, [width, dull, direct, back, pair, rim, even, load]: [f32; 8]) -> f32 {
-        let pressure = self.breath.pressure;
+    fn return_wave(
+        &mut self,
+        noise: f32,
+        [width, dull, direct, back, pair, contrast, rim, even, load]: [f32; 9],
+    ) -> f32 {
+        let driving_pressure = (self.breath.pressure - load).max(0.0);
         let hz = self.breath.hz;
         let sounding = hz * self.bend;
         self.tube.sing(sounding, |wave| {
@@ -229,8 +235,7 @@ impl<const BASS: bool> Reed<BASS> {
             };
             let broad = (wave.at(age - 5) + wave.at(age + 5)) * 0.5;
             let arriving = -0.974 * (smooth + (broad - smooth) * dull * 0.4);
-            let mouth = (pressure - load).max(0.0);
-            let mouth = mouth * (1.0 + share(noise) * 0.024 * next_white(&mut self.seed));
+            let mouth = driving_pressure * (1.0 + share(noise) * 0.024 * next_white(&mut self.seed));
             let drop = drop_across(mouth - 2.0 * arriving, width);
             // Bore pressure is the sum of the two travelling waves.
             let pressure = mouth - drop;
@@ -246,17 +251,24 @@ impl<const BASS: bool> Reed<BASS> {
             // Shorter spacing puts the peak higher on the bass.
             let mid = wave.at(PERIOD);
             radiation += rim * (mid - 0.5 * pair_at(PERIOD, if BASS { 3 } else { 5 }));
+            // The broad peak above colours several neighbours together.
+            // Another pair farther apart gives the third and seventh
+            // opposite signs to the fifth. The timing stays symmetric,
+            // so this does not change the delay around the bore.
+            radiation += contrast * pair_at(PERIOD, if BASS { 14 } else { 12 });
             if BASS {
                 // Deep in the bass the even harmonics are weak.
                 // Subtract a second pair half a period earlier.
                 // The odd harmonics survive that subtraction.
-                let open = self.reach;
-                let near = 0.62 * pair_at(PERIOD, 9) - 0.38 * pair_at(age, 9);
                 let far = pair_at(PERIOD, 11);
-                // The shorter path brings the third harmonic
-                // back near the top of the range.
-                radiation += pair * (far - open * 0.5 * (far + pair_at(age, 11))) + 0.102 * open * near
-                    - 0.375 * self.upper_bell * pair_at(PERIOD, 8);
+                if self.reach > 0.0 {
+                    let near = 0.62 * pair_at(PERIOD, 9) - 0.38 * pair_at(age, 9);
+                    radiation += pair * (far - self.reach * 0.5 * (far + pair_at(age, 11))) + 0.102 * self.reach * near;
+                } else {
+                    // The shorter path brings the third harmonic
+                    // back near the top of the range.
+                    radiation += pair * far - 0.375 * self.upper_bell * pair_at(PERIOD, 8);
+                }
             } else {
                 // Half a period apart, the odd harmonics cancel.
                 radiation -= even * (mid + wave.at(age));
@@ -321,12 +333,13 @@ impl<const BASS: bool> Reed<BASS> {
             shape,
             load,
             correction,
+            contrast,
         ] = self.adjust(play.velocity, gap, noise, share(brightness), drift);
         let turbulence = air * wind;
         // Each size uses one more control of its own. The B flat
         // changes its even harmonics. The bass opens the bell.
         let (even, delay) = if BASS { (0.0, shape) } else { (shape, 0.0) };
-        let signal = self.return_wave(noise, [width, dull, direct, back, pair, rim, even, load]);
+        let signal = self.return_wave(noise, [width, dull, direct, back, pair, contrast, rim, even, load]);
         // The bore clock can tick several times or not at all.
         // Follow the latest reading on the regular output clock.
         self.swing = flushed(self.swing + self.sense * (self.pressure_wave - self.swing));
@@ -414,13 +427,13 @@ impl<const BASS: bool> Instrument for Reed<BASS> {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
         let [breath, opening, noise, brightness, technique, supply, phase, seed] = play.settings();
-        let mix = self.breath.stream(play, seed);
         if play.strike {
+            let mix = self.breath.stream(play, seed);
             self.mouth.strike(play.hz, mix);
-        }
-        if let Some(mix) = mix {
-            self.seed = (88_172_645 ^ mix).max(1);
-            self.hiss = (6_575_177 ^ mix).max(1);
+            if let Some(mix) = mix {
+                self.seed = (88_172_645 ^ mix).max(1);
+                self.hiss = (6_575_177 ^ mix).max(1);
+            }
         }
         let gap = 0.14 + share(opening) * 0.48;
         // The default gap sets the unit of mean flow. The air supply

@@ -10,6 +10,7 @@ use kudelma_dsp::filter::{flushed, prewarp};
 struct Register {
     upper: f32,
     top: f32,
+    foot: f32,
     gain: f32,
     edge: f32,
     spread: f32,
@@ -28,11 +29,13 @@ impl Register {
         let light = ((0.78 - velocity) / 0.53).clamp(0.0, 1.0);
         let headroom = ((0.478 - held) * 14.7).clamp(0.0, 1.0);
         let force = ((velocity - 0.52) / 0.31).clamp(0.0, 1.0);
-        (1.0 - (0.135 + 0.244 * middle * middle) * self.upper)
-            * (1.0 + self.top * (1.56 * light * light * light * headroom - 0.31 * force))
+        // Keep the lift narrow enough that it reaches the centre
+        // of the resonance more than either neighbouring key.
+        let lift = 1.56 * light * light * light * headroom * (0.70 + 0.30 * self.top);
+        (1.0 - (0.135 + 0.244 * middle * middle) * self.upper) * (1.0 + self.top * (lift - 0.31 * force))
     }
 
-    /// Smooth fits to the Iowa notes in the clarinet study, 2026-12-28.
+    /// Smooth fits to the Iowa notes in the two clarinet studies.
     /// These change with pitch, even during a slur.
     fn at(size: Size, hz: f32) -> Self {
         match size {
@@ -40,7 +43,8 @@ impl Register {
                 let upper = ((hz - 365.0) / 80.0).clamp(0.0, 1.0);
                 Self {
                     upper,
-                    top: 0.0,
+                    top: 1.0 - settling(hz, 442.0, 548.0),
+                    foot: 0.0,
                     gain: 0.262 * (1.0 + 0.115 * upper),
                     edge: 5.58 + 0.77 * upper,
                     spread: 0.41,
@@ -62,6 +66,7 @@ impl Register {
                     upper,
                     gain,
                     top,
+                    foot: settling(hz, 95.0, 151.0),
                     // The air heard at the gap depends less on the
                     // length of the bore than the note from the bell.
                     air: (1.2 - 0.16 * upper) / (0.20 + 0.79 * gain + 0.027 * upper),
@@ -98,6 +103,7 @@ struct Touch {
     tension: f32,
     jaw: f32,
     grain: f32,
+    turn: f32,
     drift: f32,
 }
 
@@ -108,6 +114,7 @@ struct RadiationMix {
     direct: f32,
     back: f32,
     pair: f32,
+    contrast: f32,
 }
 
 /// Pressure lost before the reed. A wide gap takes more air.
@@ -200,21 +207,29 @@ impl<const BASS: bool> Phrase<BASS> {
             gap * (1.0 + 0.012 * jaw - 0.0045 * tension + 0.003 * grain)
         };
         let width = gap * ((1.0 - held) * 12.0).clamp(0.0, 1.0);
-        // Keep the reflection broad for a quiet note. Let the
-        // upper register speak first, then round the tone.
-        let spread = (0.81 - 0.24 * start * register.upper) * (1.0 - strength)
-            + register.spread * register.upper * strength * 0.88;
-        let flex = if BASS {
-            0.015 * focus + 0.011 * jaw
+        // At the foot of the bass even a quiet return carries a
+        // fifth harmonic. A wide reflection here erases it on every
+        // trip down the bore. Keep more of the narrow reflection.
+        let (quiet, flex) = if BASS {
+            let soft = 0.010 * focus - 0.003 * jaw + 0.002 * grain + 0.023 * touch.drift;
+            (
+                0.81 - 0.686 * register.foot,
+                strength * (0.011 * focus + 0.008 * jaw) + (1.0 - strength) * register.foot * soft,
+            )
         } else {
-            0.018 * focus + 0.006 * jaw + 0.010 * tension
+            (
+                0.73 + 0.08 * register.upper,
+                strength * (0.018 * focus + 0.006 * jaw + 0.010 * tension),
+            )
         };
+        let spread = (quiet - 0.24 * start * register.upper) * (1.0 - strength)
+            + register.spread * register.upper * strength * 0.88;
         let start_loss = if BASS {
             0.12 * start + 0.149 * (1.0 - register.prompt) * settling(self.age, 0.137, 0.262)
         } else {
             (0.25 + 0.30 * self.strong * register.upper) * start
         };
-        let dull = (spread + start_loss * strength - strength * flex).clamp(0.0, 1.0);
+        let dull = (spread + start_loss * strength - flex).clamp(0.0, 1.0);
         (width, dull)
     }
 
@@ -239,7 +254,7 @@ impl<const BASS: bool> Phrase<BASS> {
         };
         let depth = if BASS { 0.19 - 0.07 * register.upper } else { 0.38 };
         let colour_change = if BASS {
-            0.020 * focus + 0.029 * tension + 0.011 * grain
+            0.014 * focus + 0.021 * tension + 0.008 * grain
         } else {
             0.072 * focus + 0.016 * tension + 0.017 * grain
         };
@@ -253,7 +268,12 @@ impl<const BASS: bool> Phrase<BASS> {
         } else {
             lift * (1.0 + 0.68 * self.breath + 0.16 * self.wave + 0.28 * self.rise - 0.195 * self.strong * start)
         };
-        let tint = colour * (1.55 + register.edge * strength - 1.6 * register.upper) * lift;
+        let quiet = if BASS {
+            5.6 * register.foot + 0.3 * (1.0 - register.upper)
+        } else {
+            0.0
+        };
+        let tint = colour * (1.55 + quiet * (1.0 - strength) + register.edge * strength - 1.6 * register.upper) * lift;
         (tint, colour_change)
     }
 
@@ -289,12 +309,13 @@ impl<const BASS: bool> Phrase<BASS> {
             tension,
             jaw,
             grain,
+            turn,
             drift,
         } = *touch;
         let shift = if BASS {
             // The broad peak at the bass reed follows the slow
             // change in focus as well as the faster opening.
-            0.066 * focus + 0.024 * jaw - 0.004 * tension + 0.009 * grain
+            0.058 * focus + 0.015 * jaw - 0.003 * tension + 0.006 * grain
         } else {
             0.018 * jaw + 0.015 * tension + 0.008 * grain
         } + 0.085 * self.breath
@@ -304,13 +325,25 @@ impl<const BASS: bool> Phrase<BASS> {
         let even = if BASS {
             0.0
         } else {
-            self.strength * (0.48 * (1.0 - self.strong) - 0.76 * above) * register.upper
+            // The long tube suppresses the even harmonics. Higher up
+            // they come through most strongly at the register break.
+            let relaxed = 1.0 - settling(self.age, 0.09, 0.235);
+            let edge = 0.55 * register.top + 0.06 * (focus + 0.55 * jaw - 0.30 * tension);
+            let upper = 0.48 * (1.0 - self.strong) - 0.76 * above + relaxed * self.strong * edge;
+            self.strength * (0.28 + register.upper * (upper - 0.28))
         };
 
         let rim = if BASS {
+            // Even when the reed barely opens, small changes of
+            // jaw and tension alter the height of the broad peak.
+            let soft = 0.022 * jaw + 0.038 * grain - 0.028 * tension;
             (0.493 * above + 0.076 * self.wave + 0.128 * self.rise) * (1.0 + 1.25 * register.upper - 1.1 * register.top)
                 + self.strength
-                    * (-0.005 * jaw - (0.024 + 0.011 * register.upper) * focus - 0.003 * tension + 0.008 * drift)
+                    * (-0.004 * jaw - 0.017 * focus - 0.011 * tension + 0.008 * grain + 0.006 * drift
+                        - 0.017 * turn
+                        - register.upper * (0.018 * jaw + 0.008 * focus + 0.023 * grain - 0.009 * tension))
+                - 0.28 * self.bass_middle(register)
+                + (1.0 - self.strength) * soft
         } else {
             // The fifth keeps gaining on the first after the pitch
             // settles. In the upper register this lag is clearest
@@ -325,31 +358,117 @@ impl<const BASS: bool> Phrase<BASS> {
                         * (0.07 * self.strong + 0.030 * jaw + 0.093 * focus - 0.009 * grain - 0.004 * tension
                             + 0.023 * drift
                             - lag))
+                + self.strength
+                    * (0.028 * turn
+                        + (1.0 - self.start)
+                            * (1.0 - register.upper)
+                            * (0.08 + 0.013 * (focus - jaw) - 0.007 * (turn - tension)))
         };
         (shift, rim, even)
     }
 
     /// Keep a small change in the note's level in step with
     /// changes of colour. Each register carries a different mix.
-    fn support(&self, register: &Register, touch: &Touch, focus_speed: f32) -> f32 {
+    fn support(&self, register: &Register, touch: &Touch) -> f32 {
+        let Touch {
+            focus,
+            tension,
+            jaw,
+            grain,
+            turn,
+            drift,
+        } = *touch;
+        if BASS {
+            let soft = 0.005 * jaw - 0.013 * grain + 0.016 * tension + 0.024 * turn;
+            let sway = 0.005 * tension - 0.004 * grain
+                + 0.007 * drift
+                + register.upper
+                    * (0.005 * jaw - 0.009 * focus - 0.011 * grain + 0.004 * drift - 0.002 * tension - 0.007 * turn);
+            1.0 + self.strength * sway + (1.0 - self.strength) * soft
+        } else {
+            // On a long tube the lip starts to ease off before the
+            // seventh harmonic crests. Let it keep gaining on the first.
+            let sway = 0.008 * jaw + 0.012 * focus - 0.005 * grain - 0.002 * tension + 0.013 * drift
+                - 0.005 * (1.0 - register.upper) * turn;
+            1.0 + self.strength * sway
+        }
+    }
+
+    /// Between the long low notes and the upper register the
+    /// bass carries more of the fundamental. As the reed opens,
+    /// trade energy between the third and fifth in this region.
+    #[inline]
+    fn bass_middle(&self, register: &Register) -> f32 {
+        (1.0 - register.foot) * (1.0 - register.upper) * self.strength * (1.0 - self.start)
+    }
+
+    /// Weights for two pairs of taps on the bass. The first sets
+    /// the balance of the first and third. The second moves the
+    /// fifth against the seventh even on a steady breath.
+    #[inline]
+    fn bass_returns(&self, register: &Register, touch: &Touch, bell: f32) -> (f32, f32) {
+        let Touch {
+            focus,
+            tension,
+            jaw,
+            grain,
+            turn,
+            ..
+        } = *touch;
+        let lower = 1.0 - register.upper;
+        let middle = self.bass_middle(register);
+        let held = self.strength * (1.0 - self.start);
+        let return_gain = (0.118 + 0.20 * self.strength) * (1.0 - register.foot) - 0.173;
+        let base = register.pair
+            + return_gain * lower
+            + 0.13 * middle
+            + 0.062 * (self.spent - 0.5) * (1.0 - 0.8 * register.upper);
+        let focus_change = (1.0 - bell)
+            * (0.004 * focus + 0.003 * grain + 0.003 * jaw + (0.004 * register.upper - 0.001) * tension)
+            + bell * (0.008 * jaw + 0.014 * focus + 0.008 * grain);
+        // Above the foot, the third becomes much weaker on a
+        // quiet note. Let the moving pair reach it there too.
+        let soft = (0.013 * jaw + 0.003 * tension - 0.012 * focus) * (2.95 - 1.95 * register.foot);
+        let firm = lower * (0.007 * jaw + 0.001 * tension) + register.upper * (0.006 * (focus - grain) + 0.003 * turn);
+        // The two pairs have the same sign at the first and third
+        // harmonics. Take part of the second change off the first.
+        // This leaves the foundation of a soft low note steadier
+        // while the fifth and seventh trade places.
+        let quiet = (1.0 - self.strength) * register.foot * (0.013 * tension + 0.016 * jaw);
+        let pair = base + focus_change + (1.0 - self.strength) * soft + held * firm - 0.4 * quiet;
+        let contrast = quiet
+            - 0.185 * middle
+            - lower * held * (0.007 * grain + 0.005 * jaw + 0.0025 * tension)
+            - middle * (0.007 * turn + 0.005 * jaw + 0.003 * grain);
+        (pair, contrast)
+    }
+
+    /// In the lower register on the B flat a single peak makes
+    /// the third and fifth move almost in step. The longer path
+    /// changes their balance as the lip comes into focus.
+    #[inline]
+    fn clarinet_returns(&self, register: &Register, touch: &Touch, bite: f32) -> (f32, f32) {
         let Touch {
             focus,
             tension,
             jaw,
             grain,
             drift,
+            turn,
         } = *touch;
-        let sway = if BASS {
-            0.006 * tension - 0.012 * grain
-                + 0.007 * drift
-                + register.upper * (0.005 * jaw - 0.009 * focus - 0.007 * grain + 0.004 * drift)
-        } else {
-            // On a long tube the lip starts to ease off before the
-            // seventh harmonic crests. Let it keep gaining on the first.
-            0.016 * jaw + 0.021 * focus - 0.005 * grain - 0.002 * tension + 0.015 * drift
-                - 0.005 * (1.0 - register.upper) * focus_speed
-        };
-        1.0 + self.strength * sway
+        let lower = 1.0 - register.upper;
+        // Toward the top, both pairs oppose the third harmonic.
+        // At the fifth they have opposite signs, so it keeps its
+        // weight as the third recedes.
+        let high = register.top.powi(3) * self.strength * (0.035 + 0.021 * self.strong);
+        let contrast = lower * self.strength * (1.0 - self.start) * (0.010 * jaw - 0.006 * grain + 0.008 * turn)
+            + high * (1.0 - self.start);
+        let quiet = 0.025 * focus - 0.009 * jaw + 0.016 * tension;
+        let firm = 0.005 * (focus - jaw) + 0.004 * turn + 0.002 * grain - 0.070;
+        let open = 0.003 * (focus + jaw + 0.7 * tension + turn) + high;
+        let change = lower * ((1.0 - self.strength) * quiet + self.strength * firm) + register.upper * open;
+        let pair = register.pair * (0.33 + 1.68 * bite.min(0.65) - 0.13 * drift) + (1.0 - self.start) * change;
+        (pair, contrast)
     }
 
     /// Colour the reed pulse and let a little of the flow
@@ -362,6 +481,7 @@ impl<const BASS: bool> Phrase<BASS> {
             jaw,
             grain,
             drift,
+            ..
         } = *touch;
         let Self {
             spent,
@@ -378,7 +498,7 @@ impl<const BASS: bool> Phrase<BASS> {
             (
                 1.0 + (0.019 - 0.035 * register.upper) * shape
                     + impact * (0.018 * jaw - 0.013 * focus - 0.013 * tension + 0.015 * grain),
-                1.0 + impact * (0.039 * jaw + 0.123 * focus + 0.044 * grain - 0.087 * drift),
+                1.0 + impact * (0.032 * jaw + 0.10 * focus + 0.036 * grain - 0.070 * drift),
             )
         } else {
             (
@@ -387,41 +507,40 @@ impl<const BASS: bool> Phrase<BASS> {
                 1.0 + 0.038 * jaw + 0.064 * focus + 0.025 * grain - 0.069 * drift,
             )
         };
-        let bite = colour * strength * opening * (1.0 - 0.44 * start);
+        let edge = strength + 0.043 * register.foot * (1.0 - strength);
+        let bite = colour * edge * opening * (1.0 - 0.44 * start);
         let bite = if BASS {
             // A small push can sharpen the reed pulse well before
             // the returning wave has settled in the long tube.
-            bite * (1.0 + 2.20 * self.breath + 0.05 * self.wave + 1.8 * self.rise) * (1.0 + 0.13 * drift)
+            bite * (1.0 + 2.20 * self.breath + 0.05 * self.wave + 1.8 * self.rise) * (1.0 + 0.082 * drift)
         } else {
             bite * (1.0 + 2.45 * self.breath + 0.11 * self.wave + self.rise)
         };
         // In the upper register the flow can keep its edge on less air.
-        let ease = if BASS { 1.0 - 0.8 * register.upper } else { 1.0 };
         let movement = if BASS {
+            let ease = 1.0 - 0.8 * register.upper;
             0.017 * jaw - 0.003 * focus - 0.009 * grain + 0.009 * tension + 0.019 * drift + 0.07 * (0.5 - spent) * ease
         } else {
             0.015 * jaw + 0.012 * focus + 0.016 * tension + 0.021 * grain + 0.202 * (0.5 - spent)
         };
         let drive = drive * (1.0 - 0.22 * self.breath + 0.10 * self.wave);
-        let (escape, pair, bite, drive) = if BASS {
+        let (escape, pair, contrast, bite, drive) = if BASS {
             // Shorter pulses as the register opens excite the bell.
             // Vary the returning wave a little more at the top.
             let escape = -0.049 * register.prompt * focus + 0.10 * self.wave + 0.64 * self.breath - 0.168
                 + 0.21 * register.upper
                 + (0.82 + 0.61 * low + 0.41 * register.upper) * movement;
-            let pair = register.pair - 0.173 * (1.0 - register.upper)
-                + 0.093 * (spent - 0.5) * ease
-                + (1.0 - bell)
-                    * (0.008 * focus + 0.005 * grain + 0.005 * jaw + (0.007 * register.upper - 0.002) * tension)
-                + bell * (0.008 * jaw + 0.014 * focus + 0.008 * grain);
+            let (pair, contrast) = self.bass_returns(register, touch, bell);
             let length = ((hz - 85.0) * 0.0625).clamp(0.0, 1.0);
             let weight = 1.455 + 0.93 * low + 0.36 * register.upper + 0.38 * length - 0.16 * bell;
-            (escape, pair, weight * bite, (8.47 + register.upper) * drive)
+            (escape, pair, contrast, weight * bite, (8.47 + register.upper) * drive)
         } else {
+            let (pair, contrast) = self.clarinet_returns(register, touch, bite);
             (
                 (1.0 - register.upper) * (-0.18 + 0.042 * strength) + movement + 0.68 * self.breath + 0.055 * self.wave
                     - 0.13 * register.upper * strength * (1.0 - strong),
-                register.pair * (0.33 + 1.68 * bite.min(0.65) - 0.13 * drift),
+                pair,
+                contrast,
                 bite * (0.58 - 0.31 * register.upper),
                 drive * (6.2 + 2.4 * register.upper),
             )
@@ -434,6 +553,7 @@ impl<const BASS: bool> Phrase<BASS> {
             direct: 1.0 + escape,
             back: register.returning + 2.0 * escape,
             pair,
+            contrast,
         }
     }
 
@@ -536,7 +656,7 @@ impl<const BASS: bool> Reed<BASS> {
     /// Set the opening, the reflection and the air escaping the gap.
     /// The player moves much more slowly than a cycle of the reed.
     #[inline(always)]
-    pub(super) fn adjust(&mut self, velocity: f32, gap: f32, noise: f32, colour: f32, drift: f32) -> [f32; 17] {
+    pub(super) fn adjust(&mut self, velocity: f32, gap: f32, noise: f32, colour: f32, drift: f32) -> [f32; 18] {
         let hz = self.breath.hz;
         let pressure = self.breath.pressure;
         let high = self.high.share;
@@ -561,6 +681,7 @@ impl<const BASS: bool> Reed<BASS> {
                 tension,
                 jaw,
                 grain,
+                turn: focus_speed,
                 drift,
             };
 
@@ -571,8 +692,7 @@ impl<const BASS: bool> Reed<BASS> {
             // On the way into a change of focus the gap and the reed
             // have different effects than on the way out. On the B
             // flat the peak changes direction at the register break.
-            let shift = shift + focus_speed * if BASS { -0.037 } else { 0.08 * register.upper - 0.041 };
-            let rim = rim + focus_speed * note.strength * if BASS { -0.017 } else { 0.028 };
+            let shift = shift + focus_speed * if BASS { -0.024 } else { 0.08 * register.upper - 0.041 };
             let warp = self.wind.warp(shift);
             let (tint, colour_change) = note.brightness(&register, &touch, colour);
             let correction = Self::bell_coefficient(hz, rate, high, tint, velocity, self.upper_bell);
@@ -583,10 +703,11 @@ impl<const BASS: bool> Reed<BASS> {
                 direct,
                 back,
                 pair,
+                contrast,
             } = note.radiation(&register, &touch, colour, hz, self.upper_bell);
             let drive = drive * (1.0 + focus_speed * if BASS { -0.047 } else { 0.039 });
             let level = note.level(&register, &self.breath, velocity, colour, colour_change, loss)
-                * note.support(&register, &touch, focus_speed);
+                * note.support(&register, &touch);
             // The bass takes longer to fill, especially down low.
             let support = if BASS {
                 let target = (pressure * 3.0).min(1.0) * self.breath.support(0.19);
@@ -625,6 +746,7 @@ impl<const BASS: bool> Reed<BASS> {
                 shape,
                 load,
                 correction,
+                contrast,
             ]
         })
     }
