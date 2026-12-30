@@ -53,6 +53,7 @@ mod expose_hint;
 mod face_input;
 mod far;
 mod focus;
+mod focus_report;
 mod frame;
 mod grid_input;
 mod grid_keys;
@@ -66,6 +67,7 @@ mod map;
 mod notes_mark;
 mod overlay;
 mod paint;
+mod pair_input;
 mod panel_bars;
 mod panel_edit;
 mod panel_host;
@@ -1736,6 +1738,8 @@ enum Interaction {
         last: Point,
         /// The positions last sent.
         position: (f32, f32),
+        /// The value a screen reader hears now.
+        told: Option<told_axis::ToldAxis>,
     },
     /// Dragging a range's handle or band.
     Range {
@@ -1749,6 +1753,9 @@ enum Interaction {
         last: f32,
         /// The positions last sent.
         position: (f32, f32),
+        /// The value a screen reader hears now, once it is known which
+        /// handle the press took.
+        told: Option<told_axis::ToldAxis>,
     },
     /// A press with the shortcut key on a control or a display, to drag it
     /// to the panel and expose it (panels.md, Expose by drag). The value is
@@ -2099,14 +2106,8 @@ impl CanvasInput {
         ) {
             self.fitted = None;
         }
-        let before = self.focus.control();
-        let handle_before = self.focus.face_handle().map(FocusedHandle::from);
-        let cell_before = self.focus.grid_cell();
-        let key_before = self.focus.piano_key();
-        let curve_before = self.focus.curve_part();
-        let add_before = self.focus.on_add_step();
+        let before = self.focus_before(model);
         self.grid_moved = None;
-        let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
         model.settle_letter(self);
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
@@ -2134,72 +2135,7 @@ impl CanvasInput {
         model.show_larger_cell(self, moment.bounds.size(), &mut out);
         self.last_now = Some(moment.now);
         self.tick_faces(model, moment.now, &mut out);
-        // Whatever moved the focus, the app hears of it once, here.
-        let after = self.focus.control();
-        let handle_after = self.focus.face_handle().map(FocusedHandle::from);
-        let cell_after = self.focus.grid_cell();
-        let key_after = self.focus.piano_key();
-        let curve_after = self.focus.curve_part();
-        // The keys on a cell make it the grid's current cell, however they
-        // got there: a key, or a screen reader's Focus.
-        if let (Some((module, widget)), Some(cell)) = (after, cell_after)
-            && (after != before || cell_after.map(|c| (c.lane, c.step)) != cell_before.map(|c| (c.lane, c.step)))
-        {
-            self.grid_moved = Some((module, widget, cell.lane, cell.step));
-        }
-        if let Some((module, widget, lane, step)) = self.grid_moved.take()
-            && model.current_cell(module, widget) != Some((lane, step))
-        {
-            out.emit(CanvasEvent::GridCurrent {
-                module,
-                widget,
-                lane,
-                step,
-            });
-        }
-        let shows = self
-            .focus
-            .control()
-            .map_or(crate::GridAttribute::Value, |(module, widget)| {
-                model.grid_shows(module, widget)
-            });
-        let crossing =
-            (self.focus.control()).is_some_and(|(module, widget)| model.crossings_of(module, widget).is_some());
-        let cell = cell_after.map(|cell| FocusedCell {
-            lane: cell.lane,
-            step: cell.step,
-            grab: cell.grab,
-            shows,
-            crossing,
-        });
-        if after != before {
-            out.emit(CanvasEvent::FocusChanged(after));
-            if handle_after.is_some() {
-                out.emit(CanvasEvent::HandleFocused(handle_after));
-            }
-            if cell.is_some() {
-                out.emit(CanvasEvent::CellFocused(cell));
-            }
-            if key_after.is_some() {
-                out.emit(CanvasEvent::KeyFocused(key_after));
-            }
-            if curve_after.is_some() {
-                out.emit(CanvasEvent::CurveFocused(curve_after.map(FocusedCurve::from)));
-            }
-        } else if key_after != key_before {
-            out.emit(CanvasEvent::KeyFocused(key_after));
-        } else if curve_after != curve_before {
-            out.emit(CanvasEvent::CurveFocused(curve_after.map(FocusedCurve::from)));
-        } else if handle_after != handle_before {
-            out.emit(CanvasEvent::HandleFocused(handle_after));
-        } else if cell_after != cell_before {
-            out.emit(CanvasEvent::CellFocused(cell));
-        } else if model.report_typed && typed.as_ref() != self.focus.typed() {
-            out.emit(CanvasEvent::TypedFieldChanged);
-        }
-        if self.focus.on_add_step() != add_before {
-            out.emit(CanvasEvent::AddStepFocused(!add_before));
-        }
+        self.report_focus(model, &before, &mut out);
         if std::mem::take(&mut self.let_go) {
             out.emit(CanvasEvent::GridLetGo);
         }

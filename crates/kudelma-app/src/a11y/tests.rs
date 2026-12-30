@@ -21,6 +21,7 @@ mod cases;
 mod copies;
 mod curve;
 mod dragged;
+mod dragged_pairs;
 mod empty_canvas;
 mod grid;
 mod grid_attributes;

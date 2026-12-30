@@ -650,6 +650,10 @@ impl CanvasModel<'_> {
             text,
             repeat,
         } = press;
+        // A key acts on the control, so a screen reader is back on it.
+        if !is_modifier(key) {
+            state.focus.set_dragged_part(None);
+        }
         // Within the release window, an arrow keeps the group open and any
         // other key ends it. A modifier alone does not: Shift pressed before
         // the next arrow is part of that arrow.

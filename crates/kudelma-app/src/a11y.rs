@@ -169,6 +169,9 @@ pub(crate) struct Access {
     pub(crate) focus_typing: bool,
     /// The handle picked inside the focused face, as the canvas last said.
     pub(crate) handle: Option<kudelma_canvas::FocusedHandle>,
+    /// The value of the focused range or XY pad that a drag speaks through,
+    /// as the canvas last said.
+    pub(crate) part: Option<kudelma_canvas::ControlPart>,
     /// The cell the keyboard is on inside the focused step grid, as the
     /// canvas last said.
     pub(crate) cell: Option<kudelma_canvas::FocusedCell>,
@@ -230,6 +233,7 @@ impl Access {
         self.curve_level = None;
         self.focus_typing = false;
         self.handle = None;
+        self.part = None;
         self.piano = None;
         self.curve = None;
         self.typed = None;
@@ -541,6 +545,7 @@ impl crate::App {
         if let Some((module, widget)) = self.a11y.focus().filter(|(module, _)| *module == tile.id) {
             ids.set_focus(module, widget);
             ids.focus_handle = self.a11y.handle;
+            ids.focus_part = self.a11y.part;
             ids.focus_cell = self.a11y.cell;
             ids.focus_piano = self.a11y.piano;
             ids.focus_add_step = self.a11y.on_add_step;

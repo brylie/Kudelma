@@ -45,3 +45,16 @@ fn both_values_are_told_when_both_changed() {
     straight.ends();
     assert_eq!(straight.twin(&AXES), Some(3));
 }
+
+/// A control of two values starts on the one its press takes.
+#[test]
+fn a_pair_starts_on_the_value_it_takes() {
+    for part in [ControlPart::Main, ControlPart::Second] {
+        assert_eq!(ToldAxis::on(part).part(), part);
+    }
+    let mut slanting = ToldAxis::on(ControlPart::Second);
+    slanting.moved([5.0, 5.0]);
+    assert_eq!(slanting.part(), ControlPart::Second);
+    slanting.ends();
+    assert_eq!(slanting.part(), ControlPart::Main);
+}

@@ -156,6 +156,8 @@ struct FocusKey {
     control: Option<(u32, usize)>,
     /// The handle picked inside a focused face: its slider is the part.
     handle: Option<kudelma_canvas::FocusedHandle>,
+    /// The value of a range or an XY pad that a drag speaks through.
+    part: Option<kudelma_canvas::ControlPart>,
     /// The cell the keys are on inside a focused step grid.
     cell: Option<kudelma_canvas::FocusedCell>,
     /// The key the keys are on inside a focused Keys widget.
@@ -217,6 +219,7 @@ impl CanvasElement {
             selection: app.view_selection(self.view).iter().copied().collect(),
             control: app.view_focus(self.view),
             handle: app.a11y.handle,
+            part: app.a11y.part,
             cell: app.a11y.cell,
             piano: app.a11y.piano,
             add_step: app.a11y.on_add_step,

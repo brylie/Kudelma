@@ -345,7 +345,8 @@ impl App {
             }
             // The cell the keys are on in a step grid, for the screen
             // reader, as on the canvas.
-            CanvasEvent::CellFocused(_)
+            CanvasEvent::PartHeard(_)
+            | CanvasEvent::CellFocused(_)
             | CanvasEvent::AddStepFocused(_)
             | CanvasEvent::KeyFocused(_)
             | CanvasEvent::CurveFocused(_) => self.view_event(View::Pane, event),
