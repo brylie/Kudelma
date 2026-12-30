@@ -48,35 +48,6 @@ fn layout() -> FaceLayout {
     FaceLayout::new(Rect::new(Point::new(10.0, 20.0), Size::new(600.0, 200.0)), &face)
 }
 
-/// The handle stands one beat in, and the place it is dragged to gives that
-/// beat back: the drag and the picture agree (module-faces.md, The bells form,
-/// The handle).
-#[test]
-fn the_handle_and_its_rate_agree() {
-    for hz in [0.6, 1.0, 1.5, 2.12, 4.0, 5.66] {
-        let place = handle_place(hz, true);
-        let back = rate_at(place.x).unwrap();
-        assert!((back - hz).abs() < hz * 1e-4, "{hz} came back as {back}");
-        // One beat in is a swell, the top of the line.
-        assert!((place.y - (1.0 - BEAT[0])).abs() < 1e-4, "{hz}: {}", place.y);
-    }
-    // A faster beat is further left.
-    assert!(handle_place(3.0, true).x < handle_place(1.0, true).x);
-}
-
-/// A beat too slow for one to fit rests the handle at the line's right end,
-/// where a drag sets nothing, so the rest is the knob's and the keys'.
-#[test]
-fn a_slow_beat_rests_at_the_end() {
-    for hz in [0.0, 0.1, 0.49] {
-        let place = handle_place(hz, true);
-        assert!((place.x - ACROSS[1]).abs() < 1e-6, "{hz}: {}", place.x);
-    }
-    assert_eq!(rate_at(ACROSS[1]), None);
-    assert_eq!(rate_at(1.2), None);
-    assert!(rate_at(ACROSS[1] - 0.01).is_some());
-}
-
 /// Each single mode is one stem and each pair two, and the stems grow with the
 /// swing and never past the tallest.
 #[test]

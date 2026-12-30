@@ -6,24 +6,11 @@
 
 pub mod stack;
 
-use super::{FaceLayout, FaceValue, HandlePlace, Picture};
+use super::{FaceLayout, FaceValue, Picture};
 use crate::trace::Segment;
 use kudelma_style::{SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
-
-/// How a waveform face's handle is drawn: its shape says which way it moves
-/// (module-faces.md, The contour form, The handles).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum WaveMark {
-    /// A short level bar, for a handle that moves up and down.
-    #[default]
-    Level,
-    /// A short upright bar, for a handle that moves sideways.
-    Sideways,
-    /// The round handle of a response curve, for one that moves both ways.
-    Both,
-}
 
 /// What a waveform face draws beyond its curve.
 #[derive(Debug, Clone, PartialEq)]
@@ -33,11 +20,6 @@ pub struct WavePicture {
     /// The height of the axis's 0, from 0 at the bottom to 1 at the top,
     /// where a faint line runs across.
     pub zero: f32,
-    /// How each handle is drawn, in handle order.
-    pub marks: Vec<WaveMark>,
-    /// The height of the wave's top, for the faint dashed guide the Amount
-    /// handle sits on; `None` for none.
-    pub top: Option<f32>,
     /// What goes in, a thin faint line under the cycle on the same axis;
     /// empty for none.
     pub under: Vec<[f32; 2]>,
@@ -65,8 +47,6 @@ impl Default for WavePicture {
         Self {
             signal: SignalRole::Modulation,
             zero: 0.5,
-            marks: Vec::new(),
-            top: None,
             under: Vec::new(),
             words_left: false,
             notes: String::new(),
@@ -89,13 +69,12 @@ impl WavePicture {
     }
 }
 
-/// The still picture: the 0 line in the grid colour, the guide to the top,
-/// and the cycle in its signal colour; at the Full step a table's bar over them.
+/// The still picture: the 0 line in the grid colour,
+/// and the cycle in its signal colour.
 pub(crate) fn build(
     layout: &FaceLayout,
     value: &FaceValue,
     picture: &WavePicture,
-    full: bool,
     style: &Style,
     pictures: &mut Picture<'_>,
 ) {
@@ -104,7 +83,7 @@ pub(crate) fn build(
     match &picture.stack {
         Some(waves) => {
             let playing = value.curves.first().map_or(&[][..], |curve| &curve.points);
-            stack::build(layout, waves, playing, full, style, pictures);
+            stack::build(layout, waves, playing, style, pictures);
         }
         None => {
             let zero = layout.at(0.0, picture.zero).y;
@@ -116,16 +95,6 @@ pub(crate) fn build(
                 0.0,
             ));
         }
-    }
-    if full && let Some(top) = picture.top {
-        let a = layout.at(0.0, top);
-        let b = layout.at(1.0, top);
-        let min_px = style.canvas.trace.min_px;
-        pictures.lines.extend(
-            crate::controls::live_dashes(&[a, b], style)
-                .into_iter()
-                .map(|(from, to)| Segment::with_width(from, to, style.faces.grid, layout.area, width, min_px)),
-        );
     }
     // What goes in, under what comes out: thin and faint, as a time trace's
     // input is, so the two differ by more than their colour.
@@ -156,7 +125,7 @@ pub(crate) fn build(
         }
     }
     // The cycle at the modulated values: a thin dashed line in the
-    // assignment colour, under the handles, which stay on the set cycle.
+    // assignment colour.
     let (colour, width) = (style.roles.assignment, style.canvas.controls.live_shape_line);
     for run in inside_runs(&picture.live) {
         let points: Vec<Point> = run.iter().map(|&[x, y]| layout.at(x, y)).collect();
@@ -165,14 +134,6 @@ pub(crate) fn build(
                 .into_iter()
                 .map(|(from, to)| Segment::with_width(from, to, colour, layout.area, width, min_px)),
         );
-    }
-    // A table's bar says which wave plays, so it shows at rest, white as that
-    // wave is (module-faces.md, A table's waves).
-    if full && value.keeps_handle() {
-        let handles = value.handles.iter().copied().enumerate();
-        pictures
-            .over
-            .extend(handles.flat_map(|handle| super::handle::marks(layout, value, handle, false, style)));
     }
 }
 
@@ -221,25 +182,3 @@ fn clip_height(a: [f32; 2], b: [f32; 2]) -> Option<([f32; 2], [f32; 2])> {
 
 #[cfg(test)]
 mod tests;
-
-/// A handle's centre on a waveform face: at its place on the axes, kept
-/// half a handle bar's length inside the plot, so the Offset bar at the
-/// left edge and the Amount bar at the right do not hang over the well's
-/// edge (module-faces.md, Every handle stays inside the plot). The cycle
-/// keeps its true places.
-pub fn handle_centre(layout: &FaceLayout, place: HandlePlace) -> Point {
-    let at = layout.at(place.x, place.y);
-    let half = kudelma_style::DARK.faces.handle.bar[0] * 0.5;
-    let plot = layout.plot;
-    let inside = |value: f32, low: f32, high: f32| {
-        if low + half <= high - half {
-            value.clamp(low + half, high - half)
-        } else {
-            (low + high) * 0.5
-        }
-    };
-    Point::new(
-        inside(at.x, plot.x, plot.x + plot.width),
-        inside(at.y, plot.y, plot.y + plot.height),
-    )
-}

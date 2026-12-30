@@ -23,6 +23,10 @@ pub const SCENE_LIST_SIZE: (u8, u8) = (25, 12);
 /// How many lines show at once.
 pub const SCENE_LINES: usize = 5;
 
+/// How many buttons of scenes stand in one row on a panel. More scenes than
+/// this make two rows (scene.md, On the front panel).
+pub const PANEL_ROW: usize = 4;
+
 /// How many scenes one list holds at the most: then "+" is not there.
 pub const MOST_SCENES: usize = 8;
 
@@ -121,6 +125,9 @@ pub struct SceneListStill {
     pub adds: bool,
     /// True while Pick is on for this Scene.
     pub picking: bool,
+    /// True on the panel of a sub-patch or on the front panel. The list is then
+    /// only a button with its name for each scene, and the words.
+    pub on_surface: bool,
 }
 
 /// The part of a line that moves.
@@ -199,8 +206,12 @@ impl SceneListValue {
     /// The parts under the lines, from the left: the letters, "+", Pick, and
     /// Store, in the order of the work. "+" is left out when there is
     /// no room for one more scene.
+    /// On a surface there are only the scenes.
     pub fn row(&self) -> Vec<ScenePart> {
         let scenes = self.still.names.len();
+        if self.still.on_surface {
+            return (0..scenes).map(ScenePart::Letter).collect();
+        }
         let add = (scenes < MOST_SCENES).then_some(ScenePart::Add);
         (0..scenes)
             .map(ScenePart::Letter)
@@ -220,6 +231,22 @@ impl SceneListValue {
             ScenePart::Add => self.still.adds,
             ScenePart::Pick => true,
             ScenePart::Store => self.still.coming.is_none() && !self.still.lines.is_empty(),
+        }
+    }
+
+    /// The scene that is one row over or under `scene` on a surface, where the
+    /// scenes can stand in two rows. A place with no scene gives the last one.
+    pub fn across(&self, scene: usize, down: bool) -> Option<usize> {
+        let last = self
+            .still
+            .names
+            .len()
+            .checked_sub(1)
+            .filter(|_| self.still.on_surface)?;
+        match (scene / PANEL_ROW, down) {
+            (0, true) if last >= PANEL_ROW => Some((scene + PANEL_ROW).min(last)),
+            (row, false) if row > 0 => Some(scene - PANEL_ROW),
+            _ => None,
         }
     }
 
@@ -349,6 +376,22 @@ pub fn line_rooms(line: Rect, style: &Style) -> [Rect; 4] {
     ]
 }
 
+/// Where the button of `scene` is on a surface, when there are `scenes`. The
+/// buttons fill the item, so one row of them is tall and two rows are low.
+fn panel_button(rect: Rect, scenes: usize, scene: usize, style: &Style) -> Rect {
+    let list = &style.canvas.scene_list;
+    let (rows, columns) = if scenes > PANEL_ROW {
+        (2, PANEL_ROW)
+    } else {
+        (1, scenes)
+    };
+    let side = |room: f32, count: usize| (room - (count - 1) as f32 * list.letter_gap) / count as f32;
+    let size = Size::new(side(rect.width, columns), side(rect.height - list.words_height, rows));
+    let x = rect.x + (scene % PANEL_ROW) as f32 * (size.width + list.letter_gap);
+    let y = rect.y + (scene / PANEL_ROW) as f32 * (size.height + list.letter_gap);
+    Rect::new(Point::new(x, y), size)
+}
+
 /// Where `part` of a list drawn in `rect` is, or `None` when it does not show.
 pub fn part_rect(rect: Rect, value: &SceneListValue, part: ScenePart, style: &Style) -> Option<Rect> {
     let list = &style.canvas.scene_list;
@@ -370,6 +413,9 @@ pub fn part_rect(rect: Rect, value: &SceneListValue, part: ScenePart, style: &St
             value.curve(line)?;
             let line = part_rect(rect, value, ScenePart::Line(line), style)?;
             Some(line_rooms(line, style)[2])
+        }
+        ScenePart::Letter(scene) if value.still.on_surface => {
+            (scene < scenes).then(|| panel_button(rect, scenes, scene, style))
         }
         ScenePart::Letter(scene) => (scene < scenes).then(|| letter(scene)),
         ScenePart::Add => (scenes < MOST_SCENES).then(|| letter(scenes)),
@@ -414,7 +460,11 @@ pub fn part_at(rect: Rect, value: &SceneListValue, point: Point, style: &Style) 
 /// The shapes of a list drawn in `rect`. Its words are text in the paint list.
 pub fn shapes(rect: Rect, value: Option<&SceneListValue>, style: &Style) -> Vec<Shape> {
     let controls = &style.canvas.controls;
-    let mut shapes = vec![crate::controls::sunk(well(rect, style), controls.display_radius, style)];
+    let on_surface = value.is_some_and(|value| value.still.on_surface);
+    let mut shapes = Vec::new();
+    if !on_surface {
+        shapes.push(crate::controls::sunk(well(rect, style), controls.display_radius, style));
+    }
     let Some(value) = value else {
         return shapes;
     };

@@ -223,6 +223,9 @@ pub enum PanelKind {
     /// A whole crossing grid, one widget for all of its parts. It is the
     /// only kind a grid can have, and it keeps its own size.
     Crossings,
+    /// The buttons, the words, and the bar of a Scene, one widget for all of
+    /// them. It is the only kind they can have, and it keeps its own size.
+    Scenes,
     /// A name this build does not know. Settling replaces it.
     Unknown,
 }
@@ -243,6 +246,7 @@ impl PanelKind {
         ("Meter", Self::Meter),
         ("Scope", Self::Scope),
         ("Crossings", Self::Crossings),
+        ("Scenes", Self::Scenes),
     ];
 
     /// The kind as the file writes it.

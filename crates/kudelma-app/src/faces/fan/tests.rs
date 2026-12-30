@@ -1,4 +1,4 @@
-//! Tests for the voice fan in the app: where its dots, lines, and handle
+//! Tests for the voice fan in the app: where its dots and lines
 //! stand, and its words (module-faces.md, The voice fan).
 
 use super::*;
@@ -26,7 +26,7 @@ fn node(params: &[(&str, f32)]) -> Node {
 /// The face's value on a cable of `voices`, and its picture.
 fn shown(node: &Node, voices: usize) -> (FaceValue, FanPicture) {
     let (_, face) = SPREAD.face().unwrap();
-    let value = value(&SPREAD, face, node, voices, None);
+    let value = value(&SPREAD, face, node, voices);
     let FacePicture::Fan(picture) = value.picture.clone() else {
         panic!("a voice fan");
     };
@@ -126,9 +126,8 @@ fn amount_reads_as_its_control_in_every_range() {
 /// picture says so.
 #[test]
 fn an_amount_past_the_range_stands_at_the_end() {
-    let (value, picture) = shown(&node(&[("amount", 0.5)]), 4);
+    let (_, picture) = shown(&node(&[("amount", 0.5)]), 4);
     assert_eq!((picture.amount, picture.past), (1.0, Some(End::High)));
-    assert_eq!(value.handles[0].x, 1.0);
     let (_, picture) = shown(&node(&[("amount", -0.5)]), 4);
     assert_eq!((picture.amount, picture.past), (0.0, Some(End::Low)));
 }
@@ -177,8 +176,6 @@ fn the_live_line_stands_at_the_amount_that_plays() {
     let points = live_points(&draw, &node, &live, 0.01);
     assert!((points[0][0] - 0.8).abs() < 1e-5 && points[0][1] == 0.0);
     assert_eq!(live_points(&draw, &node, &live, 0.005), [[1.0, 1.0]]);
-    // The set value alone chooses the axis.
-    assert_eq!(side(&draw, &node, 4), Some(0.01));
     let words = live_words(&draw, &node, &live).unwrap();
     assert!(words.starts_with("Amount is +0.006"), "{words}");
 }
@@ -215,42 +212,6 @@ fn the_axis_fits_the_amount_and_its_wander() {
 /// The Voice Spread of the example patch.
 const TILE: u32 = 2;
 
-/// An arrow on the face moves Amount as the same arrow on its knob does, and
-/// Shift finer (ADR-0055). The keys alone reach it.
-#[test]
-fn an_arrow_on_the_face_moves_amount_as_on_its_knob() {
-    use kudelma_ui_core::{Key, Modifiers};
-    let (face, _) = SPREAD.face().unwrap();
-    let knob = SPREAD
-        .panel
-        .widgets
-        .iter()
-        .position(|widget| widget.binds("amount"))
-        .unwrap();
-    let index = param!(SPREAD, "amount").index();
-    let moved = |widget: usize, key: Key, modifiers: Modifiers| {
-        let mut ui = crate::ui_test::Ui::open("polysynth.ron");
-        let read = |ui: &crate::ui_test::Ui| {
-            let graph = ui.app().session.controller.graph();
-            graph.node(ModuleId(TILE)).unwrap().params[index]
-        };
-        ui.app_mut().session.selection = [TILE].into_iter().collect();
-        ui.app_mut().a11y.request_control(Some((TILE, widget)));
-        let _ = ui.redraw();
-        let before = read(&ui);
-        ui.tap(key, modifiers);
-        assert_ne!(read(&ui), before, "widget {widget}");
-        read(&ui)
-    };
-    for (key, modifiers) in [
-        (Key::Right, Modifiers::NONE),
-        (Key::Left, Modifiers::NONE),
-        (Key::Right, Modifiers::SHIFT),
-    ] {
-        assert_eq!(moved(face, key, modifiers), moved(knob, key, modifiers));
-    }
-}
-
 /// The face counts the voices of its cable, and playing does not change its
 /// picture: its key, by which the canvas knows to build it again, stays.
 #[test]
@@ -279,87 +240,7 @@ fn playing_never_builds_the_picture_again() {
 /// The Voice Spread of a patch with nothing exposed, on the range of ±1.
 const WIDE: u32 = 3;
 
-/// A drag of the handle follows the pointer, holds the axis, and stops at its
-/// end; the axis is chosen again on the release. So a few drags walk Amount up
-/// to the knob's end and back (module-faces.md, The voice fan).
-#[test]
-fn a_few_drags_walk_the_amount_to_its_end_and_back() {
-    use kudelma_ui_core::{Key, Modifiers, Point};
-    let mut ui = crate::ui_test::Ui::open("lfo-phase-spread.ron");
-    let param = param!(SPREAD, "amount").index();
-    let (index, _) = SPREAD.face().unwrap();
-    // The face's plot in the world, and the handle's height.
-    let place = |ui: &crate::ui_test::Ui, across: f32| {
-        let session = &ui.app().session;
-        let tile = session.scene.module(WIDE).unwrap();
-        let face = tile.panel.widgets[index].face().unwrap();
-        let layout = kudelma_canvas::FaceLayout::new(tile.widget_bounds(index).unwrap(), face);
-        let handle = session.values.get(WIDE, index).unwrap().face.as_ref().unwrap().handles[0];
-        let centre = layout.handle_centre(handle);
-        let left = layout.handle_centre(HandlePlace { x: 0.0, ..handle }).x;
-        let right = layout.handle_centre(HandlePlace { x: 1.0, ..handle }).x;
-        (centre, Point::new(left + (right - left) * across, centre.y))
-    };
-    let look = |ui: &crate::ui_test::Ui| {
-        let session = &ui.app().session;
-        let node = session.controller.graph().node(ModuleId(WIDE)).unwrap();
-        let FacePicture::Fan(picture) = &session.values.get(WIDE, index).unwrap().face.as_ref().unwrap().picture else {
-            panic!("a voice fan");
-        };
-        (node.params[param], picture.side)
-    };
-    let middle = place(&ui, 0.5).1;
-    let centre = crate::faces::tests::on_screen(&mut ui, middle);
-    ui.move_to(centre);
-    ui.step(&[crate::ui_test::key_press(
-        Key::Character('0'),
-        Modifiers::platform_shortcut(),
-        Some("0"),
-        false,
-    )]);
-    ui.hold(Modifiers::NONE);
-    // Presses the handle, moves it to `across` of the plot, and lets it go.
-    let drag = |ui: &mut crate::ui_test::Ui, across: f32| {
-        let (from, to) = place(ui, across);
-        let (from, to) = (
-            crate::faces::tests::on_screen(ui, from),
-            crate::faces::tests::on_screen(ui, to),
-        );
-        let (_, before) = look(ui);
-        ui.move_to(from);
-        ui.press();
-        for step in 1..=8 {
-            ui.move_to(from + (to - from) * (step as f32 / 8.0));
-        }
-        let held = look(ui);
-        assert_eq!(held.1, before, "the drag holds the axis");
-        ui.release();
-        held.0
-    };
-    // Down first, to the least axis: each drag ends near the middle, and the
-    // axis that is chosen on the release is smaller.
-    for _ in 0..4 {
-        drag(&mut ui, 0.52);
-    }
-    let (amount, side) = look(&ui);
-    assert!(amount > 0.0 && amount < 0.04, "{amount}");
-    assert!((side - 0.05).abs() < 1e-6, "{side}");
-    // Where the pointer goes, the handle goes.
-    let amount = drag(&mut ui, 0.8);
-    assert!((amount - 0.03).abs() < 1e-3, "{amount}");
-    // And up again, past the end each time.
-    let mut drags = 0;
-    while look(&ui).0 < 1.0 - 1e-6 {
-        let (_, side) = look(&ui);
-        let amount = drag(&mut ui, 1.4);
-        assert!((amount - side).abs() < 1e-5, "it stops at {side}: {amount}");
-        drags += 1;
-        assert!(drags <= 5, "{amount} after {drags} drags");
-    }
-}
-
-/// The knob chooses the axis at once, also while it is dragged: only the
-/// handle on the face holds it.
+/// The knob chooses the axis at once, also while it is dragged.
 #[test]
 fn the_knob_never_holds_the_axis() {
     use crate::Message;

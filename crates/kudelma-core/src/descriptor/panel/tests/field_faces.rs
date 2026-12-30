@@ -33,6 +33,7 @@ fn check(draw: FieldDraw, handles: &'static [Handle], reads: &'static [&'static 
     let face: &'static FaceSpec = Box::leak(Box::new(FaceSpec {
         kind: FaceKind::Field,
         handles,
+        shows: &[],
         reads,
         mode: None,
         draws: FaceDraw::Field(draw),

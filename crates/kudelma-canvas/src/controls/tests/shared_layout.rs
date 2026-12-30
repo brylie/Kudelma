@@ -105,6 +105,25 @@ fn a_symbols_well_stands_inside_its_cell_at_the_top() {
     assert_eq!(well.y + well.height, first.y + first.height, "to the foot of the cell");
 }
 
+/// The lit box of a symbol stays inside the well it stands in, at every end of
+/// the row (module-faces.md, The contour form).
+#[test]
+fn a_lit_symbol_stays_inside_its_well() {
+    let scene = scene_with(vec![(symbol(), 0), (symbol(), 3)]);
+    let module = scene.module(1).expect("the tile");
+    let well = symbol_well(module, 0).expect("the well");
+    for index in 0..2 {
+        let rect = module.widget_bounds(index).expect("the cell");
+        let shapes = lit_symbol(&symbol(), rect, None, &kudelma_style::DARK);
+        let [x, y, width, height] = shapes[0].rect();
+        assert!(x >= well.x && x + width <= well.x + well.width, "cell {index} across");
+        assert!(
+            y >= well.y && y + height <= well.y + well.height,
+            "cell {index} up and down"
+        );
+    }
+}
+
 /// A horizontal range.
 fn range(name: NameSide) -> WidgetViewKind {
     WidgetViewKind::Range {

@@ -3,22 +3,22 @@
 
 use super::{SUBHARMONIC, Subharmonic, division_from};
 use core::f32::consts::TAU;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, WaveCycle, WaveformDraw};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, PanelRead, WaveCycle, WaveformDraw};
 
 /// How high the input is drawn against the sub tone's 1: lower, so the two
 /// lines part where they would otherwise meet.
 const INPUT_HEIGHT: f32 = 0.6;
 
-/// The face: the long wave, the input under it, and Division as a handle where
-/// the input's first cycle ends.
+/// The face: the long wave and the input under it. It has no handle: the
+/// number under it sets Division.
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Waveform,
-    handles: &[Handle::along("division")],
+    handles: &[],
+    shows: &["division"],
     reads: &["sub_frequency"],
     mode: None,
     draws: FaceDraw::Waveform(WaveformDraw {
         wave: WaveCycle::Params(|params, _, t| sub_wave(params, t)),
-        handle: first_cycle,
         start: from_zero,
         range: [-1.15, 1.15],
         phase: None,
@@ -59,26 +59,18 @@ fn input_wave(params: &[f32], t: f32) -> f32 {
     INPUT_HEIGHT * (TAU * t * division(params) as f32).sin()
 }
 
-/// Division's handle: where the input's first cycle ends, on the centre line.
-/// The sub tone's own end is at the edge at every division, so a handle there
-/// would not move.
-fn first_cycle(params: &[f32], _handle: usize) -> [f32; 2] {
-    [1.0 / division(params) as f32, 0.0]
-}
-
 /// The picture starts where the sub tone's cycle does.
 fn from_zero(_: &[f32]) -> f32 {
     0.0
 }
 
-/// The row under the picture: "Division 2", and with a period found
-/// "Division 2, sub 55 Hz", in whole hertz, so a wavering pitch does not
-/// flicker in its decimals.
+/// The row under the picture: with a period found "Sub 55 Hz", in whole
+/// hertz, so a wavering pitch does not flicker in its decimals, and nothing
+/// before. It leaves out Division, whose number box always shows it.
 fn words(read: &PanelRead<'_>) -> String {
-    let division = division(read.params);
     match read.displays.first() {
-        Some(&hz) if hz > 0.0 => format!("Division {division}, sub {} Hz", hz.round()),
-        _ => format!("Division {division}"),
+        Some(&hz) if hz > 0.0 => format!("Sub {} Hz", hz.round()),
+        _ => String::new(),
     }
 }
 

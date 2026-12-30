@@ -6,7 +6,7 @@
 use super::{FILTER_RANGE_DB, tuned_hz};
 use kudelma_core::signal::pitch;
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortRange, PortSpec, ProcessContext, ResponseAxis, SignalType, Widget, param_index,
 };
@@ -185,7 +185,8 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
 /// the feedback, or the depth in Notches (rule 20).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
-    handles: &[Handle::either("frequency", "feedback", "depth")],
+    handles: &[],
+    shows: &["frequency", "feedback", "depth"],
     reads: &["frequency", "feedback"],
     mode: Some("form"),
     draws: FaceDraw::ResponseCurve {
@@ -200,7 +201,6 @@ static FACE: FaceSpec = FaceSpec {
         follows_scale: false,
         motion: None,
         ring: None,
-        stand: None,
         line: Some(spoken_line),
     },
 };

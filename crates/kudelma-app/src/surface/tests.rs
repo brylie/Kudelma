@@ -260,11 +260,12 @@ fn a_surface_wraps_at_twelve_units() {
         level: false,
         joined: None,
     };
-    let panel = flow_layout((0..5).map(|i| knob(&i.to_string())).collect());
+    let alone: Vec<_> = (0..5).map(|i| i..i + 1).collect();
+    let panel = flow_layout((0..5).map(|i| knob(&i.to_string())).collect(), &alone);
     let places: Vec<(u8, u8)> = panel.widgets.iter().map(|w| (w.x, w.y)).collect();
     assert_eq!(places, [(0, 0), (3, 0), (6, 0), (9, 0), (0, 3)]);
     assert_eq!((panel.width, panel.height), (12, 6));
-    let empty = flow_layout(Vec::new());
+    let empty = flow_layout(Vec::new(), &[]);
     assert_eq!((empty.width, empty.height), (10, 2));
 }
 

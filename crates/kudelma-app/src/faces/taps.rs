@@ -1,5 +1,5 @@
 //! The taps face in the app (module-faces.md, The taps face): its still
-//! picture, its handles, its readouts, and its words, from the module's own
+//! picture, its readouts, and its words, from the module's own
 //! functions in its `FaceDraw::Taps`.
 //!
 //! The module gives its time, its stems, and its words; this file places
@@ -12,9 +12,7 @@
 )]
 
 use super::value_words;
-use kudelma_canvas::{
-    Decade, EchoKind, EchoPicture, EchoStem, EchoSweep, End, FacePicture, FaceValue, HandlePlace, log_position,
-};
+use kudelma_canvas::{Decade, EchoKind, EchoPicture, EchoStem, EchoSweep, FacePicture, FaceValue, log_position};
 use kudelma_core::{FaceDraw, FaceSpec, ModuleDescriptor, Node, PanelRead, StemKind, TapsPicture, Tempo};
 
 /// The decades a taps axis may tick, in seconds, with their labels
@@ -53,7 +51,7 @@ pub(crate) fn live(
 }
 
 /// What a taps face shows now: its stems from the module's own function,
-/// each handle's place, its readouts, and its words in sentences.
+/// its readouts, and its words in sentences.
 pub(crate) fn value(
     d: &ModuleDescriptor,
     face: &FaceSpec,
@@ -62,75 +60,23 @@ pub(crate) fn value(
     tempo: Tempo,
     key: u64,
 ) -> FaceValue {
-    let FaceDraw::Taps {
-        stems,
-        line,
-        axis,
-        choice_place,
-        signed,
-        ..
-    } = face.draws
-    else {
+    let FaceDraw::Taps { stems, line, .. } = face.draws else {
         return FaceValue::default();
     };
     let params = &node.params;
     let picture = stems(params, tempo, f64::from(sample_rate));
     let parts = spoken(d, line, params, tempo, &picture);
-    let handles = face
-        .handles
-        .iter()
-        .enumerate()
-        .map(|(index, handle)| {
-            let [seconds, level] = picture.handles.get(index).copied().unwrap_or_default();
-            HandlePlace {
-                x: along(seconds, handle.level && signed, axis),
-                y: level,
-                shown: shown(d, handle.along, params),
-                lifted: None,
-            }
-        })
-        .collect();
-    // A level under a signed axis goes down as its knob rises.
-    let falls = face.handles.iter().map(|handle| handle.level && signed).collect();
     FaceValue {
-        travel: Vec::new(),
-        falls,
-        tracks: Vec::new(),
-        yields: Vec::new(),
-        unlined: Vec::new(),
-        curves: Vec::new(),
-        handles,
         line: parts.join(" "),
         readouts: readouts(d, face, node, &picture),
         key,
         parts,
         picture: FacePicture::Taps(echoes(face, params, tempo, &picture)),
-        choices: face
-            .handles
-            .iter()
-            .map(|handle| choice_places(d, handle.along, params, tempo, choice_place, axis))
+        widest: (face.shows.iter())
+            .filter(|param| shown(d, param, params))
+            .filter_map(|param| Some(super::widest_value(&d.params[d.param_index(param)?])))
             .collect(),
-        stops: Vec::new(),
-        // A level handle's height is a repeat's level, which its value
-        // alone does not say (module-faces.md, The taps face, The handles).
-        still: Vec::new(),
-        handle_meanings: face
-            .handles
-            .iter()
-            .enumerate()
-            .map(|(index, handle)| match (handle.level, picture.hollow == Some(index)) {
-                (true, true) => "the level the next pass comes back at",
-                // Below 0 it stands on the direct sound, which comes out
-                // turned over (delay.md, the Diffuser).
-                (true, false) if signed => "the level of the direct sound, below the axis",
-                (true, false) => "the height of the second repeat",
-                (false, _) => "",
-            })
-            .collect(),
-        resting: Vec::new(),
-        sings: None,
-        singing: None,
-        ticks: Vec::new(),
+        ..FaceValue::default()
     }
 }
 
@@ -159,16 +105,9 @@ fn echoes(face: &FaceSpec, params: &[f32], tempo: Tempo, picture: &TapsPicture) 
             .collect(),
         stems: thinned(picture, signed, axis),
         beats: if beats { beat_places(tempo, axis) } else { Vec::new() },
-        hollow: picture.hollow,
         // A stem at time 0, the Diffuser's first output, is never thinned:
         // it is the first kept.
         first_echo: usize::from(picture.stems.first().is_some_and(|stem| stem.time <= 0.0)),
-        past: face
-            .handles
-            .iter()
-            .zip(&picture.handles)
-            .map(|(handle, &[seconds, _])| past(handle, seconds, axis))
-            .collect(),
         direct,
         sweep: sweep.map(|sweep| EchoSweep {
             band: (sweep.band)(params).map(|seconds| log_position(seconds, axis)),
@@ -178,29 +117,13 @@ fn echoes(face: &FaceSpec, params: &[f32], tempo: Tempo, picture: &TapsPicture) 
                 .find(|stem| stem.kind != StemKind::Dry)
                 .map_or(1.0, |stem| stem.level),
         }),
-        bars: face.handles.iter().map(|handle| handle.level).collect(),
     }
 }
 
-/// Which end of the axis `handle` at `seconds` lies past, for its arrow. A
-/// level handle on the direct sound stands at time 0, which is its place
-/// and not a value off the axis, so it has none.
-fn past(handle: &kudelma_core::Handle, seconds: f32, axis: [f32; 2]) -> Option<End> {
-    if handle.level && seconds <= 0.0 {
-        None
-    } else if seconds < axis[0] {
-        Some(End::Low)
-    } else if seconds > axis[1] {
-        Some(End::High)
-    } else {
-        None
-    }
-}
-
-/// Each shown handle's readout: its label and its words.
+/// Each readout shown: its label and its words.
 fn readouts(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, picture: &TapsPicture) -> Vec<(String, String)> {
     let params = &node.params;
-    // Each shown handle's readout in its knob's words, or for a choice its
+    // Each in its knob's words, or for a choice its
     // name and the time it gives; a held time adds where it is held
     // (module-faces.md, The handles; delay-effect.md, When the face is
     // built).
@@ -210,10 +133,9 @@ fn readouts(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, picture: &TapsPi
     } else {
         time_words
     };
-    face.handles
-        .iter()
-        .filter(|handle| shown(d, handle.along, params))
-        .filter_map(|handle| d.param_index(handle.along))
+    face.said_params()
+        .filter(|param| shown(d, param, params))
+        .filter_map(|param| d.param_index(param))
         .filter_map(|i| {
             let spec = node.spec(i)?;
             let words = value_words(&spec, params[i]);
@@ -255,26 +177,6 @@ fn spoken(
     }))
 }
 
-/// The true place of each choice of the handle on `along`, if it is a
-/// choice the face places: the note's own length, before any hold, along
-/// the axis and not clamped to it. Empty for any other handle.
-fn choice_places(
-    d: &ModuleDescriptor,
-    along: &str,
-    params: &[f32],
-    tempo: Tempo,
-    place: Option<kudelma_core::ChoicePlace>,
-    [low, high]: [f32; 2],
-) -> Vec<f32> {
-    let (Some(place), Some(spec)) = (place, d.param_index(along).and_then(|i| d.params.get(i))) else {
-        return Vec::new();
-    };
-    let span = f64::from(high / low).ln();
-    (0..spec.options.choices.len())
-        .map(|index| ((place(params, tempo, index) / f64::from(low)).ln() / span) as f32)
-        .collect()
-}
-
 /// The beat ticks' places along the axis, shortest first: each power of two
 /// of the beat from 1/16 to a whole note, in quarter notes, and 1 bar, at
 /// the tempo; those inside the axis, a bar that is a whole note once
@@ -291,10 +193,9 @@ fn beat_places(tempo: Tempo, axis: [f32; 2]) -> Vec<f32> {
         .collect()
 }
 
-/// True when the handle on `along` shows: its parameter shows in this
-/// mode.
-fn shown(d: &ModuleDescriptor, along: &str, params: &[f32]) -> bool {
-    d.param_index(along).is_some_and(|i| d.is_shown(i, params))
+/// True when the parameter `param` shows in this mode.
+fn shown(d: &ModuleDescriptor, param: &str, params: &[f32]) -> bool {
+    d.param_index(param).is_some_and(|i| d.is_shown(i, params))
 }
 
 /// Where `seconds` stands along the axis. The sound at time 0 has a column
@@ -309,8 +210,7 @@ fn along(seconds: f32, apart: bool, axis: [f32; 2]) -> f32 {
 }
 
 /// The stems placed on the axis, each closer than a thousandth of the axis
-/// to the one kept before it left out, unless it holds a handle or is the
-/// last: no face can tell them apart, and a short time at full feedback
+/// to the one kept before it left out, unless it is the last: no face can tell them apart, and a short time at full feedback
 /// would give thousands. The spoken count is the module's, not this.
 fn thinned(picture: &TapsPicture, signed: bool, axis: [f32; 2]) -> Vec<EchoStem> {
     let mut kept: Vec<EchoStem> = Vec::new();
@@ -326,10 +226,9 @@ fn thinned(picture: &TapsPicture, signed: bool, axis: [f32; 2]) -> Vec<EchoStem>
                 StemKind::Smeared(share) => EchoKind::Smeared(share),
                 StemKind::Dulled(share) => EchoKind::Dulled(share),
             },
-            holds_handle: picture.handle_stems.contains(&Some(i)),
         };
         let close = kept.last().is_some_and(|last| echo.at - last.at < THIN);
-        if !close || echo.holds_handle || i + 1 == count {
+        if !close || i + 1 == count {
             kept.push(echo);
         }
     }
@@ -369,60 +268,39 @@ pub(crate) fn sentences(text: &str) -> Vec<String> {
     parts
 }
 
-/// The index of a taps face's time parameter: its first handle in seconds.
+/// The index of a taps face's time parameter: the first it says in seconds.
 /// Its band runs from the time the module moves to (module-faces.md, The
 /// band shows modulation).
 pub(crate) fn time_param(d: &ModuleDescriptor, face: &FaceSpec) -> Option<usize> {
-    face.handles
-        .iter()
-        .filter_map(|handle| d.param_index(handle.along))
+    face.said_params()
+        .filter_map(|param| d.param_index(param))
         .find(|&i| d.params[i].unit == "s")
 }
 
 /// The parameter whose cable and assignments move a taps face's time
-/// handle `along`: the shown one of the time handle and its alternate, so
+/// `along`: the shown one of the time and the choice that takes its place, so
 /// Note's in Notes mode. Its band and sentence still take the time's
 /// anchor, axis, and words (module-faces.md, The band shows modulation).
-/// Any other handle is its own source.
+/// Any other parameter is its own source.
 pub(crate) fn band_source(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32], along: usize) -> usize {
     if time_param(d, face) != Some(along) || d.is_shown(along, params) {
         return along;
     }
-    let index = |handle: usize| face.handles.get(handle).and_then(|h| d.param_index(h.along));
-    alternates(d, face)
-        .into_iter()
-        .filter(|&(from, _)| index(from) == Some(along))
-        .filter_map(|(_, to)| index(to))
-        .find(|&to| d.is_shown(to, params))
+    face.said_params()
+        .filter_map(|param| d.param_index(param))
+        .find(|&to| !d.params[to].options.choices.is_empty() && d.is_shown(to, params))
         .unwrap_or(along)
 }
 
-/// The handles that take each other's place on a taps face that places a
-/// choice: its time handle and its choice handle, which never show
-/// together, as pairs (from, to) of handle indices in both directions. The
-/// focus moves from one to the other when a mode swaps them
-/// (module-faces.md, The taps face, In Notes mode the Note handle takes its
-/// place). Empty for any other face.
-pub(crate) fn alternates(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<(usize, usize)> {
-    if !matches!(
-        face.draws,
-        FaceDraw::Taps {
-            choice_place: Some(_),
-            ..
-        } | FaceDraw::Slice(_)
-    ) {
-        return Vec::new();
-    }
-    let param = |handle: &kudelma_core::Handle| d.param_index(handle.along).and_then(|i| d.params.get(i));
-    let time = face
-        .handles
-        .iter()
-        .position(|h| param(h).is_some_and(|p| p.unit == "s"));
-    let choice = face
-        .handles
-        .iter()
-        .position(|h| param(h).is_some_and(|p| !p.options.choices.is_empty()));
-    match (time, choice) {
+/// The time and the choice among `params` that take each other's place, as
+/// pairs of indices in both directions, or none.
+pub(crate) fn swaps(d: &ModuleDescriptor, params: &[&str]) -> Vec<(usize, usize)> {
+    let place = |is: fn(&kudelma_core::ParamSpec) -> bool| {
+        params
+            .iter()
+            .position(|param| d.param_index(param).is_some_and(|i| is(&d.params[i])))
+    };
+    match (place(|p| p.unit == "s"), place(|p| !p.options.choices.is_empty())) {
         (Some(time), Some(choice)) => vec![(time, choice), (choice, time)],
         _ => Vec::new(),
     }

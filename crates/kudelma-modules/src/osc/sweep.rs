@@ -5,9 +5,9 @@
 
 use kudelma_core::signal::{EdgeDetector, pitch, trigger};
 use kudelma_core::{
-    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
-    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
-    PortSpec, ProcessContext, SignalType, SweepDraw, Widget, input_index, param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module, ModuleConfig,
+    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec,
+    ProcessContext, SignalType, SweepDraw, Widget, input_index, param_index,
 };
 use kudelma_dsp::sweep::{Curve, Repeat, Sweep as Sweeper, frequency};
 
@@ -164,12 +164,13 @@ pub static SWEEP: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// The face: the path from Start to End, time across and frequency up, with
-/// a bar on each end, and a dot where the sweep is now (module-faces.md, The
+/// The face: the path from Start to End, time across and frequency up,
+/// and a dot where the sweep is now (module-faces.md, The
 /// sweep face).
 static SWEEP_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Sweep,
-    handles: &[Handle::level("start"), Handle::level("end")],
+    handles: &[],
+    shows: &["start", "end"],
     reads: &[],
     mode: None,
     draws: FaceDraw::Sweep(SweepDraw {

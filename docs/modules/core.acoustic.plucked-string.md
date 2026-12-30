@@ -43,7 +43,7 @@ A plucked string and the body it is tied to, calculated as you play: guitars, ha
 
 16 by 12 grid units.
 
-- Body face, with handles on **Position** (`position`)
+- Body face
 - Select: **Instrument** (`instrument`)
 - Select: **Technique** (`technique`)
 - Toggle: **Let ring** (`let_ring`)
@@ -61,7 +61,7 @@ Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instru
 
 Nothing is recorded. Two waves run along the string, from the bridge to the nut and back, and lose a little at each turn. The high partials lose the most, so a note starts bright and grows round. A real body answers the string. Here its answer goes into the pluck, before the string, which gives the same sound for much less work.
 
-The face shows the string from the bridge, on the left, to the nut. The dot is the place where it is plucked, and it drags. The ring round it is how hard the pluck is: wide and faint for a soft one, small and bright for a hard one. The string bends at the dot as deep as it sounds, and is straight at rest. The body behind the string is fuller the more of the sound comes from it, which is **Body**.
+The face shows the string from the bridge, on the left, to the nut. The dot is the place where it is plucked, which **Position** sets. The ring round it is how hard the pluck is: wide and faint for a soft one, small and bright for a hard one. The string bends at the dot as deep as it sounds, and is straight at rest. The body behind the string is fuller the more of the sound comes from it, which is **Body**.
 
 ## Playing techniques
 

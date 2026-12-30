@@ -1,7 +1,7 @@
-//! Tests for the sweep face on the canvas: its axis's labels and its bars.
+//! Tests for the sweep face on the canvas: its axis's labels.
 
 use super::*;
-use crate::face::{Archetype, FaceView, HandlePlace};
+use crate::face::{Archetype, FaceView};
 
 /// A sweep face of 15 by 7 units.
 fn layout() -> FaceLayout {
@@ -43,33 +43,5 @@ fn the_labels_stand_clear_of_the_path_and_of_each_other() {
     }
     for pair in labels.windows(2) {
         assert!(pair[0].1.y - pair[1].1.y >= crate::tile_text::LABEL_SIZE, "{pair:?}");
-    }
-}
-
-/// At both ends of the range, and at the default's 20 Hz, a bar touches the end
-/// of its path and stays whole inside the face.
-#[test]
-fn a_bar_touches_the_end_of_its_path_at_both_ends_of_the_range() {
-    let layout = layout();
-    let [long, short] = DARK.faces.handle.bar;
-    let (area, plot) = (layout.area, layout.plot);
-    let default_start = 20.0_f32.log10() / 20_000.0_f32.log10();
-    for x in [0.0, 1.0] {
-        for y in [0.0, default_start, 1.0] {
-            let centre = layout.handle_centre(HandlePlace {
-                x,
-                y,
-                shown: true,
-                lifted: None,
-            });
-            let end = layout.at(x, y);
-            assert_eq!(centre.y, end.y, "level with the path at {x}, {y}");
-            assert!(
-                ((centre.x - end.x).abs() - long * 0.5).abs() < 1e-3,
-                "its end meets the path"
-            );
-            assert!(centre.x - long * 0.5 >= plot.x && centre.x + long * 0.5 <= plot.x + plot.width);
-            assert!(centre.y - short * 0.5 >= area.y && centre.y + short * 0.5 <= area.y + area.height);
-        }
     }
 }

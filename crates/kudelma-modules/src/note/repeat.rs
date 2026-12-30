@@ -156,9 +156,7 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
             Widget::number(6, 9, "scale_steps").wide(6),
             Widget::number(12, 9, "voices").wide(6),
 
-            // At most one of the two shows, by the mode (ADR-0030). Note is
-            // a list, since a face's handle on a choice needs one
-            // (module-faces.md, A choice as a handle's twin).
+            // At most one of the two shows, by the mode (ADR-0030).
             Widget::knob(0, 12, "time"),
             Widget::select(0, 12, "note").wide(7).captioned("Time"),
             // Repeat velocity stands last, with room for its long name when

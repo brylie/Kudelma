@@ -4,7 +4,7 @@
 //! Threshold and on the slope for Ratio, and a dot where the input lands.
 
 use super::{Dynamics, Makeup, makeup_of, mode_of};
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, LevelForm, TransferDraw, TransferForm};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, LevelForm, TransferDraw, TransferForm};
 use kudelma_dsp::dynamics::{Curve, Mode};
 
 /// Both axes, in dB: what the curve shows (rule 9).
@@ -52,41 +52,16 @@ pub(super) fn transfer_curve(params: &[f32], level_db: f32) -> f32 {
     if draws_gain(params) { gain } else { level_db + gain }
 }
 
-/// Where each handle stands, `[input dB, output dB]`: Threshold on the
-/// curve at the threshold, the knee's middle; Ratio on the slope it sets,
-/// halfway between the threshold and 0 dB in Compress, and halfway between
-/// the axis's start and the threshold in Expand. Not at the right end: with
-/// Auto make-up the curve passes through 0 dB there at every ratio (rule
-/// 17), so a handle there would not move (module designer, 2026-12-20).
-/// Where Expand's Range floor flattens the curve, the handle sits on the
-/// floor. In the other modes Ratio is hidden, and stands on the threshold.
-/// In Duck, Threshold stands at the top of the drop, where the gain starts
-/// to fall.
-pub(super) fn handle_places(params: &[f32], handle: usize) -> [f32; 2] {
-    let threshold = params[Dynamics::THRESHOLD];
-    if draws_gain(params) {
-        return [threshold, 0.0];
-    }
-    let at = match (handle, mode_of(params[Dynamics::MODE])) {
-        (0, _) => threshold,
-        (_, Mode::Compress) => (threshold + RANGE_DB[1]) * 0.5,
-        (_, Mode::Expand) => (RANGE_DB[0] + threshold) * 0.5,
-        _ => threshold,
-    };
-    [at, transfer_curve(params, at)]
-}
-
-/// The Dynamics' face: Threshold along the input axis, and Ratio up and
-/// down; which way Ratio's handle moves as Ratio rises depends on the mode
-/// and the make-up, so the app works it out at each press.
+/// The Dynamics' face: the curve that Threshold and Ratio set. It says
+/// both.
 pub(super) static DYNAMICS_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Transfer,
-    handles: &[Handle::along("threshold"), Handle::level("ratio")],
+    handles: &[],
+    shows: &["threshold", "ratio"],
     reads: &[LEVEL, REDUCTION],
     mode: Some("mode"),
     draws: FaceDraw::Transfer(TransferDraw {
         curve: transfer_curve,
-        places: handle_places,
         range: RANGE_DB,
         band: 0,
         form: TransferForm::Level(LevelForm {

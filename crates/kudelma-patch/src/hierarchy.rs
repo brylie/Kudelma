@@ -64,7 +64,7 @@ pub(crate) use range::smallest_holding;
 pub use range::{ClearedRange, ItemRange, RangeChange, RangeRefusal};
 mod read;
 mod rename;
-pub use controls::{CONTROL_IN_SLOT, CONTROL_NAME, ExposedControl, control_caption};
+pub use controls::{CONTROL_IN_SLOT, CONTROL_NAME, ExposedControl, SCENES_NAME, control_caption};
 pub use rename::{MAX_NAME, RenameRefusal, clean_name};
 mod slots;
 mod surfaces;
@@ -75,8 +75,8 @@ pub use slots::{
     added_slot_text, expose_role_only_text, fade_law, fade_law_value, made_slot_text, make_slot_label, no_part_text,
     removed_part_text, swapped_text, too_many_modules_text,
 };
-pub use surfaces::SurfaceMap;
 use surfaces::{Stamped, Surfaces};
+pub use surfaces::{SurfaceMap, WidgetPlace};
 
 /// The name a new sub-patch gets when it is made, made unique with a
 /// number ("Sub-patch 2").

@@ -385,7 +385,8 @@ pub fn view(controller: &Controller, hierarchy: &Hierarchy, level: &ModulePath, 
     for id in instances.chain(hierarchy.surface_tile(level)) {
         for (widget, item) in crate::surface::surface_widgets(hierarchy, id) {
             let widget = widget.0;
-            let Some(target) = crate::surface::item_target(graph, hierarchy, id, item) else {
+            let target = crate::surface::item_target(graph, hierarchy, id, item);
+            let Some(target) = target.filter(|t| t.kind != kudelma_core::WidgetKind::Scenes) else {
                 continue;
             };
             if armed.is_some_and(|a| a.param == (target.module.0, target.index)) {
@@ -441,5 +442,6 @@ pub fn mapped_status(
     status
 }
 
+mod safe;
 #[cfg(test)]
 mod tests;

@@ -99,8 +99,9 @@ pub enum StateLook {
     Thin,
     /// A grey dot at that place, where the white dot is something else.
     Held,
-    /// Dots from grey to white, each with an edge that keeps it clear over an
-    /// image: the last places of an orbit, oldest first.
+    /// The first steps of an orbit, joined from where it starts: a thin line
+    /// with a dot at each step, fainter with each, and with an edge that keeps
+    /// it clear over an image.
     Orbit,
 }
 
@@ -190,6 +191,10 @@ pub type StateRule = fn(&[f32]) -> Vec<[f32; 2]>;
 /// coordinates.
 pub type StateHandle = fn(&[f32], usize) -> [f32; 2];
 
+/// The joints of a body held still, by the module's parameters, from its
+/// pivot to its tip.
+pub type StateHeld = fn(&[f32]) -> [[f32; 2]; 3];
+
 /// What a state space face draws in its shape form.
 #[derive(Debug, Clone, Copy)]
 pub struct StateDraw {
@@ -221,10 +226,10 @@ pub struct StateDraw {
     pub place: StatePlace,
     /// Where its handles sit. `None` for a face with none.
     pub handle: Option<StateHandle>,
-    /// Where a dashed line to its first handle starts, in the view's
-    /// coordinates: the pivot of a body the handle lifts. The handle then
-    /// moves round it, so it is a dot and not a bar.
-    pub tether: Option<[f32; 2]>,
+    /// The body's joints where the parameters hold it, in the view's frame.
+    /// The Reduced step draws it so, since nothing moves there. `None` for a
+    /// face with no body.
+    pub held: Option<StateHeld>,
 }
 
 impl StateDraw {
@@ -280,8 +285,8 @@ impl StateDraw {
         if self.live.is_some_and(|live| live.points == 0) {
             return Err("a state space face's live picture is made from at least one point".to_string());
         }
-        if self.tether.is_some() && self.handle.is_none() {
-            return Err("a state space face's dashed line runs to a handle".to_string());
+        if self.held.is_some() != self.views.iter().any(|view| view.arms.is_some()) {
+            return Err("a state space face holds its body still exactly when it draws one".to_string());
         }
         if self.handle.is_some() == face.handles.is_empty() {
             return Err("a state space face places its handles, and has some to place".to_string());
@@ -300,7 +305,7 @@ impl PartialEq for StateDraw {
         self.views == other.views
             && self.rate == other.rate
             && self.handle.is_some() == other.handle.is_some()
-            && self.tether == other.tether
+            && self.held.is_some() == other.held.is_some()
             && self.image.is_some() == other.image.is_some()
             && self.time.map(|time| time.from_now) == other.time.map(|time| time.from_now)
             && self.live.map(|live| live.points) == other.live.map(|live| live.points)

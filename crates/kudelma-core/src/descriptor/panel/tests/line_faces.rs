@@ -4,7 +4,7 @@
 use super::*;
 
 /// The registry refuses a number line that draws an input or output the
-/// module lacks, and one whose handle has two axes.
+/// module lacks, and one with a handle.
 #[test]
 fn the_registry_refuses_each_bad_number_line() {
     static PARAMS: [ParamSpec; 2] = [GAIN, CUTOFF];
@@ -22,6 +22,7 @@ fn the_registry_refuses_each_bad_number_line() {
     static NO_INPUT: FaceSpec = FaceSpec {
         kind: FaceKind::NumberLine,
         handles: &[],
+        shows: &[],
         reads: &[],
         mode: None,
         draws: FaceDraw::NumberLine {
@@ -44,7 +45,7 @@ fn the_registry_refuses_each_bad_number_line() {
     };
     static NO_OUTPUT_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_OUTPUT)];
     line_refused(&NO_OUTPUT_PANEL, "output `nothing`: no such output");
-    static ACROSS: FaceSpec = FaceSpec {
+    static HANDLED: FaceSpec = FaceSpec {
         handles: &[Handle::both("gain", "cutoff")],
         draws: FaceDraw::NumberLine {
             form: crate::LineForm::Remap {
@@ -54,10 +55,10 @@ fn the_registry_refuses_each_bad_number_line() {
         },
         ..NO_INPUT
     };
-    static ACROSS_PANEL: [Widget; 3] = [
-        Widget::face(0, 0, 8, 4, &ACROSS),
+    static HANDLED_PANEL: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &HANDLED),
         Widget::knob(0, 4, "cutoff"),
         Widget::knob(3, 4, "gain"),
     ];
-    line_refused(&ACROSS_PANEL, "a number line's handles have one axis");
+    line_refused(&HANDLED_PANEL, "a number line has no handles");
 }

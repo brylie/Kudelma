@@ -206,6 +206,14 @@ impl Pointer {
         }
     }
 
+    /// Ends the drag, and what it changed stays.
+    fn let_go(&mut self, out: &mut Out<'_, crate::Message>) {
+        if let Some(drag) = self.drag.take().filter(|drag| drag.edited) {
+            let ends = matches!(drag.doing, Doing::End(..));
+            send(out, if ends { Message::BarsDone } else { Message::Release });
+        }
+    }
+
     /// The pointer's shape.
     pub(super) fn cursor(&self, app: &App, moment: &Moment) -> Cursor {
         if let Some(drag) = &self.drag {
@@ -260,10 +268,7 @@ impl Pointer {
                 if self.boxed.take().is_some() {
                     out.redraw();
                 }
-                if let Some(drag) = self.drag.take().filter(|drag| drag.edited) {
-                    let ends = matches!(drag.doing, Doing::End(..));
-                    send(out, if ends { Message::BarsDone } else { Message::Release });
-                }
+                self.let_go(out);
                 Used::Yes
             }
             (CustomEvent::Pointer(PointerEvent::Scrolled(delta)), Some(at)) => {
@@ -352,6 +357,10 @@ impl Pointer {
                 self.drag = Some(Drag::new(Doing::Box, at));
                 return Used::Capture;
             }
+            None if app.touch_is_safe() => {
+                send(out, Message::Kept);
+                return Used::Yes;
+            }
             None => {
                 let step = step(app, phrase, moment);
                 let time = layout.time(at.x).max(0.0);
@@ -416,6 +425,15 @@ impl Pointer {
         out: &mut Out<'_, crate::Message>,
     ) {
         let Some(drag) = &mut self.drag else { return };
+        // In learn mode or Pick a drag changes nothing, and one that was on its way
+        // ends where it is. The strip and the box change only the view.
+        if app.touch_is_safe() && !matches!(drag.doing, Doing::Look(_) | Doing::Box) {
+            if drag.edited || at.distance(drag.start) > style::DOCK.still {
+                self.let_go(out);
+                send(out, Message::Kept);
+            }
+            return;
+        }
         if drag.found.is_none() {
             if at.distance(drag.start) <= style::DOCK.still {
                 return;

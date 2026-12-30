@@ -2,9 +2,7 @@
 //! the tip (living-systems.md, Pendulum, rules 6 and 7).
 
 use super::Pendulum;
-use kudelma_core::{
-    FaceDraw, FaceKind, FaceSpec, Handle, StateArms, StateDraw, StateLook, StatePath, StateRun, StateView,
-};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, StateArms, StateDraw, StateLook, StatePath, StateRun, StateView};
 use kudelma_dsp::systems::pendulum::tip;
 use std::f64::consts::PI;
 
@@ -40,16 +38,18 @@ fn joints(phases: [f32; 2]) -> [[f32; 2]; 3] {
     [[0.0, 0.0], reach(first).map(|v| v * 0.5), [x as f32, y as f32]]
 }
 
-/// Lift's handle sits where the arms are let go from: on the circle, a share
-/// of a half turn up from straight down.
-fn handle(params: &[f32], _: usize) -> [f32; 2] {
-    reach(f64::from(params[Pendulum::LIFT]) * PI)
+/// The arms where Lift lets them go from: both in one line, a share of a
+/// half turn up from straight down.
+fn held(params: &[f32]) -> [[f32; 2]; 3] {
+    let end = reach(f64::from(params[Pendulum::LIFT]) * PI);
+    [[0.0, 0.0], end.map(|v| v * 0.5), end]
 }
 
 /// Pendulum's face (module-faces.md, The shape form).
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::StateSpace,
-    handles: &[Handle::level("lift")],
+    handles: &[],
+    shows: &["lift"],
     reads: &[],
     mode: None,
     draws: FaceDraw::StateSpace(StateDraw {
@@ -70,8 +70,8 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         time: None,
         rate: "rate",
         place: |_, _| String::new(),
-        handle: Some(handle),
-        tether: Some([0.0, 0.0]),
+        handle: None,
+        held: Some(held),
         live: None,
         image: None,
     }),

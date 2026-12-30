@@ -20,6 +20,7 @@ mod bars_grid;
 mod cases;
 mod copies;
 mod curve;
+mod dragged;
 mod empty_canvas;
 mod grid;
 mod grid_attributes;
@@ -1684,21 +1685,21 @@ fn set_value_is_exact_on_an_xy_pad_and_a_face_axis() {
         assert_eq!(stored(&app, module, pad, ControlPart::Main), level);
     }
 
-    let filter = app.session.controller.add_module(&filter::SVF).unwrap();
+    let eq = app.session.controller.add_module(&eq::EQ).unwrap();
     app.commit();
-    let tile = app.ui_snapshot().tiles.into_iter().find(|t| t.id == filter.0).unwrap();
+    let tile = app.ui_snapshot().tiles.into_iter().find(|t| t.id == eq.0).unwrap();
     let face = tile.widgets.iter().position(|w| !w.handles.is_empty()).unwrap();
-    let param = |app: &App, key: kudelma_core::ParamKey| {
-        app.session.controller.graph().node(filter).unwrap().params[key.index()]
-    };
-    let cutoff = piece_node(&mut app, filter.0, face, tree::Piece::Axis(0));
-    let resonance = piece_node(&mut app, filter.0, face, tree::Piece::Axis(1));
+    let param =
+        |app: &App, key: kudelma_core::ParamKey| app.session.controller.graph().node(eq).unwrap().params[key.index()];
+    // The low cut's one axis comes first, then the low and the mid band's two.
+    let freq = piece_node(&mut app, eq.0, face, tree::Piece::Axis(3));
+    let gain = piece_node(&mut app, eq.0, face, tree::Piece::Axis(4));
     for hz in EXACT_HZ {
-        set_number(&mut app, cutoff, f64::from(hz));
-        assert_eq!(param(&app, param!(filter::SVF, "cutoff")), hz);
-        let amount = hz / 13_000.0;
-        set_number(&mut app, resonance, f64::from(amount));
-        assert_eq!(param(&app, param!(filter::SVF, "resonance")), amount);
+        set_number(&mut app, freq, f64::from(hz));
+        assert_eq!(param(&app, param!(eq::EQ, "mid_freq")), hz);
+        let decibels = hz / 13_000.0;
+        set_number(&mut app, gain, f64::from(decibels));
+        assert_eq!(param(&app, param!(eq::EQ, "mid_gain")), decibels);
     }
 }
 

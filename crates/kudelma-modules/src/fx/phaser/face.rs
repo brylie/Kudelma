@@ -11,6 +11,7 @@ use kudelma_dsp::filter::phaser::{MOST_FEEDBACK, loop_turned_hz, mixed_db, phase
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[],
+    shows: &[],
     reads: &["sweep_left", "sweep_right"],
     mode: None,
     draws: FaceDraw::ResponseCurve {
@@ -38,7 +39,6 @@ pub(super) static FACE: FaceSpec = FaceSpec {
             },
         }),
         ring: None,
-        stand: None,
         line: Some(spoken_line),
     },
 };

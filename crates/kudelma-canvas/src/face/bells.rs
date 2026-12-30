@@ -3,7 +3,7 @@
 //! tones and display values into a [`BellsPicture`]; this file only places and
 //! draws it.
 
-use super::{FaceLayout, HandlePlace};
+use super::FaceLayout;
 use kudelma_style::{SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -30,9 +30,6 @@ const GAP_PER_HZ: f32 = 0.012;
 const GAP_MOST: f32 = 0.42;
 /// How tall a stem is at rest, as a share of its height at the widest swing.
 const REST: f32 = 0.35;
-/// The slowest beat the line shows one beat of, in hertz: one beat in fits in
-/// its seconds.
-pub const SLOWEST: f32 = 1.0 / SECONDS;
 /// Points along the beat line: enough to look smooth at the largest face.
 const POINTS: usize = 160;
 
@@ -50,7 +47,7 @@ pub struct BellTone {
     pub upper: f32,
 }
 
-/// What a bells face draws besides its handle.
+/// What a bells face draws.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BellsPicture {
     /// A tube that hangs by its cord, or else a bowl on its foot.
@@ -86,31 +83,6 @@ fn beat_y(hz: f32, seconds: f32) -> f32 {
     let [swell, trough] = BEAT;
     let size = (std::f32::consts::PI * hz * seconds).cos().abs();
     trough - (trough - swell) * size
-}
-
-/// Where the Beats handle stands for a slowest pair that beats `hz` times a
-/// second: one beat in, at the swell after the first, or at the line's right
-/// end for a beat too slow to fit (module-faces.md, The bells form, The
-/// handle).
-pub fn handle_place(hz: f32, shown: bool) -> HandlePlace {
-    let seconds = if hz >= SLOWEST { 1.0 / hz } else { SECONDS };
-    let [from, to] = ACROSS;
-    HandlePlace {
-        x: from + (to - from) * seconds / SECONDS,
-        y: 1.0 - beat_y(hz, seconds),
-        shown,
-        lifted: None,
-    }
-}
-
-/// The rate of the slowest pair's beat that puts the handle at `x`, a share
-/// of the plot's width: the inverse of [`handle_place`]. `None` at the line's
-/// right end and past it, where the handle rests and a slower beat is set by
-/// the knob and the keys.
-pub fn rate_at(x: f32) -> Option<f32> {
-    let [from, to] = ACROSS;
-    let seconds = (x - from) / (to - from) * SECONDS;
-    (seconds < SECONDS).then(|| 1.0 / seconds.max(f32::EPSILON))
 }
 
 /// The shapes of a bell at rest: its body and the mallet, the tones' foot

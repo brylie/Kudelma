@@ -3,7 +3,7 @@
 //! slice form). All of it moves while sound plays, so the overlay draws it
 //! and a tile is built again only when a parameter changes.
 
-use super::{FaceLayout, FaceValue, HANDLE_SIZE, HandlePlace, number_line};
+use super::FaceLayout;
 use kudelma_style::{SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -70,29 +70,15 @@ pub struct SliceLive {
     pub speed: f32,
 }
 
-/// The live marks: the columns, the bracket, and the playhead with its trail;
-/// at the Full step, the arrow of a slice longer than the axis.
-pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &SliceLive, full: bool, style: &Style) -> Vec<Shape> {
+/// The live marks: the columns, the bracket, and the playhead with its
+/// trail.
+pub(crate) fn marks(layout: &FaceLayout, live: &SliceLive, style: &Style) -> Vec<Shape> {
     let mut shapes = columns(layout, live, style);
     if let Some(head) = live.head.filter(|head| (0.0..=1.0).contains(head)) {
         shapes.extend(playhead(layout, live, head, style));
     }
-    let past = value.handles.iter().find(|place| full && place.shown && place.x > 1.0);
-    let tip = past.map(|place| arrow_tip(layout, *place, style));
-    shapes.extend(bracket(layout, live, tip, style));
-    // Past the held axis's end the taps face's arrow says the slice goes on. It
-    // stands where the handle, which waits at the end, leaves it room.
-    if let Some(tip) = tip {
-        number_line::head(tip, 1.0, style.surfaces.text_dim, &mut shapes);
-    }
+    shapes.extend(bracket(layout, live, style));
     shapes
-}
-
-/// Where the arrow of a handle past the axis's end points: just before it,
-/// as on a taps face.
-fn arrow_tip(layout: &FaceLayout, place: HandlePlace, style: &Style) -> Point {
-    let centre = layout.handle_centre(place);
-    Point::new(centre.x - HANDLE_SIZE * 0.5 - style.faces.line.arrow_width, centre.y)
 }
 
 /// A rectangle with no edge and square corners.
@@ -142,9 +128,8 @@ fn columns(layout: &FaceLayout, live: &SliceLive, style: &Style) -> Vec<Shape> {
 
 /// The box round the slice: a line along the top and one along the floor,
 /// each with a short arm at its ends. White while the slice goes round, and
-/// grey before. Past the plot's end it has no arm there: it goes on. With
-/// an arrow at `tip` the floor's line stops short of it.
-fn bracket(layout: &FaceLayout, live: &SliceLive, tip: Option<Point>, style: &Style) -> Vec<Shape> {
+/// grey before. Past the plot's end it has no arm there: it goes on.
+fn bracket(layout: &FaceLayout, live: &SliceLive, style: &Style) -> Vec<Shape> {
     let plot = layout.plot;
     let slice = &style.faces.slice;
     let colour = if live.stage == SliceStage::Repeating {
@@ -158,22 +143,16 @@ fn bracket(layout: &FaceLayout, live: &SliceLive, tip: Option<Point>, style: &St
     let left = from.x - line * 0.5;
     let width = to - from.x + line;
     let (top, floor) = (plot.y - line * 0.5, from.y - line * 0.5);
-    let room = tip.map_or(width, |tip| {
-        let arrow = style.faces.line.arrow_head + style.faces.line.arrow_width * 0.5;
-        (tip.x - arrow - slice.past_gap - left).max(0.0)
-    });
     let mut shapes = vec![
         block(left, top, width, line, colour),
-        block(left, floor, width.min(room), line, colour),
+        block(left, floor, width, line, colour),
         block(left, top, line, arm, colour),
         block(left, floor + line - arm, line, arm, colour),
     ];
     if live.end <= 1.0 {
         let right = to - line * 0.5;
         shapes.push(block(right, top, line, arm, colour));
-        if width <= room {
-            shapes.push(block(right, floor + line - arm, line, arm, colour));
-        }
+        shapes.push(block(right, floor + line - arm, line, arm, colour));
     }
     shapes
 }

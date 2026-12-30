@@ -36,6 +36,28 @@ pub(super) fn end_name(list: &SceneList, end: Option<usize>) -> String {
     end.map_or_else(|| SCENE_ENDS[0].to_owned(), |scene| scene_name(list, scene))
 }
 
+/// Writes the names of the scenes into `options`, the choices of From or To of
+/// the Scene `id`: "Now", then each scene (scene.md, On the front panel).
+pub(crate) fn name_options(graph: &Graph, id: ModuleId, options: &mut [String]) {
+    let list = graph.scenes(id).cloned().unwrap_or_default();
+    for (choice, option) in options.iter_mut().enumerate() {
+        *option = end_name(&list, end(choice as f32));
+    }
+}
+
+/// Writes the name of its scene into `value`, when parameter `index` of the
+/// Scene `id` is From or To.
+pub(crate) fn name_end(graph: &Graph, id: ModuleId, index: usize, value: &mut WidgetValue) {
+    let Some(this) = Scene::of(graph, id) else {
+        return;
+    };
+    if let Some(side) = [this.own.from, this.own.to].iter().position(|&end| end == index) {
+        value.text = this.end_name(side);
+        // The box can cut the name, and the hover text never does.
+        value.words = Some(value.text.clone());
+    }
+}
+
 /// The Scene `id`: its node, its own parameters, and what it stores.
 struct Scene<'a> {
     graph: &'a Graph,

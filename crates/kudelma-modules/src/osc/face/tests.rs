@@ -1,6 +1,6 @@
 //! Tests for the Oscillator's Waveform face.
 
-use super::{OSCILLATOR_FACE, shape_cycle, width_handle};
+use super::{OSCILLATOR_FACE, shape_cycle};
 use crate::osc::OSCILLATOR;
 use kudelma_core::{FaceDraw, param_index};
 
@@ -29,16 +29,16 @@ fn the_face_draws_each_shape() {
     assert!((shape_cycle(&saw, &[], 1.0) - 1.0).abs() < 1e-6);
 }
 
-/// The pulse is high up to its width and low after, and the Width handle
-/// stands on its falling edge.
+/// The pulse is high up to its width and low after.
 #[test]
 fn the_pulse_follows_its_width() {
     let pulse = params(3.0, 0.25);
     assert_eq!(shape_cycle(&pulse, &[], 0.2), 1.0);
     assert_eq!(shape_cycle(&pulse, &[], 0.3), -1.0);
-    assert_eq!(width_handle(&pulse, 0), [0.25, 0.0]);
     // A width past the engine's limit draws where the engine plays it.
-    assert_eq!(width_handle(&params(3.0, 1.0), 0), [0.99, 0.0]);
+    let widest = params(3.0, 1.0);
+    assert_eq!(shape_cycle(&widest, &[], 0.985), 1.0);
+    assert_eq!(shape_cycle(&widest, &[], 0.995), -1.0);
 }
 
 /// The face names its voices' notes, and follows no moving phase: the wave

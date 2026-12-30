@@ -4,7 +4,7 @@
 
 use super::{REDUCER, Reducer};
 use core::f32::consts::PI;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, WaveCycle, WaveformDraw};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, PanelRead, WaveCycle, WaveformDraw};
 use kudelma_dsp::random::Rng;
 use kudelma_dsp::reduce::step_size;
 
@@ -32,12 +32,12 @@ const DRAWN_SEED: u32 = 0x51DE_CA57;
 /// the step up to the top, sideways for Rate and up for Bits.
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Waveform,
-    handles: &[Handle::both("rate", "bits")],
+    handles: &[],
+    shows: &["rate", "bits"],
     reads: &[],
     mode: None,
     draws: FaceDraw::Waveform(WaveformDraw {
         wave: WaveCycle::Params(|params, _, t| stepped(params, t)),
-        handle: corner,
         start: from_zero,
         range: [-0.15, 1.15],
         phase: None,
@@ -124,11 +124,6 @@ impl Drawn {
         below + (above - below) * self.turned
     }
 
-    /// The height of the last step up to the top.
-    fn step(&self) -> f32 {
-        self.between(self.steps)
-    }
-
     /// The level hold `index` keeps: the sine at the middle of an even hold,
     /// so the steps stand over the wave, rounded to a whole number of steps,
     /// and never under 0. Where the drawn bits are not whole, it is on the way
@@ -173,28 +168,12 @@ fn plain(_: &[f32], t: f32) -> f32 {
     (PI * t).sin()
 }
 
-/// The handle: at the last step up to the top level, one step under it.
-/// More bits make the step smaller, so the handle rises.
-fn corner(params: &[f32], _handle: usize) -> [f32; 2] {
-    let drawn = Drawn::new(params);
-    let top = drawn.value(0);
-    // The first hold of the top level, going back from the sine's top.
-    let first = (-(HOLDS[1] as i32)..0)
-        .rev()
-        .take_while(|&index| drawn.value(index) >= top - 0.5 * drawn.step())
-        .last()
-        .unwrap_or(0);
-    // At 1 bit, Jitter can move that start off the plot.
-    [drawn.start(first).max(0.0), top - drawn.step()]
-}
-
 /// The picture starts where the sine does.
 fn from_zero(_: &[f32]) -> f32 {
     0.0
 }
 
-/// The row under the picture, in the knobs' own words, in the order of the
-/// handle's axes: "Rate 8.0 kHz  Bits 8".
+/// The row under the picture, in the knobs' own words: "Rate 8.0 kHz  Bits 8".
 fn words(read: &PanelRead<'_>) -> String {
     let bits = at(read.params, Reducer::BITS).round() as u32;
     let hz = at(read.params, Reducer::RATE).round();

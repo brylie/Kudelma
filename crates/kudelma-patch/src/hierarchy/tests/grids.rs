@@ -440,3 +440,4 @@ fn inserting_a_file_whose_grid_an_assignment_reaches_keeps_one_entry() {
 mod controls;
 mod names;
 mod panel;
+mod scenes;

@@ -925,7 +925,7 @@ fn right_click(ui: &mut crate::ui_test::Ui, at: kudelma_ui_core::Point) {
 
 /// A right-click on a cell opens the tile's menu with Reset to default
 /// first, then a line and the tile's items. The item resets the cell as
-/// one step, in learn mode too. A chord cell's menu has the tile's items
+/// one step. A chord cell's menu has the tile's items
 /// only (panel-widgets.md, Step grid, Context menu).
 #[test]
 fn a_cell_s_menu_resets_it() {
@@ -944,7 +944,6 @@ fn a_cell_s_menu_resets_it() {
     let _ = ui.redraw();
     assert!(pattern(ui.app(), ModuleId(1)).step(GATE, 2).on);
     assert_eq!(ui.app().session.edits.history.len(), 1);
-    ui.send(Message::Learn(crate::learn::Message::Toggle));
     right_click(&mut ui, at);
     let menu = ui.app().menu_model().expect("the tile menu");
     assert_eq!(menu.items[0].label, crate::menus::RESET_CELL);
@@ -963,7 +962,7 @@ fn a_cell_s_menu_resets_it() {
 
 /// A value or both cell's menu has "Set value…" first, then "Reset to
 /// default"; a gate cell's has the reset alone. "Set value…" opens the
-/// typed field on the cell with its value selected, in learn mode too; the
+/// typed field on the cell with its value selected; the
 /// number typed is rounded to 1% and kept from 0 to 1, and Enter sets it as
 /// one step and leaves the keys inside on the cell, which the screen
 /// reader then has in focus. The snapshot names the field's grid and cell
@@ -976,7 +975,6 @@ fn set_value_types_a_cell_s_value_as_one_step() {
     ui.app_mut().pointer = crate::pointer::Pointer::new(true);
     ui.centre_on(1);
     ui.zoom_canvas(1.0);
-    ui.send(Message::Learn(crate::learn::Message::Toggle));
     let gate = cell_point(&mut ui, 1, GATE, 2);
     right_click(&mut ui, gate);
     let menu = ui.app().menu_model().expect("the tile menu");

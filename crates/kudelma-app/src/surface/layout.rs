@@ -32,13 +32,18 @@ pub fn surface_panel(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -
     let Some(path) = hierarchy.surface_path(instance).cloned() else {
         return empty_surface();
     };
-    let widgets: Vec<WidgetView> = surface_widgets(hierarchy, instance)
-        .filter_map(|(_, item)| Some((item, hierarchy.exposed_item(instance, item)?)))
-        .map(|(item, exposed)| surface_widget(graph, hierarchy, instance, &path, item, exposed))
-        .collect();
+    let map = hierarchy.surface_map(instance);
+    let (widgets, places): (Vec<WidgetView>, Vec<WidgetPlace>) = surface_widgets(hierarchy, instance)
+        .filter_map(|(widget, item)| Some((item, hierarchy.exposed_item(instance, item)?, map.place(widget.0)?)))
+        .map(|(item, exposed, place)| {
+            let view = surface_widget(graph, hierarchy, instance, &path, item, exposed);
+            (view, place)
+        })
+        .unzip();
+    let parts = scenes::items_of(&places);
     match hierarchy.panel_of(instance) {
-        Some(panel) => designed_layout(panel, hierarchy.item_facts_at(graph, &path), widgets),
-        None => flow_layout(widgets),
+        Some(panel) => designed_layout(panel, hierarchy.item_facts_at(graph, &path), widgets, &parts),
+        None => flow_layout(widgets, &parts),
     }
 }
 
@@ -122,19 +127,29 @@ fn surface_widget(
         WidgetKind::Crossings { .. } => {
             super::grid::grid_view(graph, hierarchy, instance, item).unwrap_or(WidgetViewKind::Knob { steps: 0 })
         }
+        WidgetKind::Scenes => WidgetViewKind::Scenes,
         kind => {
             let node = target.as_ref().and_then(|target| graph.node(target.module));
             let module = node.map_or("", |node| node.descriptor.id);
             view_kind(kind, module, target.as_ref().map(|t| &t.spec))
         }
     };
+    let mut kind = kind;
+    if let (WidgetViewKind::Select { options, .. }, Some(target)) = (&mut kind, &target)
+        && is_scene_part(exposed)
+    {
+        crate::scene_lists::bar::name_options(graph, target.module, options);
+    }
     // The peak hold readout of a meter on an output takes its caption's row,
     // and a scope's frame fills the widget, as on the inner tile. A crossing
     // grid has its own headings and no caption, as on its own tile. Hover
     // text then has the name first.
     let captioned = !matches!(
         kind,
-        WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::Scope { .. } | WidgetViewKind::Crossings(_)
+        WidgetViewKind::Meter { clips: true, .. }
+            | WidgetViewKind::Scope { .. }
+            | WidgetViewKind::Crossings(_)
+            | WidgetViewKind::Scenes
     );
     // On a designed panel a control the inner mode does not use is
     // dimmed, still editable, and says why (panels.md, Designed panels, A
@@ -148,7 +163,12 @@ fn surface_widget(
         None => description,
     };
     // A grid is named for the whole grid, not for its first part.
-    let name = exposed.grid.as_ref().map_or(&exposed.name, |grid| &grid.name).clone();
+    let mut name = exposed.grid.as_ref().map_or(&exposed.name, |grid| &grid.name).clone();
+    // From, Position, and To have the captions of their own tile. The buttons
+    // have the name of the item, which is not drawn.
+    if let Some(target) = target.as_ref().filter(|_| captioned && is_scene_part(exposed)) {
+        target.spec.label.clone_into(&mut name);
+    }
     WidgetView {
         label: if captioned { name.clone() } else { String::new() },
         kind,
@@ -201,16 +221,30 @@ pub(crate) fn shows_nothing(panel: &PanelView) -> bool {
 }
 
 /// Places `widgets` as the designed panel `panel` does, with its labels and
-/// frames. `items` is what the surface exposes. The tile is at least as
-/// large as an empty surface, so its name and ports fit.
-fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Vec<WidgetView>) -> PanelView {
+/// frames. `items` is what the surface exposes, and `parts` the widgets of each
+/// widget of the panel. The tile is at least as large as an empty surface, so
+/// its name and ports fit.
+fn designed_layout(
+    panel: &DesignedPanel,
+    items: Vec<PanelItem>,
+    mut widgets: Vec<WidgetView>,
+    parts: &[std::ops::Range<usize>],
+) -> PanelView {
     if panel.widgets.is_empty() && panel.labels.is_empty() && panel.frames.is_empty() {
         return empty_surface();
     }
     let reading = panel.reading(&items);
     let unit = |n: i64| u8::try_from(n).unwrap_or(u8::MAX);
-    for ((view, saved), area) in widgets.iter_mut().zip(&panel.widgets).zip(&reading.widgets) {
-        (view.x, view.y) = (unit(area.x), unit(area.y));
+    // The reading counts the panel's widgets, and the view those it draws.
+    let first = |at: usize| parts.get(at).map_or(widgets.len(), |part| part.start);
+    let before: Vec<usize> = reading.labels.iter().map(|place| first(place.before)).collect();
+    let held: Vec<_> = (reading.frames.iter())
+        .map(|held| first(held.start)..first(held.end))
+        .collect();
+    for ((part, saved), area) in parts.iter().zip(&panel.widgets).zip(&reading.widgets) {
+        let part = &mut widgets[part.clone()];
+        scenes::place_item(part, (unit(area.x), unit(area.y)));
+        let [view] = part else { continue };
         let size = (unit(area.w), unit(area.h));
         if view.size() != size {
             view.given_size = Some(size);
@@ -225,13 +259,14 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
         .labels
         .iter()
         .zip(reading.labels)
-        .map(|(label, place)| LabelView {
+        .zip(before)
+        .map(|((label, place), before)| LabelView {
             x: unit(label.at.0),
             y: unit(label.at.1),
             width: label.size().0,
             centred: false,
             text: label.text.clone(),
-            before: place.before,
+            before,
             frames_before: place.frames_before,
             frame: place.frame,
         })
@@ -239,7 +274,7 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
     let frames = panel
         .frames
         .iter()
-        .zip(reading.frames)
+        .zip(held)
         .map(|(frame, widgets)| FrameView {
             x: unit(frame.at.0),
             y: unit(frame.at.1),
@@ -267,20 +302,24 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
 ///
 /// A surface that would be taller than a tile can be wraps at two, three, or
 /// more times that width, the least that makes it fit. On one that no width
-/// fits, the widgets past the end are not drawn.
-pub(super) fn flow_layout(mut widgets: Vec<WidgetView>) -> PanelView {
+/// fits, the widgets past the end are not drawn. `parts` has the widgets of each
+/// item: those of a Scene go together.
+pub(super) fn flow_layout(mut widgets: Vec<WidgetView>, parts: &[std::ops::Range<usize>]) -> PanelView {
     if widgets.is_empty() {
         return empty_surface();
     }
-    let sizes: Vec<(u8, u8)> = widgets.iter().map(WidgetView::size).collect();
+    let sizes: Vec<(u8, u8)> = (parts.iter())
+        .map(|part| scenes::item_size(&widgets[part.clone()]))
+        .collect();
     let places = flow_places(&sizes);
     let (mut width, mut height) = (LEAST_PANEL.0, 0);
-    for (index, widget) in widgets.iter_mut().enumerate() {
+    for (index, part) in parts.iter().enumerate() {
+        let part = &mut widgets[part.clone()];
         let Some(&(x, y)) = places.get(index) else {
-            widget.hidden = true;
+            part.iter_mut().for_each(|widget| widget.hidden = true);
             continue;
         };
-        (widget.x, widget.y) = (x, y);
+        scenes::place_item(part, (x, y));
         width = width.max(x + sizes[index].0);
         height = height.max(y + sizes[index].1);
     }

@@ -385,13 +385,16 @@ impl Sheet {
                 in_face: Some(widget),
                 ..Pose::default()
             }));
-            for (handle, [_, label, _]) in &labels {
+            // A part of a line with no length takes no pointer.
+            let mut pressed = labels.clone();
+            pressed.retain(|(handle, _)| patches::handle_point(&self.patches[plain], widget, *handle).is_some());
+            for (handle, [_, label, _]) in &pressed {
                 self.cells.push(Cell::new(label.clone(), plain).posed(Pose {
                     hover_handle: Some((widget, *handle)),
                     ..Pose::default()
                 }));
             }
-            for (handle, [.., label]) in labels {
+            for (handle, [.., label]) in pressed {
                 let patch = self.add(module_view::hollow(self.module), frames)?;
                 let cell = Cell::new(label, patch).posed(Pose {
                     widget: Some(widget),

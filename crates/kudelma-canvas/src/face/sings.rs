@@ -1,39 +1,11 @@
 //! Where a filter starts to sing (module-faces.md, Where a filter starts to
-//! sing): a white mark that points at the curve's peak while it sings, and, while a
-//! player is in the picture, a tick on the graph's left edge at the height of
-//! the handle where it starts to, with its word.
+//! sing): a white mark that points at the curve's peak while it sings.
 
-use super::taps::Side;
 use super::{FaceLayout, FaceValue};
 use crate::controls::{Pointing, wedge_in};
-use kudelma_style::{DARK, Style};
+use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
-use kudelma_ui_core::{Color, Point, Rect, Size};
-
-/// The word at the tick.
-const WORD: &str = "sings";
-
-/// The tick at the height singing starts.
-pub(crate) fn tick(layout: &FaceLayout, value: &FaceValue, style: &Style) -> Option<Shape> {
-    let from = layout.at(0.0, value.sings?);
-    let width = style.canvas.controls.live_shape_line;
-    let rect = Rect::new(
-        Point::new(from.x, from.y - width * 0.5),
-        Size::new(style.faces.sings.tick, width),
-    );
-    Some(Shape::new(rect, 0.0, style.surfaces.text_dim, Color::TRANSPARENT, 0.0))
-}
-
-/// The word right of the tick, level with it.
-pub(crate) fn label<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Option<(&'a str, Point, Side)> {
-    let look = DARK.faces.sings;
-    let at = layout.at(0.0, value.sings?);
-    let x = at.x + look.tick + DARK.chrome.space.gap;
-    // Level with the tick, and never over the face's edge.
-    let half = crate::tile_text::LABEL_SIZE * 0.5;
-    let y = at.y.max(layout.area.y + half);
-    Some((WORD, Point::new(x, y), Side::Start))
-}
+use kudelma_ui_core::Point;
 
 /// The white mark while it sings: over the peak of the curve in use, `live`
 /// where something moves it and else the one that is set, pointing at it. *Why

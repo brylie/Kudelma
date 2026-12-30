@@ -11,6 +11,9 @@ use kudelma_ui_core::UiId;
 /// What a whole grid's row says it is.
 const GRID_TEXT: &str = "The whole crossing grid, every level and mute, as one control";
 
+/// The same for the scenes of a Scene.
+const SCENES_TEXT: &str = "A button for each scene, with the bar, as one control";
+
 impl App {
     /// The rows under **Displays** for a module on the tile `id`, inside
     /// `parent`: one for each display value or output a widget on its panel
@@ -47,7 +50,7 @@ impl App {
             .collect()
     }
 
-    /// The rows for the whole crossing grids on the panel of the module on
+    /// The rows for the whole crossing grids, and the scenes, on the panel of the module on
     /// tile `id`, inside `parent`: one each, called by its caption, with
     /// the Expose pin of the whole grid, so a keyboard or a screen reader
     /// exposes it as a drag does. A tile with no surface around it has
@@ -57,19 +60,24 @@ impl App {
             return Vec::new();
         };
         let d = node.descriptor;
-        let keys = d.panel.widgets.iter().filter_map(|w| Some(w.crossing_spec()?.key));
-        keys.filter_map(|key| {
-            let caption = kudelma_patch::control_caption(d, key);
-            let exposure = self.grid_exposure(id, key, caption, false).pop()?.rows.pop()?;
-            Some(DisplayRow {
-                label: caption.to_string(),
-                description: GRID_TEXT.to_string(),
-                own: None,
-                exposure: Some(exposure),
-                drag_tip: false,
-                ui: ids::grid_row(parent, key),
+        d.whole_controls()
+            .filter_map(|control| {
+                let key = control.key();
+                let text = match control {
+                    kudelma_core::WholeControl::Crossings(_) => GRID_TEXT,
+                    kudelma_core::WholeControl::Scenes => SCENES_TEXT,
+                };
+                let caption = kudelma_patch::control_caption(d, key);
+                let exposure = self.grid_exposure(id, key, caption, false).pop()?.rows.pop()?;
+                Some(DisplayRow {
+                    label: caption.to_string(),
+                    description: text.to_string(),
+                    own: None,
+                    exposure: Some(exposure),
+                    drag_tip: false,
+                    ui: ids::grid_row(parent, key),
+                })
             })
-        })
-        .collect()
+            .collect()
     }
 }

@@ -426,8 +426,8 @@ fn expose(definition: &mut SubPatch, registry: &Registry, target: &(u32, String)
         e.is_control()
             && kind(e.module)
                 .and_then(|k| registry.resolve(k).ok())
-                .and_then(|d| d.crossing_grid(&e.item.name))
-                .is_some_and(|grid| grid.params().any(|p| p == target.1))
+                .and_then(|d| d.whole_control(&e.item.name))
+                .is_some_and(|control| control.params().contains(&target.1.as_str()))
     };
     if definition
         .exposed

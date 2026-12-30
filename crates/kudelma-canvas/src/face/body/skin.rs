@@ -3,7 +3,7 @@
 //! (module-faces.md, The body form, A struck skin).
 
 use super::{BodyLive, PIECES, Station};
-use crate::face::{FaceLayout, HandlePlace};
+use crate::face::FaceLayout;
 use kudelma_style::{SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size, Vector};
@@ -36,18 +36,11 @@ pub(super) fn station(plot: Rect, t: f32) -> Station {
     }
 }
 
-/// The point of a skin's handle in `layout`: `place.x` across the skin's
-/// width from its left rim, on the line through its middle.
-pub(crate) fn handle_centre(layout: &FaceLayout, place: HandlePlace) -> Point {
+/// The point `share` across a skin's width from its left rim, on the line
+/// through its middle.
+pub(super) fn struck_at(layout: &FaceLayout, share: f32) -> Point {
     let (middle, radius) = circle(layout.plot);
-    Point::new(middle.x + radius * (2.0 * place.x - 1.0), middle.y)
-}
-
-/// Where a skin's handle axis starts, at its left rim, and how wide it is,
-/// across its middle, in `layout`.
-pub(crate) fn handle_span(layout: &FaceLayout) -> (f32, f32) {
-    let (middle, radius) = circle(layout.plot);
-    (middle.x - radius, 2.0 * radius)
+    Point::new(middle.x + radius * (2.0 * share - 1.0), middle.y)
 }
 
 /// The wires under a skin, `width` wide: two straight lines across it, below

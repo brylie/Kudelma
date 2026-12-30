@@ -76,6 +76,7 @@ const STAGE_NAMES: &[&str] = &[
 static SHIFT_REGISTER_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Lamps,
     handles: &[],
+    shows: &[],
     reads: STAGE_NAMES,
     mode: None,
     draws: FaceDraw::Lamps(LampsDraw {

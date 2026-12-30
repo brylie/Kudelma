@@ -8,9 +8,7 @@
 //! the control buffer, built on change: a taps face takes no part of the
 //! frame budget (module-faces.md, Drawing).
 
-use super::handle::Outline;
-use super::number_line::{End, head};
-use super::{FaceLayout, HandlePlace};
+use super::FaceLayout;
 use crate::trace::Segment;
 use kudelma_style::{DARK, FaceLine, FaceTaps, SignalRole, Style};
 use kudelma_ui::paint::Shape;
@@ -40,16 +38,10 @@ pub struct EchoPicture {
     /// power of two of the beat from 1/16 to a whole note, and 1 bar, at
     /// the tempo, inside the axis. Empty on a face with no tempo.
     pub beats: Vec<f32>,
-    /// The handle drawn as the hollow mark, by its place in the face's
-    /// handles: a ring with an empty centre and a dashed guide down to the
-    /// axis.
-    pub hollow: Option<usize>,
-    /// For each handle, in the face's order, the end of the axis its value
-    /// is past, if it is: it sits at that end with an arrow pointing out.
-    pub past: Vec<Option<End>>,
     /// The index in `stems` of the first echo, the first stem after time
-    /// 0: 1 on the All-Pass when it draws its stem at 0, else 0. The
-    /// Reduced step keeps it, so a face still says its time.
+    /// 0: 1 on the Diffuser when it draws its stem at 0, else 0. It never
+    /// merges into the falling line, and the Reduced step keeps it, so a
+    /// face always says when the sound first comes back.
     pub first_echo: usize,
     /// The name of the sound at time 0, beside its stem; `None` on a face
     /// that draws none.
@@ -57,9 +49,6 @@ pub struct EchoPicture {
     /// The band a delay sweeps through; `None` on a face whose delay stands
     /// still.
     pub sweep: Option<EchoSweep>,
-    /// For each handle, in the face's order, true for one that only moves
-    /// up and down, drawn as a short bar.
-    pub bars: Vec<bool>,
 }
 
 /// The band a delay sweeps through, placed on the axis (module-faces.md, A
@@ -151,9 +140,6 @@ pub struct EchoStem {
     pub faded: bool,
     /// What it is, which its shape says.
     pub kind: EchoKind,
-    /// True when a handle sits on it: it never merges into the falling
-    /// line.
-    pub holds_handle: bool,
 }
 
 /// The most stems a face draws; the rest are the falling line, so the
@@ -198,7 +184,7 @@ pub const BEFORE_AXIS: f32 = -1.0;
 
 /// The x of `at`, from 0 at the axis start to 1 at its end, or of the
 /// direct sound's column for [`BEFORE_AXIS`] on a signed face.
-fn along(layout: &FaceLayout, at: f32) -> f32 {
+pub fn along(layout: &FaceLayout, at: f32) -> f32 {
     if at < 0.0 && signed(layout) {
         layout.well().x + TAPS.direct[0]
     } else {
@@ -231,31 +217,6 @@ pub(super) fn direct_room(layout: &FaceLayout) -> f32 {
     } else {
         0.0
     }
-}
-
-/// A handle's centre on a taps face: at its place on the axes, kept one
-/// handle radius inside the plot's part on its side of the axis, so it stays clear
-/// of the axis and its ticks and of the plot's top edge. The stems keep
-/// their true heights (module-faces.md, Every handle stays inside the
-/// plot).
-pub fn handle_centre(layout: &FaceLayout, place: HandlePlace) -> Point {
-    let at = spot(layout, place.x, place.y);
-    let radius = super::HANDLE_SIZE * 0.5;
-    // On a signed face a handle on a negative stem stays below the axis, as
-    // its stem does. A level of -0 is a level going down from none.
-    let (top, bottom) = if signed(layout) && place.y.is_sign_negative() {
-        (axis_y(layout) + radius, plot_bottom(layout) - radius)
-    } else {
-        (layout.plot.y + radius, axis_y(layout) - radius)
-    };
-    Point::new(
-        at.x,
-        if top <= bottom {
-            at.y.clamp(top, bottom)
-        } else {
-            (top + bottom) * 0.5
-        },
-    )
 }
 
 /// A beat tick's length: half a decade tick's, so the two time marks
@@ -292,8 +253,9 @@ fn upright(x: f32, from: f32, to: f32, width: f32, colour: Color) -> Shape {
 fn stem_head(layout: &FaceLayout, top: Point, colour: Color) -> Shape {
     let size = TAPS.stem_head;
     let y = top.y.max(layout.plot.y + size * 0.5);
-    let dot = Outline::centred(Point::new(top.x, y), [size; 2], size * 0.5);
-    Shape::new(dot.rect, dot.radius, colour, Color::TRANSPARENT, 0.0)
+    let corner = Point::new(top.x - size * 0.5, y - size * 0.5);
+    let dot = Rect::new(corner, Size::new(size, size));
+    Shape::new(dot, size * 0.5, colour, Color::TRANSPARENT, 0.0)
 }
 
 /// How far a stem at index `i` may reach to a side, in world units: a third
@@ -327,18 +289,18 @@ fn solid_stem(layout: &FaceLayout, stem: &EchoStem, top: Point, reach: f32, colo
     shapes.push(upright(top.x + offset, axis, top.y, width, colour));
 }
 
-/// Which stems are drawn: each holding a handle, and each other whose
+/// Which stems are drawn: the one at `first`, and each other whose
 /// neighbours on both sides are at least [`FaceTaps::stem_gap`] away, up
 /// to [`MAX_STEMS`]. The rest merge into the falling line. The gaps are in
 /// world units, so the same stems merge at every zoom.
-pub fn drawn_stems(layout: &FaceLayout, stems: &[EchoStem]) -> Vec<bool> {
+pub fn drawn_stems(layout: &FaceLayout, stems: &[EchoStem], first: usize) -> Vec<bool> {
     let xs: Vec<f32> = stems.iter().map(|stem| along(layout, stem.at)).collect();
     let mut count = 0;
     (0..stems.len())
         .map(|i| {
             let apart = |j: usize| (xs[i] - xs[j]).abs() >= TAPS.stem_gap;
             let alone = (i == 0 || apart(i - 1)) && (i + 1 == stems.len() || apart(i + 1));
-            let drawn = stems[i].holds_handle || (alone && count < MAX_STEMS);
+            let drawn = i == first || (alone && count < MAX_STEMS);
             count += usize::from(drawn);
             drawn
         })
@@ -349,7 +311,7 @@ pub fn drawn_stems(layout: &FaceLayout, stems: &[EchoStem]) -> Vec<bool> {
 /// the axis, and its decade ticks; the stems that stay apart, a negative
 /// one hollow and below the axis; each run of merged stems as a dashed
 /// falling line through their sizes, above the axis, and a cap at the last
-/// echo; and over all, the shown handles. At the Reduced step (`full`
+/// echo. At the Reduced step (`full`
 /// false) the axis and the first echo, with the All-Pass's stem at 0
 /// before it, which shows the sign (rule 7).
 pub(crate) fn build(
@@ -416,7 +378,7 @@ pub(crate) fn build(
         }
     };
     let drawn = if full {
-        drawn_stems(layout, &picture.stems)
+        drawn_stems(layout, &picture.stems, picture.first_echo)
     } else {
         (0..picture.stems.len())
             .map(|i| i == 0 || i == picture.first_echo)
@@ -450,76 +412,6 @@ pub(crate) fn build(
     if full {
         falling_line(layout, picture, &drawn, style, out);
     }
-}
-
-/// Handle `index`'s shape at `place`: a short bar for one that only moves
-/// up and down, else a dot. The hollow mark is a ring, so it is round.
-pub(crate) fn handle_shape(
-    layout: &FaceLayout,
-    picture: &EchoPicture,
-    index: usize,
-    place: HandlePlace,
-    style: &Style,
-) -> Outline {
-    let bar = picture.bars.get(index).copied().unwrap_or(false) && picture.hollow != Some(index);
-    if bar {
-        let radius = style.canvas.controls.handle_radius;
-        Outline::centred(layout.handle_centre(place), style.faces.handle.bar, radius)
-    } else {
-        Outline::dot(layout.handle_rect(place))
-    }
-}
-
-/// Handle `index`'s mark at `place`, as `mark` outlines it, in `colour`: a disc
-/// or a bar, or the hollow mark's ring with an empty centre and its dashed
-/// guide down to the axis, to the level the next pass comes back at; and the
-/// end arrow when its value lies past the axis, on the handle's inner side,
-/// pointing out, so it stays inside the plot.
-pub(super) fn handle_mark(
-    layout: &FaceLayout,
-    picture: &EchoPicture,
-    (index, place): (usize, HandlePlace),
-    mark: Outline,
-    colour: Color,
-    style: &Style,
-) -> Vec<Shape> {
-    let centre = layout.handle_centre(place);
-    let mut shapes = Vec::new();
-    if picture.hollow == Some(index) {
-        let foot = Point::new(centre.x, layout.plot.y + layout.plot.height);
-        let top = Point::new(centre.x, mark.rect.y + mark.rect.height);
-        let dashes = super::cut(&[(top, foot, true)], &style.faces.curve.dash, LINE.tick_width);
-        let dim = style.surfaces.text_dim;
-        shapes.extend(
-            dashes
-                .into_iter()
-                .map(|(from, to)| super::capsule(from, to, LINE.tick_width, dim)),
-        );
-        shapes.push(mark.gap(style.surfaces.face_well, style));
-        shapes.push(Shape::new(
-            mark.rect,
-            mark.radius,
-            Color::TRANSPARENT,
-            colour,
-            TAPS.ring,
-        ));
-    } else {
-        shapes.extend(mark.mark(colour, style.surfaces.face_well, style));
-    }
-    if let Some(end) = picture.past.get(index).copied().flatten() {
-        let direction = match end {
-            End::Low => -1.0,
-            End::High => 1.0,
-        };
-        let reach = super::HANDLE_SIZE * 0.5 + LINE.arrow_width;
-        head(
-            Point::new(centre.x - direction * reach, centre.y),
-            direction,
-            colour,
-            &mut shapes,
-        );
-    }
-    shapes
 }
 
 /// Each run of merged stems as one dashed line through their tops at
@@ -625,7 +517,7 @@ fn direct_label<'a>(layout: &FaceLayout, picture: &'a EchoPicture) -> Option<(&'
     }
     let (stem, others) = picture.stems.split_first().filter(|(stem, _)| stem.at <= 0.0)?;
     let size = crate::tile_text::LABEL_SIZE;
-    let from = layout.at(0.0, 0.0).x + super::HANDLE_SIZE * 0.5 + LINE.tick;
+    let from = layout.at(0.0, 0.0).x + TAPS.stem_head * 0.5 + LINE.tick;
     let end = from + crate::scene::text_width(name, size) + LINE.tick;
     let first = others.iter().map(|other| other.at);
     let band = picture.sweep.map(|sweep| sweep.band[0]);

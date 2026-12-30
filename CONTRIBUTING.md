@@ -327,7 +327,7 @@ Start from the module's entry in the [module catalogue](docs/product/module-cata
 - **Its face archetype,** chosen as [module faces](docs/design/module-faces.md#choosing-a-face-for-a-new-module) says, or "none yet" with the archetype it will take.
 - **Its traits and family,** from its catalogue entry; the family gives the icon in its module browser row, and the module needs a drawing of its own for its header, the patch map, and pictures of patches.
 - **Its spoken line, written first:** what a screen reader hears from its face, name first.
-- **Every handle's keyboard path:** its knob twin and its keys, which are the twin's.
+- **If the face has a handle, its keyboard path:** its knob twin and its keys, which are the twin's. Most faces have none.
 - **Its reduced-motion form:** what steps, and what becomes a still picture or text.
 - **Its tokens:** the tokens it uses, and any new one, by path, with its kind and the floor it meets. No value is written in its code.
 

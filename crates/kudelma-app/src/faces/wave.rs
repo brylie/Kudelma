@@ -6,7 +6,7 @@ pub(crate) mod stack;
 
 use super::FaceReadings;
 use super::contour::VOICE_READS;
-use kudelma_canvas::{ContourLive, FaceCurve, FacePicture, FaceValue, HandlePlace, HandleStop, WaveMark, WavePicture};
+use kudelma_canvas::{ContourLive, FaceCurve, FacePicture, FaceValue, WavePicture};
 use kudelma_core::{
     DrawnCycle, FaceDraw, FaceSpec, MAX_VOICE_VALUES, ModuleDescriptor, ModuleId, Node, Pattern, SlotData, WaveCycle,
     WaveformDraw,
@@ -155,7 +155,7 @@ pub(crate) fn live_points(draw: WaveformDraw, node: &Node, live: &[f32], drawing
         .unwrap_or_default()
 }
 
-/// The face's value: its picture, its handles, and the still part of its
+/// The face's value: its picture, and the still part of its
 /// spoken line, the settings it names in order. The words are the voices'
 /// notes as the face writes them and where a slow cycle is now ([`place`]),
 /// each empty for none, and `captured` the cycle the engine sent, in place
@@ -176,9 +176,9 @@ pub(crate) fn value(
     };
     let params = &node.params;
     let mut parts = vec![format!("{}.", super::name(d, face, params))];
-    let said: Vec<String> = draw
-        .said
-        .iter()
+    let said: Vec<String> = (face.shows.iter())
+        .filter(|name| !draw.said.contains(name))
+        .chain(draw.said)
         .filter_map(|name| {
             let index = d.param_index(name)?;
             d.is_shown(index, params).then(|| {
@@ -203,37 +203,9 @@ pub(crate) fn value(
     if to_fit {
         parts.push(TO_FIT.to_string());
     }
-    let mut handles = Vec::new();
-    let mut marks = Vec::new();
-    let mut top = None;
-    for (n, handle) in face.handles.iter().enumerate() {
-        let shown = d
-            .param_index(handle.along)
-            .is_some_and(|index| d.is_shown(index, params));
-        let [x, value] = (draw.handle)(params, n);
-        let y = height(&draw, value);
-        handles.push(HandlePlace {
-            x,
-            y,
-            shown,
-            lifted: None,
-        });
-        if handle.level {
-            marks.push(WaveMark::Level);
-            // The last level handle stands on the wave's top: a faint guide
-            // runs across to it.
-            top = shown.then_some(y);
-        } else if handle.across.is_some() {
-            marks.push(WaveMark::Both);
-        } else {
-            marks.push(WaveMark::Sideways);
-        }
-    }
     let picture = WavePicture {
         signal: signal(d, &draw),
         zero: height(&draw, 0.0),
-        marks,
-        top,
         under: draw
             .under
             .map(|under| heights(&draw, |at| under(params, at)))
@@ -251,16 +223,10 @@ pub(crate) fn value(
         x.to_bits().hash(&mut hasher);
         y.to_bits().hash(&mut hasher);
     }
-    for place in &handles {
-        place.x.to_bits().hash(&mut hasher);
-        place.y.to_bits().hash(&mut hasher);
-        place.shown.hash(&mut hasher);
-    }
     FaceValue {
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles,
         curves: vec![FaceCurve {
             hue: None,
             name: String::new(),
@@ -269,34 +235,8 @@ pub(crate) fn value(
             columns: Vec::new(),
         }],
         picture: FacePicture::Wave(picture),
-        stops: (0..face.handles.len())
-            .map(|n| whole_stops(d, face, &draw, node, n))
-            .collect(),
         ..FaceValue::default()
     }
-}
-
-/// The stops of handle `n` on a whole number, one for each of its values;
-/// empty for a handle on any other number (module-faces.md, A whole number's
-/// handle).
-fn whole_stops(d: &ModuleDescriptor, face: &FaceSpec, draw: &WaveformDraw, node: &Node, n: usize) -> Vec<HandleStop> {
-    let name = face.handles[n].along;
-    let whole = d.param_index(name).map(|index| (index, &d.params[index]));
-    let Some((index, spec)) = whole.filter(|(_, spec)| spec.options.integer) else {
-        return Vec::new();
-    };
-    let mut set = node.params.clone();
-    let places = (spec.min as i32..=spec.max as i32).map(|value| {
-        set[index] = value as f32;
-        let [x, y] = (draw.handle)(&set, n);
-        HandlePlace {
-            x,
-            y: height(draw, y),
-            shown: true,
-            lifted: None,
-        }
-    });
-    super::stops(node, name, places)
 }
 
 /// The signal colour of the output the face draws: the captured output, or

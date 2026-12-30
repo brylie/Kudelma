@@ -37,7 +37,7 @@ Splits a signal into two or three frequency bands that sum to a flat level.
 
 11 by 15 grid units.
 
-- Response curve face, with handles on **Low split** (`low_split`), **High split** (`high_split`)
+- Response curve face
 - Two-way box: **Bands** (`bands`)
 - Knob: **Low split** (`low_split`)
 - Knob: **High split** (`high_split`)

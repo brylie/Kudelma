@@ -3,14 +3,14 @@
 //! The app works the places out from the module's own function.
 
 use super::number_line::{End, head};
-use super::{FaceLayout, HANDLE_SIZE, Picture, taps::Side};
+use super::{FaceLayout, Picture, taps::Side};
 use kudelma_style::{DARK, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
-/// The axis's height in the plot, from its bottom. Layout: the handle stands
-/// over it and the numbers under it.
-pub const LEVEL: f32 = DARK.faces.fan.level;
+/// The axis's height in the plot, from its bottom. Layout: the numbers stand
+/// under it.
+const LEVEL: f32 = DARK.faces.fan.level;
 
 /// What a voice fan draws: places along the axis, from 0 at its left end to 1
 /// at its right, each already held inside it.
@@ -131,16 +131,16 @@ pub(crate) fn build(layout: &FaceLayout, picture: &FanPicture, style: &Style, pi
     }
 }
 
-/// The arrow that says the amount is past the end `end`: beside the handle, on
-/// its inner side, where the well has room.
+/// The arrow that says the amount is past the end `end`: on the axis, on the
+/// tick's inner side, where the well has room.
 fn past(layout: &FaceLayout, amount: f32, end: End, style: &Style) -> Vec<Shape> {
     let direction = match end {
         End::Low => -1.0,
         End::High => 1.0,
     };
     let at = layout.at(amount, LEVEL);
-    let clear = HANDLE_SIZE * 0.5 + DARK.faces.handle.gap + DARK.faces.line.arrow_width;
-    let tip = Point::new(at.x - direction * clear, at.y - DARK.faces.handle.lift);
+    let clear = DARK.faces.handle.gap + DARK.faces.line.arrow_width;
+    let tip = Point::new(at.x - direction * clear, at.y);
     let mut shapes = Vec::new();
     head(tip, direction, style.roles.modulation, &mut shapes);
     shapes

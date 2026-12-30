@@ -1,11 +1,9 @@
 //! A note picture's bars and words, from its module's own functions
 //! (module-faces.md, The note picture).
 
-use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, LEVELS, NoteMark, NotesPicture, StepMarks};
+use kudelma_canvas::{FacePicture, FaceValue, LEVELS, NoteMark, NotesPicture, StepMarks};
 use kudelma_core::scale::{Scale, Tuning};
-use kudelma_core::{
-    Controller, FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node, NoteBar, NotesDraw, NotesInput, Tempo,
-};
+use kudelma_core::{Controller, FaceDraw, FaceSpec, ModuleId, Node, NoteBar, NotesDraw, NotesInput, Tempo};
 
 /// An octave, in the units of a pitch.
 const OCTAVE: f32 = 0.1;
@@ -131,12 +129,12 @@ pub(crate) fn seconds(draw: &NotesDraw, node: &Node, around: &Around) -> f32 {
     input.seconds((draw.picture)(&input).span)
 }
 
-/// Where the handle of `node`'s picture stands at the settings `live`, as
-/// one point in seconds. Empty when it is where it is set.
+/// Where `node`'s picture shows its setting at the settings `live`, as one
+/// point in seconds. Empty when it is where it is set.
 pub(crate) fn live_points(draw: &NotesDraw, node: &Node, live: &[f32], around: &Around) -> Vec<[f32; 2]> {
     let place = |params: &[f32]| {
         let input = around.input(draw, node, params);
-        (draw.picture)(&input).handle.map(|place| input.seconds(place.at))
+        (draw.picture)(&input).setting.map(|place| input.seconds(place.at))
     };
     match (place(&node.params), place(live)) {
         (Some(set), Some(now)) if set != now => vec![[now, 0.0]],
@@ -144,31 +142,26 @@ pub(crate) fn live_points(draw: &NotesDraw, node: &Node, live: &[f32], around: &
     }
 }
 
-/// What the spoken line adds while an assignment moves the handle's
-/// parameter: what it is now, "Time is 45 ms now.", where that differs from
+/// What the spoken line adds while an assignment moves the parameter the
+/// face follows: what it is now, "Time is 45 ms now.", where that differs from
 /// what is set.
 pub(crate) fn live_words(face: &FaceSpec, node: &Node, live: &[f32]) -> Option<String> {
     let d = node.descriptor;
-    let index = face
-        .handles
-        .iter()
-        .filter_map(|handle| d.param_index(handle.along))
-        .find(|&index| d.is_shown(index, &node.params))?;
+    let index = d.followed(face).find(|&index| d.is_shown(index, &node.params))?;
     let spec = node.spec(index)?;
     let words = |value: f32| super::value_words(&spec, value);
     let (set, now) = (words(node.params[index]), words(live[index]));
     (set != now).then(|| format!("{} is {now} now.", spec.label))
 }
 
-/// True when the picture of `node` follows the tempo: when the handle on a
-/// note length shows.
+/// True when the picture of `node` follows the tempo: when a note
+/// length it says shows.
 pub(crate) fn follows_tempo(face: &FaceSpec, node: &Node) -> bool {
     let d = node.descriptor;
     matches!(face.draws, FaceDraw::Notes(_))
         && face
-            .handles
-            .iter()
-            .filter_map(|handle| d.param_index(handle.along))
+            .said_params()
+            .filter_map(|param| d.param_index(param))
             .any(|index| !d.params[index].options.choices.is_empty() && d.is_shown(index, &node.params))
 }
 
@@ -191,16 +184,10 @@ fn octaves(pitches: impl Iterator<Item = f32>) -> [f32; 2] {
     }
 }
 
-/// The face's value: its bars on their axes, its handles, and its words.
+/// The face's value: its bars on their axes, and its words.
 /// `held` is the time axis's length in seconds while a drag holds it, so the
 /// axis does not move under the pointer.
-pub(crate) fn value(
-    d: &ModuleDescriptor,
-    face: &FaceSpec,
-    node: &Node,
-    around: &Around,
-    held: Option<f32>,
-) -> FaceValue {
+pub(crate) fn value(face: &FaceSpec, node: &Node, around: &Around, held: Option<f32>) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let FaceDraw::Notes(draw) = face.draws else {
         return FaceValue::default();
@@ -228,32 +215,6 @@ pub(crate) fn value(
         // The columns of a run say its velocities.
         velocity: if run.is_some() { 1.0 } else { note.velocity },
     };
-    let handles: Vec<HandlePlace> = face
-        .handles
-        .iter()
-        .map(|handle| {
-            let shown = d.param_index(handle.along).is_some_and(|i| d.is_shown(i, params));
-            picture.handle.map_or_else(HandlePlace::default, |place| HandlePlace {
-                x: along(place.at),
-                y: if draw.rows { 0.0 } else { height(place.pitch) },
-                shown,
-                lifted: draw.lifted.then_some(kudelma_canvas::Lift::Upright),
-            })
-        })
-        .collect();
-    let choices = face
-        .handles
-        .iter()
-        .map(|handle| {
-            let spec = d.param_index(handle.along).and_then(|i| d.params.get(i));
-            match (draw.choice_place, spec) {
-                (Some(place), Some(spec)) => (0..spec.options.choices.len())
-                    .map(|index| (place(params, around.tempo, index) / f64::from(seconds)) as f32)
-                    .collect(),
-                _ => Vec::new(),
-            }
-        })
-        .collect();
     let words = (draw.words)(&input, &picture);
     let parts = super::taps::sentences(&words.line);
     let shown = NotesPicture {
@@ -280,37 +241,14 @@ pub(crate) fn value(
     // Working the bars out is cheap, so the key is the picture itself: it
     // changes when what is drawn or said does, and at no other time.
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    format!("{shown:?}{handles:?}{choices:?}{parts:?}").hash(&mut hasher);
+    format!("{shown:?}{parts:?}").hash(&mut hasher);
     FaceValue {
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles,
-        choices,
         picture: FacePicture::Notes(shown),
         ..FaceValue::default()
     }
-}
-
-/// Pairs of handles that take each other's place, by index in the face's
-/// handles: each hidden handle and the one shown at `values`, which takes
-/// its focus. A module with a handle for each mode shows one at a time.
-/// Empty for any other face.
-pub(crate) fn alternates(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Vec<(usize, usize)> {
-    if !matches!(face.draws, FaceDraw::Notes(_)) {
-        return Vec::new();
-    }
-    let shown = |handle: &kudelma_core::Handle| {
-        d.param_index(handle.along)
-            .is_some_and(|index| d.is_shown(index, values))
-    };
-    let Some(to) = face.handles.iter().position(shown) else {
-        return Vec::new();
-    };
-    (0..face.handles.len())
-        .filter(|&from| from != to)
-        .map(|from| (from, to))
-        .collect()
 }
 
 /// The parameters of `node` at the values the module plays now, or `None`

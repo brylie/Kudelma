@@ -2,9 +2,7 @@
 //! the plot's floor and top, how the curve that is set looks, the thicker line of a focused curve, and the
 //! dashed line through a handle.
 
-use super::{
-    Archetype, FaceCurve, FaceLayout, FacePicture, FaceValue, HandlePlace, WELL_PADDING, contour, curve_pieces,
-};
+use super::{FaceCurve, FaceLayout, FacePicture, FaceValue, HandlePlace, WELL_PADDING, contour, curve_pieces};
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -156,12 +154,6 @@ impl FaceValue {
             .map_or_else(|| self.line_colour(style), |hue| style.scale(hue));
         (colour, width)
     }
-
-    /// Whether the picture keeps its handle at rest: a table's bar, which
-    /// says which of its waves plays (module-faces.md, A table's waves).
-    pub(crate) fn keeps_handle(&self) -> bool {
-        matches!(&self.picture, FacePicture::Wave(picture) if picture.stack.is_some())
-    }
 }
 
 /// The thicker line over a curve while its face has focus and it is the
@@ -228,12 +220,7 @@ pub(super) fn cutoff_line(
     style: &Style,
     shapes: &mut Vec<Shape>,
 ) {
-    // A round skin places its handle on its circle.
-    let x = if layout.archetype == (Archetype::Body { round: true }) {
-        layout.handle_point(place).x
-    } else {
-        layout.at(place.x, 0.0).x
-    };
+    let x = layout.at(place.x, 0.0).x;
     let [dash, gap] = style.faces.cutoff_line.dash;
     let width = style.faces.cutoff_line.width;
     let (top, bottom) = (layout.area.y + WELL_PADDING, layout.plot.y + layout.plot.height);

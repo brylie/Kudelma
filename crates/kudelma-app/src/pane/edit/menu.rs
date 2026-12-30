@@ -88,6 +88,7 @@ pub(super) fn kind_words(kind: PanelKind) -> (&'static str, &'static str) {
         PanelKind::Meter => ("Meter", "meter"),
         PanelKind::Scope => ("Scope", "scope"),
         PanelKind::Crossings => ("Crossing grid", "crossing grid"),
+        PanelKind::Scenes => ("Scenes", "scenes"),
         PanelKind::Unknown => ("Control", "control"),
     }
 }

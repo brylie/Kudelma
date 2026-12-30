@@ -1,4 +1,4 @@
-//! A contour face: the shape a gate starts, with handles on its corners and
+//! A contour face: the shape a gate starts, whose parts a player drags, and
 //! a white dot where each playing voice is (module-faces.md, The contour
 //! form, One voice). The app lays the shape out and gives its points as the
 //! face's one curve; the dots are live, drawn by the overlay.
@@ -10,15 +10,16 @@ use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
 /// What a contour face draws beyond its curve: the colour of its line,
-/// and which handle is a level.
+/// and
+/// the parts of it that a player drags.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ContourPicture {
     /// The signal colour of the module's output, which the line takes.
     pub signal: SignalRole,
-    /// The level handle, which moves only up and down: drawn as a short
-    /// bar, where each time handle is round (module-faces.md, The contour
-    /// form, The handles).
-    pub bar: Option<usize>,
+    /// The part of the line that each handle moves, in the order of the
+    /// face's handles, as the curve's points. Empty for a part of no length
+    /// (module-faces.md, The contour form, The parts).
+    pub parts: Vec<Vec<[f32; 2]>>,
     /// The shape at the values the module plays now, while a parameter is
     /// modulated, on the set shape's axis: drawn dashed over the solid
     /// line. Empty draws none (module-faces.md, The contour form, A
@@ -46,7 +47,7 @@ impl Default for ContourPicture {
     fn default() -> Self {
         Self {
             signal: SignalRole::Modulation,
-            bar: None,
+            parts: Vec::new(),
             live: Vec::new(),
             zero: 0.0,
             ends: [0.0, 1.0],
@@ -85,12 +86,11 @@ impl ContourLive {
 }
 
 /// The still picture: a baseline at 0 in the grid colour, the shape in its
-/// signal colour, with an arrow for a handle past the edge at the Full step.
+/// signal colour.
 pub(crate) fn build(
     layout: &FaceLayout,
     value: &FaceValue,
     picture: &ContourPicture,
-    full: bool,
     style: &Style,
     pictures: &mut Picture<'_>,
 ) {
@@ -131,8 +131,8 @@ pub(crate) fn build(
         }
     }
     // The shape at the modulated values: a thin dashed line in the
-    // assignment colour, as a shape preview's live shape, under the
-    // handles, which stay on the set shape where the hand is.
+    // assignment colour, as a shape preview's live shape, as the
+    // hand is on the set shape.
     if !picture.live.is_empty() {
         let points: Vec<Point> = cut_at_edge(&picture.live)
             .iter()
@@ -145,21 +145,6 @@ pub(crate) fn build(
                 .into_iter()
                 .map(|(from, to)| Segment::with_width(from, to, colour, layout.area, width, min_px)),
         );
-    }
-    if full {
-        // A handle past the edge stays at it, with an arrow that says the
-        // shape goes on.
-        for place in value.handles.iter().filter(|place| place.shown && place.x > 1.0) {
-            let rect = layout.handle_rect(*place);
-            let base = style.canvas.controls.arrow[0];
-            let at = Point::new(rect.x - base, rect.center_y());
-            pictures.over.extend(crate::controls::triangle(
-                at,
-                crate::controls::Pointing::Right,
-                base,
-                style,
-            ));
-        }
     }
 }
 

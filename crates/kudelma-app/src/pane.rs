@@ -93,7 +93,7 @@ impl Default for Pane {
 
 impl Pane {
     /// The pane's one tile.
-    fn tile(&self) -> Option<&kudelma_canvas::ModuleView> {
+    pub(crate) fn tile(&self) -> Option<&kudelma_canvas::ModuleView> {
         self.scene.modules().first()
     }
 
@@ -378,7 +378,6 @@ impl App {
             | CanvasEvent::KeysOctave { .. }
             | CanvasEvent::LetterPressed { .. }
             | CanvasEvent::SetControl { .. }
-            | CanvasEvent::HoldAxis { .. }
             | CanvasEvent::SetValue { .. }
             | CanvasEvent::GridEdit { .. }
             | CanvasEvent::CurveEdit { .. }
@@ -500,6 +499,7 @@ impl App {
             CanvasHint::Velocities,
             CanvasHint::Chances,
             CanvasHint::HeldNote,
+            CanvasHint::NotesKept,
         ]
         .map(Some);
         if hint.is_some() || ours.contains(&self.alerts.canvas_hint) {
@@ -513,9 +513,13 @@ impl App {
             Some(CanvasHint::Panel) => self.arrows_scroll_the_pane(),
             Some(CanvasHint::Selected) => self.arrows_move_the_selection(),
             // The note editor's says whether the keys hold a note.
-            Some(CanvasHint::Notes | CanvasHint::Velocities | CanvasHint::Chances | CanvasHint::HeldNote) => {
-                return self.hint_at_the_pane();
-            }
+            Some(
+                CanvasHint::Notes
+                | CanvasHint::Velocities
+                | CanvasHint::Chances
+                | CanvasHint::HeldNote
+                | CanvasHint::NotesKept,
+            ) => return self.hint_at_the_pane(),
             Some(CanvasHint::Module | CanvasHint::Control) | None => return,
         };
         if !holds {

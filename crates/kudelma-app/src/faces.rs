@@ -50,7 +50,6 @@ pub(crate) mod slides;
 pub(crate) mod slopes;
 pub(crate) mod split;
 pub(crate) mod splits;
-pub(crate) mod stand;
 pub(crate) mod state_space;
 pub(crate) mod stems;
 pub(crate) mod step;
@@ -121,17 +120,12 @@ pub(crate) fn tile_view(
     }
 }
 
-/// The face's handles for the scene: which way each moves, its parameters
-/// with their knob twins, and the handle that takes its place in another
-/// mode.
-fn handle_views(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Vec<HandleView> {
-    let mut alternates = taps::alternates(d, face);
-    alternates.extend(notes::alternates(d, face, values));
+/// The face's handles for the scene: which way each moves, and its
+/// parameters with their knob twins.
+fn handle_views(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<HandleView> {
     face.handles
         .iter()
-        .enumerate()
-        .map(|(index, handle)| HandleView {
-            alternate: alternates.iter().find(|(from, _)| *from == index).map(|&(_, to)| to),
+        .map(|handle| HandleView {
             upright: handle.level,
             axes: handle
                 .params()
@@ -197,7 +191,7 @@ fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -
         FaceDraw::Body { tones: Some(_), .. } => (kudelma_canvas::Archetype::Body { round: false }, 0),
         FaceDraw::Body { shape, .. } => {
             let shows = |param| d.param_index(param).is_some_and(|index| d.is_shown(index, values));
-            let struck = face.handles.iter().flat_map(|handle| handle.params()).any(shows);
+            let struck = face.said_params().any(shows);
             let round = matches!(shape(values), kudelma_core::BodyShape::Skin { .. });
             (kudelma_canvas::Archetype::Body { round }, u8::from(struck))
         }
@@ -224,7 +218,10 @@ fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -
             0,
         ),
         // Its words stand under the row (module-faces.md, The bar form).
-        FaceDraw::Bar(_) => (kudelma_canvas::Archetype::Bar, 0),
+        FaceDraw::Bar(draw) => {
+            let count = matches!(draw, kudelma_core::BarDraw::Steps { .. });
+            (kudelma_canvas::Archetype::Bar { count }, 0)
+        }
         // Its area is its ports' rows (module-faces.md, The lamp column).
         FaceDraw::Lamps(draw) => (
             kudelma_canvas::Archetype::Lamps {
@@ -292,7 +289,7 @@ fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -
 /// The face's view for the scene: its size, its handles with their knob
 /// twins, whether it has a row of readouts, and its stable name.
 pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
-    let handles = handle_views(d, face, values);
+    let handles = handle_views(d, face);
     let (archetype, readout_rows) = archetype(d, face, width, values);
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
@@ -345,27 +342,6 @@ fn own_layout(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> Option<k
     ))
 }
 
-/// The stops of a handle on whole-number parameter `param`: one for each of
-/// `places`, for the values from the parameter's least up, with the twin's
-/// position there (module-faces.md, A whole number's handle).
-fn stops(
-    node: &Node,
-    param: &str,
-    places: impl IntoIterator<Item = kudelma_canvas::HandlePlace>,
-) -> Vec<kudelma_canvas::HandleStop> {
-    let Some(spec) = node.descriptor.param_index(param).and_then(|i| node.control_spec(i)) else {
-        return Vec::new();
-    };
-    places
-        .into_iter()
-        .enumerate()
-        .map(|(step, place)| kudelma_canvas::HandleStop {
-            place,
-            position: spec.normalize(spec.min + step as f32),
-        })
-        .collect()
-}
-
 /// The widest a parameter's value text gets, in the face's format: its
 /// text at its minimum, its maximum, and its default, the longest, in every
 /// choice's span when it reads in dB by a choice.
@@ -380,43 +356,64 @@ fn widest_value(spec: &kudelma_core::ParamSpec) -> String {
 /// The text size of a face's readouts: the canvas's label size.
 const LABEL_SIZE: f32 = kudelma_style::DARK.canvas.text.label;
 
-/// The readout lines a face shows at once at their widest: every handle
-/// parameter, or one handle's on a face with more than two handles, which
-/// shows only the picked one's (G8). A taps face counts the handles it
-/// shows together, as its row does ([`taps_readouts`]).
+/// The readout lines a face shows at once at their widest: every value it
+/// says, or one handle's on a face with more than two handles, which shows
+/// only the picked one's (G8). A taps face counts those it shows together, as
+/// its row does ([`taps_readouts`]).
 pub(crate) fn widest_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
     if matches!(face.draws, FaceDraw::Taps { .. }) {
         return taps_readouts(d, face);
     }
-    let words = |handle: &kudelma_core::Handle| -> Vec<String> {
-        let line = |param: &'static str| {
-            let spec = d.params.iter().find(|spec| spec.name == param)?;
-            Some(format!("{} {}", spec.label, widest_value(spec)))
-        };
-        // Two parameters that take each other's place never show together,
-        // so only the wider counts.
-        // A filter that sings says so after its Resonance.
-        let sings = if face.ring().is_some() { CAN_SING } else { "" };
-        let second = [handle.across, handle.instead].into_iter().flatten();
-        let second = second.filter_map(line).map(|line| format!("{line}{sings}"));
-        let second = second.max_by(|a, b| {
-            kudelma_canvas::text_width(a, LABEL_SIZE).total_cmp(&kudelma_canvas::text_width(b, LABEL_SIZE))
-        });
-        let also = face.ring().and_then(|ring| line(ring.also));
-        line(handle.along).into_iter().chain(second).chain(also).collect()
+    let line = |param: &str| {
+        let spec = &d.params[d.param_index(param)?];
+        // A filter that sings says so after the value that makes it.
+        let sings = face.ring().is_some_and(|ring| ring.param == param);
+        let sings = if sings { CAN_SING } else { "" };
+        Some(format!("{} {}{sings}", spec.label, widest_value(spec)))
     };
-    if face.handles.len() > 2 {
-        face.handles
-            .iter()
-            .map(words)
-            .max_by(|a, b| {
-                let width = |w: &Vec<String>| kudelma_canvas::text_width(&w.join("   "), LABEL_SIZE);
-                width(a).total_cmp(&width(b))
-            })
-            .unwrap_or_default()
-    } else {
-        face.handles.iter().flat_map(words).collect()
+    let width = |lines: &Vec<String>| kudelma_canvas::text_width(&lines.join("   "), LABEL_SIZE);
+    if face.handles.len() <= 2 {
+        // Two values that take each other's place never show together, so the
+        // widest row is the widest of what one mode shows. A value that no
+        // mode shows waits for another setting, so it counts in each.
+        let modes = each_mode(d, face);
+        let shows = |param: &str, values: &[f32]| d.param_index(param).is_some_and(|i| d.is_shown(i, values));
+        let said = |values: &Vec<f32>| -> Vec<String> {
+            let here = |param: &&str| shows(param, values) || !modes.iter().any(|mode| shows(param, mode));
+            face.said_params().filter(here).filter_map(line).collect()
+        };
+        let rows = modes.iter().map(said);
+        return rows.max_by(|a, b| width(a).total_cmp(&width(b))).unwrap_or_default();
     }
+    let handles = face.handles.iter();
+    let handles = handles.map(|handle| handle.params().filter_map(line).collect::<Vec<_>>());
+    let widest = handles.max_by(|a, b| width(a).total_cmp(&width(b)));
+    let shown = face.shows.iter().copied().filter_map(line);
+    widest.unwrap_or_default().into_iter().chain(shown).collect()
+}
+
+/// The module's default values in each choice of the face's mode, or the
+/// defaults alone for a face with no mode.
+fn each_mode(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<Vec<f32>> {
+    let defaults = d.default_params();
+    let Some(mode) = face.mode.and_then(|name| d.param_index(name)) else {
+        return vec![defaults];
+    };
+    let choices = 0..d.params[mode].options.choices.len().max(1);
+    choices
+        .map(|choice| {
+            let mut values = defaults.clone();
+            values[mode] = choice as f32;
+            values
+        })
+        .collect()
+}
+
+/// The widest text of each value the face shows with no handle for it, in
+/// the order of [`FaceSpec::shows`], which its box keeps room for.
+fn widest_shown(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
+    let shown = face.shows.iter().filter_map(|param| d.param_index(param));
+    shown.map(|index| widest_value(&d.params[index])).collect()
 }
 
 /// The lowest sample rate a face keeps room for a held time at. Under it
@@ -453,9 +450,10 @@ fn time_can_be_held(d: &ModuleDescriptor, face: &FaceSpec, param: &str) -> bool 
 /// two shown at once, only the widest handle's, as [`widest_readouts`]
 /// counts.
 fn taps_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
-    let alternates = taps::alternates(d, face);
-    let line = |handle: &kudelma_core::Handle| -> Option<String> {
-        let spec = d.params.iter().find(|spec| spec.name == handle.along)?;
+    let said: Vec<&str> = face.said_params().collect();
+    let alternates = taps::swaps(d, &said);
+    let line = |param: &str| -> Option<String> {
+        let spec = d.params.iter().find(|spec| spec.name == param)?;
         let words = if spec.options.choices.is_empty() {
             widest_value(spec)
         } else {
@@ -468,8 +466,7 @@ fn taps_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
                 .map(|name| (*name).to_string())
                 .unwrap_or_default()
         };
-        let held = if !spec.options.choices.is_empty() || (spec.unit == "s" && time_can_be_held(d, face, handle.along))
-        {
+        let held = if !spec.options.choices.is_empty() || (spec.unit == "s" && time_can_be_held(d, face, param)) {
             ", held"
         } else {
             ""
@@ -477,15 +474,15 @@ fn taps_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
         Some(format!("{} {words}{held}", spec.label))
     };
     let width = |line: &String| kudelma_canvas::text_width(line, LABEL_SIZE);
-    // Each handle, or of a pair that take each other's place, the wider.
-    let lines: Vec<String> = (0..face.handles.len())
+    // Each value, or of a pair that take each other's place, the wider.
+    let lines: Vec<String> = (0..said.len())
         .filter(|&index| !alternates.iter().any(|&(from, to)| from == index && to < index))
         .filter_map(|index| {
-            let mine = line(&face.handles[index]);
+            let mine = line(said[index]);
             let other = alternates
                 .iter()
                 .find(|&&(from, _)| from == index)
-                .and_then(|&(_, to)| line(&face.handles[to]));
+                .and_then(|&(_, to)| line(said[to]));
             match (mine, other) {
                 (Some(a), Some(b)) => Some(if width(&b) > width(&a) { b } else { a }),
                 (a, b) => a.or(b),
@@ -503,9 +500,9 @@ fn taps_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
     }
 }
 
-/// How many rows of readouts a face takes: none with no handle, one where
+/// How many rows of readouts a face takes: none with no value to read out, one where
 /// every readout it shows at once fits on one row at 11 px, and else one
-/// per handle parameter, so no readout on a built-in face is cut (G8;
+/// per value, so no readout on a built-in face is cut (G8;
 /// navigator, 2026-12-02).
 pub(crate) fn readout_rows(d: &ModuleDescriptor, face: &FaceSpec, width: u8) -> u8 {
     let room = f32::from(width) * kudelma_canvas::GRID - 2.0 * kudelma_style::DARK.faces.well.padding;
@@ -724,7 +721,7 @@ pub(crate) fn value<'c>(
         FaceDraw::Parts(_) => return parts::value(name(d, face, &node.params)),
         // With no controller here, it has no cable; the panel's live fill reads
         // how many voices there are.
-        FaceDraw::Fan(_) => return fan::value(d, face, node, 1, None),
+        FaceDraw::Fan(_) => return fan::value(d, face, node, 1),
         FaceDraw::ValueBars(draw) => return value_bars::value(d, face, &draw, &node.params, 1),
         FaceDraw::Copies(draw) => return copies::value(name(d, face, &node.params), &draw, node),
         // With no controller here, one voice, which the panel's live fill
@@ -763,7 +760,7 @@ pub(crate) fn value<'c>(
                 _ => time_trace::value(d, face, node),
             };
         }
-        FaceDraw::Split(_) => return split::value(d, face, node, false, None),
+        FaceDraw::Split(_) => return split::value(d, face, node, false),
         FaceDraw::Slopes(_) => return slopes::value(d, face, node),
         FaceDraw::Blend(_) => return blend::value(d, face, node),
         FaceDraw::Circle(_) => return circle::value(d, face, node),
@@ -775,7 +772,7 @@ pub(crate) fn value<'c>(
         FaceDraw::Sweep(_) => return sweep::value(d, face, node, false),
         // With no controller here, it follows a patch with no Scale module;
         // the panel's live fill reads the patch (`scene::fill_notes`).
-        FaceDraw::Notes(_) => return notes::value(d, face, node, &notes::Around::plain(tempo, sample_rate), None),
+        FaceDraw::Notes(_) => return notes::value(face, node, &notes::Around::plain(tempo, sample_rate), None),
         FaceDraw::Splits(draw) => return splits::value(d, face, &draw, node),
         FaceDraw::StateSpace(draw) => {
             return state_space::value(d, face, &draw, node, value_key(d, node, sample_rate, patched));
@@ -786,10 +783,10 @@ pub(crate) fn value<'c>(
     let (curves, resting) = response_curves(d, face, params, context, patched);
     let handles = handle_places(d, face, node, &curves);
     let parts = spoken(d, face, node, &curves);
-    let readouts = handle_readouts(d, face, node);
-    let mut value = FaceValue {
-        travel: Vec::new(),
+    let readouts = setting_readouts(d, face, node);
+    FaceValue {
         readouts,
+        widest: widest_shown(d, face),
         key: face_key(d, face, node, context, tempo, patched),
         curves,
         handles,
@@ -797,21 +794,10 @@ pub(crate) fn value<'c>(
         parts,
         picture: moving::picture(d, face, params, context)
             .map_or_else(|| response_picture(face), kudelma_canvas::FacePicture::Moving),
-        choices: Vec::new(),
-        stops: Vec::new(),
-        handle_meanings: Vec::new(),
-        falls: Vec::new(),
-        yields: Vec::new(),
-        still: Vec::new(),
-        tracks: Vec::new(),
-        unlined: Vec::new(),
         resting,
-        sings: face.ring().and_then(|ring| (ring.from)(params)),
         singing: singing(d, face, node),
         ticks: peak_ticks(face, params, context),
-    };
-    stand::place(&mut value, d, face, params, context, None);
-    value
+    }
 }
 
 /// A response face's curves: those that are heard, then those whose outputs
@@ -928,12 +914,12 @@ fn height(db: f32, range: [f32; 2]) -> f32 {
 }
 
 /// Where a curve's points are across the axis, left to right: evenly
-/// spaced, and one at each shown handle, so that a peak narrower than the
-/// spacing reaches its handle (module-faces.md, The curve's points).
+/// spaced, and one at each frequency the face shows, so that a peak narrower
+/// than the spacing is drawn to its top (module-faces.md, The curve's
+/// points).
 fn curve_places(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32], context: &ResponseContext<'_>) -> Vec<f32> {
     let last = (CURVE_POINTS - 1) as f32;
-    let handles = face.placed_handles().filter_map(|handle| d.param_index(handle.along));
-    let handles = handles.filter(|&i| d.is_shown(i, params));
+    let shown = d.followed(face).filter(|&i| d.is_shown(i, params));
     // The top of each narrow peak the module names, so it is drawn to its
     // full height.
     let peaks = match face.draws {
@@ -948,7 +934,7 @@ fn curve_places(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32], context: 
     let beside = moving::beside(face, &peaks);
     let mut places: Vec<f32> = (0..CURVE_POINTS)
         .map(|i| i as f32 / last)
-        .chain(handles.map(|i| axis_position(params[i])))
+        .chain(shown.map(|i| axis_position(params[i])))
         .chain(peaks.into_iter().chain(dips).chain(beside))
         .collect();
     places.sort_by(f32::total_cmp);
@@ -1026,12 +1012,7 @@ fn handle_places(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, curves: &[F
                 .filter_map(|p| d.param_index(p))
                 .any(|i| d.is_shown(i, params));
             let x = d.param_index(handle.along).map_or(0.0, |i| axis_position(params[i]));
-            // The second axis's parameter, or the one that takes its place
-            // where the mode hides it.
-            let second = [handle.across, handle.instead];
-            let mut second = second.into_iter().flatten().filter_map(|p| d.param_index(p));
-            let first = second.clone().next();
-            let y = match second.find(|&i| d.is_shown(i, params)).or(first) {
+            let y = match handle.across.and_then(|param| d.param_index(param)) {
                 // The across parameter through its twin's own mapping.
                 Some(i) => node.control_spec(i).map_or(0.0, |spec| {
                     crate::scene::control_position(WidgetKind::Knob, &spec, params[i])
@@ -1044,23 +1025,17 @@ fn handle_places(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, curves: &[F
                     .reduce(f32::max)
                     .unwrap_or(0.5),
             };
-            HandlePlace {
-                x,
-                y,
-                shown,
-                lifted: None,
-            }
+            HandlePlace { x, y, shown }
         })
         .collect()
 }
 
-/// Each handle axis's readout, in the face's fixed formats, in the order of
-/// the face's axes.
-fn handle_readouts(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Vec<(String, String)> {
+/// The readout of each value the face reads out, in its fixed formats, in the
+/// order of the face's axes.
+fn setting_readouts(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Vec<(String, String)> {
     let params = &node.params;
     let sings = sings_at(d, face, params);
-    face.handle_params()
-        .chain(face.ring().map(|ring| ring.also))
+    face.said_params()
         .filter_map(|p| d.param_index(p))
         .filter_map(|i| {
             let spec = node.spec(i)?;
@@ -1083,19 +1058,19 @@ const CAN_SING: &str = ", can sing";
 /// The readout of a filter that can sing that says it while it does, by
 /// index, with its words then: Resonance's. `None` on another face.
 fn singing(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Option<(usize, String)> {
-    face.ring()?;
-    let across = face.handles.first()?.across?;
-    let place = face.handle_params().position(|param| param == across)?;
-    let spec = node.spec(d.param_index(across)?)?;
-    let value = node.params[d.param_index(across)?];
+    let ring = face.ring()?;
+    let place = face.said_params().position(|param| param == ring.param)?;
+    let index = d.param_index(ring.param)?;
+    let (spec, value) = (node.spec(index)?, node.params[index]);
     Some((place, format!("{}, singing", value_words(&spec, value))))
 }
 
-/// The parameter whose value makes the filter sing now, by index: the
-/// handle's up and down one, at or over the height singing starts at.
+/// The parameter whose value makes the filter sing now, by index: at or over
+/// the place on its range where singing starts.
 fn sings_at(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> Option<usize> {
-    let from = (face.ring()?.from)(params)?;
-    let index = d.param_index(face.handles.first()?.across?)?;
+    let ring = face.ring()?;
+    let from = (ring.from)(params)?;
+    let index = d.param_index(ring.param)?;
     (d.params[index].normalize(*params.get(index)?) >= from).then_some(index)
 }
 
@@ -1130,11 +1105,10 @@ fn spoken(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, curves: &[FaceCurv
     parts
 }
 
-/// Each shown handle parameter in its knob's words: "Cutoff 1.2 kHz",
+/// Each parameter the face says, in its knob's words: "Cutoff 1.2 kHz",
 /// "resonance 0.40" (G8: a face uses the same words as the knob).
 pub(crate) fn settings(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Vec<String> {
-    face.handle_params()
-        .chain(face.ring().map(|ring| ring.also))
+    face.said_params()
         .filter_map(|param| d.param_index(param))
         .filter(|&i| d.is_shown(i, &node.params))
         .enumerate()

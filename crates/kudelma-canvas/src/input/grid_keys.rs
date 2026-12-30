@@ -152,7 +152,8 @@ impl CanvasModel<'_> {
     /// Ctrl+Right, which do what Home and End do, and Ctrl+Up and
     /// Ctrl+Down, which do what Page Up and Page Down do. On a grid of one
     /// lane, Page Up and Page Down move a page of steps, the steps across.
-    /// The keys work in learn mode too, where they arm nothing.
+    /// In learn mode the keys move, and the ones that would change a cell say
+    /// why nothing does (midi-learn.md).
     pub(super) fn grid_keys(
         &self,
         state: &mut CanvasInput,
@@ -184,6 +185,7 @@ impl CanvasModel<'_> {
         if let Some(taken) = self.add_step_keys(state, (key, command, repeat), out) {
             return taken;
         }
+        self.let_go_in_learn(state);
         let Some(cell) = state.focus.grid_cell() else {
             return match *key {
                 Key::Enter if !command => {
@@ -234,6 +236,13 @@ impl CanvasModel<'_> {
             _ => (key, command),
         };
         match *key {
+            // In learn mode the keys move, and change nothing.
+            Key::Space | Key::Enter | Key::Delete | Key::Backspace if !command && self.learn.is_some() => {
+                if !repeat && (form != LaneForm::Chords || self.grid_picks(module, widget)) {
+                    self.kept_by_learn((module, widget), out);
+                }
+                true
+            }
             Key::Tab => {
                 state.focus.set_grid_cell(None);
                 false
@@ -348,6 +357,22 @@ impl CanvasModel<'_> {
             // Taken while inside, so they never reach the canvas.
             Key::Character(c) if !command && matches!(c.to_ascii_lowercase(), '+' | '=' | 'g') => true,
             _ => false,
+        }
+    }
+
+    /// Lets go of a grabbed cell or part of a curve in learn mode, which can
+    /// start during the grab: the arrows then move.
+    pub(super) fn let_go_in_learn(&self, state: &mut CanvasInput) {
+        if self.learn.is_none() {
+            return;
+        }
+        if let Some(cell) = state.focus.grid_cell().filter(|cell| cell.grab) {
+            state.focus.set_grid_cell(Some(GridFocus { grab: false, ..cell }));
+        }
+        if let Some(part) = state.focus.curve_part().filter(|part| part.grab) {
+            state
+                .focus
+                .set_curve_part(Some(super::focus::CurveFocus { grab: false, ..part }));
         }
     }
 
@@ -491,6 +516,9 @@ impl CanvasModel<'_> {
     /// what its keys do, or how a grab changes it. `None` outside a grid.
     pub(super) fn focused_grid_hint(&self, state: &CanvasInput) -> Option<&'static str> {
         if state.focus.on_add_step() {
+            if self.learn.is_some() {
+                return Some(super::SAFE_HINT);
+            }
             return Some(super::add_step::ADD_STEP_KEYS_HINT);
         }
         let cell = state.focus.grid_cell()?;
@@ -499,7 +527,10 @@ impl CanvasModel<'_> {
             return Some(super::crossing_keys::keys_hint(cell.grab, self.learn.is_some()));
         }
         if self.is_scene_list(module, widget) {
-            return Some(super::scene_input::keys_hint(cell));
+            return Some(self.scene_keys_hint((module, widget), cell));
+        }
+        if self.learn.is_some() {
+            return Some(super::SAFE_HINT);
         }
         if cell.grab && self.grid_bars(module, widget) {
             return Some(super::BARS_GRAB_HINT);

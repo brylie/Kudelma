@@ -27,6 +27,7 @@ const fn face(reads: &'static [&'static str], steps: &'static str) -> FaceSpec {
     FaceSpec {
         kind: FaceKind::Bar,
         handles: &[],
+        shows: &[],
         reads,
         mode: None,
         draws: FaceDraw::Bar(BarDraw::Steps {
@@ -68,11 +69,11 @@ const fn wave(words: Option<PanelText>, words_left: bool) -> FaceSpec {
     FaceSpec {
         kind: FaceKind::Waveform,
         handles: &[],
+        shows: &[],
         reads: &[],
         mode: None,
         draws: FaceDraw::Waveform(WaveformDraw {
             wave: crate::WaveCycle::Params(|_, _, _| 0.0),
-            handle: |_, _| [0.0, 0.0],
             start: |_| 0.0,
             range: [-1.0, 1.0],
             phase: None,
@@ -105,36 +106,6 @@ fn a_waveforms_row_needs_its_words() {
     assert!(error.contains("a waveform face's row"), "{error}");
 }
 
-/// A waveform's handle may twin a whole number, alone or with a second one
-/// (module-faces.md, A whole number's handle).
-#[test]
-fn a_waveforms_handle_may_step_a_whole_number() {
-    static STEPS: FaceSpec = FaceSpec {
-        handles: &[Handle::along("steps")],
-        ..wave(None, false)
-    };
-    static BOTH: FaceSpec = FaceSpec {
-        handles: &[Handle::both("steps", "gain")],
-        ..wave(None, false)
-    };
-    let check = |face: &'static FaceSpec| {
-        let widgets: &'static [Widget] = Box::leak(Box::new([
-            Widget::face(0, 0, 12, 4, face),
-            Widget::knob(0, 4, "steps"),
-            Widget::knob(3, 4, "gain"),
-        ]));
-        ModuleDescriptor {
-            displays: &STEP,
-            params: &COUNTS,
-            panel: Panel::new(12, 7, widgets),
-            ..NAMED
-        }
-        .check_panel()
-    };
-    assert_eq!(check(&STEPS), Ok(()));
-    assert_eq!(check(&BOTH), Ok(()));
-}
-
 /// A cycle of zeros, for a wave the registry only looks at.
 fn flat(_: &[f32], _: &crate::Pattern, steps: usize) -> Vec<f32> {
     vec![0.0; steps + 1]
@@ -158,6 +129,7 @@ fn check_drawn(slot: &'static str, steps: usize, phase: Option<&'static str>) ->
     let face: &'static FaceSpec = Box::leak(Box::new(FaceSpec {
         kind: FaceKind::Waveform,
         handles: &[],
+        shows: &[],
         reads: &["step"],
         mode: None,
         draws: FaceDraw::Waveform(crate::WaveformDraw {
@@ -166,7 +138,6 @@ fn check_drawn(slot: &'static str, steps: usize, phase: Option<&'static str>) ->
                 steps,
                 cycle: flat,
             }),
-            handle: |_, _| [0.0, 0.0],
             start: |_| 0.0,
             range: [-1.0, 1.0],
             phase,
@@ -223,11 +194,11 @@ fn a_drawn_wave_needs_a_pattern_a_step_and_no_dot() {
     }
 }
 
-/// A count of pulses lets a whole number from 0 through, and its handles
-/// are the count and that number: a number from 1 has no first pulse, and
-/// a handle on any other parameter has no place on the row.
+/// A count of pulses lets a whole number from 0 through: a number from 1
+/// has no first pulse. The row has no handles, since it always fills the
+/// face.
 #[test]
-fn a_bar_of_pulses_has_handles_for_its_count_and_the_one_through() {
+fn a_bar_of_pulses_lets_a_number_from_0_through_and_has_no_handles() {
     static PULSES: [ParamSpec; 3] = [
         param("steps", 1.0, 64.0, 4.0, "").integer(),
         param("offset", 0.0, 63.0, 0.0, "").integer(),
@@ -245,9 +216,9 @@ fn a_bar_of_pulses_has_handles_for_its_count_and_the_one_through() {
             ..face(&["step"], "steps")
         }
     }
-    static GOOD: FaceSpec = pulses("offset", &[Handle::along("steps"), Handle::along("offset")]);
+    static GOOD: FaceSpec = pulses("offset", &[]);
     static FROM_ONE: FaceSpec = pulses("late", &[]);
-    static ELSEWHERE: FaceSpec = pulses("offset", &[Handle::along("late")]);
+    static HELD: FaceSpec = pulses("offset", &[Handle::along("steps")]);
     let check = |face: &'static FaceSpec| {
         let widgets: &'static [Widget] = Box::leak(Box::new([
             Widget::face(0, 0, 12, 4, face),
@@ -266,15 +237,15 @@ fn a_bar_of_pulses_has_handles_for_its_count_and_the_one_through() {
     assert_eq!(check(&GOOD), Ok(()));
     let error = check(&FROM_ONE).unwrap_err();
     assert!(error.contains("a whole number from 0"), "{error}");
-    let error = check(&ELSEWHERE).unwrap_err();
-    assert!(error.contains("a bar face's handles are its count"), "{error}");
+    let error = check(&HELD).unwrap_err();
+    assert!(error.contains("a bar face has no handles"), "{error}");
 }
 
-/// A stack of waves reads a wavetable slot, and its one handle is a level
-/// one on the parameter from 0 to 1 that places it (module-faces.md, A
+/// A stack of waves reads a wavetable slot, is placed by a parameter from 0
+/// to 1, and has no handle (module-faces.md, A
 /// table's waves).
 #[test]
-fn a_stack_of_waves_has_a_table_and_a_level_handle_on_its_position() {
+fn a_stack_of_waves_has_a_table_and_no_handle() {
     static PLACES: [ParamSpec; 2] = [
         param("position", 0.0, 1.0, 0.0, ""),
         param("tune", -12.0, 12.0, 0.0, ""),
@@ -299,11 +270,11 @@ fn a_stack_of_waves_has_a_table_and_a_level_handle_on_its_position() {
         FaceSpec {
             kind: FaceKind::Waveform,
             handles,
+            shows: &[],
             reads: &[],
             mode: None,
             draws: FaceDraw::Waveform(WaveformDraw {
                 wave: crate::WaveCycle::Params(|_, _, _| 0.0),
-                handle: |_, _| [0.0; 2],
                 start: |_| 0.0,
                 range: [-1.0, 1.0],
                 phase: None,
@@ -322,10 +293,10 @@ fn a_stack_of_waves_has_a_table_and_a_level_handle_on_its_position() {
             }),
         }
     }
-    static GOOD: FaceSpec = stack("table", "position", &[Handle::level("position")]);
-    static NO_TABLE: FaceSpec = stack("curve", "position", &[Handle::level("position")]);
-    static NO_PLACE: FaceSpec = stack("table", "tune", &[Handle::level("tune")]);
-    static NO_HANDLE: FaceSpec = stack("table", "position", &[]);
+    static GOOD: FaceSpec = stack("table", "position", &[]);
+    static NO_TABLE: FaceSpec = stack("curve", "position", &[]);
+    static NO_PLACE: FaceSpec = stack("table", "tune", &[]);
+    static HANDLE: FaceSpec = stack("table", "position", &[Handle::along("position")]);
     let check = |face: &'static FaceSpec| {
         let widgets: &'static [Widget] = Box::leak(Box::new([
             Widget::face(0, 0, 12, 7, face),
@@ -344,7 +315,7 @@ fn a_stack_of_waves_has_a_table_and_a_level_handle_on_its_position() {
     for (face, why) in [
         (&NO_TABLE, "no such wavetable slot"),
         (&NO_PLACE, "no such parameter from 0 to 1"),
-        (&NO_HANDLE, "one level handle, on its position"),
+        (&HANDLE, "has no handles"),
     ] {
         let error = check(face).unwrap_err();
         assert!(error.contains(why), "{error}");

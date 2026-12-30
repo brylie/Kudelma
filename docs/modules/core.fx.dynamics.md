@@ -47,7 +47,7 @@ Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can
 
 18 by 17 grid units.
 
-- Transfer curve face, with handles on **Threshold** (`threshold`), **Ratio** (`ratio`)
+- Transfer curve face
 - Meter: **Reduction** (`reduction`): How far the gain has fallen.
 - Select: **Mode** (`mode`)
 - Two-way box: **Detect** (`detect`)
@@ -74,7 +74,7 @@ Use Dynamics to change how loud and quiet parts of a sound compare. Pick a **Mod
 - **Gate:** closes between sounds.
 - **Duck:** turns the sound down while another one plays. Cable a kick into **Sidechain** to make room for it.
 
-**Try this:** play drums, and drag the knee on the curve down and to the left. The white dot shows where each hit lands, and the meter shows how far it is turned down. Then set Make-up to Match, to hear the change without the drop in level.
+**Try this:** play drums, turn **Threshold** down, and turn **Ratio** up. The white dot shows where each hit lands, and the meter shows how far it is turned down. Then set Make-up to Match, to hear the change without the drop in level.
 
 ## Example patch
 

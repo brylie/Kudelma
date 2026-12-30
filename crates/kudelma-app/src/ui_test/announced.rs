@@ -18,10 +18,10 @@ pub(crate) struct Listener {
 }
 
 /// The announcements one update makes, in order, the names of the nodes
-/// the focus moved to, and each node shown to the reader whose name or
-/// value changed, as "name = value".
+/// the focus moved to, each node shown to the reader whose name or
+/// value changed, as "name = value", and each number of the focused node.
 #[derive(Default)]
-struct Heard(Vec<String>, Vec<String>, Vec<String>);
+struct Heard(Vec<String>, Vec<String>, Vec<String>, Vec<String>);
 
 impl Heard {
     /// Takes `node`'s words, when it is there to be announced.
@@ -53,6 +53,13 @@ impl TreeChangeHandler for Heard {
         if included(new) && (old.label() != new.label() || old.value() != new.value()) {
             let (name, value) = (new.label().unwrap_or_default(), new.value().unwrap_or_default());
             self.2.push(format!("{name} = {value}"));
+        }
+        if included(new)
+            && new.is_focused()
+            && old.numeric_value() != new.numeric_value()
+            && let Some(number) = new.numeric_value()
+        {
+            self.3.push(format!("{} = {number}", new.label().unwrap_or_default()));
         }
     }
 
@@ -146,8 +153,17 @@ impl Listener {
     /// nodes whose name or value changed, as "name = value", whether or
     /// not a reader speaks such a change.
     pub(crate) fn told(&mut self, ui: &mut Ui) -> (Vec<String>, Vec<String>, Vec<String>) {
-        let Heard(said, focus, changed) = self.listen(ui);
+        let Heard(said, focus, changed, _) = self.listen(ui);
         (said, focus, changed)
+    }
+
+    /// What a drag says since the last call: the names the focus moved to,
+    /// and each number the focused node changed to, as "name = number". The
+    /// adapters report every number that changes, and a reader speaks the
+    /// focused one's.
+    pub(crate) fn follows_drag(&mut self, ui: &mut Ui) -> (Vec<String>, Vec<String>) {
+        let Heard(_, focus, _, numbers) = self.listen(ui);
+        (focus, numbers)
     }
 
     /// Takes the updates the window sent since the last call.

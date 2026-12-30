@@ -291,7 +291,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Lane(_),
                 Some(values),
             ) => {
-                shapes.extend(self.read_out_marks(state, (module, widget), (layout, value), values, full));
+                shapes.extend(self.read_out_marks(state, (module, widget), (layout, value), values));
             }
             (
                 crate::face::FacePicture::Response
@@ -382,11 +382,10 @@ impl CanvasModel<'_> {
         face: (u32, usize),
         (layout, value): (&crate::face::FaceLayout, &crate::face::FaceValue),
         values: &PanelValues,
-        full: bool,
     ) -> Vec<Shape> {
         let mut shapes = Vec::new();
         if let Some(live) = state.faces.slice(face).or_else(|| values.slice_live(face.0, face.1)) {
-            shapes.extend(crate::face::slice::marks(layout, value, live, full, self.style));
+            shapes.extend(crate::face::slice::marks(layout, live, self.style));
         }
         if let Some(live) = state.faces.stems(face).or_else(|| values.stems_live(face.0, face.1)) {
             shapes.extend(crate::face::stems::marks(layout, live, self.style));
@@ -469,11 +468,17 @@ impl CanvasModel<'_> {
                     .lights
                     .extend(self.decay_light(state, (module.id, widget), &layout, value));
                 let mut live = self.live_marks(state, (module.id, widget), &layout, value, full);
-                live.extend(self.singing_mark(state, (module.id, widget), (face, &layout, value), full));
+                live.extend(self.singing_mark((module.id, widget), (face, &layout, value), full));
                 if !full {
                     overlay.shapes.extend(live);
+                    // A map's reticle is its value, so it shows here too.
+                    let drawn = crate::face::FaceLayout::drawn(layout.area, face, full, false);
+                    overlay
+                        .shapes
+                        .extend(self.face_handles(state, (module.id, widget), (&drawn, value)));
                     continue;
                 }
+                overlay.shapes.extend(self.lit_boxes(state, module));
                 let has_focus = focused == Some((module.id, widget));
                 let moved = self
                     .values
@@ -492,45 +497,28 @@ impl CanvasModel<'_> {
                             .extend(crate::face::emphasis(&layout, value, curve, moved, self.style));
                     }
                 }
-                // What happens now goes over the thicker curve too, as it
-                // does over the picture at rest.
-                overlay.shapes.extend(live);
-                // The height a filter sings from, while a player looks for it.
-                if self.shows_points(state, (module.id, widget)) {
-                    overlay
-                        .shapes
-                        .extend(crate::face::sings::tick(&layout, value, self.style));
-                }
-                // The handles, on top of every curve (H3), while a player is
-                // in the picture (module-faces.md, The look of a handle).
-                overlay
-                    .shapes
-                    .extend(self.face_handles(state, (module.id, widget), (&layout, value)));
-                // A state space's point now, over its handle in every state.
-                if matches!(value.picture, crate::face::FacePicture::StateSpace(_)) {
-                    let trace = self.traces.and_then(|traces| {
-                        crate::trace::drawn_trace(module.id, widget, traces, &state.faces, self.newest)
-                    });
-                    overlay
-                        .shapes
-                        .extend(crate::face::state_space::point_over(&layout, value, trace, self.style));
-                }
+                // The handles, on top of every curve (H3). What happens now
+                // goes over the thicker curve too, as it does over the picture
+                // at rest, and over the lit part of a line.
+                let handles = self.face_handles(state, (module.id, widget), (&layout, value));
+                let on_line = matches!(value.picture, crate::face::FacePicture::Contour(_));
+                let [under, over] = if on_line { [handles, live] } else { [live, handles] };
+                overlay.shapes.extend(under);
+                overlay.shapes.extend(over);
                 if !(has_focus && state.focus.tab_control().is_some() && self.selection.contains(&module.id)) {
                     continue;
                 }
                 let inner = layout.area.expand(-crate::face::FOCUS_INSET * px);
                 let width = p.chrome.focus.width * px;
-                let picked = state.focus.face_handle().and_then(|face| {
-                    value
-                        .handles
-                        .get(face.handle)
-                        .filter(|place| place.shown)
-                        .map(|place| (face, *place))
-                });
-                match picked {
-                    Some((face, place)) => {
+                let picked = self.keyed_handle(state, &layout, value);
+                let grip = picked.and_then(|face| Some((face, crate::face::Grip::of(&layout, value, face.handle)?)));
+                match grip {
+                    Some((face, grip)) => {
+                        // The ring of a line's part is under the part.
+                        let Some(round) = grip.outline(self.style) else {
+                            continue;
+                        };
                         let reach = (p.chrome.focus.gap + p.chrome.focus.width) * px;
-                        let round = crate::face::handle::outline(&layout, value, face.handle, place, self.style);
                         let round = round.ring(reach);
                         let ring = keep_inside(round.rect, inner);
                         let width = if face.grab { width * 2.0 } else { width };

@@ -28,7 +28,7 @@ fn a_modules_words_become_sentences() {
 }
 
 /// The Simple Delay's face: one stem at its time on 0.1 ms to 2 s, its
-/// decades inside, the Time handle at the knob, the "Time 200 ms" readout,
+/// decades inside, no handle, the "Time 200 ms" readout,
 /// and "Simple Delay. 200 ms." (module-faces.md, The taps face, by module).
 #[test]
 fn the_delay_lines_face_shows_its_time() {
@@ -48,11 +48,8 @@ fn the_delay_lines_face_shows_its_time() {
     assert!((picture.stems[0].at - at).abs() < 1e-6);
     assert_eq!(picture.stems[0].level, 1.0);
     assert!(!picture.stems[0].faded);
-    assert!(picture.stems[0].holds_handle, "the Time handle sits on it");
     assert_eq!(picture.first_echo, 0, "no stem at 0");
-    let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
-    assert_eq!(shown, [true, false], "Time in Seconds, and no Note");
-    assert!((value.handles[0].x - at).abs() < 1e-6 && value.handles[0].y == 1.0);
+    assert!(value.handles.is_empty());
     assert_eq!(value.readouts, [("Time".to_string(), "200 ms".to_string())]);
     assert_eq!(value.line, "Simple Delay. 200 ms.");
     let view = crate::faces::view(d, face, 13, 5, &node.params);
@@ -62,9 +59,9 @@ fn the_delay_lines_face_shows_its_time() {
 }
 
 /// The Diffuser's face: a signed picture on 0.1 ms to 200 ms, `-gain` at
-/// the axis start, then its echoes, the first holding the Time handle at
-/// its height `1 - gain²`; a readout for Time alone, since Gain has no
-/// handle; and its words (module-faces.md, The taps face, by module).
+/// the axis start, then its echoes, the first at the height
+/// `1 - gain²`; a readout for Time and for Feedback; no handle; and its
+/// words (module-faces.md, The taps face, by module).
 #[test]
 fn the_all_pass_face_shows_its_impulse_response() {
     let (controller, id) = one(&time::ALLPASS);
@@ -83,18 +80,9 @@ fn the_all_pass_face_shows_its_impulse_response() {
         (picture.stems[0].at, picture.stems[0].level),
         (kudelma_canvas::BEFORE_AXIS, -0.5)
     );
-    let holding: Vec<bool> = picture.stems.iter().map(|stem| stem.holds_handle).collect();
-    assert_eq!(holding.iter().filter(|h| **h).count(), 2);
-    assert!(holding[0], "the direct sound holds the Feedback handle");
-    assert!(holding[1], "the first echo holds the Time handle");
-    assert_eq!(
-        (value.handles[1].x, value.handles[1].y),
-        (kudelma_canvas::BEFORE_AXIS, -0.5)
-    );
-    assert_eq!(value.falls, [false, true], "Feedback goes down as it rises");
+    assert!(value.handles.is_empty());
     assert_eq!(picture.first_echo, 1, "the first stem after the one at 0");
-    assert!((value.handles[0].x - picture.stems[1].at).abs() < 1e-6);
-    assert_eq!(value.handles[0].y, 0.75);
+    assert_eq!(picture.stems[1].level, 0.75);
     assert_eq!(
         value.readouts,
         [
@@ -102,7 +90,6 @@ fn the_all_pass_face_shows_its_impulse_response() {
             ("Feedback".to_string(), "+50%".to_string())
         ]
     );
-    assert_eq!(picture.past, [None, None], "a level handle at 0 has no arrow");
     assert_eq!(
         value.line,
         "Diffuser. 10.0 ms, feedback 50%, 10 echoes above minus 60 dB."
@@ -197,9 +184,8 @@ fn the_delay_lines_line_and_band_follow_a_cable_on_time() {
 }
 
 /// The Delay's face: its repeats on 1 ms to 8 s, the Time and Feedback
-/// readouts in Seconds and the Note one in Notes, with the time it gives;
-/// the Note handle hidden in Seconds and Time hidden in Notes; its name
-/// with its mode; and its spoken line, from T, the same reading as the
+/// readouts in Seconds and the Note one in Notes, with the time it gives; no
+/// handle; its name with its mode; and its spoken line, from T, the same reading as the
 /// stems (delay-effect.md, When the face is built).
 #[test]
 fn the_delays_face_shows_its_repeats_and_readouts() {
@@ -226,11 +212,8 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
         "the dry sound"
     );
     assert_eq!(picture.direct, Some("Dry"));
-    assert!(picture.stems[1].holds_handle, "Time sits on the first repeat");
-    assert_eq!(picture.bars, [false, false, true], "Feedback only moves up and down");
-    assert_eq!(picture.hollow, None);
-    let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
-    assert_eq!(shown, [true, false, true], "Time and Feedback in Seconds");
+    assert_eq!(picture.first_echo, 1, "the first repeat never merges");
+    assert!(value.handles.is_empty(), "its knobs set the echoes");
     assert_eq!(
         value.readouts,
         [
@@ -249,18 +232,12 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
     }
     controller.set(id, param!(fx::delay::DELAY, "time_mode"), 1.0).unwrap();
     let value = face_value(&controller);
-    let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
-    assert_eq!(shown, [false, true, true], "Note length and Feedback in Notes");
     assert_eq!(
         value.readouts[0],
         ("Note length".to_string(), "1/8 dotted, 375 ms".to_string())
     );
     controller.set(id, param!(fx::delay::DELAY, "mode"), 4.0).unwrap();
     let value = face_value(&controller);
-    let kudelma_canvas::FacePicture::Taps(picture) = &value.picture else {
-        panic!("a taps picture")
-    };
-    assert_eq!(picture.hollow, Some(2), "Reverse's Feedback is the hollow mark");
     assert!(value.line.ends_with("Repeats follow the mode."), "{}", value.line);
     let node = controller.graph().node(id).unwrap();
     let (_, face) = node.descriptor.face().unwrap();
@@ -270,10 +247,10 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
 }
 
 /// A held time: Notes at 1 bar dotted and 20 BPM holds at 16 s, so the Note
-/// readout and the line say "held at 16.0 s", and the Note handle, at 18 s,
-/// is past the axis end (module-faces.md, Marks outside the axis).
+/// readout and the line say "held at 16.0 s" (module-faces.md, Marks outside
+/// the axis).
 #[test]
-fn a_held_note_says_held_and_points_past_the_end() {
+fn a_held_note_says_held() {
     let (mut controller, id) = one(&fx::delay::DELAY);
     controller.set(id, param!(fx::delay::DELAY, "time_mode"), 1.0).unwrap();
     let bar = DELAY
@@ -297,482 +274,6 @@ fn a_held_note_says_held_and_points_past_the_end() {
         ("Note length".to_string(), "1 bar dotted, held at 16.0 s".to_string())
     );
     assert!(value.line.contains("Held at 16.0 s, a dotted bar."), "{}", value.line);
-    let kudelma_canvas::FacePicture::Taps(picture) = &value.picture else {
-        panic!("a taps picture")
-    };
-    assert_eq!(picture.past[1], Some(kudelma_canvas::End::High));
-    assert_eq!(value.handles[1].x, 1.0);
-}
-
-/// The tape echo patch at 100%, the Full step, where a face's handle takes
-/// a press, with its Delay (module 7) at `feedback`, a share.
-fn delay_at_full(feedback: f32) -> crate::ui_test::Ui {
-    use kudelma_ui_core::{Key, Modifiers};
-    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
-    let index = param_index!(DELAY, "feedback");
-    ui.app_mut().set_param(7, index, feedback);
-    let face = delay_face(&mut ui);
-    let bounds = face.bounds.expect("the face's bounds");
-    let centre = crate::faces::tests::on_screen(
-        &mut ui,
-        kudelma_ui_core::Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0),
-    );
-    ui.move_to(centre);
-    ui.step(&[crate::ui_test::key_press(
-        Key::Character('0'),
-        Modifiers::platform_shortcut(),
-        Some("0"),
-        false,
-    )]);
-    ui.hold(Modifiers::NONE);
-    assert_eq!(ui.canvas().camera.zoom, 1.0, "at 100%");
-    // The whole face is on the canvas, with room past its right end.
-    ui.centre_on(7);
-    ui
-}
-
-/// The Delay's face in the UI snapshot.
-fn delay_face(ui: &mut crate::ui_test::Ui) -> crate::snapshot::Widget {
-    let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == 7).expect("the Delay");
-    tile.widgets
-        .iter()
-        .find(|w| !w.handles.is_empty())
-        .expect("the face")
-        .clone()
-}
-
-/// The Delay's feedback now, as a share.
-fn feedback_now(ui: &crate::ui_test::Ui) -> f32 {
-    let node = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(kudelma_core::ModuleId(7))
-        .unwrap();
-    node.params[param_index!(DELAY, "feedback")]
-}
-
-/// The Feedback handle's centre on screen: the face's third handle.
-fn feedback_handle(ui: &mut crate::ui_test::Ui) -> kudelma_ui_core::Point {
-    let target = delay_face(ui).handles[2];
-    let centre = kudelma_ui_core::Point::new(target.x + target.width / 2.0, target.y + target.height / 2.0);
-    crate::faces::tests::on_screen(ui, centre)
-}
-
-/// The Delay's Feedback handle moves up and down: a drag up by 100 px, half
-/// its twin's 200 px throw, raises the feedback by 50 points, and a drag
-/// sideways changes nothing (module-faces.md, The taps face, The handles;
-/// headless `Ui` test).
-#[test]
-fn the_delays_feedback_handle_moves_up_and_down_only() {
-    let mut ui = delay_at_full(0.2);
-    let handle = feedback_handle(&mut ui);
-    ui.drag(handle, kudelma_ui_core::Point::new(handle.x, handle.y - 100.0), 8);
-    assert!((feedback_now(&ui) - 0.7).abs() < 1e-4, "{}", feedback_now(&ui));
-    // Past the double-click time, so the second press is no reset.
-    let _ = ui.wake_after(std::time::Duration::from_secs(1));
-    let handle = feedback_handle(&mut ui);
-    ui.drag(handle, kudelma_ui_core::Point::new(handle.x + 60.0, handle.y), 8);
-    assert!(
-        (feedback_now(&ui) - 0.7).abs() < 1e-4,
-        "sideways: {}",
-        feedback_now(&ui)
-    );
-}
-
-/// Handles that meet on the Delay: in Seconds with 4 taps at 25% feedback,
-/// Time sits at (T, 1/4) and Feedback at (T + T/4, 0.25), their targets
-/// overlapping. A press nearer Time's centre takes Time, and a press half
-/// way takes Feedback, the later in the handle order (module-faces.md,
-/// Handles that meet; headless `Ui` test).
-#[test]
-fn the_delays_handles_that_meet_take_the_nearest_and_the_later_on_a_tie() {
-    let mut ui = delay_at_full(0.25);
-    let set = |ui: &mut crate::ui_test::Ui, name: &str, value: f32| {
-        let index = DELAY.param_index(name).expect(name);
-        ui.app_mut().set_param(7, index, value);
-    };
-    set(&mut ui, "time_mode", 0.0);
-    set(&mut ui, "taps", 4.0);
-    let _ = ui.redraw();
-    let face = delay_face(&mut ui);
-    let centre = |r: crate::snapshot::Rect| kudelma_ui_core::Point::new(r.x + r.width / 2.0, r.y + r.height / 2.0);
-    let (time, feedback) = (centre(face.handles[0]), centre(face.handles[2]));
-    assert!(
-        time.distance(feedback) < 24.0,
-        "the targets overlap: {time:?} {feedback:?}"
-    );
-    let time_now = |ui: &crate::ui_test::Ui| {
-        let node = ui
-            .app()
-            .session
-            .controller
-            .graph()
-            .node(kudelma_core::ModuleId(7))
-            .unwrap();
-        node.params[param_index!(DELAY, "time")]
-    };
-    // Half way: a tie, which Feedback takes. Up moves the feedback only.
-    let (before, half) = (
-        time_now(&ui),
-        kudelma_ui_core::Point::new((time.x + feedback.x) / 2.0, (time.y + feedback.y) / 2.0),
-    );
-    let from = crate::faces::tests::on_screen(&mut ui, half);
-    ui.drag(from, kudelma_ui_core::Point::new(from.x, from.y - 20.0), 4);
-    assert!(feedback_now(&ui) > 0.25, "Feedback took the tie: {}", feedback_now(&ui));
-    assert_eq!(time_now(&ui), before, "Time stayed");
-    // Nearer Time's centre, on its far side from Feedback: Time.
-    let _ = ui.wake_after(std::time::Duration::from_secs(1));
-    let away = kudelma_ui_core::Point::new(2.0 * time.x - half.x, 2.0 * time.y - half.y);
-    let from = crate::faces::tests::on_screen(&mut ui, away);
-    let held = feedback_now(&ui);
-    ui.drag(from, kudelma_ui_core::Point::new(from.x + 30.0, from.y), 4);
-    assert!(time_now(&ui) > before, "Time took the nearer press");
-    assert_eq!(feedback_now(&ui), held, "Feedback stayed");
-}
-
-/// The Delay's Note now, as its choice index.
-fn note_now(ui: &crate::ui_test::Ui) -> f32 {
-    let node = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(kudelma_core::ModuleId(7))
-        .unwrap();
-    node.params[param_index!(DELAY, "note")]
-}
-
-/// Note's choice index named `name`.
-fn note_index(name: &str) -> f32 {
-    let spec = &DELAY.params[param_index!(DELAY, "note")];
-    spec.options.choices.iter().position(|c| *c == name).expect(name) as f32
-}
-
-/// The Note handle is a slider over the choice index: 0 to the last, step
-/// 1, its description the note's name; Increment steps the select's order,
-/// and SetValue takes an index (module-faces.md, A choice as a handle's
-/// twin; `ui.a11y_set_value` test).
-#[test]
-fn the_note_handle_is_a_slider_over_the_choice_index() {
-    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
-    ui.app_mut()
-        .set_param(7, param_index!(DELAY, "note"), note_index("1 bar"));
-    let _ = ui.redraw();
-    let tree = ui.a11y_tree();
-    let slider = tree.node("Note length handle");
-    let last = DELAY.params[param_index!(DELAY, "note")].options.choices.len() - 1;
-    assert_eq!(slider.range(), Some((0.0, last as f64)));
-    assert_eq!(slider.numeric_step(), Some(1.0));
-    assert_eq!(slider.number(), Some(f64::from(note_index("1 bar"))));
-    assert!(
-        slider.description().is_some_and(|d| d.starts_with("1 bar")),
-        "{:?}",
-        slider.description()
-    );
-    ui.a11y_action("Note length handle", accesskit::Action::Increment);
-    assert_eq!(note_now(&ui), note_index("1 bar dotted"), "in 4/4, the select's next");
-    ui.a11y_set_value("Note length handle", 3.0);
-    assert_eq!(note_now(&ui), 3.0, "SetValue takes an index");
-}
-
-/// A held handle's slider says where its time is held, as its readout and
-/// hover text do: Diffuse with 4 taps at 10 ms, and Note at 1 bar at
-/// 20 BPM (module-faces.md, The taps face, The handles; WCAG 1.3.1).
-#[test]
-fn a_held_handle_says_where_it_is_held() {
-    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
-    let set = |ui: &mut crate::ui_test::Ui, name: &str, value: f32| {
-        ui.app_mut().set_param(7, DELAY.param_index(name).unwrap(), value);
-    };
-    set(&mut ui, "time_mode", 0.0);
-    set(&mut ui, "mode", mode_index("Diffuse"));
-    set(&mut ui, "taps", 4.0);
-    set(&mut ui, "time", 0.010);
-    let _ = ui.redraw();
-    let tree = ui.a11y_tree();
-    let time = tree.node("Time handle").description();
-    assert!(time.is_some_and(|d| d.starts_with("10.0 ms, held at ")), "{time:?}");
-    set(&mut ui, "mode", mode_index("Clean"));
-    notes_at(&mut ui, 20.0, 4.0, "2 bars");
-    let tree = ui.a11y_tree();
-    assert_eq!(
-        tree.node("Note length handle").description(),
-        Some("2 bars, held at 16.0 s")
-    );
-}
-
-/// The Feedback handle's description is its value, then what its height
-/// means: the second repeat's height in Clean, and in Reverse, where it is
-/// the hollow mark, the level the next pass comes back at. The Time
-/// handle's value says it all (module-faces.md, The taps face, The
-/// handles; delay-effect.md, The Taps face; `ui.a11y_tree()` test).
-#[test]
-fn the_feedback_handle_says_what_its_height_means() {
-    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
-    let set = |ui: &mut crate::ui_test::Ui, name: &str, value: f32| {
-        ui.app_mut().set_param(7, DELAY.param_index(name).unwrap(), value);
-    };
-    set(&mut ui, "time_mode", 0.0);
-    set(&mut ui, "feedback", 0.4);
-    for (mode, meaning) in [
-        ("Clean", "the height of the second repeat"),
-        ("Reverse", "the level the next pass comes back at"),
-    ] {
-        set(&mut ui, "mode", mode_index(mode));
-        let _ = ui.redraw();
-        let tree = ui.a11y_tree();
-        let words = format!("40%, {meaning}");
-        assert_eq!(
-            tree.node("Feedback handle").description(),
-            Some(words.as_str()),
-            "{mode}"
-        );
-        let time = tree.node("Time handle").description();
-        assert!(time.is_some_and(|d| !d.contains(", the ")), "{mode}: {time:?}");
-    }
-}
-
-/// The index of the Delay's mode `name`.
-fn mode_index(name: &str) -> f32 {
-    let spec = &DELAY.params[param_index!(DELAY, "mode")];
-    spec.options
-        .choices
-        .iter()
-        .position(|&choice| choice == name)
-        .expect("a mode") as f32
-}
-
-/// Sets the Transport's (module 1) tempo and time signature, `beats`
-/// over a quarter note (`beat_unit`'s choice index 2), and the Delay's
-/// Notes mode on note `note`, then draws.
-fn notes_at(ui: &mut crate::ui_test::Ui, bpm: f32, numerator: f32, note: &str) {
-    let transport = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(kudelma_core::ModuleId(1))
-        .unwrap()
-        .descriptor;
-    for (name, value) in [("tempo", bpm), ("beats", numerator), ("beat_unit", 2.0)] {
-        let index = transport.param_index(name).expect(name);
-        ui.app_mut().set_param(1, index, value);
-    }
-    ui.app_mut().set_param(7, param_index!(DELAY, "time_mode"), 1.0);
-    ui.app_mut().set_param(7, param_index!(DELAY, "note"), note_index(note));
-    let _ = ui.redraw();
-}
-
-/// The screen point on the Delay's axis at `seconds`, not clamped to the
-/// axis, at the Note handle's height.
-fn axis_point(ui: &mut crate::ui_test::Ui, seconds: f32) -> kudelma_ui_core::Point {
-    let tile = ui.app().session.scene.module(7).expect("the Delay");
-    let widget = (0..tile.panel.widgets.len())
-        .find(|&w| tile.panel.widgets[w].face().is_some())
-        .expect("the face");
-    let layout = kudelma_canvas::FaceLayout::new(
-        tile.widget_bounds(widget).unwrap(),
-        tile.panel.widgets[widget].face().unwrap(),
-    );
-    let [low, high] = [0.001_f32, 8.0];
-    let place = (seconds / low).ln() / (high / low).ln();
-    let target = delay_face(ui).handles[1];
-    let world = kudelma_ui_core::Point::new(
-        layout.plot.x + place * layout.plot.width,
-        target.y + target.height / 2.0,
-    );
-    crate::faces::tests::on_screen(ui, world)
-}
-
-/// The Note handle snaps to the note whose true place is nearest: in 3/4,
-/// "1 bar" and "1/2 dotted" share a place, and a drag there picks "1 bar",
-/// the lower index; at 20 BPM, where several notes lie past the axis end, a
-/// drag past it picks by their true places (module-faces.md, A choice as a
-/// handle's twin; headless `Ui` test).
-#[test]
-fn the_note_handle_snaps_to_the_nearest_true_place() {
-    let mut ui = delay_at_full(0.4);
-    // 3/4 at 96 BPM: "1 bar" is 1.875 s, as is "1/2 dotted".
-    notes_at(&mut ui, 96.0, 3.0, "1/4");
-    let from = axis_point(&mut ui, 0.625);
-    let to = axis_point(&mut ui, 1.875);
-    ui.drag(from, to, 8);
-    assert_eq!(
-        note_now(&ui),
-        note_index("1 bar"),
-        "the lower index of two at one place"
-    );
-    // 4/4 at 20 BPM: "1/2" 6 s; past 8 s, "1 bar triplet" 8 s, "1/2 dotted"
-    // 9 s, "1 bar" 12 s, and "1 bar dotted" 18 s.
-    let _ = ui.wake_after(std::time::Duration::from_secs(1));
-    notes_at(&mut ui, 20.0, 4.0, "1/2");
-    for (seconds, note) in [(9.1, "1/2 dotted"), (12.5, "1 bar"), (17.0, "1 bar dotted")] {
-        let from = axis_point(&mut ui, 6.0);
-        let to = axis_point(&mut ui, seconds);
-        ui.drag(from, to, 8);
-        assert_eq!(note_now(&ui), note_index(note), "{seconds} s");
-        let _ = ui.wake_after(std::time::Duration::from_secs(1));
-        ui.app_mut()
-            .set_param(7, param_index!(DELAY, "note"), note_index("1/2"));
-        let _ = ui.redraw();
-    }
-}
-
-/// A tempo change during a Note drag moves the notes' places, and the next
-/// move snaps against the places as they are then: at 120 BPM the pointer
-/// holds "1/8" at 250 ms; at 240 BPM, 250 ms is "1/4" (module-faces.md, A
-/// choice as a handle's twin; headless `Ui` test).
-#[test]
-fn a_note_drag_snaps_to_the_places_after_a_tempo_change() {
-    let mut ui = delay_at_full(0.4);
-    notes_at(&mut ui, 120.0, 4.0, "1/8");
-    let at = axis_point(&mut ui, 0.25);
-    ui.move_to(at);
-    ui.press();
-    ui.move_to(kudelma_ui_core::Point::new(at.x + 4.0, at.y));
-    ui.move_to(at);
-    assert_eq!(note_now(&ui), note_index("1/8"), "held at 250 ms");
-    let tempo = param!(transport::TRANSPORT, "tempo").index();
-    ui.app_mut().set_param(1, tempo, 240.0);
-    let _ = ui.redraw();
-    ui.move_to(kudelma_ui_core::Point::new(at.x, at.y + 3.0));
-    ui.release();
-    assert_eq!(note_now(&ui), note_index("1/4"), "250 ms is a quarter note at 240 BPM");
-}
-
-/// A change of Note made elsewhere during a held drag, as from its select
-/// or a control command, is put back to the pointer's choice on the next
-/// move, even with the pointer still over the same note: the drag compares
-/// with the select's value now, not the press's (module-faces.md, A choice
-/// as a handle's twin).
-#[test]
-fn a_note_drag_puts_back_a_change_made_during_it() {
-    let mut ui = delay_at_full(0.4);
-    notes_at(&mut ui, 120.0, 4.0, "1/8");
-    let at = axis_point(&mut ui, 0.25);
-    ui.move_to(at);
-    ui.press();
-    ui.move_to(kudelma_ui_core::Point::new(at.x + 4.0, at.y));
-    ui.move_to(at);
-    assert_eq!(note_now(&ui), note_index("1/8"));
-    ui.app_mut()
-        .set_param(7, param_index!(DELAY, "note"), note_index("1/4"));
-    let _ = ui.redraw();
-    ui.move_to(kudelma_ui_core::Point::new(at.x, at.y + 3.0));
-    ui.release();
-    assert_eq!(note_now(&ui), note_index("1/8"), "the pointer is still over 1/8");
-}
-
-/// A change of Time mode to Seconds during a held Note drag hides the Note
-/// handle, and the drag then writes nothing: the hidden Note keeps its
-/// value, so Notes mode comes back as it was left (module-faces.md, Modes).
-#[test]
-fn a_note_drag_writes_nothing_once_its_handle_is_hidden() {
-    let mut ui = delay_at_full(0.4);
-    notes_at(&mut ui, 120.0, 4.0, "1/8");
-    let at = axis_point(&mut ui, 0.25);
-    let quarter = axis_point(&mut ui, 0.5);
-    ui.move_to(at);
-    ui.press();
-    ui.move_to(kudelma_ui_core::Point::new(at.x + 4.0, at.y));
-    ui.move_to(at);
-    ui.app_mut().set_param(7, param_index!(DELAY, "time_mode"), 0.0);
-    let _ = ui.redraw();
-    ui.move_to(quarter);
-    ui.release();
-    assert_eq!(note_now(&ui), note_index("1/8"), "the hidden Note did not move");
-}
-
-/// A change of Time mode to Notes during a held Time drag hides the Time
-/// handle's twin, and the drag then writes nothing: the hidden Time keeps
-/// its value, so Seconds mode comes back as it was left (module-faces.md,
-/// Modes; headless `Ui` test).
-#[test]
-fn a_time_drag_writes_nothing_once_its_handle_is_hidden() {
-    let mut ui = delay_at_full(0.4);
-    ui.app_mut().set_param(7, param_index!(DELAY, "time_mode"), 0.0);
-    let _ = ui.redraw();
-    let target = delay_face(&mut ui).handles[0];
-    let centre = kudelma_ui_core::Point::new(target.x + target.width / 2.0, target.y + target.height / 2.0);
-    let at = crate::faces::tests::on_screen(&mut ui, centre);
-    ui.move_to(at);
-    ui.press();
-    ui.move_to(kudelma_ui_core::Point::new(at.x + 20.0, at.y));
-    let held = delay_param(&ui, "time");
-    ui.app_mut().set_param(7, param_index!(DELAY, "time_mode"), 1.0);
-    let _ = ui.redraw();
-    ui.move_to(kudelma_ui_core::Point::new(at.x + 60.0, at.y));
-    ui.release();
-    assert_eq!(delay_param(&ui, "time"), held, "the hidden Time did not move");
-}
-
-/// At 20 BPM the Right key, pressed on the grabbed Note handle, steps the
-/// long notes at the axis end in the select's order, and each sits at the
-/// end with its arrow (module-faces.md, A choice as a handle's twin). The
-/// keys go through the canvas as a player's do, not through a screen
-/// reader's Increment, which the slider test covers.
-#[test]
-fn the_arrows_step_the_notes_at_the_axis_end_each_with_its_arrow() {
-    use kudelma_ui_core::{Key, Modifiers};
-    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
-    notes_at(&mut ui, 20.0, 4.0, "1 bar");
-    let face = DELAY.face().expect("the face").1;
-    let handle: &[&str] = &["Delay, Filters and effects", "Note length handle"];
-    ui.a11y_action(handle, accesskit::Action::Focus);
-    assert_eq!(ui.a11y_tree().focused().name(), Some("Note length handle"));
-    // Inside a face of several handles the arrows move between them, so
-    // the handle takes Space, its grab, first (module-faces.md, With
-    // several).
-    ui.tap_key(Key::Space, Modifiers::NONE);
-    // "1 bar triplet" is 8.0 s, on the end itself, so it has no arrow.
-    for (note, past) in [
-        ("1 bar", Some(End::High)),
-        ("1 bar dotted", Some(End::High)),
-        ("1 bar triplet", None),
-    ] {
-        assert_eq!(note_now(&ui), note_index(note));
-        let node = ui
-            .app()
-            .session
-            .controller
-            .graph()
-            .node(kudelma_core::ModuleId(7))
-            .unwrap();
-        let tempo = crate::scene::tempo_now(&ui.app().session.controller);
-        let shown = value(&DELAY, face, node, 48_000.0, tempo, 0);
-        let FacePicture::Taps(picture) = &shown.picture else {
-            panic!("a taps picture");
-        };
-        assert_eq!(picture.past[1], past, "{note}");
-        assert_eq!(shown.handles[1].x, 1.0, "{note} at the end");
-        ui.tap_key(Key::Right, Modifiers::NONE);
-    }
-}
-
-/// With the Time handle focused, a change of Time mode to Notes moves the
-/// focus to the Note handle, which takes its place, and back
-/// (module-faces.md, The taps face, The handles; headless `Ui` test).
-#[test]
-fn the_focus_moves_between_time_and_note_with_the_time_mode() {
-    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
-    let mode = param_index!(DELAY, "time_mode");
-    ui.app_mut().set_param(7, mode, 0.0);
-    let _ = ui.redraw();
-    ui.a11y_action("Time handle", accesskit::Action::Focus);
-    assert_eq!(ui.a11y_tree().focused().name(), Some("Time handle"));
-    ui.app_mut().set_param(7, mode, 1.0);
-    let _ = ui.redraw();
-    assert_eq!(
-        ui.a11y_tree().focused().name(),
-        Some("Note length handle"),
-        "into Notes"
-    );
-    ui.app_mut().set_param(7, mode, 0.0);
-    let _ = ui.redraw();
-    assert_eq!(ui.a11y_tree().focused().name(), Some("Time handle"), "and back");
 }
 
 /// The Delay's beat ticks: the powers of two of the beat from 1/16 to a
@@ -1008,11 +509,10 @@ fn the_face_tempo_waits_its_cap_from_the_last_move() {
     assert_eq!(tempo.step((edited, at(122.0)), ms(290), every), at(122.0), "100 ms on");
 }
 
-/// Diffuse with 4 taps and the knob at 10 ms: the Time handle stays on the
-/// knob, at 10 ms, while the time is held at the mode's floor times the
-/// taps, so the first repeat's last stem sits at about 65 ms; the readout
-/// and the line say "held at" and that time, and there is no hollow mark,
-/// so no guide (module-faces.md, The taps face, The handles).
+/// Diffuse with 4 taps and the knob at 10 ms: the time is held at the mode's
+/// floor times the taps, so the first repeat's last stem sits at about 65 ms,
+/// and the readout and the line say "held at" and that time (module-faces.md,
+/// The taps face).
 #[test]
 fn diffuse_with_four_taps_holds_the_time_and_says_where() {
     let (mut controller, id) = one(&fx::delay::DELAY);
@@ -1028,10 +528,6 @@ fn diffuse_with_four_taps_holds_the_time_and_says_where() {
         panic!("a taps picture")
     };
     let axis = [0.001, 8.0];
-    assert!(
-        (value.handles[0].x - log_position(0.01, axis)).abs() < 1e-6,
-        "Time on its knob"
-    );
     let first_repeat = picture.stems.iter().rfind(|stem| !stem.faded).expect("stems");
     let (low, high) = (log_position(0.06, axis), log_position(0.07, axis));
     assert!(
@@ -1039,71 +535,10 @@ fn diffuse_with_four_taps_holds_the_time_and_says_where() {
         "the last stem of the first repeat near 65 ms: {}",
         first_repeat.at
     );
-    assert_eq!(picture.hollow, None, "no hollow mark, so no guide");
     let (label, words) = &value.readouts[0];
     assert_eq!(label, "Time");
     assert!(words.starts_with("10.0 ms, held at 65"), "{words}");
     assert!(value.line.contains("Held at 65"), "{}", value.line);
-}
-
-/// The Delay's Time handle sits at its knob's place on the fixed axis, at
-/// every mode, tap count, and feedback, at height `1 / N` (module-faces.md,
-/// The taps face, The handles).
-#[test]
-fn the_delays_time_handle_sits_on_its_knob_at_every_setting() {
-    let (mut controller, id) = one(&fx::delay::DELAY);
-    controller.set(id, param!(fx::delay::DELAY, "time"), 0.3).unwrap();
-    for mode in 0..6 {
-        for taps in 1..=4 {
-            for feedback in [0.0, 0.5, 1.0] {
-                for (name, value) in [("mode", mode as f32), ("taps", taps as f32), ("feedback", feedback)] {
-                    controller.set_param_named(id, name, value).unwrap();
-                }
-                let node = controller.graph().node(id).unwrap();
-                let (_, face) = node.descriptor.face().unwrap();
-                let value = crate::faces::value(node.descriptor, face, node, 48_000.0, TEMPO, &|_| false);
-                let time = value.handles[0];
-                let at = (mode, taps, feedback);
-                assert!((time.x - log_position(0.3, [0.001, 8.0])).abs() < 1e-6, "{at:?}");
-                // Taps counts only in the tapped modes; Reverse and Shimmer
-                // have one tap.
-                let tapped = taps_shown(&controller, id);
-                let n = if tapped { taps as f32 } else { 1.0 };
-                assert!((time.y - 1.0 / n).abs() < 1e-6, "{at:?}: {}", time.y);
-            }
-        }
-    }
-}
-
-/// True when the Delay's Taps knob shows in its mode now.
-fn taps_shown(controller: &kudelma_core::Controller, id: kudelma_core::ModuleId) -> bool {
-    let node = controller.graph().node(id).unwrap();
-    let taps = param!(fx::delay::DELAY, "taps").index();
-    node.descriptor.is_shown(taps, &node.params)
-}
-
-/// Marks past the axis end sit at it with an arrow: Clean, 1 tap, 6 s puts
-/// the Feedback handle, at 12 s, at the right end; Shimmer at 6 s puts its
-/// hollow mark, at 2T, there too (module-faces.md, Marks outside the axis
-/// sit at its end).
-#[test]
-fn a_feedback_mark_past_8_s_sits_at_the_end_with_an_arrow() {
-    for mode in [0.0, 5.0] {
-        let (mut controller, id) = one(&fx::delay::DELAY);
-        // The time is in seconds here; a new Delay starts in Notes.
-        for (name, value) in [("mode", mode), ("time_mode", 0.0), ("taps", 1.0), ("time", 6.0)] {
-            controller.set_param_named(id, name, value).unwrap();
-        }
-        let node = controller.graph().node(id).unwrap();
-        let (_, face) = node.descriptor.face().unwrap();
-        let value = crate::faces::value(node.descriptor, face, node, 48_000.0, TEMPO, &|_| false);
-        let kudelma_canvas::FacePicture::Taps(picture) = &value.picture else {
-            panic!("a taps picture")
-        };
-        assert_eq!(picture.past[2], Some(kudelma_canvas::End::High), "mode {mode}");
-        assert_eq!(value.handles[2].x, 1.0, "mode {mode}: at the end");
-        assert!(value.handles[2].shown, "mode {mode}");
-    }
 }
 
 /// The Delay's face widget index on its panel.
@@ -1292,81 +727,6 @@ fn the_delays_band_sentence_in_notes_says_the_unit_once() {
     );
 }
 
-/// The Delay's parameter `name` now.
-fn delay_param(ui: &crate::ui_test::Ui, name: &str) -> f32 {
-    let node = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(kudelma_core::ModuleId(7))
-        .unwrap();
-    node.params[DELAY.param_index(name).unwrap()]
-}
-
-/// Focuses the node at the path `focus`, presses `key` with `modifiers`,
-/// and gives the Delay's `name` after it, from `start`.
-fn after_key(
-    ui: &mut crate::ui_test::Ui,
-    (name, start): (&str, f32),
-    focus: &[&str],
-    key: kudelma_ui_core::Key,
-    modifiers: kudelma_ui_core::Modifiers,
-) -> f32 {
-    ui.app_mut().set_param(7, DELAY.param_index(name).unwrap(), start);
-    let _ = ui.redraw();
-    ui.a11y_action(focus, accesskit::Action::Focus);
-    assert_eq!(ui.a11y_tree().focused().name(), focus.last().copied());
-    // Inside a face of several handles the arrows move between them, so a
-    // handle takes Space, its grab, first (module-faces.md, With several).
-    if focus.last().is_some_and(|name| name.ends_with(" handle")) {
-        ui.tap_key(kudelma_ui_core::Key::Space, kudelma_ui_core::Modifiers::NONE);
-    }
-    ui.tap_key(key, modifiers);
-    delay_param(ui, name)
-}
-
-/// Each of the Delay's handles, grabbed, moves as an arrow on its twin
-/// does, Shift finer as on its twin; Home on a handle is not the handle's,
-/// so it sets nothing (module-faces.md, The taps face, Acceptance criteria; headless
-/// `Ui` test).
-#[test]
-fn each_delay_handle_moves_as_an_arrow_on_its_twin() {
-    use kudelma_ui_core::{Key, Modifiers};
-    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
-    ui.app_mut().set_param(7, param_index!(DELAY, "time_mode"), 0.0);
-    let shift = Modifiers {
-        shift: true,
-        ..Modifiers::NONE
-    };
-    let tile = "Delay, Filters and effects";
-    for (name, start, handle, twin, key) in [
-        ("time", 0.3, "Time handle", "Time", Key::Right),
-        ("feedback", 0.4, "Feedback handle", "Feedback", Key::Up),
-    ] {
-        let handle_path: &[&str] = &[tile, handle];
-        let twin_path: &[&str] = &["Patch canvas", tile, twin];
-        for modifiers in [Modifiers::NONE, shift] {
-            let by_handle = after_key(&mut ui, (name, start), handle_path, key, modifiers);
-            let by_twin = after_key(&mut ui, (name, start), twin_path, key, modifiers);
-            assert_ne!(by_handle, start, "{handle} moves");
-            assert_eq!(by_handle, by_twin, "{handle} with {modifiers:?} as {twin}");
-        }
-        let home = after_key(&mut ui, (name, start), handle_path, Key::Home, Modifiers::NONE);
-        assert_eq!(home, start, "Home goes on to the canvas from {handle}");
-    }
-    // The Feedback handle takes every arrow, as a vertical slider does:
-    // Up and Right raise it, Down and Left lower it, each one step of its
-    // twin (module-faces.md, The taps face, The handles).
-    let feedback: &[&str] = &[tile, "Feedback handle"];
-    let up = after_key(&mut ui, ("feedback", 0.4), feedback, Key::Up, Modifiers::NONE);
-    let right = after_key(&mut ui, ("feedback", 0.4), feedback, Key::Right, Modifiers::NONE);
-    let down = after_key(&mut ui, ("feedback", 0.4), feedback, Key::Down, Modifiers::NONE);
-    let left = after_key(&mut ui, ("feedback", 0.4), feedback, Key::Left, Modifiers::NONE);
-    assert!(up > 0.4 && down < 0.4, "up {up}, down {down}");
-    assert_eq!((right, left), (up, down), "Right as Up, Left as Down");
-}
-
 mod tempo;
 
 /// The Modulated Delay's face with `mode`, at rest.
@@ -1392,9 +752,7 @@ fn the_modulated_delays_face_shows_its_sweep() {
     assert_eq!(picture.stems.len(), 2);
     let band = picture.sweep.expect("a band").band;
     assert!(band[0] < picture.stems[1].at && picture.stems[1].at < band[1]);
-    assert_eq!(value.handles[0].x, picture.stems[1].at);
-    assert_eq!(value.handles[1].x, band[1]);
-    assert_eq!(value.handles[1].y, 0.5);
+    assert!(value.handles.is_empty());
     let kudelma_canvas::FacePicture::Taps(vibrato) = modulated(4.0).picture else {
         panic!("a taps picture")
     };
@@ -1432,8 +790,8 @@ fn the_apps_readings_hold_the_sweeps_copies() {
 }
 
 /// The Diffuser shows both its values in one row, and its direct sound has
-/// a column of its own: at the shortest time, the bar on it is inside the
-/// well and clear of the Time handle (delay.md, the Diffuser).
+/// a column of its own: at the shortest time it is inside the well,
+/// left of the axis, where the first echo stands (delay.md, the Diffuser).
 #[test]
 fn the_diffusers_direct_sound_has_its_own_column() {
     let (mut controller, id) = one(&time::ALLPASS);
@@ -1446,11 +804,10 @@ fn the_diffusers_direct_sound_has_its_own_column() {
     assert_eq!(layout.readout_rows, 1, "one row holds both");
     let value = crate::faces::value(node.descriptor, face, node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(value.readouts.len(), 2);
-    let [time, feedback] = [0, 1].map(|handle| layout.handle_centre(value.handles[handle]).x);
-    let half = kudelma_style::DARK.faces.handle.bar[0] * 0.5;
-    assert!(
-        feedback - half > kudelma_style::DARK.faces.well.inset,
-        "inside the well"
-    );
-    assert!(feedback + half < time - half, "clear of the Time handle");
+    let kudelma_canvas::FacePicture::Taps(picture) = &value.picture else {
+        panic!("a taps picture")
+    };
+    let at = |stem: usize| kudelma_canvas::echo_x(&layout, picture.stems[stem].at);
+    assert!(at(0) > kudelma_style::DARK.faces.well.inset, "inside the well");
+    assert!(at(0) < layout.plot.x && layout.plot.x <= at(1), "left of the axis");
 }

@@ -65,6 +65,7 @@ const fn voice_value(
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Slides,
     handles: &[],
+    shows: &[],
     reads: &["distance", "left"],
     mode: None,
     draws: FaceDraw::Slides(SlidesDraw {

@@ -211,4 +211,13 @@ fn learn_mode_s_keys_hint_points_to_the_inspector() {
     let learn = crate::LearnView::default();
     let learning = CanvasModel::new(&scene, &selected).values(&values).learn(Some(&learn));
     assert_eq!(learning.focused_grid_hint(&state), Some(LEARN_HINT));
+    // The pointer rests on a step grid. The part that has the keys comes first.
+    state.hover = Some(Hit::Grid {
+        module: TILE + 1,
+        widget: 0,
+        cell: Some((0, 0)),
+    });
+    let mut out = Reaction::default();
+    learning.sync_grid_hint(&mut state, &mut out);
+    assert_eq!(out.events, [CanvasEvent::GridHint(Some(LEARN_HINT))]);
 }

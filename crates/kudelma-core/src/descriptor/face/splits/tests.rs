@@ -1,11 +1,17 @@
 use crate::descriptor::fixtures::*;
 use crate::descriptor::*;
 
-/// A split picture with these handles, of `output`'s values.
-const fn face(kind: FaceKind, handles: &'static [Handle], output: &'static str) -> FaceSpec {
+/// A split picture with these handles that shows `shows`, of `output`'s values.
+const fn face(
+    kind: FaceKind,
+    handles: &'static [Handle],
+    shows: &'static [&'static str],
+    output: &'static str,
+) -> FaceSpec {
     FaceSpec {
         kind,
         handles,
+        shows,
         reads: &[],
         mode: None,
         draws: FaceDraw::Splits(SplitsDraw { dots: |_| &[], output }),
@@ -23,23 +29,22 @@ fn check(face: &'static FaceSpec) -> Result<(), String> {
     .check_panel()
 }
 
-/// A split picture draws an output of its module and has one handle, which
-/// moves along the control it runs over; anything else is refused
+/// A split picture draws an output of its module, shows the one control it
+/// runs over, and has no handles; anything else is refused
 /// (module-faces.md, The split picture).
 #[test]
 fn a_split_picture_runs_along_one_control() {
     static ALONG: [Handle; 1] = [Handle::along("cutoff")];
-    static LEVEL: [Handle; 1] = [Handle::level("cutoff")];
-    static GOOD: FaceSpec = face(FaceKind::Splits, &ALONG, "low");
-    static NO_PORT: FaceSpec = face(FaceKind::Splits, &ALONG, "ghost");
-    static NO_HANDLE: FaceSpec = face(FaceKind::Splits, &[], "low");
-    static UPRIGHT: FaceSpec = face(FaceKind::Splits, &LEVEL, "low");
-    static OTHER: FaceSpec = face(FaceKind::Waveform, &ALONG, "low");
+    static GOOD: FaceSpec = face(FaceKind::Splits, &[], &["cutoff"], "low");
+    static NO_PORT: FaceSpec = face(FaceKind::Splits, &[], &["cutoff"], "ghost");
+    static HANDLE: FaceSpec = face(FaceKind::Splits, &ALONG, &[], "low");
+    static NOTHING: FaceSpec = face(FaceKind::Splits, &[], &[], "low");
+    static OTHER: FaceSpec = face(FaceKind::Waveform, &[], &["cutoff"], "low");
     assert_eq!(check(&GOOD), Ok(()));
     for (spec, why) in [
         (&NO_PORT, "`ghost`: no such output"),
-        (&NO_HANDLE, "one handle"),
-        (&UPRIGHT, "one handle"),
+        (&HANDLE, "no handles"),
+        (&NOTHING, "the one control"),
         (&OTHER, "split picture kind"),
     ] {
         let error = check(spec).unwrap_err();

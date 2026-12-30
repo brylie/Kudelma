@@ -1678,7 +1678,7 @@ impl App {
                                 name: Some(exposed.name.clone()),
                                 surface,
                                 display: None,
-                                off: exposed.grid.as_ref().map(|_| exposure::PART_OF_GRID),
+                                off: exposure::part_off(exposed),
                             },
                             row,
                         })

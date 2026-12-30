@@ -20,7 +20,7 @@ pub(super) fn of(face: &FaceSpec, d: &ModuleDescriptor, params: &[f32], index: u
         return Some(sibling(index, count));
     }
     let motion = face.motion()?;
-    let MotionForm::Opening = motion.form else {
+    let MotionForm::Opening { .. } = motion.form else {
         return None;
     };
     let set = *params.get(d.param_index(motion.param)?)?;

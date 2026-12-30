@@ -52,7 +52,7 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 
 18 by 15 grid units.
 
-- Note picture face, with handles on **Time** (`time`), **Note length** (`note`)
+- Note picture face
 - Select: **Pattern** (`pattern`)
 - Two-way box: **Time mode** (`time_mode`)
 - Select: **Mode** (`mode`)

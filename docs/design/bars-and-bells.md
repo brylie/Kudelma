@@ -192,9 +192,8 @@ ring from 180 to 550 ms and later. The recording can include room sound.
 - [ ] Bars offers only its six instruments and Bells only its two, and neither has a control that none of its instruments uses.
 - [ ] Octave 0 plays as before, bit for bit; Octave −1 on middle C plays the C below, within 1 cent where the instrument is in tune; and a note pushed past the range plays as the range rule says.
 - [x] Each instrument of Bars has a picture of its own, and its arch comes from the module's own table (`every_bar_has_its_own_look`, `the_arch_follows_the_second_mode`).
-- [x] The mallet shows Hardness on all six, and on the bars with a Position the handle keeps under the pointer (`every_bar_shows_its_mallet`, `a_bars_handle_stays_under_the_pointer`).
+- [x] The mallet shows Hardness on all six, and on the bars with a Position it stands where the bar is struck (`every_bar_shows_its_mallet`, `a_body_is_struck_at_its_share_of_the_body`).
 - [x] The Bells face draws the tones and the beat from the module's own tables and Beats, not from a stored drawing.
-- [x] On both bells a drag keeps the Beats dot under the pointer, and a press on the dot changes nothing.
 - [x] The hover text and the spoken line give Beats and the slowest pair's rate, linked, and the Beats help text says what it sets on each instrument.
 
 ## Out of scope

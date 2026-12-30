@@ -18,19 +18,22 @@ fn face() -> &'static FaceSpec {
     DYNAMICS.panel.widgets.iter().find_map(|w| w.face_spec()).unwrap()
 }
 
-/// The curve runs across the whole axis, and the Threshold handle stands
-/// on it at the threshold.
+/// The curve runs across the whole axis, and has no handle: Threshold and
+/// Ratio are knobs, and the words say both.
 #[test]
-fn the_curve_spans_the_axis_and_the_knee_handle_stands_on_it() {
+fn the_curve_spans_the_axis_with_no_handle() {
     let node = node(&[("threshold", -30.0)]);
     let value = value(&DYNAMICS, face(), &node);
     let points = &value.curves[0].points;
     assert_eq!(points.len(), CURVE_POINTS);
     assert_eq!(points[0][0], 0.0);
     assert_eq!(points[CURVE_POINTS - 1][0], 1.0);
-    let knee = value.handles[0];
-    assert!((knee.x - 0.5).abs() < 1e-6, "-30 dB is halfway: {knee:?}");
-    assert!(knee.shown);
+    assert!(value.handles.is_empty());
+    assert!(
+        value.line.contains("Threshold") && value.line.contains("atio"),
+        "{}",
+        value.line
+    );
 }
 
 /// With no reading, or a level under the axis, there is no dot; with one,
@@ -62,17 +65,6 @@ fn the_live_words_say_the_level_and_the_reduction() {
         live_words(face, Some([-12.0, -3.4])),
         "Input \u{2212}12 dB, reduced by 3 dB."
     );
-}
-
-/// The Ratio handle falls as Ratio rises with Manual make-up, and rises
-/// with Auto make-up, where the curve pivots on 0 dB; Threshold's handle
-/// is no level handle and never falls.
-#[test]
-fn the_ratio_handle_says_which_way_it_moves_now() {
-    let manual = value(&DYNAMICS, face(), &node(&[("make_up", 0.0)]));
-    assert_eq!(manual.falls, vec![false, true]);
-    let auto = value(&DYNAMICS, face(), &node(&[("make_up", 1.0)]));
-    assert_eq!(auto.falls, vec![false, false]);
 }
 
 /// With a cable into the sidechain the spoken line ends "Level from the
@@ -153,23 +145,6 @@ fn duck_draws_the_gain_against_the_sidechain() {
     assert!((y - place(-18.0, draw.range)).abs() < 1e-6);
 }
 
-/// Where the Ratio point would stand closer to the knee point than a
-/// handle's side and the gap, as at a threshold near 0 dB, the face moves
-/// it along the curve until they are that far apart, both inside the plot.
-#[test]
-fn the_handles_keep_apart() {
-    let node = node(&[("mode", 0.0), ("threshold", -2.0), ("make_up", 0.0)]);
-    let room = handle_room(&DYNAMICS, face(), &node.params);
-    assert!(room > 0.0);
-    let value = value(&DYNAMICS, face(), &node);
-    let [knee, slope] = [value.handles[0], value.handles[1]];
-    let apart = (knee.x - slope.x).hypot(knee.y - slope.y);
-    assert!(apart >= room - 1e-3, "{apart} < {room}");
-    for h in [knee, slope] {
-        assert!((0.0..=1.0).contains(&h.x) && (0.0..=1.0).contains(&h.y), "{h:?}");
-    }
-}
-
 /// `d`'s signal-form face, its node with `params` set, and its value.
 fn signal(d: &'static ModuleDescriptor, params: &[(&str, f32)]) -> (&'static FaceSpec, Node, FaceValue) {
     let (controller, id) = crate::faces::tests::one(d);
@@ -183,8 +158,8 @@ fn signal(d: &'static ModuleDescriptor, params: &[(&str, f32)]) -> (&'static Fac
     (face, node, value)
 }
 
-/// The Wave Shaper's face has its cross and its Bias handle at rest, which tells
-/// it from the Drive's, whose picture has neither (module-faces.md, The
+/// The Wave Shaper's face has its cross at rest, which tells it from the
+/// Drive's, whose picture has none. Neither has a handle (module-faces.md, The
 /// signal form).
 #[test]
 fn the_shapers_cross_tells_it_from_the_drive() {
@@ -197,7 +172,7 @@ fn the_shapers_cross_tells_it_from_the_drive() {
     assert_eq!(picture.zero, Some(0.5));
     assert!(!picture.unity);
     assert_eq!(picture.lines, ["Drive +9 dB", "Bias +0.00", "Saturate"]);
-    assert_eq!(value.handles.iter().filter(|h| h.shown).count(), 2);
+    assert!(value.handles.is_empty());
     assert_eq!(value.curves[0].points.len(), SIGNAL_POINTS);
     let (_, _, value) = signal(&DRIVE, &[]);
     let FacePicture::Transfer(picture) = &value.picture else {
@@ -205,20 +180,22 @@ fn the_shapers_cross_tells_it_from_the_drive() {
     };
     assert_eq!(picture.cross, None);
     assert_eq!(picture.lines, ["Drive +12 dB", "Overdrive"]);
-    assert_eq!(value.handles.len(), 1);
+    assert!(value.handles.is_empty());
 }
 
-/// More Bias moves the curve's centre left, so its handle falls: a drag to
-/// the left raises it, and the handle follows the pointer.
+/// More Bias moves the curve's centre left, and the cross on it, so the
+/// picture follows the knob.
 #[test]
-fn the_bias_handle_follows_the_pointer() {
+fn the_cross_moves_left_with_more_bias() {
     use kudelma_modules::distort::shaper::SHAPER;
-    let (_, _, rest) = signal(&SHAPER, &[]);
-    let (_, _, moved) = signal(&SHAPER, &[("bias", 0.5)]);
-    assert!(moved.handles[1].x < rest.handles[1].x);
-    assert_eq!(rest.falls, [false, true]);
-    let (_, _, negative) = signal(&SHAPER, &[("bias", -0.5)]);
-    assert!(negative.line.contains("bias \u{2212}0.5"), "{}", negative.line);
+    let across = |bias: f32| {
+        let (_, _, value) = signal(&SHAPER, &[("bias", bias)]);
+        let FacePicture::Transfer(picture) = &value.picture else {
+            panic!("a transfer picture");
+        };
+        picture.cross.expect("a cross")[0]
+    };
+    assert!(across(0.5) < across(0.0) && across(0.0) < across(-0.5));
 }
 
 /// The live part of the curve runs as far each way as the sound reaches,

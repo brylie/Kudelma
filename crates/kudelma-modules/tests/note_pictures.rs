@@ -300,7 +300,7 @@ fn variations_run_has_room_for_every_change() {
     for (delay, seconds) in [(0.0, 0.25), (0.01, 0.25), (0.1, 2.0), (0.25, 5.0)] {
         let picture = VARIATION_PICTURE.picture(set!(VARIATION, "delay" = delay));
         assert_eq!(picture.span, frames(seconds), "delay {delay}");
-        assert_eq!(picture.handle.unwrap().at, frames(f64::from(delay)));
+        assert_eq!(picture.setting.unwrap().at, frames(f64::from(delay)));
     }
     for (steps, reach) in [(0.0, 5.0 / 120.0), (2.0, 5.0 / 120.0), (7.0, 0.1)] {
         let run = VARIATION_PICTURE

@@ -4,8 +4,8 @@
 
 use kudelma_core::signal::trigger;
 use kudelma_core::{
-    Channels, FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    Channels, FaceDraw, FaceKind, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
+    ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use kudelma_dsp::bowed::Bowed;
 
@@ -17,7 +17,8 @@ use crate::rand::{Streams, seed_from, seed_param};
 /// The string, and the bow across it (bowed-string.md, Face).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Body,
-    handles: &[Handle::along("position")],
+    handles: &[],
+    shows: &["position"],
     reads: &["swing", "lasts", "bow_used"],
     mode: Some("instrument"),
     draws: FaceDraw::Body {

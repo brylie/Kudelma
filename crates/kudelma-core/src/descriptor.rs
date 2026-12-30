@@ -21,6 +21,7 @@ mod param;
 mod port;
 mod reference;
 mod seconds;
+mod whole;
 
 pub use category::{CATEGORIES, Category, category_by_slug};
 pub use data::{
@@ -31,25 +32,25 @@ pub use data::{
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
-    BarDraw, BlendDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace,
-    ChordKeysState, CircleDraw, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage, CopiesCloud, CopiesDraw,
-    CopiesNow, CopyNow, DecayDraw, DecayPicture, DrawnCycle, EXAMPLE_SLIDES, FACE_ROWS, FaceDraw, FaceKind, FaceSpec,
-    FanDraw, FieldDraw, Followed, ForkDraw, FunctionDraw, FunctionShape, Handle, HandleStand, ImageView, LampCells,
-    LampLit, LampWords, LampsArrow, LampsDraw, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene,
-    LaneState, LevelCurveDraw, LevelForm, LineForm, LineValue, MAX_PARTS, MAX_STORED, MAX_TONES, MAX_TRACE_LINES,
-    MOST_COPIES_SHOWN, Magnitude, MarkLook, MotionForm, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRangeDraw,
-    NoteRoute, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PhraseDraw,
-    PhraseNext, PhraseOrder, PhrasePress, PhraseSlot, PhraseState, PhraseWait, PitchJoin, PitchLine, PitchLineDraw,
-    PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext, ResponseLevels, ResponseMotion, ResponsePeaks,
-    ResponseRing, ResponseShape, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER,
-    SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode,
-    SliceState, SlideExample, SlidesDraw, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms,
-    StateDraw, StateHandle, StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun,
-    StateShape, StateTime, StateView, Stem, StemKind, StemTones, StemsDraw, StemsState, StepDraw, StepPattern,
-    StoredValues, StruckBar, SweepDraw, TRACE_SECONDS, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone,
-    TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TraceScale, TransferDraw,
-    TransferForm, UnderBar, ValueBarsDraw, VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle,
-    WaveStack, WaveformDraw, lane_window, no_marks, slice_scale,
+    BarDraw, BlendDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChordKeysState, CircleDraw,
+    Contour, ContourAxis, ContourDraw, ContourPart, ContourStage, CopiesCloud, CopiesDraw, CopiesNow, CopyNow,
+    DecayDraw, DecayPicture, DrawnCycle, EXAMPLE_SLIDES, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw, FieldDraw,
+    Followed, ForkDraw, FunctionDraw, FunctionShape, Handle, ImageView, LampCells, LampLit, LampWords, LampsArrow,
+    LampsDraw, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState, LevelCurveDraw,
+    LevelForm, LineForm, LineValue, MAX_PARTS, MAX_STORED, MAX_TONES, MAX_TRACE_LINES, MOST_COPIES_SHOWN, Magnitude,
+    MarkLook, MotionForm, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRangeDraw, NoteRoute, NoteRun, NoteSteps,
+    NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PhraseDraw, PhraseNext, PhraseOrder, PhrasePress,
+    PhraseSlot, PhraseState, PhraseWait, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS,
+    ResponseAxis, ResponseContext, ResponseLevels, ResponseMotion, ResponsePeaks, ResponseRing, ResponseShape,
+    ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS,
+    SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode, SliceState, SlideExample,
+    SlidesDraw, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StateArms, StateDraw, StateHandle, StateImage,
+    StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateTime, StateView, Stem,
+    StemKind, StemTones, StemsDraw, StemsState, StepDraw, StepPattern, StoredValues, StruckBar, SweepDraw,
+    TRACE_SECONDS, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom, TraceLine,
+    TraceLook, TraceMark, TraceMarks, TraceRange, TraceScale, TransferDraw, TransferForm, UnderBar, ValueBarsDraw,
+    VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, lane_window,
+    no_marks, slice_scale,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
@@ -71,6 +72,7 @@ pub use param::{
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 pub use reference::{ExampleError, ParamRef, PortRef, Reference, example_in};
 pub use seconds::{read_long_time, seconds_text};
+pub use whole::{SCENE_ITEM_PLACES, SCENE_ITEM_SIZE, SCENE_PARTS, WholeControl};
 
 use crate::module::Module;
 

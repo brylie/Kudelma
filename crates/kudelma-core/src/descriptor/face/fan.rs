@@ -5,7 +5,7 @@
 /// and the sound cannot disagree.
 #[derive(Debug, Clone, Copy)]
 pub struct FanDraw {
-    /// The parameter that every offset is multiplied by: the handle's.
+    /// The parameter that every offset is multiplied by.
     pub amount: &'static str,
     /// The fan at the module's parameter values, for a cable of this many
     /// voices.

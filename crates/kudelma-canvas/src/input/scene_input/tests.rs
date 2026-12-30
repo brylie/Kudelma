@@ -49,6 +49,7 @@ fn value(lines: usize) -> SceneListValue {
             coming: None,
             adds: true,
             picking: false,
+            on_surface: false,
         }),
         live: vec![SceneLive::default(); lines],
         name: "Quiet verse".into(),
@@ -486,4 +487,38 @@ fn the_hover_text_says_the_curve() {
     assert_eq!(title(2), None);
     let (.., now, _) = canvas.scene_hover(AT.0, AT.1, (LINES, 2)).expect("the line");
     assert!(now.is_some_and(|now| now.ends_with(CHANGES_AT_THE_END)));
+}
+
+/// On a panel the arrows go through the scenes and between the rows, Enter
+/// presses, and there is no menu of a scene.
+#[test]
+fn the_keys_play_the_buttons_on_a_panel() {
+    let (scene, selected) = (scene(), BTreeSet::from([AT.0]));
+    let mut list = value(0);
+    let still = Arc::make_mut(&mut list.still);
+    still.on_surface = true;
+    still.names = (0..8).map(|n| format!("Part {n}")).collect();
+    let values = values(list);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = state();
+    state.focus.set(AT.0, AT.1, false);
+    for (pressed, scene) in [
+        (Key::Right, 1),
+        (Key::Down, 5),
+        (Key::Down, 5),
+        (Key::Left, 4),
+        (Key::Up, 0),
+        (Key::Up, 0),
+        (Key::End, 7),
+        (Key::Home, 0),
+    ] {
+        assert_eq!(key(&canvas, &mut state, pressed), []);
+        assert_eq!(focused(&canvas, &state), Some(ScenePart::Letter(scene)), "{pressed:?}");
+    }
+    let press = SceneAction::Press(ScenePart::Letter(0));
+    assert_eq!(key(&canvas, &mut state, Key::Enter), [press]);
+    assert_eq!(canvas.scene_key_menu(&state, AT), None);
+    let at = centre(&canvas, ScenePart::Letter(2));
+    assert_eq!(canvas.scene_menu_cell(AT.0, AT.1, at), None);
+    assert_eq!(canvas.scene_list_hint(AT.0, AT.1, at), Some(BUTTON_HINT));
 }

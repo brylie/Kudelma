@@ -133,6 +133,13 @@ impl View {
         self.kept.clear();
     }
 
+    /// Learn mode or Pick begins: the keys let go of the notes, and an open field closes
+    /// with no change, as a knob's does.
+    pub(crate) fn let_go_for_a_mode(&mut self) {
+        self.held = false;
+        self.draft = None;
+    }
+
     /// Shows `by` times as much time, and keeps the time `around` at its place.
     fn zoom(&mut self, phrase: &Phrase, around: f32, by: f32) {
         let span = (self.span * by).clamp(phrase.beat(), layout::latest(phrase).max(phrase.bar()));
@@ -295,6 +302,36 @@ pub(crate) enum Message {
         /// Less time.
         closer: bool,
     },
+    /// A press or a drag that would change the notes in learn mode or Pick, where it
+    /// changes nothing and says why.
+    Kept,
+}
+
+impl Message {
+    /// True for what changes the phrase, or begins to: it takes hold of notes or
+    /// types in a field. What ends or gives back a drag is not one, so a drag
+    /// that one of them cuts off still ends its undo step.
+    pub(crate) fn edits(&self) -> bool {
+        matches!(
+            self,
+            Self::Bars { first: true, .. }
+                | Self::Slide(..)
+                | Self::Open(..)
+                | Self::Type(..)
+                | Self::Enter
+                | Self::Put { .. }
+                | Self::Draw(_)
+                | Self::Nudge(_)
+                | Self::Hold(true)
+                | Self::Add
+                | Self::Remove
+                | Self::Copy(true)
+                | Self::Paste
+                | Self::Pasted { .. }
+                | Self::Repeat
+                | Self::Kept
+        )
+    }
 }
 
 /// The phrase the editor shows, as it is now.
@@ -705,6 +742,7 @@ impl App {
             | Message::Follow
             | Message::Page
             | Message::Look(_)
+            | Message::Kept
             | Message::OnlyScale(_)
             | Message::Shows(_) => {}
             // A value that is being typed is for the notes as they are now, so
@@ -765,7 +803,7 @@ impl App {
                 self.put_notes(&phrase, notes, true, select);
             }
             Message::Bars { bars, first } => self.put_bars(&phrase, bars, first),
-            Message::BarsDone | Message::SlideDone | Message::Forget => {}
+            Message::BarsDone | Message::SlideDone | Message::Forget | Message::Kept => {}
             Message::Below(below) => {
                 let below = below && self.bars_show();
                 let view = &mut self.session.dock.notes;
@@ -986,6 +1024,9 @@ impl App {
 
     /// What the status line says while the keys are in the note editor.
     pub(crate) fn notes_hint(&mut self) -> CanvasHint {
+        if self.touch_is_safe() {
+            return CanvasHint::NotesKept;
+        }
         let view = &self.session.dock.notes;
         let phrase = self.phrase().filter(|_| view.held);
         let held = phrase.and_then(|phrase| phrase.notes().get(view.at?).copied());

@@ -24,6 +24,23 @@ pub(crate) const PART_OF_GRID: &str = "Part of a crossing grid";
 /// Why a crossing's own Expose is off while its whole grid is exposed.
 pub(crate) const EXPOSED_WITH_GRID: &str = "Exposed with its crossing grid";
 
+/// [`PART_OF_GRID`] for From, Position, and To of a Scene's item.
+const PART_OF_SCENES: &str = "Part of the scenes";
+
+/// [`EXPOSED_WITH_GRID`] for a parameter of a Scene.
+const EXPOSED_WITH_SCENES: &str = "Exposed with the scenes";
+
+/// Why the Unexpose of `exposed` alone is off on its own surface, when it is a
+/// part of a whole control.
+pub(super) fn part_off(exposed: &kudelma_patch::Exposed) -> Option<&'static str> {
+    exposed.grid.as_ref()?;
+    Some(if crate::surface::is_scene_part(exposed) {
+        PART_OF_SCENES
+    } else {
+        PART_OF_GRID
+    })
+}
+
 /// The label of a sub-patch tile's row for its surface item `exposed`: its
 /// name, or for a part of a whole grid the grid's name and `label`, the
 /// crossing's own, as "Routing: In 1 to out 2".
@@ -41,68 +58,89 @@ pub(super) fn surface_label(exposed: &kudelma_patch::Exposed, label: &str) -> St
 fn grid_off(hierarchy: &Hierarchy, tile: u32, param: &str, row: &ExposureRow) -> Option<&'static str> {
     let part = |instance: u32, name: &str| {
         let item = hierarchy.exposed_index(ModuleId(instance), name)?;
-        hierarchy.exposed_item(ModuleId(instance), item)?.grid.as_ref()
+        hierarchy
+            .exposed_item(ModuleId(instance), item)
+            .filter(|exposed| exposed.grid.is_some())
     };
-    if part(tile, param).is_some() {
-        return Some(PART_OF_GRID);
+    if let Some(exposed) = part(tile, param) {
+        return part_off(exposed);
     }
     let further = row.name.as_deref().and_then(|name| part(row.module, name));
-    further.map(|_| EXPOSED_WITH_GRID)
+    further.map(|exposed| {
+        if crate::surface::is_scene_part(exposed) {
+            EXPOSED_WITH_SCENES
+        } else {
+            EXPOSED_WITH_GRID
+        }
+    })
 }
 
+/// What a whole control is called in a note: one of them, and more.
+type Nouns = [&'static str; 2];
+
+/// A crossing grid in a note.
+const GRIDS: Nouns = ["a crossing grid", "crossing grids"];
+
+/// The item of a Scene in a note.
+const SCENE_SETS: Nouns = ["a set of scenes", "sets of scenes"];
+
 /// What the inspector of the sub-patch tile `instance` says of the whole
-/// crossing grids on its surface that the tile does not draw, and why: one
-/// on a module this build does not know, and one that a designed panel has
-/// no room for (panels.md, A crossing grid on a designed panel). Their
-/// values are its rows. A grid the tile draws needs no note.
+/// controls on its surface that the tile does not draw, and why: one on a
+/// module this build does not know, and one that a designed panel has no room
+/// for (panels.md, A crossing grid on a designed panel). Their values are its
+/// rows. One that the tile draws needs no note.
 pub(super) fn grid_note(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -> Option<String> {
     let map = hierarchy.surface_map(instance);
     let level = hierarchy.surface_path(instance)?;
-    let (mut missing, mut no_room): (Vec<&str>, Vec<&str>) = (Vec::new(), Vec::new());
-    for (item, entry) in hierarchy.exposed_items(instance) {
-        let Some(grid) = entry.grid.as_ref().filter(|_| map.widget(item).is_none()) else {
-            continue;
-        };
-        let names = match hierarchy.grid_behind(graph, level, entry) {
-            Some(_) => &mut no_room,
-            None => &mut missing,
-        };
-        if !names.contains(&grid.name.as_str()) {
-            names.push(&grid.name);
+    let mut lines = Vec::new();
+    for nouns in [GRIDS, SCENE_SETS] {
+        let (mut missing, mut no_room): (Vec<&str>, Vec<&str>) = (Vec::new(), Vec::new());
+        for (item, entry) in hierarchy.exposed_items(instance) {
+            let Some(grid) = entry.grid.as_ref().filter(|_| map.widget(item).is_none()) else {
+                continue;
+            };
+            if crate::surface::is_scene_part(entry) != (nouns == SCENE_SETS) {
+                continue;
+            }
+            let names = match hierarchy.whole_behind(graph, level, entry) {
+                Some(_) => &mut no_room,
+                None => &mut missing,
+            };
+            if !names.contains(&grid.name.as_str()) {
+                names.push(&grid.name);
+            }
         }
+        lines.extend(missing_line(&missing, nouns));
+        lines.extend(no_room_line(&no_room, nouns));
     }
-    let lines: Vec<String> = [grid_missing_line(&missing), grid_no_room_line(&no_room)]
-        .into_iter()
-        .flatten()
-        .collect();
     (!lines.is_empty()).then(|| lines.join(" "))
 }
 
-/// The note's line for grids on a module this build does not know.
-fn grid_missing_line(names: &[&str]) -> Option<String> {
+/// The note's line for whole controls on a module this build does not know.
+fn missing_line(names: &[&str], [noun, nouns]: Nouns) -> Option<String> {
     match names {
         [] => None,
         [one] => Some(format!(
-            "{one} is a crossing grid on a module this build does not have. The tile does not draw it. Its values still play."
+            "{one} is {noun} on a module this build does not have. The tile does not draw it. Its values still play."
         )),
         [rest @ .., last] => Some(format!(
-            "{} and {last} are crossing grids on modules this build does not have. The tile does not draw them. Their values still play.",
+            "{} and {last} are {nouns} on modules this build does not have. The tile does not draw them. Their values still play.",
             rest.join(", ")
         )),
     }
 }
 
-/// The note's line for grids a designed panel has no room for. A panel
+/// The note's line for whole controls a designed panel has no room for. A panel
 /// takes a new widget below the others until it is as tall as a panel can
 /// be, so only then is there no room.
-fn grid_no_room_line(names: &[&str]) -> Option<String> {
+fn no_room_line(names: &[&str], [noun, nouns]: Nouns) -> Option<String> {
     match names {
         [] => None,
         [one] => Some(format!(
-            "{one} is a crossing grid. The panel is as tall as a panel can be and has no room for it. Move or remove widgets to make room, and the panel draws it."
+            "{one} is {noun}. The panel is as tall as a panel can be and has no room for it. Move or remove widgets to make room, and the panel draws it."
         )),
         [rest @ .., last] => Some(format!(
-            "{} and {last} are crossing grids. The panel is as tall as a panel can be and has no room for them. Move or remove widgets to make room, and the panel draws them.",
+            "{} and {last} are {nouns}. The panel is as tall as a panel can be and has no room for them. Move or remove widgets to make room, and the panel draws them.",
             rest.join(", ")
         )),
     }
@@ -212,11 +250,11 @@ impl App {
         let Some(w) = d.panel.widgets.get(widget) else {
             return Vec::new();
         };
-        // A crossing grid is exposed whole or not at all, never as its
+        // A crossing grid or the scenes are exposed whole or not at all, never as its
         // first level (sub-patches.md, Exposing a whole crossing grid).
-        if let Some(spec) = w.crossing_spec() {
-            let caption = kudelma_patch::control_caption(d, spec.key);
-            return self.grid_exposure(tile, spec.key, caption, in_slot);
+        if let Some(control) = w.kind.whole_control() {
+            let caption = kudelma_patch::control_caption(d, control.key());
+            return self.grid_exposure(tile, control.key(), caption, in_slot);
         }
         let rows = if let Some(main) = d.control_param(w, &node.params) {
             let second = w.second().and_then(|name| d.param_index(name));

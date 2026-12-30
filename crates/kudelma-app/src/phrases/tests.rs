@@ -263,6 +263,29 @@ fn copy_and_paste_a_phrase() {
     assert_eq!(phrases(&ui, 2)[0], (Some(2), 3));
 }
 
+/// A paste that was asked for before learn mode or Pick mode began changes no
+/// phrase when the clipboard answers after it, and says why.
+#[test]
+fn a_late_paste_changes_nothing_in_learn_mode() {
+    for learning in [false, true] {
+        let mut ui = with_phrases(3);
+        ask(&mut ui, Message::Copy(1, 1));
+        let text = ui.clipboard().expect("the phrase").to_string();
+        let before = phrases(&ui, 1);
+        if learning {
+            ui.send(crate::Message::Learn(crate::learn::Message::Toggle));
+        }
+        let answer = Message::Pasted {
+            at: (1, 2),
+            generation: ui.app().generation,
+            text: ClipboardText::Text(text),
+        };
+        ui.send(crate::Message::Dock(crate::dock::Message::Phrase(answer)));
+        assert_eq!(phrases(&ui, 1) == before, learning, "learning: {learning}");
+        assert_eq!(ui.app().alerts.status() == kudelma_canvas::SAFE_HINT, learning);
+    }
+}
+
 /// A paste of anything else changes nothing and says so.
 #[test]
 fn a_paste_of_no_phrase_says_so() {

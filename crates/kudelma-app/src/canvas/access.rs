@@ -567,15 +567,6 @@ fn slider_value(kind: &WidgetViewKind, spec: Option<&ParamSpec>, position: f32) 
     }
 }
 
-/// How many options a choice control has, whose position is the index of
-/// its option; `None` for every other kind.
-fn choice_count(kind: &WidgetViewKind) -> Option<usize> {
-    match kind {
-        WidgetViewKind::Select { options, .. } => Some(options.len()),
-        _ => None,
-    }
-}
-
 /// A slider that a screen reader can step and set, or a spin button for a
 /// whole number. Each value of an XY pad or a range is a
 /// slider too.

@@ -10,7 +10,7 @@
 use super::svf_damping;
 use kudelma_core::signal::EdgeDetector;
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, HandleStand, Module, ModuleConfig,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module, ModuleConfig,
     ModuleDescriptor, ModuleRole, MotionForm, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortRange, PortSpec, ProcessContext, ResponseAxis, ResponseMotion, SignalType, Widget, param_index,
 };
@@ -182,6 +182,7 @@ pub static LOW_PASS_GATE: ModuleDescriptor = ModuleDescriptor {
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[],
+    shows: &[],
     reads: &["open_now"],
     mode: None,
     draws: FaceDraw::ResponseCurve {
@@ -198,13 +199,11 @@ static FACE: FaceSpec = FaceSpec {
             param: "open",
             at: |_, reading| reading,
             faint: &[0.3, 0.6, 1.0],
-            form: MotionForm::Opening,
+            form: MotionForm::Opening {
+                hz: |params, context| cutoff_hz(params[LowPassGate::OPEN], context.sample_rate),
+            },
         }),
         ring: None,
-        stand: Some(HandleStand {
-            param: "open",
-            at: |params, context, _| Some((0, cutoff_hz(params[LowPassGate::OPEN], context.sample_rate))),
-        }),
         line: Some(spoken_line),
     },
 };

@@ -94,6 +94,7 @@ pub static FROM_CLOCK: ModuleDescriptor = ModuleDescriptor {
 static FROM_CLOCK_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::TimeTrace,
     handles: &[],
+    shows: &[],
     reads: &["gap"],
     mode: None,
     draws: FaceDraw::TimeTrace(TraceDraw {

@@ -97,6 +97,7 @@ pub static NOISE: ModuleDescriptor = ModuleDescriptor {
 static NOISE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Slopes,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::Slopes(SlopesDraw {

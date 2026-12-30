@@ -31,7 +31,7 @@ A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs 
 |---|---|---|---|
 | **Attack** (`attack`) | 0.0005 to 10 s, logarithmic | 0.01 s | Time to rise to 1 after the gate goes high. |
 | **Decay** (`decay`) | 0.0005 to 10 s, logarithmic | 0.2 s | Time to fall from 1 to the sustain level, or to 0 in AD mode. |
-| **Sustain** (`sustain`) | 0 to 1 | 0.7 | The level the decay falls to and holds while the gate stays high, in ADSR. |
+| **Sustain** (`sustain`) | 0 to 1 | 0.7 | The level the decay falls to. It holds there while the gate stays high, or starts again from there with Loop on. |
 | **Release** (`release`) | 0.0005 to 10 s, logarithmic | 0.3 s | Time to fall to 0 after the gate goes low, in ADSR and AR. |
 | **Mode** (`mode`) | ADSR, AD, or AR | ADSR | ADSR follows the gate; AD rises and falls once; AR rises while the gate is held and falls when it is released. |
 | **Curve** (`curve`) | -1 to 1 | 0.5 | Bends every stage. 0 is straight, above 0 starts fast with a slow tail, below 0 starts slow. |

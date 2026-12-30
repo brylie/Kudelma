@@ -156,7 +156,7 @@ pub(crate) struct WidgetIds {
     focus: Option<(u32, usize)>,
     /// The handle picked inside the focused face, whose axis slider is the
     /// focused part (module-faces.md, Its accessibility nodes).
-    pub(crate) focus_handle: Option<usize>,
+    pub(crate) focus_handle: Option<kudelma_canvas::FocusedHandle>,
     /// The cell the keys are on inside the focused step grid, and whether
     /// it is grabbed: that cell's node is the focused part.
     pub(crate) focus_cell: Option<kudelma_canvas::FocusedCell>,
@@ -398,14 +398,6 @@ pub(crate) fn face_handle_of_axis(kind: &WidgetViewKind, axis: usize) -> Option<
         seen += handle.axes.len();
         axis < seen
     })
-}
-
-/// True for the axis across the face of a handle that sets nothing now, as
-/// Frequency's with a cable in the Ring Modulator's Modulator: it has no
-/// slider (module-faces.md, The split face).
-pub(crate) fn is_still(widget: &crate::snapshot::Widget, kind: &WidgetViewKind, axis: usize) -> bool {
-    let first = |handle: usize| axis == 0 || face_handle_of_axis(kind, axis - 1) != Some(handle);
-    face_handle_of_axis(kind, axis).is_some_and(|handle| widget.still_handles.contains(&handle) && first(handle))
 }
 
 /// The axes of a face's handles, in order, each with its knob twin.
@@ -789,18 +781,25 @@ pub(crate) fn canvas_focus(
     {
         return Some(field);
     }
+    // A picture that is dragged: the knob the drag turns, so a screen reader
+    // hears what it hears as the knob is turned (module-faces.md, What a drag
+    // says).
+    if let Some((module, _)) = ids.focus
+        && let Some(twin) = ids.focus_handle.and_then(|handle| handle.spoken)
+        && widget_of(module, twin).is_some_and(|shown| shown.inert.is_none())
+        && let Some(id) = ids.get(module, twin)
+    {
+        return Some(id.clone());
+    }
     // A face with a handle picked: that handle's first axis's slider.
     if let Some((module, widget)) = ids.focus
-        && let Some(handle) = ids.focus_handle
+        && let Some(kudelma_canvas::FocusedHandle { handle, .. }) = ids.focus_handle
         && let Some(id) = ids.get(module, widget)
         && let Some(WidgetViewKind::Face(face)) = ids.detail(module, widget).map(|d| &d.kind)
         && handle < face.handles.len()
     {
         let axis: usize = face.handles[..handle].iter().map(|h| h.axes.len()).sum();
         let kind = &ids.detail(module, widget).expect("its detail").kind;
-        // A first axis that sets nothing has no slider: the next one's.
-        let still = widget_of(module, widget).is_some_and(|shown| is_still(shown, kind, axis));
-        let axis = axis + usize::from(still);
         return Some(piece_id(id, kind, Piece::Axis(axis)));
     }
     // Inside a curve: the selected point's place across, or the segment.

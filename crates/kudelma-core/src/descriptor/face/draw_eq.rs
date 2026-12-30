@@ -79,9 +79,7 @@ impl PartialEq for FaceDraw {
             (Self::Decay(a), Self::Decay(b)) => a == b,
             (Self::StateSpace(a), Self::StateSpace(b)) => a == b,
             (Self::Splits(a), Self::Splits(b)) => a == b,
-            (Self::Notes(a), Self::Notes(b)) => {
-                a.choice_place.is_some() == b.choice_place.is_some() && a.own_scale == b.own_scale && a.rows == b.rows
-            }
+            (Self::Notes(a), Self::Notes(b)) => a.own_scale == b.own_scale && a.rows == b.rows,
             (Self::Slice(a), Self::Slice(b)) => a == b,
             (Self::Stems(a), Self::Stems(b)) => a == b,
             (Self::Lane(a), Self::Lane(b)) => a == b,
@@ -144,14 +142,13 @@ fn same_taps(one: &FaceDraw, other: &FaceDraw) -> bool {
             follows_tempo,
             beats,
             signed,
-            choice_place,
             direct,
             sweep,
             ..
         } => Some((
             (axis, direct),
-            [follows_tempo, beats, signed, choice_place.is_some()],
-            sweep.map(|sweep| (sweep.depth, sweep.copies)),
+            [follows_tempo, beats, signed],
+            sweep.map(|sweep| sweep.copies),
         )),
         _ => None,
     };

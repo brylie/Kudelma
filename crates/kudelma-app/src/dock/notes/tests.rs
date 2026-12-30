@@ -16,6 +16,7 @@ mod fields;
 mod follow;
 mod gestures;
 mod keys;
+mod learn;
 mod many;
 mod rows;
 mod strip;

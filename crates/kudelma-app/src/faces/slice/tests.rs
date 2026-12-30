@@ -42,36 +42,22 @@ fn the_line_says_the_length_and_the_way() {
     assert_eq!(notes.line, "Stutter slice. Length 1/16, 125 ms. Repeats backwards.");
 }
 
-/// One handle shows, at the slice's end on the axis: 125 ms of 200 ms.
+/// The face has no handle, and reads out the length of its mode alone.
 #[test]
-fn the_handle_ends_the_slice() {
-    let value = at_rest(&node(&[("length", 0.125)]));
-    let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
-    assert_eq!(shown, [true, false]);
-    assert!((value.handles[0].x - slice_place(0.625)).abs() < 1e-6);
-    let notes = at_rest(&node(&[("time_mode", 1.0)]));
-    let shown: Vec<bool> = notes.handles.iter().map(|h| h.shown).collect();
-    assert_eq!(shown, [false, true]);
-}
-
-/// The note handle stands on its own note's place, so a drag snaps to what
-/// it shows, and a longer note's place is further right.
-#[test]
-fn the_note_handle_stands_on_its_choice() {
-    let node = node(&[("time_mode", 1.0)]);
-    let value = at_rest(&node);
-    let note = node.params[BUFFER_REPEAT.param_index("note").unwrap()] as usize;
-    let places = &value.choices[1];
-    assert_eq!(places[note], value.handles[1].x);
-    assert!(places[0] > places[note], "4 bars");
-    assert!(value.choices[0].is_empty(), "a time is no choice");
+fn it_reads_out_the_length_and_has_no_handle() {
+    for (mode, said) in [(0.0, [true, false]), (1.0, [false, true])] {
+        let value = at_rest(&node(&[("time_mode", mode)]));
+        assert!(value.handles.is_empty());
+        let shown: Vec<bool> = value.readouts.iter().map(|(_, words)| !words.is_empty()).collect();
+        assert_eq!(shown, said, "mode {mode}");
+    }
 }
 
 /// While a slice is caught the axis is the module's, whatever Length says,
-/// and a held axis keeps a longer slice's handle past its end.
+/// and the bracket is as long as the slice that plays.
 #[test]
 fn the_axis_holds_while_a_slice_is_caught() {
-    let (face, draw) = face();
+    let (_, draw) = face();
     let node = node(&[("length", 1.5)]);
     let caught = SliceState {
         mode: SliceMode::Repeating,
@@ -83,7 +69,6 @@ fn the_axis_holds_while_a_slice_is_caught() {
     assert_eq!(axis(&draw, &SliceState::default(), &node.params, TEMPO), 2.0);
     let held = axis(&draw, &caught, &node.params, TEMPO);
     assert_eq!(held, 0.2);
-    assert!(value(&BUFFER_REPEAT, face, &node, TEMPO, held).handles[0].x > 1.0);
     let live = live(&caught, 1.5, held, false);
     assert!((live.end - 0.625).abs() < 1e-6, "the slice that plays: {}", live.end);
     assert!((live.head.unwrap() - 0.25).abs() < 1e-6);

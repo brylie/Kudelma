@@ -25,7 +25,7 @@ fn layout() -> FaceLayout {
 /// Where it is plucked, as a share from the bridge.
 const PLACE: f32 = 0.2;
 
-/// The overlay's shapes of a plucked string at `swing`, with its handle.
+/// The overlay's shapes of a plucked string at `swing`.
 fn drawn(swing: f32) -> Vec<Shape> {
     let value = FaceValue {
         picture: FacePicture::Body(BodyPicture {
@@ -35,7 +35,6 @@ fn drawn(swing: f32) -> Vec<Shape> {
             hardness: Some(0.5),
             ..BodyPicture::default()
         }),
-        handles: vec![handle_place(BodyShape::String, PLACE, true)],
         ..FaceValue::default()
     };
     let live = BodyLive {
@@ -114,7 +113,7 @@ fn a_plucked_string_bends_at_the_pluck() {
 }
 
 /// The picture at rest has the body behind and the mallet's ring round the
-/// handle, but not the line, which the overlay draws.
+/// place it is plucked, but not the line, which the overlay draws.
 #[test]
 fn a_plucked_strings_line_is_in_the_overlay() {
     let mut shapes = Vec::new();
@@ -127,13 +126,16 @@ fn a_plucked_strings_line_is_in_the_overlay() {
     };
     build(&layout(), &picture, true, &DARK, &mut shapes);
     assert!(line(&shapes).is_empty());
-    let struck = layout().handle_centre(handle_place(BodyShape::String, PLACE, true));
+    let struck = struck_at(&layout(), BodyShape::String, PLACE);
     let ring = shapes
         .iter()
         .find(|shape| {
             let [x, y, width, height] = shape.rect();
             (x + width * 0.5 - struck.x).abs() < 1e-3 && (y + height * 0.5 - struck.y).abs() < 1e-3
         })
-        .expect("a ring round the handle");
-    assert!(ring.rect()[2] * 0.5 >= DARK.faces.handle.size * 0.5 + 2.0);
+        .expect("a ring round the place");
+    assert!(
+        ring.rect()[2] > DARK.faces.body.line * 2.0,
+        "the string shows inside it"
+    );
 }

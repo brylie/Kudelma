@@ -28,6 +28,7 @@ impl App {
                     self.stop_picking();
                 }
                 self.session.learn.start();
+                self.session.dock.notes.let_go_for_a_mode();
                 self.alerts.say("MIDI learn: click a control to map it".to_string());
                 self.refresh_learn();
             }

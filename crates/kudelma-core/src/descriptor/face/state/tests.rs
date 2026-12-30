@@ -16,6 +16,7 @@ const fn face(kind: FaceKind, views: &'static [StateView], rate: &'static str) -
     FaceSpec {
         kind,
         handles: &[],
+        shows: &[],
         reads: &[],
         mode: None,
         draws: FaceDraw::StateSpace(StateDraw {
@@ -27,7 +28,7 @@ const fn face(kind: FaceKind, views: &'static [StateView], rate: &'static str) -
             rate,
             place: |_, _| String::new(),
             handle: None,
-            tether: None,
+            held: None,
             live: None,
             image: None,
         }),
@@ -95,7 +96,7 @@ fn a_view_past_the_last_is_the_last() {
         rate: "cutoff",
         place: |_, _| String::new(),
         handle: None,
-        tether: None,
+        held: None,
         live: None,
         image: None,
     };

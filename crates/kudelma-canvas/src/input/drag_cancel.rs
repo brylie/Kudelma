@@ -45,4 +45,28 @@ impl CanvasModel<'_> {
         out.redraw();
         out.take();
     }
+
+    /// Ends a drag of a value that was held when MIDI learn or Pick mode began,
+    /// as its release does, so what it did stays as one step. *Why here and not
+    /// in the app alone:* the drag keeps its own value. If it ran on unheard,
+    /// the first move after the mode would jump by all that it missed.
+    pub(super) fn end_drag_in_a_mode(&self, state: &mut CanvasInput, now: Instant, out: &mut Reaction) {
+        if !self.touch_is_safe() {
+            return;
+        }
+        match state.interaction {
+            Interaction::Curve { pressed: true, .. } => {
+                let curve = std::mem::take(&mut state.interaction);
+                self.release_curve(state, curve, now, out);
+            }
+            Interaction::Grid { .. }
+            | Interaction::Turning { .. }
+            | Interaction::Pad { .. }
+            | Interaction::Handle { .. }
+            | Interaction::Range { .. }
+            | Interaction::Crossing(_)
+            | Interaction::Depth { .. } => self.end_gestures(state, out),
+            _ => {}
+        }
+    }
 }

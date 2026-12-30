@@ -34,6 +34,7 @@ const STOP_MAX: f32 = 256.0;
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Notes,
     handles: &[],
+    shows: &[],
     reads: &["moving"],
     mode: None,
     draws: FaceDraw::Phrase(PhraseDraw {

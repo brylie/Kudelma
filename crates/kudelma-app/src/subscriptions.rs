@@ -89,6 +89,20 @@ fn surface_turns(graph: &kudelma_core::Graph, hierarchy: &kudelma_patch::Hierarc
         .collect()
 }
 
+/// What wakes the scenes of each Scene on the surface of the sub-patch tile
+/// `tile`, under the surface's widget (scene.md, On the front panel).
+fn surface_scenes(graph: &kudelma_core::Graph, hierarchy: &kudelma_patch::Hierarchy, tile: u32) -> Vec<Wanted> {
+    let widgets = crate::surface::surface_widgets(hierarchy, ModuleId(tile));
+    widgets
+        .filter_map(|(widget, _)| {
+            let scene = crate::surface::scene_behind(graph, hierarchy, tile, widget.0)?;
+            let reads = crate::scene_lists::live_reads((tile, widget.0), scene, graph.node(scene)?.descriptor);
+            Some(reads)
+        })
+        .flatten()
+        .collect()
+}
+
 /// The lights, readouts, and meters on display values on the surface of the
 /// sub-patch tile `tile`, each reading the inner module's value
 /// (`docs/design/panels.md`, Exposed controls in a sub-patch).
@@ -208,7 +222,7 @@ fn face_lights(
             // is no band. A response curve's bands are its handles' along
             // the axis, so Comb Filter's feedback is none.
             let on_axis = !matches!(face.draws, kudelma_core::FaceDraw::ResponseCurve { .. })
-                || face.placed_handles().any(|handle| handle.along == *name);
+                || d.followed(face).any(|param| d.params[param].name == *name);
             // How far a gate is open keeps its last second too.
             let band = (band && !swings && on_axis) || face.opens().is_some();
             let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
@@ -315,6 +329,7 @@ impl App {
                 let Some(node) = graph.node(ModuleId(id)) else {
                     let mut wanted = surface_lights(graph, hierarchy, id);
                     wanted.extend(surface_turns(graph, hierarchy, id));
+                    wanted.extend(surface_scenes(graph, hierarchy, id));
                     return wanted;
                 };
                 let module = ModuleId(id);
@@ -330,7 +345,7 @@ impl App {
                     // A Scene list reads which scene is there, which one
                     // comes, and how far it is (panel-widgets.md, Scene list).
                     if matches!(w.kind, kudelma_core::WidgetKind::Scenes) {
-                        return crate::scene_lists::live_reads((id, index), d);
+                        return crate::scene_lists::live_reads((id, index), module, d);
                     }
                     // A step grid reads each lane's playing step, under
                     // its own widget and the lane's index, compared by
@@ -541,7 +556,7 @@ impl App {
     /// reading, as its last value is the best guess until the next one
     /// (`docs/design/panels.md`, Redraw).
     pub(crate) fn take_lights(&mut self, readings: lights::Sent) {
-        // A face's range is kept by the handle parameter its read moves
+        // A face's range is kept by the parameter its read moves
         // (module-faces.md, The band).
         for ((module, widget, _), range) in &readings.ranges {
             let graph = self.session.controller.graph();
@@ -552,7 +567,7 @@ impl App {
             let Some(face) = d.panel.widgets.get(*widget).and_then(|w| w.face_spec()) else {
                 continue;
             };
-            for along in face.banded().filter_map(|along| d.param_index(along)) {
+            for along in d.followed(face) {
                 self.session.face_ranges.insert((*module, *widget, along), *range);
             }
         }

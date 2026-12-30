@@ -12,6 +12,7 @@ use kudelma_ui::paint::testing::Painted;
 use kudelma_ui_core::Cursor;
 
 mod grid;
+mod scenes;
 
 /// The Multimode Filter tile on the canvas: its Cutoff and Resonance are exposed.
 const SVF: u32 = 2;

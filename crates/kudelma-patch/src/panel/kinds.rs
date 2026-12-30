@@ -17,7 +17,7 @@ use crate::hierarchy::MEMBER_LID;
 use crate::level::known_module;
 use crate::modes::{MEMBER_KIND, MEMBER_PARAM};
 use crate::{Exposed, ItemKind, ItemRef, Mode, Patch, PatchModule, SubPatch, shown_item};
-use kudelma_core::{MAX_SELECT_VALUES, ModuleDescriptor, ModuleKind, Registry, WidgetKind};
+use kudelma_core::{MAX_SELECT_VALUES, ModuleDescriptor, ModuleKind, Registry, SCENE_ITEM_SIZE, WidgetKind};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
@@ -157,21 +157,22 @@ impl ItemFacts {
                         .iter()
                         .any(|d| d.name == item.name && d.kind.latches());
             }
-            // A whole grid is one widget, the module's own crossing grid.
+            // A whole control is one widget: the module's own crossing grid,
+            // or what a Scene has on a panel.
             ItemKind::Control => {
-                if let Some(spec) = descriptor.crossing_grid(&item.name) {
-                    facts.own = WidgetKind::Crossings { spec };
+                if let Some(control) = descriptor.whole_control(&item.name) {
+                    facts.own = control.widget();
                 }
             }
         }
         facts
     }
 
-    /// True for a whole crossing grid that cannot be drawn, because nothing
+    /// True for a whole control that cannot be drawn, because nothing
     /// readable is behind it, as on a module this build does not have. Its
     /// widget on a designed panel is kept as it is, and none is added.
     pub fn is_held(&self) -> bool {
-        self.item == ItemKind::Control && !matches!(self.own, WidgetKind::Crossings { .. })
+        self.item == ItemKind::Control && self.own.whole_control().is_none()
     }
 
     /// The widget a saved `kind` stands for on this item, or `None` when it
@@ -228,6 +229,11 @@ impl ItemFacts {
                 WidgetKind::Crossings { .. } => self.own,
                 _ => return None,
             },
+            // The same for the scenes of a Scene.
+            PanelKind::Scenes => match self.own {
+                WidgetKind::Scenes => self.own,
+                _ => return None,
+            },
             PanelKind::Unknown => return None,
         };
         let own = kind_of(&self.own) == kind;
@@ -256,7 +262,11 @@ impl ItemFacts {
 
     /// How large the widget is, for the kind it is shown as.
     pub fn size(&self, shown: &WidgetKind) -> (u8, u8) {
-        shown.size()
+        match shown {
+            // The bar comes with the buttons, and the lines do not.
+            WidgetKind::Scenes => SCENE_ITEM_SIZE,
+            shown => shown.size(),
+        }
     }
 }
 
@@ -276,6 +286,7 @@ pub fn kind_of(kind: &WidgetKind) -> PanelKind {
         WidgetKind::Meter => PanelKind::Meter,
         WidgetKind::Scope => PanelKind::Scope,
         WidgetKind::Crossings { .. } => PanelKind::Crossings,
+        WidgetKind::Scenes => PanelKind::Scenes,
         _ => PanelKind::Unknown,
     }
 }

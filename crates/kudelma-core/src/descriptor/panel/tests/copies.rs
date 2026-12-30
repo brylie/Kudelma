@@ -92,6 +92,7 @@ fn a_copies_strip_stands_beside_one_face() {
     static STRIP: FaceSpec = FaceSpec {
         kind: FaceKind::Copies,
         handles: &[],
+        shows: &[],
         reads: &[],
         mode: None,
         draws: FaceDraw::Copies(crate::CopiesDraw {

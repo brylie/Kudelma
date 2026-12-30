@@ -36,6 +36,7 @@ fn list(scenes: usize, lines: usize) -> SceneListValue {
             coming: None,
             adds: true,
             picking: false,
+            on_surface: false,
         }),
         live: vec![SceneLive::default(); lines],
         ..SceneListValue::default()
@@ -266,4 +267,54 @@ fn a_curve_of_its_own_has_a_box() {
         part_at(bounds(), &value, icon.center(), &DARK),
         Some(ScenePart::Line(1))
     );
+}
+
+/// `scenes` on a panel, where the list is only buttons with the names.
+fn on_panel(scenes: usize) -> SceneListValue {
+    let mut value = list(scenes, 0);
+    Arc::make_mut(&mut value.still).on_surface = true;
+    value
+}
+
+/// On a panel there are only the scenes, in an item of one size. Each button is
+/// inside it and over the words, and none covers another. Up to four fill the
+/// width in one row, and five to eight stand in two rows of four places.
+#[test]
+fn the_buttons_on_a_panel_fill_one_size() {
+    let size = Size::new(25.0 * crate::GRID, 6.0 * crate::GRID);
+    let rect = Rect::new(Point::new(30.0, 40.0), size);
+    let words = words_rect(rect, &DARK);
+    for scenes in 1..=MOST_SCENES {
+        let value = on_panel(scenes);
+        assert_eq!(value.row(), (0..scenes).map(ScenePart::Letter).collect::<Vec<_>>());
+        let areas: Vec<Rect> = (value.row().into_iter())
+            .map(|part| part_rect(rect, &value, part, &DARK).unwrap())
+            .collect();
+        for (n, a) in areas.iter().enumerate() {
+            assert!(a.x >= rect.x && a.x + a.width <= rect.x + rect.width + 0.01, "{scenes}");
+            assert!(a.y >= rect.y && a.y + a.height <= words.y + 0.01, "{scenes}");
+            assert_eq!(part_at(rect, &value, a.center(), &DARK), Some(ScenePart::Letter(n)));
+            for b in &areas[n + 1..] {
+                let apart = a.x + a.width <= b.x || a.y + a.height <= b.y;
+                assert!(apart, "{scenes} scenes: {a:?} and {b:?}");
+            }
+        }
+        let rows = if scenes > PANEL_ROW { 2.0 } else { 1.0 };
+        let gap = DARK.canvas.scene_list.letter_gap;
+        let high = (rect.height - words.height - (rows - 1.0) * gap) / rows;
+        assert!((areas[0].height - high).abs() < 0.01, "{scenes}");
+    }
+}
+
+/// Up and Down go between the two rows. From a place with no scene under it,
+/// Down goes to the last one.
+#[test]
+fn the_rows_on_a_panel_are_one_step_apart() {
+    let six = on_panel(6);
+    assert_eq!(six.across(1, true), Some(5));
+    assert_eq!(six.across(3, true), Some(5), "the last one");
+    assert_eq!(six.across(5, false), Some(1));
+    assert_eq!((six.across(5, true), six.across(1, false)), (None, None));
+    assert_eq!(on_panel(4).across(0, true), None, "one row");
+    assert_eq!(list(6, 0).across(1, true), None, "the tile has one row");
 }

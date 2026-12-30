@@ -69,7 +69,7 @@ struct Readout {
     row_end: f32,
 }
 
-/// Every readout of every built-in response curve, with each handle's
+/// Every readout of every built-in response curve, with its
 /// values at their smallest, their largest, and as they come, as the canvas
 /// paints it at `zoom` with text as wide as `width` says. Then the names of
 /// those that are not painted whole.
@@ -81,21 +81,17 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
             continue;
         }
         let values: [fn(&kudelma_core::ParamSpec) -> f32; 3] = [|p| p.min, |p| p.max, |p| p.default];
-        // A handle whose second axis has a stand-in in another mode is painted
-        // in both, the stand-in's own mode second.
-        let stands_in = face.handles.iter().any(|handle| handle.instead.is_some());
+        // A comb is painted in both its forms, since each shows its own value.
+        let two_forms = d.param_index("form").is_some();
         let passes = values
             .into_iter()
             .flat_map(|value| [(value, false), (value, true)])
-            .filter(|&(_, other)| stands_in || !other);
+            .filter(|&(_, other)| two_forms || !other);
         for (value, other) in passes {
             let mut app = crate::tests::app();
             let c = &mut app.session.controller;
             let module = c.add_module(d).unwrap();
-            for spec in face
-                .handle_params()
-                .filter_map(|p| d.params.iter().find(|s| s.name == p))
-            {
+            for spec in face.said_params().filter_map(|p| d.params.iter().find(|s| s.name == p)) {
                 c.set_param_named(module, spec.name, value(spec)).unwrap();
             }
             if let Some(bands) = d.param_index("bands") {
@@ -109,11 +105,21 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
             }
             app.commit();
             app.refresh_values();
-            for (h, handle) in face.handles.iter().enumerate() {
-                // A handle with nowhere to stand has no readout, as Spacing's
-                // while one band is in sight.
+            // EQ shows the words of the handle the keyboard is on, and every
+            // other face all that it says.
+            let picks: Vec<(Option<usize>, Vec<&str>)> = if face.handles.len() > 2 {
+                let handles = face.handles.iter().enumerate();
+                handles
+                    .map(|(h, handle)| (Some(h), handle.params().collect()))
+                    .collect()
+            } else {
+                vec![(None, face.said_params().collect())]
+            };
+            for (handle, params) in picks {
+                // A handle not shown has no readout.
                 let value = app.session.values.get(module.0, index).unwrap();
-                if !value.face.as_ref().unwrap().handles[h].shown {
+                let handles = &value.face.as_ref().unwrap().handles;
+                if handle.is_some_and(|h| !handles[h].shown) {
                     continue;
                 }
                 let tile = app.session.scene.module(module.0).expect("its tile").clone();
@@ -123,13 +129,11 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
                     origin: tile.position,
                     zoom,
                 };
-                // A tile with the keyboard is drawn whole at any zoom, and EQ
-                // shows the words of the handle the keyboard is on.
-                let inside = face.handles.len() > 2;
+                // A tile with the keyboard is drawn whole at any zoom.
                 let still = Still {
                     camera,
                     focus: Some((module.0, index)),
-                    handle: inside.then_some(h),
+                    handle,
                     ..Still::default()
                 };
                 let mut painter = Measured {
@@ -140,16 +144,10 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
                 let bounds = Rect::new(Point::ORIGIN, Size::new(4_000.0, 4_000.0));
                 CanvasInput::still(&model, still, app.clock.now()).paint(&model, bounds, &mut painter);
                 let node = app.session.controller.graph().node(module).unwrap();
-                let hidden = if other { handle.across } else { handle.instead };
-                // Ladder's Drive has a readout and no handle.
-                let also = face.ring().map(|ring| ring.also);
-                for spec in handle
-                    .params()
-                    .filter(|&p| Some(p) != hidden)
-                    .chain(also)
-                    .filter_map(|p| d.params.iter().find(|s| s.name == p))
-                {
-                    let words = value_words(spec, node.params[d.param_index(spec.name).unwrap()]);
+                let shown = params.iter().filter_map(|name| d.param_index(name));
+                for index in shown.filter(|&index| d.is_shown(index, &node.params)) {
+                    let spec = &d.params[index];
+                    let words = value_words(spec, node.params[index]);
                     let what = format!("{}: {} {words} at {zoom}", d.id, spec.label);
                     let texts: Vec<&Painted> = painter
                         .recorder

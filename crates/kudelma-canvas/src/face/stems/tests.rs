@@ -1,7 +1,6 @@
 use super::*;
-use crate::HandlePlace;
-use crate::face::FaceValue;
-use crate::face::{Archetype, FacePicture, FaceView};
+use crate::face::{Archetype, FaceView};
+use kudelma_style::DARK;
 use kudelma_ui::paint::packed;
 
 /// The Resonant Body's face, 16 by 5 units, with its row of readouts.
@@ -22,20 +21,6 @@ fn layout() -> FaceLayout {
         Rect::new(Point::new(0.0, 0.0), Size::new(16.0 * grid, 5.0 * grid)),
         &view,
     )
-}
-
-/// A value whose handle stands at the ring time `ring`.
-fn value(ring: f32) -> FaceValue {
-    FaceValue {
-        handles: vec![HandlePlace {
-            x: 0.0,
-            y: ring_height(ring),
-            shown: true,
-            lifted: None,
-        }],
-        picture: FacePicture::Stems(StemsPicture::default()),
-        ..FaceValue::default()
-    }
 }
 
 /// `count` tones, evenly spread, each as loud as a strike makes it.
@@ -93,27 +78,20 @@ fn a_tone_stands_on_the_floor_and_hangs_under_it() {
     assert_eq!((bar[0], bar[2]), (bright[0], bright[2]));
 }
 
-/// The first tone's bar ends on the dashed line, where the handle stands, at
-/// any ring time, and a tone that dies at once still has a bar.
+/// A bar ends at its tone's ring time, lower for a longer one, the longest
+/// at the plot's foot, and a tone that dies at once still has a bar.
 #[test]
-fn the_first_bar_ends_at_the_handle() {
+fn a_bar_ends_at_its_ring_time() {
     let layout = layout();
-    for ring in [0.2, 0.6, 1.0] {
+    let bar = |ring: f32| {
         let mut state = live(1);
         state.tones[0].ring = ring;
-        let [_, y, _, height] = coloured(&marks(&layout, &state, &DARK), DARK.surfaces.text_dim)[0];
-        let handle = layout.handle_point(value(ring).handles[0]);
-        assert!(
-            (y + height - handle.y).abs() < 0.01,
-            "{ring}: {} and {}",
-            y + height,
-            handle.y
-        );
-    }
-    let mut short = live(1);
-    short.tones[0].ring = 0.0;
-    let bar = coloured(&marks(&layout, &short, &DARK), DARK.surfaces.text_dim)[0];
-    assert_eq!(bar[3], DARK.faces.stems.bar_min);
+        coloured(&marks(&layout, &state, &DARK), DARK.surfaces.text_dim)[0]
+    };
+    let foot = |ring| bar(ring)[1] + bar(ring)[3];
+    assert!(foot(0.2) < foot(0.6) && foot(0.6) < foot(1.0));
+    assert!((foot(1.0) - layout.at(0.0, 0.0).y).abs() < 0.01);
+    assert_eq!(bar(0.0)[3], DARK.faces.stems.bar_min);
 }
 
 /// Where two tones stand too close, the one a strike makes louder is drawn,
@@ -157,43 +135,26 @@ fn many_tones_have_thin_stems() {
     assert_eq!(width(17), DARK.faces.stems.thin);
 }
 
-/// The handle is the short bar of one that moves up and down, clear of the
-/// stems and inside the well at both ends of its way.
+/// The axis runs across the whole well inside its padding, and the longest
+/// bar ends clear of the readout.
 #[test]
-fn the_handle_has_its_own_margin() {
+fn the_plot_fills_the_well() {
     let layout = layout();
-    let gap = DARK.faces.handle.gap;
-    for ring in [0.0, 1.0] {
-        let value = value(ring);
-        let outline = crate::face::handle::outline(&layout, &value, 0, value.handles[0], &DARK).rect;
-        assert_eq!([outline.width, outline.height], DARK.faces.handle.bar);
-        assert!(outline.x - gap >= layout.well().x, "{outline:?}");
-        assert!(
-            outline.x + outline.width + gap <= across(&layout, 0.0),
-            "clear of the lowest tone"
-        );
-        let row = layout.readouts.unwrap();
-        assert!(outline.y + outline.height + gap <= row.y + 0.01, "clear of the readout");
-    }
+    let (plot, area) = (layout.plot, layout.area);
+    assert_eq!(plot.x - area.x, WELL_PADDING);
+    assert_eq!(area.x + area.width - plot.x - plot.width, WELL_PADDING);
+    let row = layout.readouts.unwrap();
+    assert!((row.y - plot.y - plot.height - WELL_PADDING).abs() < 0.01);
 }
 
-/// The Reduced step draws the floor alone, with no grid. The dashed line at the
-/// first tone's ring time belongs to the handle, so no step draws it.
+/// The Reduced step draws the floor alone, with no grid.
 #[test]
 fn the_reduced_step_keeps_the_floor() {
     let layout = layout();
     let count = |full| {
         let mut shapes = Vec::new();
         build(&layout, full, &DARK, &mut shapes);
-        shapes
+        shapes.len()
     };
-    assert_eq!(count(false).len(), 1);
-    let shapes = count(true);
-    assert_eq!(shapes.len(), 1 + DECADES.len());
-    let dashes = level_line(&layout, value(0.5).handles[0], &DARK);
-    assert!(dashes.len() > 1 && !coloured(&dashes, DARK.surfaces.text_dim).is_empty());
-    assert!(
-        coloured(&shapes, DARK.surfaces.text_dim).is_empty(),
-        "no dashes at rest"
-    );
+    assert_eq!((count(false), count(true)), (1, 1 + DECADES.len()));
 }

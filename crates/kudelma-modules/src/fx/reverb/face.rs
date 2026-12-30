@@ -30,6 +30,7 @@ pub(super) fn face_line(read: &PanelRead<'_>) -> String {
 pub(super) static REVERB_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Decay,
     handles: &[],
+    shows: &[],
     reads: &[LIGHT],
     mode: Some("mode"),
     draws: FaceDraw::Decay(DecayDraw {

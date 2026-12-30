@@ -20,9 +20,7 @@ impl CanvasModel<'_> {
             pinned: still.pinned,
             ..CanvasInput::default()
         };
-        state
-            .focus
-            .set_face_handle(still.handle.map(|handle| focus::FaceFocus { handle, grab: false }));
+        state.focus.set_face_handle(still.handle.map(focus::FaceFocus::on));
         state
             .focus
             .set_grid_cell(still.cell.map(|(lane, step)| focus::GridFocus {
@@ -331,9 +329,7 @@ impl CanvasModel<'_> {
                                 // A Focus on a handle's slider picks the
                                 // handle inside its face.
                                 if let Some(handle) = self.focus_handle {
-                                    state
-                                        .focus
-                                        .set_face_handle(Some(super::focus::FaceFocus { handle, grab: false }));
+                                    state.focus.set_face_handle(Some(super::focus::FaceFocus::on(handle)));
                                 }
                                 // A Focus on a cell of a step grid puts
                                 // the keys inside on that cell.
@@ -634,6 +630,7 @@ impl CanvasModel<'_> {
             }
             Event::Pointer(PointerEvent::Moved) => {
                 state.focus_first = false;
+                self.end_drag_in_a_mode(state, now, out);
                 // A move with no place is the pointer leaving the canvas's
                 // view, as into a panel above it: it is over nothing now.
                 let Some(screen) = screen else {
@@ -894,6 +891,7 @@ impl CanvasModel<'_> {
                     grid @ Interaction::Grid { .. } => self.release_grid(state, grid, now, out),
                     curve @ Interaction::Curve { .. } => self.release_curve(state, curve, now, out),
                     Interaction::Crossing(press) => self.release_crossing(press, out),
+                    Interaction::Handle { axes, told, .. } => Self::end_handle(state, &axes, told),
                     Interaction::Resizing {
                         module,
                         original,
@@ -1015,7 +1013,6 @@ impl CanvasModel<'_> {
                     | Interaction::Moving { .. }
                     | Interaction::Turning { .. }
                     | Interaction::Pad { .. }
-                    | Interaction::Handle { .. }
                     | Interaction::Range { .. }
                     | Interaction::Depth { .. } => {}
                 }
@@ -1149,9 +1146,7 @@ impl CanvasModel<'_> {
             match hit {
                 Hit::Handle { module, widget, handle } => {
                     state.focus.set(module, widget, false);
-                    state
-                        .focus
-                        .set_face_handle(Some(focus::FaceFocus { handle, grab: false }));
+                    state.focus.set_face_handle(Some(focus::FaceFocus::on(handle)));
                 }
                 _ => {
                     if let [widget] = widgets[..] {
@@ -1225,7 +1220,7 @@ impl CanvasModel<'_> {
             }
             Hit::Widget { module, widget }
                 if self.learn.is_some()
-                    && self.learns(module, widget)
+                    && self.learn_takes(module, widget)
                     && self.scene.is_live_control(module, widget) =>
             {
                 self.select_for_edit(module, out);

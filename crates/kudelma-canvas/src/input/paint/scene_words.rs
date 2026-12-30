@@ -49,7 +49,9 @@ impl CanvasModel<'_> {
                 let at = to_screen(Point::new(x, room.center_y()));
                 painter.text(&one_line(text, size * zoom, room.width * zoom, align, at, colour, clip));
             };
-            self.write_scene_lines(rect, value, &mut write);
+            if !value.still.on_surface {
+                self.write_scene_lines(rect, value, &mut write);
+            }
             self.write_scene_row(rect, value, &mut write);
             self.paint_curve_icons(rect, value, (zoom, clip), to_screen, painter);
         }
@@ -173,7 +175,14 @@ impl CanvasModel<'_> {
                     } else {
                         ink
                     };
-                    write(&scene_letter(scene).to_string(), body, area, Align::Center, ink);
+                    // A button on a surface has the scene's name, cut to it.
+                    let name = value.still.names.get(scene).filter(|_| value.still.on_surface);
+                    let room = area.width - 2.0 * style.canvas.scene_list.letter_gap;
+                    let text = name.map_or_else(
+                        || scene_letter(scene).to_string(),
+                        |name| fit_label(name, room, body).into_owned(),
+                    );
+                    write(&text, body, area, Align::Center, ink);
                 }
                 ScenePart::Pick => {
                     let ink = if value.still.picking {

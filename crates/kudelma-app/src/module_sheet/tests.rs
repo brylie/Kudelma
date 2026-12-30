@@ -4,8 +4,8 @@ use clap::Parser;
 use kudelma_canvas::{FrameRecord, GridAttribute};
 use kudelma_core::{FaceKind, data, param};
 use kudelma_modules::{
-    clock, display, distort, env, eq, filter, fx, gate, level, math, mix, note, phase, rand, test_modules, time,
-    transport,
+    clock, display, distort, env, eq, filter, fx, gate, level, math, mix, note, pattern, phase, rand, test_modules,
+    time, transport,
 };
 use kudelma_ui::paint::testing::{Painted, Recorder};
 use kudelma_ui_core::TextStyle;
@@ -181,7 +181,6 @@ fn each_pose_shows() {
             &[
                 " hover text",
                 " focused, widest text",
-                "Face handle focused",
                 " port focused",
                 "Selected and focused",
             ],
@@ -191,11 +190,11 @@ fn each_pose_shows() {
             &[
                 " hover text",
                 " focused, widest text",
-                "Face handle focused",
                 " port focused",
                 "Selected and focused",
             ],
         ),
+        (pattern::ESCAPE_TIME.id, &["Face handle focused"]),
         (note::CHORD_SEQUENCER.id, &["Step grid cell focused"]),
         (env::SEGMENT_ENVELOPE.id, &["Curve pinned end focused"]),
         (
@@ -284,12 +283,6 @@ fn each_cell_holds_what_its_label_says() {
                 Normal,
                 &[10_187.4, 0.2, 0.0, 1.0],
             ),
-            ("Face handle focused", 1.0, Normal, plain),
-            ("Pointer in the picture", 1.0, Normal, plain),
-            ("Pointer on face handle", 1.0, Normal, plain),
-            // 40 px right of a 200 px throw is a fifth of the cutoff's three
-            // decades, about 3.98 times; 20 px up adds 0.1 to the resonance.
-            ("Face handle dragged", 1.0, Normal, &[3_981.07, 0.3, 0.0, 1.0]),
             ("In port focused", 1.0, Normal, plain),
             ("Selected and focused", 1.0, Normal, plain),
             ("Every control at minimum", 1.0, Normal, &[20.0, 0.0, 0.0, 0.0]),
@@ -326,12 +319,6 @@ fn each_cell_holds_what_its_label_says() {
                 Normal,
                 &[0.0, 16.0, 4.0, 0.0, 0.996_132_8],
             ),
-            ("Face handle focused", 1.0, Normal, plain),
-            ("Pointer in the picture", 1.0, Normal, plain),
-            ("Pointer on face handle", 1.0, Normal, plain),
-            // The pointer goes 40 px right and 20 px up from the top of the
-            // ring, so the nearest step is the second.
-            ("Face handle dragged", 1.0, Normal, &[0.0, 16.0, 4.0, 1.0, 1.0]),
             ("Phase port focused", 1.0, Normal, plain),
             ("Selected and focused", 1.0, Normal, plain),
             ("Every control at minimum", 1.0, Normal, &[0.0, 1.0, 0.0, 0.0, 0.01]),
@@ -426,7 +413,7 @@ fn a_still_cell_runs_for_a_moment() {
 /// one has no inside, so the face itself has the keys.
 #[test]
 fn a_handle_has_the_keys_only_inside_a_face() {
-    let one = sheet(filter::SVF.id, SHORT);
+    let one = sheet(pattern::ESCAPE_TIME.id, SHORT);
     assert_eq!(cell(&one, "Face handle focused").pose.handle, None);
     let mut several = sheet(eq::EQ.id, SHORT);
     let inside = cell(&several, "Face handle focused");
@@ -631,6 +618,13 @@ fn the_number_of_cells_follows_the_modes() {
         let letters = 2 * usize::from(module.phrases().is_some());
         // A picture with handles has one cell with the pointer on none of them.
         let in_picture = usize::from(handles > 0);
+        // A part of a line with no length has no cell under the pointer or in a
+        // drag.
+        let unpressed = sheet.face_handles().map_or(0, |(widget, shown)| {
+            let app = &sheet.patches[cell(&sheet, "100%").patch];
+            let free = |&&handle: &&usize| patches::handle_point(app, widget, handle).is_none();
+            shown.iter().filter(free).count()
+        });
         // A fork focuses each input after the first, as every row ends at its path.
         let fork = module
             .face()
@@ -650,7 +644,8 @@ fn the_number_of_cells_follows_the_modes() {
                 + keys
                 + letters
                 + fork
-                - left_out,
+                - left_out
+                - 2 * unpressed,
             "{}",
             module.id
         );
@@ -1024,8 +1019,8 @@ fn each_handle_has_a_focused_and_a_dragged_cell() {
         assert_eq!(others, 1, "{name}");
         assert!(n < eq.drags.len());
     }
-    let svf = sheet(filter::SVF.id, SHORT);
-    let labels: Vec<&str> = svf
+    let one = sheet(pattern::ESCAPE_TIME.id, SHORT);
+    let labels: Vec<&str> = one
         .cells
         .iter()
         .map(|c| c.label.as_str())
@@ -1060,36 +1055,36 @@ fn a_drag_moves_only_its_handles_twins() {
 /// patch drawn still, and from the plain cell.
 #[test]
 fn a_dragged_cell_draws_the_drag() {
-    let mut svf = sheet(filter::SVF.id, SHORT);
-    let dragged = cell(&svf, "Face handle dragged");
-    let plain = cell(&svf, "100%");
+    let mut fractal = sheet(pattern::ESCAPE_TIME.id, SHORT);
+    let dragged = cell(&fractal, "Face handle dragged");
+    let plain = cell(&fractal, "100%");
     let still = Cell {
         drag: None,
         ..dragged.clone()
     };
-    let drawn = record(&mut svf, &dragged);
-    assert_ne!(drawn, record(&mut svf, &plain));
-    assert_ne!(drawn, record(&mut svf, &still));
+    let drawn = record(&mut fractal, &dragged);
+    assert_ne!(drawn, record(&mut fractal, &plain));
+    assert_ne!(drawn, record(&mut fractal, &still));
 }
 
 /// A dragged cell shows a moving face's picture where the drag took it, so
-/// another tick changes nothing: Stutter's bracket ends at its handle.
+/// another tick changes nothing: the Envelope's line follows its stages.
 #[test]
 fn a_dragged_cell_shows_the_newest_picture() {
-    let mut stutter = sheet(fx::buffer_repeat::BUFFER_REPEAT.id, SHORT);
-    let dragged = cell(&stutter, "Face handle dragged");
-    let drawn = record(&mut stutter, &dragged);
-    let (still, bounds) = stutter.still(&dragged);
-    let app = &stutter.patches[dragged.patch];
+    let mut envelope = sheet(env::ENVELOPE.id, SHORT);
+    let dragged = cell(&envelope, "Face handle dragged");
+    let drawn = record(&mut envelope, &dragged);
+    let (still, bounds) = envelope.still(&dragged);
+    let app = &envelope.patches[dragged.patch];
     let model = app.canvas_model().overview(None).still(still);
     let later = Moment {
         pointer: None,
         bounds,
         now: app.clock.now() + Duration::from_secs(1),
     };
-    stutter.drags[dragged.drag.unwrap()].handle(&model, &Event::Redraw, later);
+    envelope.drags[dragged.drag.unwrap()].handle(&model, &Event::Redraw, later);
     drop(model);
-    assert_eq!(drawn, record(&mut stutter, &dragged));
+    assert_eq!(drawn, record(&mut envelope, &dragged));
 }
 
 /// Each named case holds its values, its tempo, and its pose, and a case
@@ -1286,11 +1281,11 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
 /// one that no handle moves is an error.
 #[test]
 fn a_case_names_its_handle_by_a_parameter() {
-    let svf = sheet(filter::SVF.id, 1);
-    let (widget, _) = svf.face_handles().unwrap();
-    assert_eq!(svf.handle_of("cutoff"), Some((widget, 0)));
-    assert_eq!(svf.handle_of("resonance"), Some((widget, 0)));
-    assert_eq!(svf.handle_of("nothing"), None);
+    let eq = sheet(eq::EQ.id, 1);
+    let (widget, _) = eq.face_handles().unwrap();
+    assert_eq!(eq.handle_of("low_freq"), Some((widget, 1)));
+    assert_eq!(eq.handle_of("low_gain"), Some((widget, 1)));
+    assert_eq!(eq.handle_of("nothing"), None);
 }
 
 /// The link cases put the pictured module in the state their labels name:

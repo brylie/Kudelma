@@ -76,6 +76,7 @@ mod scene_input;
 mod select_popup;
 mod spin_keys;
 mod tile_move;
+mod told_axis;
 mod typed_field;
 pub use handle::{ZoomKey, zoom_key};
 pub use map::{MapGraph, MapLine, MapLineKind, MapPlaces, MapView};
@@ -89,13 +90,15 @@ pub use curve_keys::{
     CURVE_BEND_STEP, CURVE_POINT_STEP, POINT_GRAB_HINT, POINT_KEYS_HINT, POINT_PINNED_HINT, SEGMENT_FLAT_HINT,
     SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT, SEGMENT_SMOOTH_HINT,
 };
-pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, FocusedCurve, GridEdit};
+pub use event::{
+    BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, FocusedCurve, FocusedHandle, GridEdit,
+};
 pub use expose_hint::HINT_DELAY;
 pub use far::{FarPlace, FarTile, FarTiles};
 pub use frame::FrameCache;
 pub use grid_input::{
     BARS_GRAB_HINT, BARS_HINT, BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT,
-    KEYS_LEARN_HINT, VALUE_HINT, VALUE_SCROLL_HINT, bar_step,
+    KEYS_LEARN_HINT, SAFE_HINT, VALUE_HINT, VALUE_SCROLL_HINT, bar_step,
 };
 pub use grid_keys::{
     BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, REPEAT_GRAB_HINT, VALUE_KEYS_HINT, grab_hint, grid_value_step,
@@ -1361,6 +1364,12 @@ impl<'a> CanvasModel<'a> {
         if !far_took && (owned_elsewhere || !self.join_event(state, event, over, bounds, now, out)) {
             self.handle(state, event, pointer, bounds, now, out);
         }
+        // The pointer goes to an open menu, and nothing on the canvas is under
+        // it. Without this the hint of the old place comes back with the keys.
+        if !self.focus_policy.interactive && matches!(event, Some(Event::Pointer(PointerEvent::Moved))) {
+            state.hover = None;
+            state.cursor = None;
+        }
         self.follow_far(state, out);
         self.sync_join(state, over, bounds, now, out);
         self.leave_gone_map_tile(state, bounds, out);
@@ -1677,15 +1686,10 @@ enum Interaction {
         last: Point,
         /// Each axis's twin, the piece of it the axis moves, and its position now.
         axes: HandleAxes,
-        /// True for a falling level handle, whose value rises as the
-        /// pointer moves down (module-faces.md, The level form).
-        falls: bool,
-        /// For a handle on a choice: where the pointer is along the axis, and the choices' places
-        /// (module-faces.md, A choice as a handle's twin).
-        choice: Option<face_input::ChoiceDrag>,
-        /// For a handle with a track: where it and the pointer were at the
-        /// press, across the plot (module-faces.md, The bells form).
-        track: Option<face_input::TrackDrag>,
+        /// The axis a screen reader hears now.
+        told: told_axis::ToldAxis,
+        /// The cursor for as long as the drag lasts.
+        cursor: Cursor,
     },
     Turning {
         module: u32,
@@ -1816,7 +1820,7 @@ impl Interaction {
                 curve_input::CurveDrag::Bend { .. } => Cursor::ResizeVertical,
                 _ => Cursor::Crosshair,
             },
-            Self::Handle { axes, .. } => face_input::axes_cursor(axes.map(|axis| axis.is_some())),
+            Self::Handle { cursor, .. } => *cursor,
             Self::Pad { .. } | Self::Wiring { .. } | Self::Selecting { .. } => Cursor::Crosshair,
             Self::Idle => return None,
         })
@@ -2096,7 +2100,7 @@ impl CanvasInput {
             self.fitted = None;
         }
         let before = self.focus.control();
-        let handle_before = self.focus.face_handle().map(|face| face.handle);
+        let handle_before = self.focus.face_handle().map(FocusedHandle::from);
         let cell_before = self.focus.grid_cell();
         let key_before = self.focus.piano_key();
         let curve_before = self.focus.curve_part();
@@ -2132,7 +2136,7 @@ impl CanvasInput {
         self.tick_faces(model, moment.now, &mut out);
         // Whatever moved the focus, the app hears of it once, here.
         let after = self.focus.control();
-        let handle_after = self.focus.face_handle().map(|face| face.handle);
+        let handle_after = self.focus.face_handle().map(FocusedHandle::from);
         let cell_after = self.focus.grid_cell();
         let key_after = self.focus.piano_key();
         let curve_after = self.focus.curve_part();

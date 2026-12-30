@@ -3,21 +3,18 @@
 use super::*;
 use crate::distort::drive::DRIVE;
 
-/// In every mode the handle stands on the curve, and more drive never
-/// moves it down.
+/// In every mode more drive never lowers the curve's shoulder, so the picture
+/// follows the knob, and the face has no handle.
 #[test]
-fn the_handle_rises_with_drive_on_the_curve() {
-    let FaceDraw::Transfer(draw) = FACE.draws else {
-        panic!("a transfer face");
-    };
+fn the_curve_rises_with_drive() {
+    assert!(FACE.handles.is_empty());
     let mut params: Vec<f32> = DRIVE.params.iter().map(|spec| spec.default).collect();
     for mode in 0..DRIVE_MODES.len() {
         params[Drive::MODE] = mode as f32;
         let mut last = -1.0;
         for step in 0..=20 {
             params[Drive::DRIVE] = step as f32 / 20.0;
-            let [x, y] = (draw.places)(&params, 0);
-            assert_eq!(y, curve(&params, x), "mode {mode}, step {step}");
+            let y = curve(&params, 0.3);
             assert!(y >= last - 1e-6, "mode {mode}, step {step}: {y} under {last}");
             last = y;
         }

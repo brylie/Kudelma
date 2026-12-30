@@ -130,6 +130,26 @@ impl CanvasModel<'_> {
         opens
     }
 
+    /// A key while the keys are on the curve and not inside it: Enter goes to
+    /// its first point. True if the curve used it.
+    fn key_outside_the_curve(state: &mut CanvasInput, (module, widget): (u32, usize), key: &Key, repeat: bool) -> bool {
+        match *key {
+            Key::Enter => {
+                if !repeat {
+                    state.focus.set(module, widget, true);
+                    state.focus.set_curve_part(Some(CurveFocus {
+                        part: CurvePart::Point(0),
+                        grab: false,
+                    }));
+                }
+                true
+            }
+            // An arrow on the curve never moves the tile.
+            Key::Up | Key::Down | Key::Left | Key::Right => true,
+            _ => false,
+        }
+    }
+
     /// A key on a focused curve. True if the curve used it.
     ///
     /// Outside, Enter goes inside, and the arrows are taken and do
@@ -160,22 +180,9 @@ impl CanvasModel<'_> {
         if modifiers.alt || points < 2 {
             return false;
         }
+        self.let_go_in_learn(state);
         let Some(focus) = state.focus.curve_part() else {
-            return match *key {
-                Key::Enter if !command => {
-                    if !repeat {
-                        state.focus.set(module, widget, true);
-                        state.focus.set_curve_part(Some(CurveFocus {
-                            part: CurvePart::Point(0),
-                            grab: false,
-                        }));
-                    }
-                    true
-                }
-                // An arrow on the curve never moves the tile.
-                Key::Up | Key::Down | Key::Left | Key::Right if !command => true,
-                _ => false,
-            };
+            return !command && Self::key_outside_the_curve(state, (module, widget), key, repeat);
         };
         let edit = |out: &mut Reaction, edit: CurveEdit| {
             self.emit(
@@ -206,6 +213,15 @@ impl CanvasModel<'_> {
         };
         let fine = if modifiers.shift { FINE } else { 1.0 };
         match *key {
+            // In learn mode the keys move, and change nothing.
+            Key::Space | Key::Enter | Key::Delete | Key::Backspace | Key::Character('c' | 'C' | '+' | '=')
+                if self.learn.is_some() =>
+            {
+                if !repeat {
+                    self.kept_by_learn((module, widget), out);
+                }
+                true
+            }
             Key::Tab => {
                 // A grab's arrow steps end as the keys leave.
                 self.end_edit_group(out, true);
@@ -348,6 +364,9 @@ impl CanvasModel<'_> {
     pub(super) fn focused_curve_hint(&self, state: &CanvasInput) -> Option<&'static str> {
         let focus = state.focus.curve_part()?;
         let (module, widget) = state.focus.control()?;
+        if self.learn.is_some() {
+            return Some(super::SAFE_HINT);
+        }
         let data = self.curve_parts(module, widget).map(|(_, _, data)| data);
         Some(match (focus.part, focus.grab) {
             (CurvePart::Segment(segment), true) if data.is_some_and(|data| data.is_shaped(segment)) => {

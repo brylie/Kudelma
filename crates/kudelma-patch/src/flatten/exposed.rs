@@ -144,6 +144,11 @@ fn member(entry: &Exposed, param: &str, inner: String, parts: usize) -> Exposed 
     }
 }
 
+/// The names of the parameters that `control` sets.
+fn names(control: kudelma_core::WholeControl) -> Vec<String> {
+    control.params().into_iter().map(str::to_string).collect()
+}
+
 /// The module's parameters behind the grid entry `entry`, and whether they
 /// are reached through a nested surface. `None` for a placeholder.
 fn grid_params(members: &BTreeMap<u32, Member>, entry: &Exposed) -> Result<GridParts, PatchError> {
@@ -151,8 +156,8 @@ fn grid_params(members: &BTreeMap<u32, Member>, entry: &Exposed) -> Result<GridP
     let id = entry.module;
     let reason = match members.get(&id) {
         Some(Member::Module(flat, resolved)) if resolved.unknown.is_some() => return Ok(GridParts::Held(*flat)),
-        Some(Member::Module(_, resolved)) => match resolved.descriptor.crossing_grid(key) {
-            Some(spec) => return Ok(GridParts::Known(spec.params().map(str::to_string).collect(), false)),
+        Some(Member::Module(_, resolved)) => match resolved.descriptor.whole_control(key) {
+            Some(control) => return Ok(GridParts::Known(names(control), false)),
             None => format!(
                 "names control `{key}`, which module {id} ({}) does not have",
                 resolved.descriptor.name

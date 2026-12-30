@@ -21,7 +21,8 @@ pub(super) fn group(detail: &Detail) -> Access {
 }
 
 /// The scene that is there, its letter, and how many controls there are. A
-/// scene with no name of its own says only its letter.
+/// scene with no name of its own says only its letter. On a surface: "Quiet
+/// verse, 1 of 2".
 fn words(list: &SceneListValue) -> String {
     let (there, count) = (list.still.there, list.still.names.len());
     let letter = scene_letter(there).to_string();
@@ -31,6 +32,12 @@ fn words(list: &SceneListValue) -> String {
         .get(there)
         .filter(|name| **name != unnamed_scene(there));
     let name = name.map_or_else(String::new, |name| format!("{name}, "));
+    if list.still.on_surface {
+        // The names stand alone there, with no letters and no lines.
+        let name = list.still.names.get(there).map_or("", String::as_str);
+        let changed = if list.changed { ", changed" } else { "" };
+        return format!("{name}{changed}, {} of {count}", there + 1);
+    }
     let changed = if list.changed { ", changed" } else { "" };
     let controls = match list.still.lines.len() {
         1 => "1 control".to_string(),

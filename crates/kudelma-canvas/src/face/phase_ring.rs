@@ -11,7 +11,7 @@
 //!
 //! A phase runs clockwise from 0 at the top, as a clock's hand does.
 
-use super::{FaceLayout, HandlePlace};
+use super::FaceLayout;
 use kudelma_style::{DARK, FaceRing, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -48,6 +48,9 @@ pub struct RingPicture {
     pub reads: bool,
     /// Euclidean Rhythm's steps, true for a hit, in order from the top.
     pub steps: Vec<bool>,
+    /// The step the pattern starts on, from 0, which a tick outside the ring
+    /// marks; `None` for no steps (Euclidean Rhythm's Rotation).
+    pub first: Option<usize>,
     /// True for a module that can follow a phase: its own ring is the one
     /// ring, and with a cable the inner one (Phase Generator).
     pub follows: bool,
@@ -71,9 +74,8 @@ pub struct RingLive {
     pub inner: Option<f32>,
     /// The step it is on, from 0 (Euclidean Rhythm).
     pub step: Option<usize>,
-    /// Phase Shift's arc, from the input's hand to its far end, the handle,
-    /// as phases (module-faces.md, Handles on the number line and the phase
-    /// ring).
+    /// Phase Shift's arc, from the input's hand to the output's, as phases
+    /// (module-faces.md, Which phase ring is which).
     pub shift: Option<[f32; 2]>,
     /// The part that plays, from 0, and of how many: modulation can make
     /// them more or fewer than the set parts of the picture (Phase Split).
@@ -126,7 +128,7 @@ fn numbers_from(radius: f32) -> f32 {
 
 /// The radius of the outer ring as `picture` draws it: the frame's, or less
 /// the room the phases' numbers take outside it, or for a ring of steps the
-/// room its handle takes outside the cells.
+/// room the tick at its first step takes outside the cells.
 fn radius(layout: &FaceLayout, picture: &RingPicture) -> f32 {
     let (_, outer) = frame(layout);
     if picture.runners {
@@ -138,20 +140,8 @@ fn radius(layout: &FaceLayout, picture: &RingPicture) -> f32 {
     if picture.steps.is_empty() {
         return outer;
     }
-    let room = (RING.step_now + super::HANDLE_SIZE) * 0.5 + RING.step_gap;
+    let room = RING.step_now * 0.5 + RING.step_gap + RING.first_tick;
     (outer - room).max(0.0)
-}
-
-/// Where the handle of a ring of steps stands for step `step` of `steps`:
-/// outside its cell (module-faces.md, Handles on the number line and the
-/// phase ring).
-pub fn step_place(step: usize, steps: usize) -> HandlePlace {
-    HandlePlace {
-        x: step as f32 / steps.max(1) as f32,
-        y: 1.0,
-        shown: true,
-        lifted: None,
-    }
 }
 
 /// The point at `phase` round the ring of `radius`: 0 at the top,
@@ -159,33 +149,6 @@ pub fn step_place(step: usize, steps: usize) -> HandlePlace {
 pub fn polar(centre: Point, radius: f32, phase: f32) -> Point {
     let angle = phase * std::f32::consts::TAU;
     Point::new(centre.x + radius * angle.sin(), centre.y - radius * angle.cos())
-}
-
-/// A handle's centre on a phase ring: `place.x` is its phase, `place.y`
-/// its radius as a share of the outer ring's.
-pub fn handle_centre(layout: &FaceLayout, place: HandlePlace) -> Point {
-    let (centre, outer) = frame(layout);
-    polar(centre, outer * place.y, place.x)
-}
-
-/// Phase Shift's handle place: at `phase`, between the two rings.
-pub fn shift_place(phase: f32) -> HandlePlace {
-    HandlePlace {
-        x: phase,
-        y: (1.0 + INNER) * 0.5,
-        shown: true,
-        lifted: None,
-    }
-}
-
-/// The place of a handle on the ring itself, a share `phase` round it.
-pub fn ring_place(phase: f32) -> HandlePlace {
-    HandlePlace {
-        x: phase,
-        y: 1.0,
-        shown: true,
-        lifted: None,
-    }
 }
 
 /// The phases that lie within `near` of one another round a ring of
@@ -329,7 +292,7 @@ pub(crate) struct RingWords {
 
 /// How far the ratio and the turn under it stand from the ring's middle, up
 /// and down, so the two lines are centred as one. `None` when the turn's
-/// words would meet the handle on a ring of `radius`.
+/// words would meet a dot on a ring of `radius`.
 fn turn_lines(radius: f32, turn: &str) -> Option<(f32, f32)> {
     let (ratio, label) = (
         digits_height(crate::tile_text::READOUT_SIZE),
@@ -540,7 +503,7 @@ fn places(centre: Point, radius: f32, picture: &RingPicture, style: &Style, shap
 }
 
 /// The still picture, into the control buffer: each ring's track, and
-/// Euclidean Rhythm's step cells. At the Reduced step (`full` false) only
+/// Euclidean Rhythm's step cells with the tick at the first of its pattern. At the Reduced step (`full` false) only
 /// the main ring's track: the output's, or the one ring's (rule 7); a ring
 /// of steps keeps its cells there, since they are its main mark.
 pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
@@ -562,6 +525,18 @@ pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, styl
     }
     places(centre, outer, picture, style, shapes);
     let count = picture.steps.len();
+    if let Some(first) = picture.first.filter(|&first| full && first < count) {
+        let phase = first as f32 / count as f32;
+        let from = outer + ring.step_now * 0.5 + ring.step_gap;
+        // A capsule's round ends reach half its width past its two points.
+        let half = ring.part_width * 0.5;
+        shapes.push(segment(
+            polar(centre, from + half, phase),
+            polar(centre, from + ring.first_tick - half, phase),
+            ring.part_width,
+            style.surfaces.text_dim,
+        ));
+    }
     let (side, _) = step_sides(outer, count);
     for (step, &hit) in picture.steps.iter().enumerate() {
         let at = polar(centre, outer, step as f32 / count as f32);
@@ -575,16 +550,9 @@ pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, styl
     }
 }
 
-/// Where Phase Shift's handle is drawn for `live`. A ring can hold its
-/// marks for a while, as with reduced motion, so this can differ from the
-/// handle's newest place.
-pub(crate) fn drawn_handle(live: &RingLive) -> Option<HandlePlace> {
-    live.shift.map(|[_, to]| shift_place(to))
-}
-
 /// The live marks, for the overlay: each ring's arc from 0 to its phase in
 /// its colour, a white hand across it, the step it is on, and
-/// Phase Shift's arc. At the Reduced step only the
+/// Phase Shift's arc between its two hands. At the Reduced step only the
 /// main ring's arc and hand (rule 7).
 pub(crate) fn marks(
     layout: &FaceLayout,
@@ -689,11 +657,11 @@ pub(crate) fn marks(
     }
     if let Some([from, to]) = live.shift {
         let middle = outer * (1.0 + ring.inner) * 0.5;
-        let (low, high) = if to >= from { (from, to) } else { (to, from) };
+        let ends = if to >= from { [from, to] } else { [to, from] };
         arc(
             centre,
             middle,
-            [low, high],
+            ends,
             ring.hand_width,
             style.surfaces.text_dim,
             &mut shapes,

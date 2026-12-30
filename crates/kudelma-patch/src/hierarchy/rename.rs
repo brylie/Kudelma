@@ -38,7 +38,7 @@ impl std::fmt::Display for RenameRefusal {
         match self {
             Self::Gone => write!(f, "That item is gone."),
             Self::Member => write!(f, "The Member control keeps its name."),
-            Self::GridMember => write!(f, "A part of a crossing grid takes its name from the grid."),
+            Self::GridMember => write!(f, "A part of a whole control takes its name from the control."),
             Self::Empty(kept) => write!(f, "A name needs text. Kept \"{}\".", shown(kept)),
             Self::Taken(name) => write!(f, "{} is on the panel already.", shown(name)),
             Self::TooLong => write!(f, "A name has at most {MAX_NAME} characters."),

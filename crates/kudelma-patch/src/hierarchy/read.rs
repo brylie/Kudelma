@@ -68,7 +68,9 @@ impl Hierarchy {
         let standing = hierarchy.standing(graph, &front.exposed, &skip);
         front.exposed.retain(|exposed| standing.has(exposed));
         if let Some(panel) = &mut front.panel {
-            let names: HashSet<&str> = front.exposed.iter().map(|e| e.name.as_str()).collect();
+            // A whole control has one widget, under its own name.
+            let shown = super::grids::close(&front.exposed);
+            let names: HashSet<&str> = shown.iter().map(|e| e.name.as_str()).collect();
             panel.widgets.retain(|w| names.contains(w.bind.as_str()));
         }
         hierarchy.top = Stamped::new(front);

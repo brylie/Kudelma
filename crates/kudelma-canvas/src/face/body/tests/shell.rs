@@ -44,50 +44,6 @@ fn the_smallest_shell_holds_every_bead() {
     }
 }
 
-/// The handle stands at the shell's right edge with the hand in the middle,
-/// at the shell's middle height, for each size.
-#[test]
-fn the_handle_stands_at_the_shells_edge() {
-    let layout = layout();
-    for size in [55, 73, 100] {
-        let shape = BodyShape::Shell { beads: 20, size };
-        let at = outline(size, 0.5);
-        let dot = layout.handle_point(handle_place(shape, f32::from(size) / 100.0, true));
-        assert!((dot.x - (at.x + at.width)).abs() < 1e-2, "{size}: {dot:?} by {at:?}");
-        assert!(
-            (dot.y - (at.y + at.height * 0.5)).abs() < 1e-2,
-            "{size}: {dot:?} by {at:?}"
-        );
-    }
-}
-
-/// The shell's handle has no dashed line: the edge marks its place, and a line
-/// would cross the corner words. A bar's handle keeps its line.
-#[test]
-fn a_shells_handle_has_no_dashed_line() {
-    let layout = layout();
-    let dashes = |shape: BodyShape| {
-        let value = FaceValue {
-            handles: vec![handle_place(shape, 0.73, true)],
-            picture: FacePicture::Body(BodyPicture {
-                shape,
-                ..BodyPicture::default()
-            }),
-            ..FaceValue::default()
-        };
-        let line = DARK.faces.cutoff_line.width;
-        crate::face::handle::tests::lit_marks(&layout, &value, &DARK)
-            .iter()
-            .filter(|mark| (mark.rect()[2] - line).abs() < 1e-4 && mark.rect()[3] > mark.rect()[2])
-            .count()
-    };
-    assert_eq!(dashes(BodyShape::Shell { beads: 20, size: 73 }), 0);
-    assert!(
-        dashes(BodyShape::Bar) > 0,
-        "a bar's line is gone, so this tests nothing"
-    );
-}
-
 /// The overlay draws the shell at the size it plays, when its Size is
 /// modulated, and at the set size otherwise.
 #[test]

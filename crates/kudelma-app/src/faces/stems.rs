@@ -3,9 +3,7 @@
 //! telemetry.md, Module read-outs). The Resonant Body draws it.
 
 use crate::motion::{Gate, STEP};
-use kudelma_canvas::{
-    FacePicture, FaceValue, HandlePlace, StemTone, StemsLive, StemsPicture, axis_position, ring_height,
-};
+use kudelma_canvas::{FacePicture, FaceValue, StemTone, StemsLive, StemsPicture, axis_position};
 use kudelma_core::{
     Controller, FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node, ParamSpec, StemsDraw, StemsState, Tone,
 };
@@ -28,13 +26,13 @@ pub(crate) fn state_now(controller: &Controller, id: ModuleId) -> StemsState {
     StemsState::read(&words)
 }
 
-/// The parameter of the face's one handle: how long the first tone rings.
+/// The parameter the face says first: how long the first tone rings.
 fn ring_spec<'a>(d: &'a ModuleDescriptor, face: &FaceSpec) -> Option<(usize, &'a ParamSpec)> {
-    let index = d.param_index(face.handles.first()?.along)?;
+    let index = d.param_index(face.said_params().next()?)?;
     Some((index, &d.params[index]))
 }
 
-/// The still part of the face: its handle, its readout, and its words in
+/// The still part of the face: its readout, and its words in
 /// sentences.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
     use std::hash::{Hash, Hasher};
@@ -56,25 +54,15 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     let picture = StemsPicture {
         beside: beside.join("  "),
     };
-    let y = ring_height(spec.normalize(params[index]));
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
     picture.beside.hash(&mut hasher);
-    y.to_bits().hash(&mut hasher);
     FaceValue {
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles: vec![HandlePlace {
-            x: 0.0,
-            y,
-            shown: d.is_shown(index, params),
-            lifted: None,
-        }],
+        widest: super::widest_shown(d, face),
         readouts: vec![(spec.label.to_string(), words)],
-        // Longer is lower, so a drag down raises it. The keys stay the
-        // knob's.
-        falls: vec![true],
         picture: FacePicture::Stems(picture),
         ..FaceValue::default()
     }

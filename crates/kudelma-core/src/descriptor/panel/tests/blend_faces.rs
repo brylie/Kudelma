@@ -31,6 +31,7 @@ fn check(draw: BlendDraw, handles: &'static [Handle]) -> Result<(), String> {
     let face: &'static FaceSpec = Box::leak(Box::new(FaceSpec {
         kind: FaceKind::Blend,
         handles,
+        shows: &[],
         reads: &[],
         mode: None,
         draws: FaceDraw::Blend(draw),

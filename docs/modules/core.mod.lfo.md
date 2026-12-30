@@ -49,7 +49,7 @@ A slow wave, from 50 a second to one in 7 days, or a note length at the tempo, o
 
 20 by 12 grid units.
 
-- Waveform face, with handles on **Offset** (`offset`), **Amount** (`amount`), **Skew** (`skew`)
+- Waveform face
 - Select: **Rate mode** (`rate_mode`)
 - Select: **Note length** (`note`)
 - Select: **Shape** (`shape`)

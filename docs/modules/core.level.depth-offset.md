@@ -34,7 +34,7 @@ Scales a signal by a depth and adds an offset: an attenuverter, which can also f
 
 11 by 6 grid units.
 
-- Number line face, with handles on **Offset** (`offset`)
+- Number line face
 - Knob: **Depth** (`depth`)
 - Knob: **Offset** (`offset`)
 

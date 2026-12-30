@@ -7,8 +7,8 @@
 
 use crate::math::{LINE_COLUMNS, LINE_ROWS, line_face};
 use kudelma_core::{
-    ButtonMode, Channels, FaceSpec, Handle, LineForm, Module, ModuleDescriptor, ModuleRole, Panel, PanelRead,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    ButtonMode, Channels, FaceSpec, LineForm, Module, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use kudelma_rt::Smoothed;
 
@@ -202,9 +202,9 @@ pub static MACRO: ModuleDescriptor = ModuleDescriptor {
 /// the output (ADR-0095).
 const MACRO_SPANS: &[(f32, f32)] = &[(0.0, 1.0), (-1.0, 1.0)];
 
-/// Macro's face: its output's dot, which is the handle on its Value.
+/// Macro's face: its output's dot, which its Value knob sets.
 static MACRO_FACE: FaceSpec = line_face(
-    &[Handle::along("value")],
+    &["value"],
     LineForm::Constant {
         output: "out",
         value: |params, _| params.first().copied().unwrap_or(0.0),

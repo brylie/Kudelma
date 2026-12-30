@@ -499,36 +499,19 @@ fn a_handles_axis_hides_with_its_twin_under_every_mode() {
     }
 }
 
-/// Each number line has exactly the handles of module-faces.md's table,
-/// Handles on the number line and the phase ring, each on one axis with a
-/// twin on its panel (the registry checks the twin).
+/// No number line has a handle: its controls set it, and the picture shows it
+/// (module-faces.md, Which faces have a handle).
 #[test]
-fn the_number_lines_have_exactly_their_handles() {
-    for (d, handles) in [
-        (&math::ADD, &[][..]),
-        (&math::SUB, &[]),
-        (&math::DIV, &[]),
-        (&level::SCALE, &[param!(level::SCALE, "offset")]),
-        (
-            &level::REMAP,
-            &[
-                param!(level::REMAP, "in_low"),
-                param!(level::REMAP, "in_high"),
-                param!(level::REMAP, "out_low"),
-                param!(level::REMAP, "out_high"),
-            ],
-        ),
-        (&math::CONVERT, &[]),
-        (&ui::MACRO, &[param!(ui::MACRO, "value")]),
-        (&phase::WRAP, &[]),
-    ] {
-        let id = d.id;
-        let (_, face) = d.face().expect("a face");
-        let found: Vec<&str> = face.handles.iter().map(|h| h.along).collect();
-        let handles: Vec<&str> = handles.iter().map(|key| key.name()).collect();
-        assert_eq!(found, handles, "{id}");
-        assert!(face.handles.iter().all(|h| h.across.is_none()), "{id}: one axis");
+fn no_number_line_has_a_handle() {
+    let mut lines = 0;
+    for d in kudelma_modules::ALL {
+        let Some((_, face)) = d.face() else { continue };
+        if matches!(face.draws, kudelma_core::FaceDraw::NumberLine { .. }) {
+            assert!(face.handles.is_empty(), "{}", d.id);
+            lines += 1;
+        }
     }
+    assert!(lines >= 8, "{lines}");
 }
 
 /// Convert's face maps an input as the module does: its `map` is the
@@ -660,28 +643,5 @@ fn euclid_publishes_the_step_it_is_on() {
         }
         module.displays(&mut displays);
         assert_eq!(displays[0], 5.0, "five clocks: step 5, block {block}");
-    }
-}
-
-/// Each phase ring has exactly the handles of module-faces.md's table:
-/// Phase Shift's Offset, Phase Ratio's Multiply, Phase Split's Parts, and
-/// Euclidean Rhythm's Rotation, each on one axis, and none on the others.
-#[test]
-fn the_phase_rings_have_exactly_their_handles() {
-    for (d, handles) in [
-        (&phase::PHASE, &[][..]),
-        (&phase::SCALE, &[param!(phase::SCALE, "multiply")]),
-        (&phase::SPLIT, &[param!(phase::SPLIT, "parts")]),
-        (&phase::COUPLED, &[]),
-        (&phase::SHIFT, &[param!(phase::SHIFT, "offset")]),
-        (&transport::TRANSPORT, &[]),
-        (&gate::EUCLID, &[param!(gate::EUCLID, "rotation")]),
-    ] {
-        let id = d.id;
-        let (_, face) = d.face().expect("a face");
-        let found: Vec<&str> = face.handles.iter().map(|h| h.along).collect();
-        let handles: Vec<&str> = handles.iter().map(|key| key.name()).collect();
-        assert_eq!(found, handles, "{id}");
-        assert!(face.handles.iter().all(|h| h.across.is_none()), "{id}: one axis");
     }
 }

@@ -1,5 +1,5 @@
 use super::*;
-use crate::face::{Archetype, FaceView, HandlePlace};
+use crate::face::{Archetype, FaceView};
 use kudelma_style::DARK;
 use kudelma_ui::paint::packed;
 
@@ -32,17 +32,8 @@ fn drawn(x: f32, live: Option<f32>, full: bool) -> (Vec<Segment>, Vec<Shape>) {
     let picture = SplitsPicture {
         signal: SignalRole::Audio,
         dots: &DOTS,
+        at: Some(x),
         live: live.map_or_else(Vec::new, |x| vec![[x, 0.0], [x, 1.0]]),
-    };
-    let value = FaceValue {
-        handles: vec![HandlePlace {
-            x,
-            y: 0.0,
-            shown: true,
-            lifted: None,
-        }],
-        picture: super::super::FacePicture::Splits(picture.clone()),
-        ..FaceValue::default()
     };
     let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
     let mut out = Picture {
@@ -50,10 +41,7 @@ fn drawn(x: f32, live: Option<f32>, full: bool) -> (Vec<Segment>, Vec<Shape>) {
         lines: &mut lines,
         over: &mut over,
     };
-    build(&layout(), &value, &picture, full, &DARK, &mut out);
-    if full {
-        over.extend(crate::face::handle::tests::lit_marks(&layout(), &value, &DARK));
-    }
+    build(&layout(), &picture, full, &DARK, &mut out);
     (lines, over)
 }
 
@@ -67,22 +55,18 @@ fn a_dot_for_each_value_and_none_joined() {
     assert!(lines.iter().all(|line| line.ends().0 == line.ends().1));
 }
 
-/// The line stands at the control's value, as high as the plot, with the
-/// handle at its foot and over it.
+/// The line stands at the control's value, as high as the plot, in grey.
 #[test]
-fn the_line_stands_at_the_value_with_the_handle_at_its_foot() {
+fn the_line_stands_at_the_value() {
     let (_, over) = drawn(0.62, None, true);
+    let [line] = &over[..] else {
+        panic!("one line: {over:?}");
+    };
     let plot = layout().plot;
-    let x = layout().at(0.62, 0.0).x;
-    let [left, _, wide, high] = over[0].rect();
-    assert!((left + wide * 0.5 - x).abs() < 1e-3);
+    let [left, _, wide, high] = line.rect();
+    assert!((left + wide * 0.5 - layout().at(0.62, 0.0).x).abs() < 1e-3);
     assert!((high - plot.height).abs() < 1e-3);
-    let fills = [&over[0], &over[1]].map(Shape::fill);
-    let colours = [DARK.surfaces.text_dim, DARK.roles.value].map(packed);
-    assert_eq!(fills, colours, "grey at rest, and orange over it for the handle");
-    let [left, top, wide, high] = over.last().expect("a handle").rect();
-    assert!((left + wide * 0.5 - x).abs() < 1e-3);
-    assert!((top + high * 0.5 - (plot.y + plot.height)).abs() < 1e-3);
+    assert_eq!(line.fill(), packed(DARK.surfaces.text_dim));
 }
 
 /// While the control is modulated, a dashed line in the assignment colour

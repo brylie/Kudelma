@@ -7,7 +7,7 @@ use super::{ARPEGGIATOR, ARPEGGIATOR_STREAMS, Arpeggiator, Key, Pattern, STEPS, 
 use crate::note::picture::{EXAMPLE_PLAYED, EXAMPLE_VELOCITY, example};
 use crate::rand::seed_from;
 use kudelma_core::{
-    FaceDraw, FaceKind, FaceSpec, Handle, NoteBar, NotePicture, NotePlace, NoteSteps, NoteWords, NotesDraw, NotesInput,
+    FaceDraw, FaceKind, FaceSpec, NoteBar, NotePicture, NotePlace, NoteSteps, NoteWords, NotesDraw, NotesInput,
 };
 use kudelma_dsp::voice::MAX_VOICES;
 use kudelma_theory::snap::CENTS_PER_PITCH;
@@ -144,7 +144,7 @@ pub fn arpeggiator_picture(input: &NotesInput<'_>) -> NotePicture {
         velocity,
     };
     NotePicture {
-        handle: report.steps.first().map(|&(pitch, _)| NotePlace {
+        setting: report.steps.first().map(|&(pitch, _)| NotePlace {
             at: FIRST + length,
             pitch,
         }),
@@ -223,21 +223,19 @@ fn arpeggiator_words(input: &NotesInput<'_>, picture: &NotePicture) -> NoteWords
     NoteWords { line, readout: shown }
 }
 
-/// The Arpeggiator's face: the keys and what they play, and Gate length at
-/// the end of the first step.
+/// The Arpeggiator's face: the keys and what they play.
 pub(super) static ARPEGGIATOR_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Notes,
-    handles: &[Handle::along("gate_length")],
+    handles: &[],
+    shows: &["gate_length"],
     // The count that says the read-out moved.
     reads: &["changes"],
     mode: Some("pattern"),
     draws: FaceDraw::Notes(NotesDraw {
         picture: arpeggiator_picture,
         words: arpeggiator_words,
-        choice_place: None,
         own_scale: None,
         rows: false,
         readout: words::LEN,
-        lifted: true,
     }),
 };

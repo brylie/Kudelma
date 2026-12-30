@@ -12,9 +12,6 @@ pub(super) const LADDER: &[Case] = &[
     Case::of("A cable moves Cutoff", &[("resonance", Number(0.98))])
         .holding("cutoff", 0.15)
         .played(),
-    Case::of("Singing, the handle hovered: no mark", &[("resonance", Number(0.98))])
-        .driven()
-        .hovered("cutoff"),
     Case::of(
         "Resonance 0.80, Drive 60%",
         &[("resonance", Number(0.8)), ("drive", Number(0.6))],
@@ -31,7 +28,7 @@ pub(super) const LADDER: &[Case] = &[
 
 /// Gentle Filter's crossing in the middle and near an end, and with Key track.
 pub(super) const GENTLE: &[Case] = &[
-    Case::of("Cutoff 100 Hz, the handle hovered", &[("cutoff", Number(100.0))]).hovered("cutoff"),
+    Case::of("Cutoff 100 Hz", &[("cutoff", Number(100.0))]),
     Case::of("Key track on, E5 in Pitch, 100%", &[("key_track", Number(1.0))])
         .holding("pitch", E5)
         .played()

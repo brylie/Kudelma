@@ -7,7 +7,7 @@ use kudelma_ui::paint::packed;
 fn layout() -> FaceLayout {
     let grid = DARK.canvas.tile.grid;
     let view = FaceView {
-        archetype: Archetype::Bar,
+        archetype: Archetype::Bar { count: true },
         width: 13,
         height: 4,
         handles: Vec::new(),
@@ -134,17 +134,6 @@ fn closed_boxes_fill_to_the_place() {
     assert!((fill[1] - layout().plot.width * 0.5).abs() < 0.01);
     let past = filled(32, &at(40, 40, 0.5), DARK.roles.phase)[0];
     assert!(past[1] <= layout().plot.width + 0.01);
-}
-
-/// The handle ends the first box, and there is none past 16 bars.
-#[test]
-fn the_handle_ends_the_first_box() {
-    let place = first_end(&layout(), 4, &DARK);
-    let first = cells(&layout(), &BarPicture::span(4), &DARK)[0];
-    let point = layout().at(place.x, place.y);
-    assert!((point.x - first.x - first.width).abs() < 0.01);
-    assert!(first_end(&layout(), 16, &DARK).shown);
-    assert!(!first_end(&layout(), 17, &DARK).shown);
 }
 
 /// The words say the bar and what the span does.

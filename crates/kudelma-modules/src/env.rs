@@ -88,7 +88,7 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "sustain",
             label: "Sustain",
-            description: "The level the decay falls to and holds while the gate stays high, in ADSR.",
+            description: "The level the decay falls to. It holds there while the gate stays high, or starts again from there with Loop on.",
             min: 0.0,
             max: 1.0,
             default: 0.7,
@@ -203,7 +203,7 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
         DisplaySpec {
             name: "place",
             label: "Place",
-            description: "Where the envelope is: 0 at idle, else its stage's number plus how far through it. Delay is 1, attack 2, hold 3, decay 4, sustain 5, and release 6.",
+            description: "Where the envelope is: 0 at idle, else its stage's number plus how far through it. Delay is 1, attack 2, hold 3, decay 4, sustain 5, and release 6. A repeated round of a loop in ADSR counts as the sustain.",
             // Each voice publishes its place, for one dot a voice
             // (telemetry.md, Voice values).
             kind: DisplayKind::Voices,
@@ -302,6 +302,7 @@ static ENVELOPE_FACE: FaceSpec = FaceSpec {
         Handle::level("sustain"),
         Handle::along("release"),
     ],
+    shows: &[],
     reads: &["place"],
     mode: Some("mode"),
     draws: FaceDraw::Contour(ContourDraw {

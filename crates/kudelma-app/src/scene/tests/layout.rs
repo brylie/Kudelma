@@ -282,17 +282,11 @@ fn a_band_controls_ring_clears_the_plot_and_its_neighbours() {
                     "{} {name}: {ring:?} in the face {face:?}",
                     d.id
                 );
-                let full = layout.handle_rect(kudelma_canvas::HandlePlace {
-                    x: 0.0,
-                    y: 1.0,
-                    shown: true,
-                    lifted: None,
-                });
+                let full = layout.at(0.0, 1.0).y - style.faces.handle.part * 0.5;
                 assert!(
-                    ring.y + ring.height <= full.y,
-                    "{} {name}: {ring:?} reaches a full-level handle at {}",
+                    ring.y + ring.height <= full,
+                    "{} {name}: {ring:?} reaches a line at full level at {full}",
                     d.id,
-                    full.y
                 );
                 for &(other, other_cell) in band.iter().filter(|(i, _)| *i != index) {
                     let (other_ring, _) = kudelma_canvas::focus_ring(&widgets[other].kind, other_cell, style);
@@ -956,8 +950,7 @@ fn both_values_of_a_held_handle_show_whole() {
         }
     }
     for param in [
-        param!(kudelma_modules::filter::SVF, "cutoff"),
-        param!(kudelma_modules::filter::SVF, "resonance"),
+        param!(kudelma_modules::eq::EQ, "mid_gain"),
         param!(kudelma_modules::pattern::ESCAPE_TIME, "x"),
         param!(kudelma_modules::pattern::ESCAPE_TIME, "y"),
     ] {
@@ -1013,11 +1006,7 @@ fn a_two_setting_handles_hover_line_fits_its_box() {
             }
         }
     }
-    for id in [
-        kudelma_modules::eq::EQ.id,
-        kudelma_modules::filter::formant::FORMANT.id,
-        kudelma_modules::filter::SVF.id,
-    ] {
+    for id in [kudelma_modules::eq::EQ.id, kudelma_modules::pattern::ESCAPE_TIME.id] {
         assert!(measured.contains(id), "{measured:?}");
     }
     assert!(wide.is_empty(), "lines wider than {room} px: {wide:?}");
