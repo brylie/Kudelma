@@ -181,12 +181,12 @@ Scope:
   - Ideas moved to Later on 2026-12-04 ([#1017](https://github.com/brylie/LoomDSP/issues/1017) to [#1025](https://github.com/brylie/LoomDSP/issues/1025), [#1040](https://github.com/brylie/LoomDSP/issues/1040), [#1039](https://github.com/brylie/LoomDSP/issues/1039)).
 
 Exit criteria:
-- [ ] Manual QA for M2 is done ([#643](https://github.com/brylie/LoomDSP/issues/643)), including the sign-off that the polysynth runs within the CPU budget. Moved from M2.
+- [x] Manual QA for M2 is done ([#643](https://github.com/brylie/LoomDSP/issues/643)), including the sign-off that the polysynth runs within the CPU budget: 2.8% of real time, and 19.0% for the layered polysynth, with a budget of 25%. The checks that were left moved to [#1506](https://github.com/brylie/Kudelma/issues/1506) in M3.5. Moved from M2.
 - [x] The 8-voice polysynth from M2 has a 6-knob front panel (Detune, Cutoff, Resonance, LFO rate, LFO depth, Release) ([#795](https://github.com/brylie/LoomDSP/issues/795); the CPU budget is the [#643](https://github.com/brylie/LoomDSP/issues/643) box above). Moved from M2.
-- [ ] One-hour live soak test with edits during playback: zero dropouts, no memory growth. Moved from M2.
+- [x] One-hour live soak test with edits during playback: zero dropouts, no memory growth ([record](../benchmarks/2026-12-31-long-runs.md)). Moved from M2.
 - [x] A patch plays group A round robin, each loop twice; after two rounds it plays group B the same way, then returns to A, with no manual action (the [worked example](../design/arrangement.md#worked-example), `patch-library/patches/marimba-relay.ron`).
 - [x] A polymetric step sequencer with lanes of different lengths drives notes and modulation in the same patch (`patch-library/patches/rolling-dunes.ron`: 13 and 11 steps of pitch and 5 of accents, which move the bass filter).
-- [ ] A 30-minute self-arranging set runs live with zero dropouts.
+- [x] A 30-minute self-arranging set runs live with zero dropouts (`patch-library/patches/marimba-relay.ron`, [record](../benchmarks/2026-12-31-long-runs.md)).
 
 ## M3.5. Studio and polish
 
