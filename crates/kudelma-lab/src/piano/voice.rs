@@ -20,7 +20,8 @@ pub enum Kind {
 /// A note keeps its hammer and the strings under it after the key rises.
 struct Note {
     strings: Strings,
-    pitch: f32,
+    // The input frequency that would restore the tuning at the blow.
+    reference: f64,
     level: f32,
     rise: f32,
     step: f32,
@@ -32,11 +33,19 @@ impl Note {
     fn new() -> Self {
         Self {
             strings: Strings::new(),
-            pitch: 0.0,
+            reference: 1.0,
             level: 0.0,
             rise: 0.0,
             step: 0.0,
             damper: 0.0,
+        }
+    }
+
+    /// Follow the player's movement relative to this set of strings.
+    #[inline]
+    fn bend(&mut self, hz: f64) {
+        if self.level >= 1.0e-9 {
+            self.strings.bend(hz / self.reference);
         }
     }
 
@@ -61,6 +70,7 @@ impl Note {
 pub struct Piano {
     kind: Kind,
     rate: f32,
+    last_hz: f32,
     current: Note,
     previous: Note,
     fade: f32,
@@ -84,6 +94,7 @@ impl Piano {
         Self {
             kind,
             rate,
+            last_hz: 0.0,
             current: Note::new(),
             previous: Note::new(),
             fade: 0.0,
@@ -104,8 +115,10 @@ impl Piano {
     /// Start a blow, keeping the previous vibration for a short overlap.
     /// The action changes a little as the hammer returns. The scaling,
     /// bridge and tuning of the key do not depend on which voice got it.
-    fn strike(&mut self, hz: f32, velocity: f32, hardness: f32, soft: f32, seed: u32) {
-        let hz = hz.clamp(LOW_A * 0.8, 5700.0);
+    fn strike(&mut self, requested: f32, velocity: f32, hardness: f32, soft: f32, seed: u32) {
+        // Keep the hammer within its scale even with the wheel held.
+        // The first sample applies the rest of the bend to the strings.
+        let hz = requested.clamp(LOW_A * 0.8, 5700.0);
         let speed = velocity.clamp(0.0, 1.0);
         let (speed, shift) = match self.kind {
             Kind::Grand => (speed, soft),
@@ -126,10 +139,17 @@ impl Piano {
         // older tail into the board instead of cutting it in one sample.
         self.residual += self.previous.ring(self.fade, 0.0);
         std::mem::swap(&mut self.previous, &mut self.current);
-        let same = (self.previous.pitch - hz).abs() < 0.001 * hz;
+        // A re-strike can arrive with the wheel away from centre. The
+        // old wires retain their pitch here and follow subsequent moves
+        // by the same interval as the new ones, even on a different key.
+        let same = (self.last_hz - requested).abs() < 0.001 * requested;
+        if self.last_hz > 0.0 {
+            self.previous.reference *= f64::from(requested) / f64::from(self.last_hz);
+        }
+        self.last_hz = hz;
         self.fade = 1.0 / (self.rate * if same { 0.16 } else { 0.005 });
         let next = &mut self.current;
-        next.pitch = hz;
+        next.reference = f64::from(hz);
         next.level = hammer.strike(&mut next.strings, f64::from(self.rate), &mut wire);
         let middle = (hammer::between(hammer.key, 36.0, 51.0) * (1.0 - hammer::between(hammer.key, 72.0, 84.0))) as f32;
         let rise =
@@ -175,12 +195,11 @@ impl Piano {
         } else {
             0.0
         };
-        let ratio = if hz == self.current.pitch {
-            1.0
-        } else {
-            f64::from(hz) / f64::from(self.current.pitch)
-        };
-        self.current.strings.bend(ratio);
+        if self.last_hz != hz {
+            self.current.bend(f64::from(hz));
+            self.previous.bend(f64::from(hz));
+            self.last_hz = hz;
+        }
         let bridge = self.current.ring(loss, self.current.damper * contact);
         let tail = self.previous.ring(self.fade, self.previous.damper * contact);
         let other = self.sympathetic.tick(bridge, pedal);

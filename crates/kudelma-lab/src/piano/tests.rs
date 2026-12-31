@@ -54,7 +54,12 @@ fn a_low_mode_follows_the_damped_sine_through_a_bend() {
     s.excite(step, 20.0 / rate, 1.0, 0.0, 0.0);
     let mut phase = 0.0_f64;
     for i in 0..48_000 {
-        let bend = if i < 13_027 { 1.0 } else { 1.08 };
+        let bend = match i {
+            0..13_027 => 1.0,
+            13_027..23_149 => 1.08,
+            23_149..35_311 => 0.25,
+            _ => 4.0,
+        };
         if i % 512 == 0 {
             s.rest(1.0);
         }
@@ -291,4 +296,90 @@ fn a_quiet_grand_keeps_its_pitch_as_the_other_strings_join_in() {
         let cents = tone::cents(pitch, f64::from(hz));
         assert!(cents.abs() < 5.0, "{hz} Hz, seed {seed}: {cents} cents");
     }
+}
+
+/// A wheel can travel two octaves either way. A return to a held
+/// key in one-note playing also changes pitch without a new blow.
+#[test]
+fn the_pitch_follows_wide_bends_and_the_held_key() {
+    for piano in [&GRAND, &UPRIGHT] {
+        for (semitones, want) in [(12.0, 440.0), (-24.0, 55.0), (24.0, 880.0), (0.0, 440.0)] {
+            // Compare the same part of the decay on each trial.
+            let mut p = Player::new(find(piano.id).unwrap(), RATE);
+            p.set_one_note(true);
+            p.press(69, 440.0, 0.7);
+            let _ = p.play(0.10);
+            p.press(57, 220.0, 0.8);
+            let _ = p.play(0.10);
+            if semitones == 0.0 {
+                p.lift(57);
+            }
+            p.bend_all(semitones);
+            let audio = p.play(0.44);
+            let part = &audio[960..];
+            let found = tone::partial_near(part, f64::from(RATE), want, 100.0).unwrap();
+            let level = tone::harmonics(part, f64::from(RATE), want, 1)[0];
+            assert!(
+                tone::cents(found, want).abs() < 5.0 && level > -50.0,
+                "{want}: {found} Hz at {level} dB"
+            );
+            assert_eq!(p.faults().not_finite, 0);
+        }
+    }
+}
+
+/// A soft second strike exposes the fading strings of the first.
+/// Moving the wheel before and after that strike must move both sets.
+#[test]
+fn the_ringing_overlap_follows_the_wheel() {
+    for piano in [&GRAND, &UPRIGHT] {
+        for first_bend in [0.0, 1.0] {
+            let mut p = Player::new(find(piano.id).unwrap(), RATE);
+            p.press(57, 220.0, 1.0);
+            let _ = p.play(0.08);
+            p.bend_all(first_bend);
+            let _ = p.play(0.02);
+            p.press(57, 220.0, 0.08);
+            let _ = p.play(0.01);
+            p.bend_all(2.0);
+            let audio = p.play(0.18);
+            let level = |hz| tone::harmonics(&audio[480..], f64::from(RATE), hz, 1)[0];
+            let target = level(246.94165);
+            let left = level(220.0).max(level(233.08188));
+            assert!(
+                target > -50.0 && left < target - 17.0,
+                "{first_bend}: {target} dB against {left} dB"
+            );
+        }
+    }
+}
+
+/// A partial at or above Nyquist contributes no folded pitch. The
+/// wire continues to lose energy and can sound again below the ceiling.
+#[test]
+fn a_high_mode_can_leave_the_band_and_come_back() {
+    let mut both = Strings::new();
+    let mut low = Strings::new();
+    for s in [&mut both, &mut low] {
+        s.excite(0.012, 0.0, 0.3, 0.4, 0.0);
+    }
+    both.excite(0.125, 0.001, 0.4, 0.2, 0.0);
+    for bend in [4.0, 8.0, 5.0] {
+        both.bend(bend);
+        low.bend(bend);
+        both.rest(1.0);
+        for _ in 0..512 {
+            assert_eq!(both.tick().to_bits(), low.tick().to_bits());
+        }
+    }
+    // Halfway through the transition the high mode has half its amplitude.
+    let middle = 0.475 / 0.125;
+    both.bend(middle);
+    low.bend(middle);
+    let halfway: Vec<_> = (0..160).map(|_| both.tick() - low.tick()).collect();
+    assert!((0.11..0.13).contains(&rms(&halfway)));
+    both.bend(1.0);
+    low.bend(1.0);
+    let returned: Vec<_> = (0..256).map(|_| both.tick() - low.tick()).collect();
+    assert!((0.20..0.26).contains(&rms(&returned)));
 }

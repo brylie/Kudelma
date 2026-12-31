@@ -3,8 +3,14 @@
 //! oscillator equation between hammer blows. As in the DSP modal bank,
 //! use two old positions. At A0 the angle is small enough to need f64.
 
+use super::hammer::between;
 use kudelma_dsp::exact;
 use std::f64::consts::TAU;
+
+/// Fade before Nyquist. Keep the hidden oscillator just below half
+/// the rate, where the two stored positions still determine its phase.
+const PASS: f64 = 0.46;
+const EDGE: f64 = 0.49;
 
 /// Neighbouring modes advance independently. A row is small enough for
 /// the compiler to keep both positions in registers.
@@ -24,6 +30,7 @@ pub(super) struct Strings {
     steps: [f64; 128],
     felt: [[f64; 8]; 16],
     bend: f64,
+    filtered: bool,
 }
 
 impl Strings {
@@ -35,6 +42,7 @@ impl Strings {
             steps: [0.0; 128],
             felt: [[0.0; 8]; 16],
             bend: 1.0,
+            filtered: false,
         }
     }
 
@@ -42,6 +50,7 @@ impl Strings {
     pub(super) fn clear(&mut self) {
         self.modes = 0;
         self.bend = 1.0;
+        self.filtered = false;
     }
 
     /// Add a damped sine. A fall of one decibel is a factor 10^(-1/20).
@@ -68,18 +77,20 @@ impl Strings {
     /// Recover the quadrature component first, so that a bend keeps the
     /// displacement and the phase of each ringing mode.
     pub(super) fn bend(&mut self, ratio: f64) {
-        // A key can start two semitones down and bend two up.
-        let ratio = ratio.clamp(0.79, 1.26);
-        if ratio == self.bend {
+        if ratio == self.bend || ratio <= 0.0 || !ratio.is_finite() {
             return;
         }
+        self.filtered = false;
         for k in 0..self.modes {
             let i = k % 8;
             let row = &mut self.rows[k / 8];
             let angle = TAU * self.steps[k];
             let r = row.b[i].sqrt();
-            let (old_sin, old_cos) = exact::sin_cos(angle * self.bend);
-            let (sin, cos) = exact::sin_cos(angle * ratio);
+            let (old_sin, old_cos) = exact::sin_cos((angle * self.bend).min(TAU * EDGE));
+            let (sin, cos) = exact::sin_cos((angle * ratio).min(TAU * EDGE));
+            // Mute the output only. The wire must keep decaying while
+            // out of band so it can return on a downward bend.
+            self.filtered |= self.steps[k] * ratio > PASS;
             let y = row.now[i];
             let other = (y * old_cos - r * row.last[i]) / old_sin;
             row.last[i] = (y * cos - other * sin) / r;
@@ -114,7 +125,7 @@ impl Strings {
             let from = k / 8;
             let i = k % 8;
             let row = &self.rows[from];
-            if row.now[i].abs() + row.last[i].abs() < threshold * self.steps[k] {
+            if row.now[i].abs() + row.last[i].abs() < threshold * (self.steps[k] * self.bend).min(EDGE) {
                 continue;
             }
             if next != k {
@@ -141,13 +152,28 @@ impl Strings {
     /// same order at every block size, including a one-sample feedback path.
     #[inline]
     pub(super) fn tick(&mut self) -> f32 {
+        if self.filtered {
+            self.advance::<true>()
+        } else {
+            self.advance::<false>()
+        }
+    }
+
+    /// Keep the extra gains out of the usual path. Only wide bends can
+    /// bring the highest modes close to half the sample rate.
+    #[inline]
+    fn advance<const FILTERED: bool>(&mut self) -> f32 {
         let mut sum = [0.0; 8];
-        for row in &mut self.rows[..self.modes.div_ceil(8)] {
+        for (index, row) in self.rows[..self.modes.div_ceil(8)].iter_mut().enumerate() {
             for (i, total) in sum.iter_mut().enumerate() {
                 let x = row.now[i];
                 row.now[i] = row.a[i] * x - row.b[i] * row.last[i];
                 row.last[i] = x;
-                *total += x;
+                *total += if FILTERED {
+                    x * (1.0 - between(self.steps[8 * index + i] * self.bend, PASS, EDGE))
+                } else {
+                    x
+                };
             }
         }
         sum.iter().sum::<f64>() as f32

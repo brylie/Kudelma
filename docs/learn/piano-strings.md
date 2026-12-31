@@ -32,6 +32,12 @@ In the middle of a piano several strings share one key and one wooden bridge. Wh
 
 Small differences in frequency change how the motions add. Two contributions at 440 and 440.5 Hz that start together oppose each other after one second and line up again after two. The other partials have their own timing. In a [spectrum](reading-a-spectrum.md), follow the second and third partials relative to the whole note. A single volume envelope cannot make one rise while the other falls.
 
+## Bending a ringing note
+
+The lab lets a player do something extra with a pitch wheel. Strike a key twice, then move the wheel. Both blows still contribute to the sound. The [strings](../../crates/kudelma-lab/src/piano/strings.rs) change speed together, each from its own pitch and position. Resetting them to the same starting point would cause a jump.
+
+A digital recording needs more than two samples per cycle to tell a high tone from a lower one. As a partial approaches half the sample rate, the model fades it out. It keeps losing energy while it is out of earshot. Bringing the wheel back can reveal the rest of that vibration.
+
 ## Catching the tail with a pedal
 
 The sustain pedal lifts felt dampers away from the strings. A key release still reaches the piano. At half travel the felt can brush the wire. Near a node it catches less of that mode. With the dampers clear, the moving bridge also makes other strings vibrate. This is called **sympathetic resonance**.
