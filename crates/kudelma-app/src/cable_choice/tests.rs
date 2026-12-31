@@ -5,7 +5,7 @@ use crate::ui_test::Ui;
 use kudelma_canvas::{CanvasEvent, PortRef};
 use kudelma_core::{InputRef, ModuleDescriptor, ModuleId, Node};
 use kudelma_modules::{clock, gate, note, seq, structure, transport};
-use kudelma_ui_core::{Key, Modifiers};
+use kudelma_ui_core::{Key, Modifiers, Point};
 use std::fmt::Write;
 
 /// The Clock in every patch here, which gives each cable.
@@ -255,6 +255,17 @@ fn opening_and_duplicating_keep_the_choice() {
     assert_ne!(copy, TILE);
     assert!(is_cabled(&ui, copy, "clock"), "a duplicate keeps its incoming cable");
     assert_eq!(holds(&ui, copy, "source"), "Phase");
+
+    ui.app_mut().session.selection = [CLOCK, TILE].into();
+    let text = ui.app_mut().copy().expect("the two tiles are copied");
+    ui.app_mut()
+        .paste(Point::new(0.0, 900.0), kudelma_ui::ClipboardText::Text(text));
+    let mut pasted = ui.app().session.selection.iter().copied();
+    let pasted = pasted.find(|&id| node(&ui, id).descriptor.id == gate::EUCLID.id);
+    let pasted = pasted.expect("the paste is selected");
+    assert!(pasted != TILE && pasted != copy);
+    assert!(is_cabled(&ui, pasted, "clock"));
+    assert_eq!(holds(&ui, pasted, "source"), "Phase", "a paste keeps it");
 }
 
 /// A cable into a sub-patch from outside leaves the choices inside, and one
@@ -312,6 +323,9 @@ fn a_cable_into_a_sub_patch_keeps_the_choices_inside() {
     let to = port(&ui, inner, "clock");
     ui.app_mut().canvas_event(cable(own.0, 0, to));
     assert_eq!(holds(&ui, inner, "source"), "Clock");
+    ui.app_mut().undo();
+    assert_eq!(holds(&ui, inner, "source"), "Phase", "one step, inside a sub-patch too");
+    assert!(!is_cabled(&ui, inner, "clock"));
 }
 
 /// With no cable in Clock, the tile shows the setting that the module plays
@@ -329,6 +343,20 @@ fn an_empty_clock_shows_what_it_follows() {
     let says = |ui: &Ui| clock::QUANTISE.unplugged_text(index, &node(ui, TILE).params);
     assert_eq!(says(&ui), "follows the song");
     assert_ne!(says(&open(&clock::QUANTISE, "source", "Notes")), "follows the song");
+    // The tile is drawn again as the cable goes in and out, and keeps its size.
+    let drawn = |ui: &mut Ui| {
+        ui.redraw();
+        let tile = ui.app().session.scene.module(TILE).unwrap();
+        let mut lists = tile.panel.widgets.iter();
+        let has_note = lists.any(|w| w.label == "Note length" && !w.hidden);
+        (has_note, tile.width(), tile.height())
+    };
+    let (has_note, width, height) = drawn(&mut ui);
+    assert!(has_note);
     plug(&mut ui, "trigger", "clock");
     assert!(!shows(&ui));
+    assert_eq!(drawn(&mut ui), (false, width, height));
+    let clock = port(&ui, TILE, "clock");
+    ui.send(crate::Message::Canvas(CanvasEvent::Disconnect(clock)));
+    assert_eq!(drawn(&mut ui), (true, width, height));
 }

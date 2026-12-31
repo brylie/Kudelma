@@ -50,7 +50,7 @@ Plugging a cable into an input that only one choice uses sets that choice, so a 
 
 ### An empty Clock follows the song
 
-12. **On Clock with no cable in Clock, a module follows the song.** (Brylie's idea, 2026-12-31.) Its steps come from the bar, exactly as on Phase with no phase cable, at the module's own Steps or Division. Clock Quantise takes its grid from its Note length, as on Notes. *Why:* an input with no cable plays something useful ([ADR-0043](../adr/0043-unpatched-means-normalled.md)). A module that waits for a clock that never comes looks broken.
+12. **On Clock with no cable in Clock or in `phase`, a module follows the song.** A cable in `phase` still drives it, by rule 4. (Brylie's idea, 2026-12-31.) Its steps come from the bar, exactly as on Phase with no phase cable, at the module's own Steps or Division. Clock Quantise takes its grid from its Note length, as on Notes. *Why:* an input with no cable plays something useful ([ADR-0043](../adr/0043-unpatched-means-normalled.md)). A module that waits for a clock that never comes looks broken.
 13. **Any cable in Clock ends that,** also one that is silent. Then each clock moves one step. *Why:* a player who stops a clock on purpose wants the steps to stop.
 14. **Plugging and pulling are changes of source,** by each module's rules for a change between Phase and Clock. *Why:* those rules already say when the first step after a change plays, so no note plays twice.
 15. **A voice past a narrower clock cable follows the song,** as a voice past a narrower phase cable does (ADR-0043, rule 1).
@@ -64,7 +64,7 @@ The descriptor says which input needs which choices, beside the parameter's othe
 
 ## Acceptance criteria
 
-- [x] For each row of the table and each choice that does not use the input, a new cable sets the choice in the last column (rule 1; `a_new_cable_sets_the_choice`).
+- [x] For each row of the table and each choice that does not use the input, and with no cable in `phase`, a new cable sets the choice in the last column (rule 1; `a_new_cable_sets_the_choice`).
 - [x] A choice that uses the input stays, Random included (rule 2; the same test).
 - [x] With a cable in Clock, a new one in Select sets Select, and the first cable stays (rule 3; `the_last_cable_wins`).
 - [x] With a cable in `phase`, a new one in Clock or Select leaves Source, and the status bar says why (rule 4; `a_phase_cable_keeps_the_choice`).

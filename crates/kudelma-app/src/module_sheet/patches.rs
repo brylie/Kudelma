@@ -80,6 +80,19 @@ pub(super) fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -
         ));
         patch.modules.push(module);
     }
+    // The LFO takes the first source's id, so it comes before the others.
+    if let Some(input) = case.swept {
+        module
+            .inputs
+            .iter()
+            .find(|port| port.name == input)
+            .ok_or_else(|| unknown(&format!("no input {input}")))?;
+        with_lfo(module, &mut patch, []);
+        patch.cables.push(PatchCable {
+            from: (sources::FIRST, output!(LFO, "out").name().to_owned()),
+            to: (MODULE, input.to_owned()),
+        });
+    }
     for (input, value) in case.held.into_iter().chain(case.also_held) {
         module
             .inputs
@@ -96,18 +109,6 @@ pub(super) fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -
             .input_index(input)
             .ok_or_else(|| unknown(&format!("no input {input}")))?;
         module_view::sources::play(&mut patch, input, peaks);
-    }
-    if let Some(input) = case.swept {
-        module
-            .inputs
-            .iter()
-            .find(|port| port.name == input)
-            .ok_or_else(|| unknown(&format!("no input {input}")))?;
-        with_lfo(module, &mut patch, []);
-        patch.cables.push(PatchCable {
-            from: (sources::FIRST, output!(LFO, "out").name().to_owned()),
-            to: (MODULE, input.to_owned()),
-        });
     }
     if let Some(voices) = case.voices {
         extras::voices(&mut patch, module, voices);

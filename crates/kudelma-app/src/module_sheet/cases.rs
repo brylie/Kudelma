@@ -358,7 +358,7 @@ use logic_cells::COMPARE;
 use logic_tools::{MEMORY, SHIFT_REGISTER, STATE_MACHINE};
 use modulation::{ENVELOPE, ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
 use phrases::{NOTE_CYCLE, PHRASE_SEQUENCER};
-use read_outs::{CLOCK, GATE_SHAPER, OSCILLATOR, QUANTISE, REPEATER, RESONANT_BODY, STUTTER};
+use read_outs::{CLOCK, EUCLID, GATE_SHAPER, OSCILLATOR, QUANTISE, REPEATER, RESONANT_BODY, STUTTER};
 use struck::{BARS, DRUM};
 use systems::{BOUNCE, FRACTAL_NOISE, WANDERING_PARTICLE};
 use value_queue::VALUE_QUEUE;
@@ -889,6 +889,7 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&acoustic::CYMBAL, CYMBAL),
     (&acoustic::SHAKER, SHAKER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
+    (&gate::EUCLID, EUCLID),
     (&gate::MARKOV, notes::MARKOV),
     (&note::FILTER, notes::NOTE_FILTER),
     (&gate::AUTOMATON, GROWING_PATTERN),

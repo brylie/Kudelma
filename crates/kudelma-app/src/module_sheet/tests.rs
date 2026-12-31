@@ -327,6 +327,12 @@ fn each_cell_holds_what_its_label_says() {
             ("Source: Clock", 1.0, Normal, &[1.0, 16.0, 4.0, 0.0, 1.0]),
             ("Every control at its widest text: Steps 10", 1.0, Normal, widest),
             ("Every control modulated", 1.0, Normal, plain),
+            (
+                "Clock, before the first clock",
+                1.0,
+                Normal,
+                &[1.0, 16.0, 4.0, 0.0, 1.0],
+            ),
             ("Driven", 1.0, Normal, plain),
             ("Driven, with reduced motion", 1.0, Normal, plain),
             ("Driven, with increased contrast", 1.0, Normal, plain),

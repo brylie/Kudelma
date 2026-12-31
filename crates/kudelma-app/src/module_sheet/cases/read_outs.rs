@@ -237,6 +237,12 @@ pub(super) const CLOCK: &[Case] = &[
     Case::of("An LFO on Width", &[]).assigned("width"),
 ];
 
+/// Euclidean Rhythm on Clock with a cable there, where it counts. Its Source:
+/// Clock cell has no cable, so that one follows the song
+/// (cables-set-a-choice.md, rule 12).
+pub(super) const EUCLID: &[Case] =
+    &[Case::of("Clock, before the first clock", &[("source", Choice("Clock"))]).holding("clock", 0.0)];
+
 /// Clock Quantise's wait, in each source (module-faces.md, Clock Quantise's
 /// wait).
 pub(super) const QUANTISE: &[Case] = &[
@@ -248,6 +254,11 @@ pub(super) const QUANTISE: &[Case] = &[
         .lasting(1.65),
     Case::of("Phase, 4 steps", &[("source", Choice("Phase")), ("steps", Number(4.0))]).driven(),
     Case::of("Phase, 1 step: went out", &[("source", Choice("Phase"))]).driven_for(4.0),
+    Case::of(
+        "Clock, with nothing in Clock: it follows the song",
+        &[("source", Choice("Clock"))],
+    )
+    .swept("trigger"),
     Case::of("Clock, before the first clock", &[("source", Choice("Clock"))])
         .swept("trigger")
         .holding("clock", 0.0),
