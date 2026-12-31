@@ -673,8 +673,11 @@ def sql_list(paths):
 
 
 # An import runs in the background while people work, so it stays small: it
-# reads this many bytes at a time, and DuckDB gets this much memory.
-IMPORT_BATCH_BYTES = 32 * 1024 * 1024
+# reads this many bytes at a time, and DuckDB gets this much memory. DuckDB
+# takes 2048 records at a time and copies each whole record for most of the 40
+# or so fields that import_claude.sql picks, so a batch needs many times its own
+# size: 32 MB of long records did not fit in the 2 GB.
+IMPORT_BATCH_BYTES = 4 * 1024 * 1024
 IMPORT_LIMITS = "set memory_limit = '2GB';\nset threads = 2;\n"
 
 
@@ -755,8 +758,9 @@ def is_json(line):
 
 
 def new_lines(path, offset, limit):
-    """Yield the lines added after `offset`, as (bytes, offset after them), about `limit` bytes at a time.
+    """Yield the lines added after `offset`, as (bytes, offset after them).
 
+    Each piece is at most `limit` bytes, or one line when that line is longer.
     A last line that is still being written is left for the next import. A
     file shorter than `offset` was written again, so it is read from its start.
     """
@@ -768,7 +772,11 @@ def new_lines(path, offset, limit):
             data = handle.read(min(limit, size - position))
             if not data:
                 return
-            if not data.endswith(b"\n"):
+            whole = data.rfind(b"\n") + 1
+            if whole and position + len(data) < size:
+                # The line the limit cuts comes with the next piece.
+                data = data[:whole]
+            elif not whole:
                 data += handle.readline()
             if not data.endswith(b"\n"):
                 last = data.rfind(b"\n") + 1
@@ -777,11 +785,14 @@ def new_lines(path, offset, limit):
             if not data:
                 return
             position += len(data)
+            handle.seek(position)
             yield data, position
 
 
 def import_lines(kind, changed, template):
-    """Import the new lines of JSON lines files, in batches of about IMPORT_BATCH_BYTES.
+    """Import the new lines of JSON lines files, in batches of at most IMPORT_BATCH_BYTES.
+
+    Only a batch of one longer line is larger.
 
     DuckDB reads each batch from copies in a private folder, which is removed
     again, because the copies hold transcript text. Each batch commits with
@@ -806,14 +817,14 @@ def import_lines(kind, changed, template):
         for path, size, mtime, known in changed:
             try:
                 for data, position in new_lines(path, known, IMPORT_BATCH_BYTES):
+                    if total + len(data) > IMPORT_BATCH_BYTES or len(copies) >= 200:
+                        flush()
                     copy = os.path.join(folder, "%d.jsonl" % len(copies))
                     with open(copy, "wb") as handle:
                         handle.write(data)
                     copies[copy] = path
                     batch = [entry for entry in batch if entry[0] != path] + [(path, position, mtime)]
                     total += len(data)
-                    if total >= IMPORT_BATCH_BYTES or len(copies) >= 200:
-                        flush()
             except FileNotFoundError:
                 continue
             if not any(entry[0] == path for entry in batch) and known == size:

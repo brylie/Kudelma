@@ -466,6 +466,50 @@ class ArchiveTests(StoreTestCase):
         self.assertEqual(self.query("select count(*) as n from claude_records")[0]["n"], 8)
         self.assertFalse(os.path.exists(os.path.join(devtel.store_dir(), "import-batch")))
 
+    def test_long_records_fit_in_the_imports_memory(self):
+        """A batch of long records needs many times its size, and still fits.
+
+        At an eighth of the real batch and the real memory, so it is quick.
+        """
+        self.assertIn("'2GB'", devtel.IMPORT_LIMITS)
+        limits = devtel.IMPORT_LIMITS.replace("'2GB'", "'256MB'")
+        with open(self.transcript, "a", encoding="utf-8") as handle:
+            for index in range(100):
+                output = {"interrupted": False, "stdout": "x" * 40_000}
+                handle.write(json.dumps({"sessionId": SESSION, "type": "user", "uuid": "long%d" % index,
+                                         "message": {"role": "user", "content": "x"}, "toolUseResult": output}) + "\n")
+        with mock.patch.object(devtel, "IMPORT_LIMITS", limits), mock.patch.object(
+            devtel, "IMPORT_BATCH_BYTES", devtel.IMPORT_BATCH_BYTES // 8
+        ):
+            devtel.import_all(quiet=True)
+        self.assertEqual(self.query("select count(*) as n from claude_records")[0]["n"], 105)
+
+    def test_a_batch_stays_within_its_limit(self):
+        """No batch is over the limit, but for one line that is longer, and every line is in one batch."""
+        limit = 20_000
+        lines = [json.dumps({"n": index, "x": "x" * size}) + "\n"
+                 for index, size in enumerate([9_000, 15_000, 30_000, 100, 12_000, 12_000, 19_000])]
+        path = os.path.join(self.dir, "long.jsonl")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.writelines(lines)
+        pieces = [data for data, _ in devtel.new_lines(path, 0, limit)]
+        self.assertEqual(b"".join(pieces).decode(), "".join(lines))
+        self.assertTrue(all(len(piece) <= limit or piece.count(b"\n") == 1 for piece in pieces))
+        batches = []
+
+        def spy(sql, *args, **kwargs):
+            """Take the size of each batch as DuckDB would read it."""
+            folder = os.path.join(devtel.store_dir(), "import-batch")
+            if os.path.isdir(folder) and os.listdir(folder):
+                batches.append(sum(os.path.getsize(os.path.join(folder, name)) for name in os.listdir(folder)))
+
+        other = shutil.copy(path, os.path.join(self.dir, "other.jsonl"))
+        changed = [(name, os.path.getsize(name), 1, 0) for name in (path, other)]
+        with mock.patch.object(devtel, "run_duckdb", spy), mock.patch.object(devtel, "IMPORT_BATCH_BYTES", limit):
+            devtel.import_lines("claude", changed, "")
+        self.assertEqual(sum(batches), 2 * os.path.getsize(path))
+        self.assertEqual([size for size in batches if size > limit], [len(lines[2])] * 2)
+
     def test_a_shorter_transcript_is_read_from_its_start(self):
         """A file written again gives its new records, and the old rows stay."""
         devtel.import_all(quiet=True)
