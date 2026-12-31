@@ -132,6 +132,10 @@ const LETTERS: (f32, f32, f32) = (kudelma_style::text::ABOVE_MIDDLE, 0.57, 0.42)
 /// True when the band a ring draws, `width` inward from a rounded rectangle,
 /// meets `letters`, read at points a quarter of a unit apart.
 fn band_meets(ring: kudelma_ui_core::Rect, radius: f32, width: f32, letters: kudelma_ui_core::Rect) -> bool {
+    // The band lies in the ring's rectangle, and most letters of a tile are far from it.
+    if !ring.expand(0.01).intersects(letters) {
+        return false;
+    }
     let outside = |x: f32, y: f32| {
         let dx = (x - ring.center_x()).abs() - (ring.width * 0.5 - radius);
         let dy = (y - ring.center_y()).abs() - (ring.height * 0.5 - radius);
@@ -193,6 +197,8 @@ fn captions_of(tile: &ModuleView) -> Vec<Caption> {
 
 /// Checks values from one end of the control to the other, in `steps` steps, in its
 /// caption's place, and gives how many show whole. A value that is cut goes in `cut`.
+/// Where a text shows depends on the text alone, so values that read the same are laid
+/// out once.
 fn check_values(
     d: &'static kudelma_core::ModuleDescriptor,
     tile: &ModuleView,
@@ -202,6 +208,13 @@ fn check_values(
 ) -> usize {
     let style = &kudelma_style::DARK;
     let mut whole = 0;
+    let mut laid_out = std::collections::BTreeMap::new();
+    let mut port_labels = Vec::new();
+    kudelma_canvas::for_each_tile_text(tile, style, |item| {
+        if matches!(item.kind, kudelma_canvas::TextKind::Port(_)) {
+            port_labels.push(item.bounds());
+        }
+    });
     kudelma_canvas::for_each_tile_text(tile, style, |item| {
         if item.kind != kudelma_canvas::TextKind::Caption(index) {
             return;
@@ -211,9 +224,14 @@ fn check_values(
             let ranged = spec
                 .load_range(None, value)
                 .map_or(*spec, |(range, _)| spec.in_range(range));
-            let text = crate::param::format(&ranged, value);
+            let read = crate::param::format(&ranged, value);
+            if let Some(shows_whole) = laid_out.get(&read) {
+                whole += usize::from(*shows_whole);
+                continue;
+            }
             // A unit that does not fit is left out; a digit never is.
-            let text = item.fit_value(tile, style, &text);
+            let text = item.fit_value(tile, style, &read).into_owned();
+            laid_out.insert(read, !text.contains('…'));
             // A cut keeps the digits, "Da… 100", so look for the mark.
             if text.contains('…') {
                 cut.insert((d.id, spec.name));
@@ -224,7 +242,13 @@ fn check_values(
             assert!(x - half >= 2.5 && x + half <= tile.width() - 2.5, "{}: {text}", d.id);
             assert!((x - item.anchor.x).abs() <= 4.0, "{}: {text} moves far", d.id);
             let plate = item.value_plate(tile, style, &text);
-            check_plate(d, tile, (index, spec.name), &text, (plate, x - half, x + half));
+            check_plate(
+                d,
+                (tile, &port_labels),
+                (index, spec.name),
+                &text,
+                (plate, x - half, x + half),
+            );
             whole += 1;
         }
     });
@@ -236,7 +260,7 @@ fn check_values(
 /// meets no port label and no other control's focus ring (designer, 2026-12-21).
 fn check_plate(
     d: &ModuleDescriptor,
-    tile: &ModuleView,
+    (tile, port_labels): (&ModuleView, &[kudelma_ui_core::Rect]),
     (index, name): (usize, &str),
     text: &str,
     (plate, left, right): (kudelma_ui_core::Rect, f32, f32),
@@ -248,13 +272,11 @@ fn check_plate(
         "{} {name}: {text}'s plate {plate:?} leaves the tile",
         d.id
     );
-    kudelma_canvas::for_each_tile_text(tile, style, |item| {
-        assert!(
-            !matches!(item.kind, kudelma_canvas::TextKind::Port(_)) || !plate.intersects(item.bounds()),
-            "{} {name}: {text}'s plate covers a port label",
-            d.id
-        );
-    });
+    assert!(
+        !port_labels.iter().any(|label| plate.intersects(*label)),
+        "{} {name}: {text}'s plate covers a port label",
+        d.id
+    );
     // The plate's room past the text, that is: the text itself keeps at least its own
     // cell, as before the plate.
     let pads = [

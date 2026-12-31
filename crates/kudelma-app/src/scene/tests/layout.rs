@@ -3,6 +3,7 @@
 use super::*;
 use kudelma_core::param;
 use kudelma_modules::{dynamics, fx, mix};
+use kudelma_test::{in_part, in_parts};
 
 mod rings;
 mod targets;
@@ -90,45 +91,58 @@ fn every_select_choice_fits_its_box() {
     assert!(interval, "the Delay's Interval was checked in Shimmer");
 }
 
-/// A focused control shows its value in its caption's place, and every
-/// value it can have shows whole there and meets no other caption, in every
-/// mode of every built-in panel: no level is
-/// cut (panels.md, Panel layout, principle 8).
-#[test]
-fn a_focused_value_shows_whole() {
+/// Checks every value of every control of `d` that shows its value in its caption's place,
+/// in every mode. Gives how many it read and the parameters it reached.
+fn check_focused_values(d: &'static ModuleDescriptor) -> (usize, std::collections::BTreeSet<&'static str>) {
     let mut cut = std::collections::BTreeSet::new();
     let mut checked = 0;
     let mut shown = std::collections::BTreeSet::new();
-    for d in kudelma_modules::ALL {
-        for values in default_and_every_mode(d) {
-            let tile = tile_of(d, &values);
-            let captions = captions_of(&tile);
-            for caption in &captions {
-                let widget = &tile.panel.widgets[caption.widget];
-                if !widget.is_control() || !widget.value_replaces_caption() {
-                    continue;
-                }
-                let Some(param) = d.control_param(&d.panel.widgets[caption.widget], &values) else {
-                    continue;
-                };
-                // Each text once. Another mode moves the control or its neighbours,
-                // and there the ends, which are the widest, and a few between do.
-                let is_new = shown.insert((d.id, d.params[param].name));
-                let steps = if is_new { 200 } else { 20 };
-                // A value that reads in dB by a choice is tried in every
-                // choice's span, as the widest text is measured.
-                let spec = d.spec_at(param, &values).expect("a control's parameter");
-                for spec in spec.each_db_span() {
-                    checked += check_values(d, &tile, (caption.widget, steps), &spec, &mut cut);
-                }
+    for values in default_and_every_mode(d) {
+        let tile = tile_of(d, &values);
+        for caption in &captions_of(&tile) {
+            let widget = &tile.panel.widgets[caption.widget];
+            if !widget.is_control() || !widget.value_replaces_caption() {
+                continue;
+            }
+            let Some(param) = d.control_param(&d.panel.widgets[caption.widget], &values) else {
+                continue;
+            };
+            // Each text once. Another mode moves the control or its neighbours,
+            // and there the ends, which are the widest, and a few between do.
+            let is_new = shown.insert(d.params[param].name);
+            let steps = if is_new { 200 } else { 20 };
+            // A value that reads in dB by a choice is tried in every
+            // choice's span, as the widest text is measured.
+            let spec = d.spec_at(param, &values).expect("a control's parameter");
+            for spec in spec.each_db_span() {
+                checked += check_values(d, &tile, (caption.widget, steps), &spec, &mut cut);
             }
         }
     }
-    assert!(checked > 10_000, "{checked} values");
-    // A control hidden at the defaults, and a level.
-    let range = param!(dynamics::DYNAMICS, "range");
-    assert!(shown.contains(&(range.descriptor().id, range.name())), "{shown:?}");
     assert!(cut.is_empty(), "controls whose values are cut: {cut:?}");
+    (checked, shown)
+}
+
+in_parts!(
+    /// A focused control shows its value in its caption's place, and every
+    /// value it can have shows whole there and meets no other caption, in every
+    /// mode of every built-in panel: no level is
+    /// cut (panels.md, Panel layout, principle 8).
+    a_focused_value_shows_whole,
+    |part| {
+        let checked: usize = in_part(kudelma_modules::ALL.iter().copied(), part)
+            .map(|d| check_focused_values(d).0)
+            .sum();
+        assert!(checked > 1_000, "{checked} values");
+    }
+);
+
+/// [`check_focused_values`] reaches a level that a control hidden at the defaults sets.
+#[test]
+fn a_hidden_level_is_among_the_focused_values() {
+    let range = param!(dynamics::DYNAMICS, "range");
+    let (_, shown) = check_focused_values(range.descriptor());
+    assert!(shown.contains(range.name()), "{shown:?}");
 }
 
 /// A modulation dot stands clear of the tile's edge and of every caption,
