@@ -20,6 +20,7 @@ mod structural;
 #[path = "polyphony/voice_modules.rs"]
 mod voice_modules;
 
+#[path = "polyphony/voice_spread.rs"]
 mod voice_spread;
 
 use kudelma_core::{
