@@ -13,7 +13,7 @@ fn the_lip_can_reverse_in_mid_slur() {
     fingering.set(&mut lips, initial, 0.0, open, false);
     assert_eq!(fingering.key, initial);
     for _ in 0..100 {
-        fingering.set(&mut lips, initial, -100.0, open, false);
+        fingering.set(&mut lips, initial, -1.0, open, false);
     }
     let turning = fingering.key;
     assert!(turning < 60.0 && turning > 40.0);
@@ -24,7 +24,7 @@ fn the_lip_can_reverse_in_mid_slur() {
     }
     assert!(lips.slur_has_settled());
     assert_eq!(fingering.key, initial);
-    fingering.set(&mut lips, initial, 0.0, [0.0, 50.0, 0.0], false);
+    fingering.set(&mut lips, initial, 0.0, [0.0, 0.5, 0.0], false);
     assert_eq!(fingering.shaded, 1.0);
     assert!(fingering.key < initial);
 }
@@ -35,15 +35,15 @@ fn the_lip_can_reverse_in_mid_slur() {
 fn a_fresh_attack_rechecks_the_partial_on_the_tuba() {
     let mut fingering = Fingering::default();
     let mut lips = Lips::new(48000.0, 720.0);
-    for lip in [80.0, 70.0] {
+    for lip in [0.8, 0.7] {
         for _ in 0..4800 {
             fingering.set(&mut lips, 65.406, lip, [0.0; 3], false);
         }
     }
     assert!(fingering.key > 97.0);
-    fingering.set(&mut lips, 65.406, 70.0, [0.0; 3], true);
+    fingering.set(&mut lips, 65.406, 0.7, [0.0; 3], true);
     for _ in 0..4800 {
-        fingering.set(&mut lips, 65.406, 70.0, [0.0; 3], false);
+        fingering.set(&mut lips, 65.406, 0.7, [0.0; 3], false);
     }
     assert!((69.0..70.0).contains(&fingering.key));
 }

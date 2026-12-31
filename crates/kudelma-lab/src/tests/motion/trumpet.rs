@@ -10,7 +10,7 @@ use super::{
 /// An unrelated wobble, a steady gain or a reversal should fail.
 #[test]
 fn a_small_push_brightens_a_strong_note_even_above_normal_pressure() {
-    let source = Scene::parse(include_str!("../../../../scenes/trumpet-pressure.scene")).unwrap();
+    let source = Scene::parse(include_str!("../../../scenes/trumpet-pressure.scene")).unwrap();
     let pulse = source.lfo.unwrap();
     let entry = catalogue()[source.instrument];
     assert_eq!(entry.id, "trumpet");
@@ -67,7 +67,7 @@ fn the_early_burst_and_the_sustained_edge_have_different_timing() {
 /// pressure, the upper ring still takes time to follow.
 #[test]
 fn the_colour_returns_after_a_dip_without_another_strike() {
-    let source = Scene::parse(include_str!("../../../../scenes/trumpet-pressure.scene")).unwrap();
+    let source = Scene::parse(include_str!("../../../scenes/trumpet-pressure.scene")).unwrap();
     let breath = source.lfo.unwrap().control;
     let hz = source.notes[0].hz;
     let mut player = Player::of_scene(source, RATE);

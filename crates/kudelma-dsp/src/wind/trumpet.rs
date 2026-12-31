@@ -9,61 +9,88 @@ mod player;
 #[cfg(test)]
 mod tests;
 
+use super::Play;
 use super::air::{Band, MovingBand};
 use super::breath::Breath;
 use super::embouchure::{Embouchure, centred, settling};
 use super::{
     lips::{self, Lips},
-    per_sample, share,
+    per_sample,
 };
-use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use crate::wind::{PHASE, SUPPLY, TECHNIQUE, stroke};
 use player::{Response, Touch};
 
-/// Reference pressure in percent for a player at a given velocity.
-const DEFAULT_PRESSURE: f32 = 60.0;
+/// The trumpet bell can be open or fitted with one of two mutes.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Mute {
+    /// Free radiation from the bell.
+    #[default]
+    Open,
+    /// Favour a band around 2 kHz.
+    Straight,
+    /// Reduce the sound around 2.5 kHz and 5 kHz.
+    Cup,
+}
+
+impl Mute {
+    /// The order on the instrument panel.
+    pub const ALL: [Self; 3] = [Self::Open, Self::Straight, Self::Cup];
+}
+
+/// Controls of the B flat trumpet. Fractions use 1 for 100%.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Settings {
+    /// Pressure, 0 to 1.
+    pub pressure: f32,
+    /// Lip slur, -1 to 1.
+    pub lip_slur: f32,
+    /// First valve travel, 0 to 1. Fully down lowers the open note a tone.
+    pub first: f32,
+    /// Second valve travel, 0 to 1. Its loop lowers the open note a semitone.
+    pub second: f32,
+    /// Third valve travel, 0 to 1. Its loop lowers the open note three semitones.
+    pub third: f32,
+    /// Travel of the third valve slide in millimetres, 0 to 35.
+    pub slide: f32,
+    /// Colour of the bell. A change takes 20 ms while the note sounds.
+    pub mute: Mute,
+}
+
+impl Default for Settings {
+    #[inline]
+    fn default() -> Self {
+        Self {
+            pressure: DEFAULT_PRESSURE,
+            lip_slur: 0.0,
+            first: 0.0,
+            second: 0.0,
+            third: 0.0,
+            slide: 0.0,
+            mute: Mute::Open,
+        }
+    }
+}
+
+impl Settings {
+    /// Check the documented ranges in debug builds.
+    #[inline]
+    fn check(&self) {
+        debug_assert!((0.0..=1.0).contains(&self.pressure));
+        debug_assert!((-1.0..=1.0).contains(&self.lip_slur));
+        debug_assert!((0.0..=1.0).contains(&self.first));
+        debug_assert!((0.0..=1.0).contains(&self.second));
+        debug_assert!((0.0..=1.0).contains(&self.third));
+        debug_assert!((0.0..=35.0).contains(&self.slide));
+    }
+}
+
+/// Reference pressure as a fraction for a player at a given velocity.
+const DEFAULT_PRESSURE: f32 = 0.6;
 
 /// Main peak of the bell and mouthpiece at rest, in Hz.
 const PEAK: f32 = 1320.0;
 
 /// Width of the main resonance in units of its centre frequency.
 const DAMPING: f32 = 1.0 / 1.85;
-
-/// A player can add any of the three valve loops to a sounding key.
-pub const ENTRY: Entry = Entry {
-    id: "trumpet",
-    name: "Trumpet",
-    sketch: true,
-    source: "Lip flow, N. H. Fletcher (1999), section 7. Tube lengths, J. Wolfe, Brass acoustics. Mutes, M. Bertsch (1995)",
-    struck: false,
-    pitches: &[
-        164.81,
-        220.0,
-        261.63,
-        329.63,
-        440.0,
-        523.25,
-        659.26,
-        880.0,
-        1046.5,
-        1174.66,
-    ],
-    tuned: Tuned::Repeats,
-    controls: &[
-        Control::new("breath", "Pressure", "%", [0.0, 100.0], DEFAULT_PRESSURE),
-        Control::new("lip", "Lip slur", "%", [-100.0, 100.0], 0.0),
-        Control::new("first", "First valve", "%", [0.0, 100.0], 0.0),
-        Control::new("second", "Second valve", "%", [0.0, 100.0], 0.0),
-        Control::new("third", "Third valve", "%", [0.0, 100.0], 0.0),
-        Control::new("slide", "Third valve slide", "mm", [0.0, 35.0], 0.0),
-        Control::choice("mute", "Mute", &["Open", "Straight", "Cup"]),
-        TECHNIQUE,
-        SUPPLY,
-        PHASE,
-        crate::instrument::SEED,
-    ],
-    make: |rate| Box::new(Trumpet::new(rate)),
-};
 
 /// A fully pressed valve adds its entire loop. Let the third slide
 /// add twice the distance the finger moves, one length on each side.
@@ -82,6 +109,7 @@ fn obstruction(position: f32) -> f32 {
 }
 
 /// A held fingering keeps its pipe length and its air loss.
+#[derive(Debug, Clone, Copy)]
 struct Valves {
     position: [f32; 4],
     covered: f32,
@@ -104,8 +132,7 @@ impl Valves {
     fn set(&mut self, position: [f32; 4]) {
         if self.position != position {
             self.position = position;
-            let [first, second, third, slide] = position;
-            let (a, b, c) = (share(first), share(second), share(third));
+            let [a, b, c, slide] = position;
             self.covered = obstruction(a).max(obstruction(b)).max(obstruction(c));
             self.ratio = 1.0 / length(a, b, c, slide);
         }
@@ -113,13 +140,14 @@ impl Valves {
 }
 
 /// A mute can enter or leave the bell while a note sounds.
-struct Mute {
+#[derive(Debug, Clone, Copy)]
+struct Colour {
     depth: f32,
     peak: Band,
     dip: Band,
 }
 
-impl Mute {
+impl Colour {
     /// Two regions of the spectrum where this mute acts.
     fn new(rate: f32, hz: f32) -> Self {
         Self {
@@ -159,11 +187,11 @@ impl Mute {
 }
 
 /// A trumpet player with three pistons, a bell and two mutes.
-struct Trumpet {
+#[derive(Debug, Clone, Copy)]
+struct Player {
     response: Response,
     breath: Breath,
     mouth: Embouchure<12>,
-    reflections: lips::Return,
     stops: lips::Stops<3>,
     air: lips::Air,
     jet: Band,
@@ -173,12 +201,12 @@ struct Trumpet {
     bore: MovingBand,
     flare: Band,
     throat: Band,
-    straight: Mute,
-    cup: Mute,
+    straight: Colour,
+    cup: Colour,
     ease: f32,
 }
 
-impl Trumpet {
+impl Player {
     /// The open bell has a broad peak with a narrower centre
     /// near 1.3 kHz. The upper resonance lies near 3.75 kHz.
     fn new(rate: f32) -> Self {
@@ -189,7 +217,6 @@ impl Trumpet {
         let rest = [1.0, 300.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, warp, 0.0];
         Self {
             stops: lips::Stops::new(rate, 0.009),
-            reflections: lips::Return::new(rate, 116.54, 1980.0),
             air: lips::Air::new(rate, 0.000023, 56_093),
             jet: Band::new(rate, 2620.0, 1.33),
             mouth: Embouchure::new(rate, 314_159, rest),
@@ -201,8 +228,8 @@ impl Trumpet {
             bore,
             flare: Band::new(rate, 3750.0, 1.65),
             throat: Band::new(rate, 1305.0, 3.8),
-            straight: Mute::new(rate, 2000.0),
-            cup: Mute::new(rate, 2500.0),
+            straight: Colour::new(rate, 2000.0),
+            cup: Colour::new(rate, 2500.0),
             ease: 1.0 / (0.020 * rate),
         }
     }
@@ -329,26 +356,21 @@ impl Trumpet {
             ]
         })
     }
-}
 
-impl Instrument for Trumpet {
+    /// Form one pulse and return its reflection to the lips.
     #[inline]
-    fn tick(&mut self, play: &Play<'_>) -> f32 {
+    fn tick(&mut self, settings: &Settings, play: &Play, reflections: &mut lips::Return) -> f32 {
+        settings.check();
         let position = self.lips.position();
-        let [
-            breath,
-            lip,
+        let Settings {
+            pressure: breath,
+            lip_slur: lip,
             first,
             second,
             third,
             slide,
             mute,
-            technique,
-            supply,
-            phase,
-            seed,
-        ] = play.settings();
-        let play = &stroke(play, technique, supply, phase, seed);
+        } = *settings;
         let mix = self.breath.stream(play);
         if play.strike {
             self.mouth.strike(play.hz, mix);
@@ -358,11 +380,11 @@ impl Instrument for Trumpet {
         }
         self.valves.set([first, second, third, slide]);
         let covered = self.valves.covered;
-        self.breath.tick(play, share(breath), 1.05 + 0.42 * covered);
+        self.breath.tick(play, breath, 1.05 + 0.42 * covered);
         let drift = self.breath.aim(play);
         let pressure = self.breath.pressure;
         let normal = self.breath.hz;
-        let lip = self.lips.slur(share(lip), (normal / 116.54).max(2.0), play.strike);
+        let lip = self.lips.slur(lip, (normal / 116.54).max(2.0), play.strike);
         let [
             pitch,
             width,
@@ -383,7 +405,7 @@ impl Instrument for Trumpet {
         // The extra constriction reinforces the first harmonic too.
         // Leave a little more room for the rest of the pulse.
         let pulse = strength * (player::constrict(missing, closing) - 0.055 * closing * position);
-        let pulse = self.reflections.ring(pulse, reach, reflect);
+        let pulse = reflections.ring(pulse, reach, reflect);
         // Steepen only the outward wave, after the return.
         let pulse = self.wave.tick(pulse, pressure * (0.80 + 3.35 * rim));
         // Most air passes through a resonance near 2.6 kHz.
@@ -401,17 +423,17 @@ impl Instrument for Trumpet {
         let attenuation = (play.velocity - 0.25).max(0.0) + 0.17 * pressure;
         // Once the change ends, the open bell and the other mute
         // are at rest. Only the inserted mute has work to do.
-        if mute == 1.0 && self.straight.depth == 1.0 && self.cup.depth == 0.0 {
+        if mute == Mute::Straight && self.straight.depth == 1.0 && self.cup.depth == 0.0 {
             return gain * self.straight.response(open, true, attenuation);
         }
-        if mute == 2.0 && self.cup.depth == 1.0 && self.straight.depth == 0.0 {
+        if mute == Mute::Cup && self.cup.depth == 1.0 && self.straight.depth == 0.0 {
             return gain * self.cup.response(open, false, attenuation);
         }
         let mut sound = open;
-        if self.straight.change(mute == 1.0, self.ease) {
+        if self.straight.change(mute == Mute::Straight, self.ease) {
             sound += self.straight.depth * (self.straight.response(open, true, attenuation) - open);
         }
-        if self.cup.change(mute == 2.0, self.ease) {
+        if self.cup.change(mute == Mute::Cup, self.ease) {
             sound += self.cup.depth * (self.cup.response(open, false, attenuation) - open);
         }
         // A mute replaces the open flare as it enters the bell.
@@ -427,8 +449,24 @@ impl Instrument for Trumpet {
         }
         sound * gain
     }
+}
 
-    fn bytes(&self) -> usize {
-        size_of::<Self>() + self.reflections.bytes()
+/// A single B flat trumpet with a wave returning from its flare.
+#[derive(Debug)]
+pub struct Trumpet {
+    player: Player,
+    reflections: lips::Return,
+}
+
+impl Trumpet {
+    /// Prepare a quiet bore for the sample rate in Hz. Allocates the return line.
+    #[inline]
+    pub fn new(rate: f32) -> Self {
+        Self {
+            player: Player::new(rate),
+            reflections: lips::Return::new(rate, 116.54, 1980.0),
+        }
     }
+
+    brass_state!();
 }

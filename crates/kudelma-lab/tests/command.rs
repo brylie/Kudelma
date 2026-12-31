@@ -41,10 +41,6 @@ fn the_list_names_the_instruments() {
         "duduk",
         "horn",
         "trombone",
-    ] {
-        assert!(list.lines().any(|line| line == instrument), "{instrument}");
-    }
-    for sketch in [
         "soprano-sax",
         "alto-sax",
         "tenor-sax",
@@ -52,8 +48,7 @@ fn the_list_names_the_instruments() {
         "trumpet",
         "tuba",
     ] {
-        let label = format!("{sketch} (sketch)");
-        assert!(list.lines().any(|line| line == label), "{label}");
+        assert!(list.lines().any(|line| line == instrument), "{instrument}");
     }
     assert!(list.contains("\nmodal-resonator\n"));
     assert!(list.contains("speed"));

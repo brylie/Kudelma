@@ -1,7 +1,7 @@
 # Wind instruments
 
 - **Kind** Living specification for Acoustic sources. MT-ACOUS-04, MT-ACOUS-05 and MT-ACOUS-06.
-- **Status** Agreed for the twelve instruments below by Brylie, 2026-12-30. [Design and listening notes](https://github.com/brylie/Kudelma/pull/1482).
+- **Status** Agreed for the eighteen instruments below by Brylie, 2026-12-31. [Design and listening notes](https://github.com/brylie/Kudelma/pull/1482).
 - **Related** [Physical instruments](physical-instruments.md), [the lab](instrument-lab.md) and [how a breath becomes a note](../learn/how-a-breath-becomes-a-note.md).
 
 ## Playing a note
@@ -18,7 +18,7 @@ Each instrument has its own entry in the browser. The tables give the last part 
 | Breath | Out | The share of the breath used, from 0 to 1 | |
 | Turn | Out | One trigger at the start of an automatic or led inhale while Gate is high | |
 
-**Breath length** starts on Turns. At unit opening and pressure the supply lasts six seconds. Flow depends on opening times the square root of pressure. A gentle key narrows the opening and spends less air. Several strokes can use one breath. A rest of 180 ms refills it. Running out wraps the phase and leaves a 180 ms pause before a held note resumes. A fresh stroke can cut the pause short. The brass and bass clarinet can ease off as they spend air.
+**Breath length** starts on Turns. At unit opening and pressure the supply lasts six seconds. Flow depends on opening times the square root of pressure. A gentle key narrows the opening and spends less air. Several strokes can use one breath. A rest of 180 ms refills it. Running out wraps the phase and leaves a 180 ms pause before a held note resumes. A fresh stroke can cut the pause short. The brass, saxophones and bass clarinet can ease off as they spend air.
 
 **Endless** keeps Breath at zero and sends no Turn. A cable on Lungs takes over from either choice. Breath length dims and reads “Led by Lungs”. The picture shows the phase and the playing state. A phase alone cannot give a time in seconds. The player keeps the air already used until the cable comes out. The last tenth of the incoming phase is for breathing in. Holding that value gives one Turn, even with a slow or stepped source. A held key speaks again when the phase falls below 90%. The gate still has to be high. Endless and Lungs leave the long change of level to the player. Small changes of breath remain.
 
@@ -42,6 +42,19 @@ Both have Pressure 50%, Reed opening 49% (15 to 90%), Breath noise 10% and Brigh
 | Bass Clarinet | `bass-clarinet` | D flat 2 to B flat 4 | The low notes start slowly and settle from slightly sharp. The third can lead low down and dips in the middle register. |
 
 The reed follows Fletcher (1999), section 6. The reflected waves follow McIntyre, Schumacher and Woodhouse (1983), sections I and II A. The tube runs at 64 steps per period. The player moves the opening and resistance. The bell and the return wave let individual harmonics rise and fall against the overall level. See [the reed](../research/2026-12-28-clarinets.md) and [held clarinets](../research/2026-12-30-held-clarinets.md).
+
+### Saxophones
+
+The four sizes have separate modules. Each has a different bore, bell response, air use and release. A closing reed drives a cone. The bore, mouthpiece and bell respond differently as the pressure changes. See [cones and reeds](../research/2026-12-28-cones-and-reeds.md) and [the measurements of jaw movement](../research/2026-12-29-moving-wind-harmonics.md).
+
+Each starts with Pressure 54%, Reed opening 50% (15 to 85%), Jaw drop 0%, Subtone 0%, Growl 0% and Jaw vibrato 0 cents (0 to 35). The breath and reed still move with Jaw vibrato at zero. Raising it adds a regular movement after the attack. Each panel puts two controls beside Pressure. The inspector has all six. The example wheel moves the first control in the pair, except on Baritone where it moves Jaw vibrato.
+
+| Module | ID ending | Sounding range | Beside Pressure | Playing movement |
+|---|---|---|---|---|
+| Soprano Saxophone | `soprano-sax` | A flat 3 to E6 | Jaw drop, Jaw vibrato | Releasing the jaw bends the higher notes further down. |
+| Alto Saxophone | `alto-sax` | D flat 3 to A5 | Subtone, Reed opening | Cushioning the reed softens the higher harmonics and lets more air through. |
+| Tenor Saxophone | `tenor-sax` | A flat 2 to E5 | Growl, Jaw drop | Humming into the mouthpiece changes the flow through the reed. The second harmonic can lead near middle C. |
+| Baritone Saxophone | `baritone-sax` | C2 to A4 | Reed opening, Jaw vibrato | A low A key extends the range. On the lowest notes the lip follows the pressure more slowly. |
 
 ### Air jets
 
@@ -72,15 +85,17 @@ Lip slur starts at 0% and goes from −100% to 100%. Passing 72% in either direc
 | Module | ID ending | Sounding range | Controls | Playing movement |
 |---|---|---|---|---|
 | Horn | `horn` | B flat 1 to F5 | Pressure 58%, Lip slur, Hand 0%, Cuivré 22% | French horn in F. The hand flattens and quietens the note. Near closure the high harmonics come forward. Cuivré adds edge even with the bell open. |
+| Trumpet | `trumpet` | E3 to D6 | Pressure 60%, Lip slur, First, Second and Third valve 0%, Third slide 0 mm (0 to 35), Mute Open, Straight or Cup (Open) | B flat trumpet. The air path narrows halfway through a valve stroke. The third slide lengthens the third valve loop. Mute changes during a held note. |
 | Trombone | `trombone` | E2 to C5 | Pressure 60%, Slide travel 0 mm (0 to 620), Lip slur, F trigger 0%, Plunger 0% | Tenor trombone. Slide travel adds length to both arms. The trigger lowers the open note by a fourth. The plunger changes the upper harmonics. |
+| Tuba | `tuba` | C1 to C4 | Pressure 60%, Lip slur, First, Fourth and Long fifth valve 0% | CC tuba. Slur down from C2 to the pedal C1. Fourth and Long fifth together reach F1 from C2. |
 
-Zero slide travel means “Key pitch”. The slide and trigger show movements added to the keyed note. Flow through the lips follows Fletcher (1999), equation 7.2. The hand follows Watts (2009), figure 14. Pressure changes the pulse and the strength of the reflected wave. See [lips and bells](../research/2026-12-28-lips-and-bells.md) and [moving harmonics](../research/2026-12-29-moving-wind-harmonics.md).
+Zero valve or slide travel means “Key pitch”. Valves, slides and the trigger add pipe to the note chosen by Pitch. On Trumpet the Half valve control and First valve in the inspector move the same piston. Its halfway point is 50%. The inspector also has Second valve, Third valve and Third slide. The example wheel moves the first piston. On Tuba the wheel slurs down. The three valves on this instrument are the first, fourth and long fifth. Flow through the lips follows Fletcher (1999), equation 7.2. The hand follows Watts (2009), figure 14. Pressure changes the pulse and the strength of the reflected wave. See [lips and bells](../research/2026-12-28-lips-and-bells.md) and [moving harmonics](../research/2026-12-29-moving-wind-harmonics.md).
 
 ## Faces
 
 Show air remaining beside the part the player moves. The picture reports the playing state. The controls set it. A clarinet shows its reed opening and sounding length. A lower note fills more of the tube. A louder one makes it brighter. With the key up the picture reads “Ready”, even with Breath length set to Endless. During a note the short label gives the first applicable state, Reed shut, Too soft to sound, Breathing in, Endless, or the estimated breath in seconds. With reduced motion the picture updates every 250 ms.
 
-Show the jet or opening on each pipe. Show the oboe blades meeting, the bassoon vent at the attack and the duduk finger with the bend in cents. Pair Hand with Cuivré on the horn. Slide travel on Trombone uses a horizontal fader. Moving it to the right extends the slide in the picture above it. The model leaves out individual key noises and a full fingering system.
+Show the jet or opening on each pipe. Show the oboe blades meeting, the bassoon vent at the attack and the duduk finger with the bend in cents. The saxophone faces show the straight or bent bore and the movement of the jaw, the cushioned reed, the growl or the depth of the jaw vibrato. Pair Hand with Cuivré on the horn. Show the first piston and its halfway point beside the trumpet mute. Pair Fourth valve with Long fifth valve on the tuba. Slide travel on Trombone uses a horizontal fader. Moving it to the right extends the slide in the picture above it. The model leaves out individual key noises and a full fingering system.
 
 ## Acceptance
 
@@ -90,3 +105,5 @@ The [physical instrument checks](physical-instruments.md#acceptance-criteria) ap
 - Repeating a note continues the stream. Changing Seed or Technique while holding a note affects the next attack. Reset repeats the first note. A graph edit keeps an ongoing note and the air already used.
 - A strong note spends the same breath faster than a soft one. Endless sends no Turn. A stepped phase on Lungs gives one Turn per inhale. Unplugging returns control to Breath length.
 - The lab and the module use the same voice. Check low, middle and high notes, soft and loud. Check each gesture, the upper registers, and recovery after a closed reed or a lip slur.
+- The four saxophones have distinct controls on the panel and keep the other movements in the inspector. Each example moves its own playing control.
+- On trumpet, compare half with full travel, correct a first and third valve combination with the slide, and change mutes on one stroke. On tuba, compare the first and fourth valves with the fourth and long fifth. Check the pedal slur both ways.

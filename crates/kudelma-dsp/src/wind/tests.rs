@@ -94,6 +94,10 @@ fn a_new_copy_picks_up_the_same_note() {
     }
     hand_over!(reed, Clarinet, 220.0);
     hand_over!(reed, BassClarinet, 110.0);
+    hand_over!(saxophone, Soprano, 440.0);
+    hand_over!(saxophone, Alto, 330.0);
+    hand_over!(saxophone, Tenor, 220.0);
+    hand_over!(saxophone, Baritone, 110.0);
     hand_over!(flute, Flute, 440.0);
     hand_over!(piccolo, Piccolo, 1175.0);
     hand_over!(recorder, Recorder, 880.0);
@@ -102,8 +106,10 @@ fn a_new_copy_picks_up_the_same_note() {
     hand_over!(oboe, Oboe, 440.0);
     hand_over!(bassoon, Bassoon, 196.0);
     hand_over!(duduk, Duduk, 330.0);
+    hand_over!(trumpet, Trumpet, 330.0);
     hand_over!(horn, Horn, 196.0);
     hand_over!(trombone, Trombone, 146.0);
+    hand_over!(tuba, Tuba, 65.4);
 }
 
 /// The attack pressure must be the player's choice at the start of the
@@ -220,4 +226,39 @@ fn the_ocarina_does_not_sound_the_clock_that_moves_the_air() {
         middle > 0.0 && edge < 1.5 * middle,
         "at the edge {edge}, between steps {middle}"
     );
+}
+
+/// The natural changes in the air agree for the same player and seed.
+/// An extra movement of the jaw enters only after the note has spoken.
+#[test]
+fn the_baritone_can_add_vibrato_after_the_attack() {
+    let mut plain = saxophone::Baritone::new(RATE);
+    let mut moving = plain;
+    let settings = saxophone::Settings::default();
+    assert_eq!(settings.jaw_vibrato, 0.0);
+    let vibrato = saxophone::Settings {
+        jaw_vibrato: 12.0,
+        ..settings
+    };
+    let mut play = Play {
+        hz: 87.31,
+        gate: true,
+        strike: true,
+        ..Play::default()
+    };
+    let mut difference = 0.0_f32;
+    let mut power = 0.0_f32;
+    for sample in 0..48_000 {
+        let a = plain.tick(&settings, &play);
+        let b = moving.tick(&vibrato, &play);
+        play.strike = false;
+        if sample < 4800 {
+            assert_eq!(a, b);
+        } else if sample >= 24_000 {
+            difference += (a - b).powi(2);
+            power += a * a;
+        }
+    }
+    assert!(difference > 0.001 * power);
+    assert_eq!(plain.breath().used(), moving.breath().used());
 }

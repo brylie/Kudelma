@@ -45,7 +45,7 @@ fn the_reader_detects_one_shared_movement_behind_two_changes_of_level() {
 /// movement alone. Use the same steady holds as the listening scene.
 #[test]
 fn the_two_clarinets_redistribute_energy_late_in_a_breath() {
-    let mut scene = Scene::parse(include_str!("../../../../scenes/clarinet-holds.scene")).unwrap();
+    let mut scene = Scene::parse(include_str!("../../../scenes/clarinet-holds.scene")).unwrap();
     let others = std::mem::take(&mut scene.others);
     let cases = [
         // The soft bass still needs its third and fifth. A single

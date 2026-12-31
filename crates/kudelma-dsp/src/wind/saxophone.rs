@@ -1,19 +1,20 @@
 //! A single reed on a widening bore. The mouth can release the
 //! reed, draw it in towards the lip, or add a hummed note.
+//! The pressure follows Fletcher (1999), section 6 and the pulse
+//! on a cone follows Dalmont, Gilbert and Kergomard (2000).
 
 mod player;
 
+use super::Play;
 use super::breath::{Breath, Ramp, gesture_rate};
 use super::embouchure::Embouchure;
 use super::{
     air::{Band, Vibration, ease},
     cone::Cone,
-    per_sample, share,
+    per_sample,
 };
-use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use crate::wind::{PHASE, SUPPLY, TECHNIQUE, stroke};
-use kudelma_dsp::filter::svf::{Coefficients, Svf};
-use kudelma_dsp::{
+use crate::filter::svf::{Coefficients, Svf};
+use crate::{
     filter::{flushed, prewarp},
     noise::next_white,
     oscillator::sine,
@@ -21,65 +22,72 @@ use kudelma_dsp::{
 };
 use player::{Gesture, Note};
 
-/// Tenor saxophone in B flat, sounding A flat 2 to E5.
-pub const ENTRY: Entry = Entry {
-    id: "tenor-sax",
-    name: "Tenor saxophone",
-    sketch: true,
-    source: "Reed valve, N. H. Fletcher (1999), section 6. Conical reed pressure, J. P. Dalmont, J. Gilbert and J. Kergomard (2000)",
-    struck: false,
-    pitches: &[103.83, 130.81, 164.81, 220.0, 261.63, 329.63, 440.0, 523.25, 659.26],
-    tuned: Tuned::Repeats,
-    controls: &[
-        Control::new("breath", "Pressure", "%", [0.0, 110.0], 54.0),
-        Control::new("opening", "Reed opening", "%", [15.0, 85.0], 50.0),
-        Control::new("lip", "Lower the jaw", "%", [0.0, 100.0], 0.0),
-        Control::new("subtone", "Subtone", "%", [0.0, 100.0], 0.0),
-        Control::new("growl", "Hum into the mouthpiece", "%", [0.0, 100.0], 0.0),
-        Control::new("vibrato", "Jaw vibrato", "cent", [0.0, 35.0], 0.0),
-        TECHNIQUE,
-        SUPPLY,
-        PHASE,
-        crate::instrument::SEED,
-    ],
-    make: |rate| Box::new(Sax::new(rate, Size::Tenor)),
-};
+/// Settings of a conical single reed. Fractions use 1 for 100%.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Settings {
+    /// Pressure, 0 to 1.1. At the normal opening the stationary reed closes at 1.
+    pub pressure: f32,
+    /// Opening of the reed at rest, 0.15 to 0.85.
+    pub reed_opening: f32,
+    /// Let the lip fall and lower the pitch, 0 to 1.
+    pub jaw_drop: f32,
+    /// Cushion the reed and let more air through, 0 to 1.
+    pub subtone: f32,
+    /// Amount of hum in the mouthpiece, 0 to 1.
+    pub growl: f32,
+    /// Depth in cents of the deliberate jaw movement, 0 to 35.
+    pub jaw_vibrato: f32,
+}
 
-/// Soprano saxophone in B flat, sounding A flat 3 to E6.
-pub const SOPRANO: Entry = Entry {
-    id: "soprano-sax",
-    name: "Soprano saxophone",
-    pitches: &[207.65, 261.63, 329.63, 440.0, 523.25, 659.26, 880.0, 1046.5, 1318.51],
-    make: |rate| Box::new(Sax::new(rate, Size::Soprano)),
-    ..ENTRY
-};
+impl Default for Settings {
+    #[inline]
+    fn default() -> Self {
+        Self {
+            pressure: 0.54,
+            reed_opening: 0.5,
+            jaw_drop: 0.0,
+            subtone: 0.0,
+            growl: 0.0,
+            jaw_vibrato: 0.0,
+        }
+    }
+}
 
-/// Alto saxophone in E flat, sounding D flat 3 to A5.
-pub const ALTO: Entry = Entry {
-    id: "alto-sax",
-    name: "Alto saxophone",
-    pitches: &[138.59, 164.81, 220.0, 261.63, 329.63, 440.0, 523.25, 659.26, 880.0],
-    make: |rate| Box::new(Sax::new(rate, Size::Alto)),
-    ..ENTRY
-};
+impl Settings {
+    /// Pressure that closes the reed at this opening.
+    #[inline]
+    pub fn closing(&self) -> f32 {
+        1.0 + 0.23 * (self.reed_opening - 0.50)
+    }
 
-/// Baritone saxophone in E flat with a low A key, sounding C2 to A4.
-pub const BARITONE: Entry = Entry {
-    id: "baritone-sax",
-    name: "Baritone saxophone",
-    pitches: &[65.41, 82.41, 110.0, 146.83, 196.0, 261.63, 329.63, 392.0, 440.0],
-    make: |rate| {
-        Box::new(Baritone {
-            sax: Sax::new(rate, Size::Baritone),
-            response: LowRegister::new(rate),
-        })
-    },
-    ..ENTRY
-};
+    /// Fraction of closing pressure at which the reed starts to oscillate.
+    #[inline]
+    pub fn threshold(&self) -> f32 {
+        -self.excess(0.0)
+    }
+
+    /// Pressure above the onset of oscillation. The opening is measured
+    /// relative to the resting gap of the reference player.
+    #[inline]
+    fn excess(&self, pressure: f32) -> f32 {
+        pressure - 0.30 + 0.05 * (self.reed_opening - 0.50)
+    }
+
+    /// Check the documented ranges in debug builds.
+    #[inline]
+    fn check(&self) {
+        debug_assert!((0.0..=1.1).contains(&self.pressure));
+        debug_assert!((0.15..=0.85).contains(&self.reed_opening));
+        debug_assert!((0.0..=1.0).contains(&self.jaw_drop));
+        debug_assert!((0.0..=1.0).contains(&self.subtone));
+        debug_assert!((0.0..=1.0).contains(&self.growl));
+        debug_assert!((0.0..=35.0).contains(&self.jaw_vibrato));
+    }
+}
 
 /// Length changes the register boundaries, the resonances around
 /// the bell and the amount of air the mouthpiece lets through.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 enum Size {
     Soprano,
     Alto,
@@ -197,6 +205,7 @@ impl Colour {
 }
 
 /// The vibrato of the jaw builds up after the attack.
+#[derive(Debug, Clone, Copy)]
 struct Jaw {
     phase: Phasor,
     step: f64,
@@ -220,6 +229,7 @@ impl Jaw {
 
 /// On the baritone the low notes have a strong band near 700 Hz.
 /// Its level can change independently of the fundamental.
+#[derive(Debug, Clone, Copy)]
 struct LowRegister {
     radiation: Band,
     cushion: f32,
@@ -288,6 +298,7 @@ struct Excitation {
 
 /// A player can hum a second pitch into the mouthpiece. This changes
 /// the flow through the reed even when the keys stay still.
+#[derive(Debug, Clone, Copy)]
 struct Sax {
     size: Size,
     breath: Breath,
@@ -387,20 +398,16 @@ impl Sax {
     /// Read the player's controls, update the air supply and let
     /// the moving embouchure shape the next pulse.
     #[inline]
-    fn excite(&mut self, play: &Play<'_>, response: Option<&mut LowRegister>) -> Excitation {
-        let [
-            breath,
-            opening,
-            lip,
-            subtone,
+    fn excite(&mut self, settings: &Settings, play: &Play, response: Option<&mut LowRegister>) -> Excitation {
+        settings.check();
+        let Settings {
+            pressure: breath,
+            reed_opening: opening,
+            jaw_drop: lip,
+            subtone: sub,
             growl,
-            vibrato,
-            technique,
-            supply,
-            phase,
-            seed,
-        ] = play.settings();
-        let play = &stroke(play, technique, supply, phase, seed);
+            jaw_vibrato: vibrato,
+        } = *settings;
         let mix = self.breath.stream(play);
         if play.strike {
             self.mouth.strike(play.hz, mix);
@@ -408,17 +415,15 @@ impl Sax {
         if let Some(mix) = mix {
             self.seed = (77_145 ^ mix).max(1);
         }
-        let opening = share(opening) - 0.50;
-        let sub = share(subtone);
-        self.breath
-            .tick(play, share(breath), self.flow * (1.0 + opening - 0.26 * sub));
+        let opening = opening - 0.50;
+        self.breath.tick(play, breath, self.flow * (1.0 + opening - 0.26 * sub));
         let drift = self.breath.aim(play);
-        let closing = 1.0 + 0.23 * opening;
+        let closing = settings.closing();
         let pressure = self.breath.pressure / closing;
         let headroom = 1.0 - self.breath.held_pressure / closing;
         // A moving reed admits a little more air above the knee.
         // Keep the fall to zero as the reed closes on the lay.
-        let drive = ease(pressure - 0.30 + 0.05 * opening, 0.23, 0.122).min(headroom * 3.64);
+        let drive = ease(settings.excess(pressure), 0.23, 0.122).min(headroom * 3.64);
         let age = self.breath.age();
         let shape = self.mouth.tick_with_speed(|focus, tension, jaw, grain, focus_speed| {
             let loud = ease(((pressure - 0.41) * 7.0).max(0.0), 0.902, 0.131);
@@ -465,7 +470,7 @@ impl Sax {
     /// The baritone adds a slow response to pressure and rounds the
     /// upper end of the pulse. Only its players carry those filters.
     #[inline(always)]
-    fn play(&mut self, play: &Play<'_>, mut response: Option<&mut LowRegister>) -> f32 {
+    fn play(&mut self, settings: &Settings, play: &Play, mut response: Option<&mut LowRegister>) -> f32 {
         let Excitation {
             drive,
             pressure,
@@ -473,7 +478,7 @@ impl Sax {
             growl,
             drift,
             shape,
-        } = self.excite(play, response.as_deref_mut());
+        } = self.excite(settings, play, response.as_deref_mut());
         let hz = self.breath.hz;
         let support = self.breath.support(self.settling);
         let [
@@ -500,7 +505,7 @@ impl Sax {
         // Give the hum its own pitch. Bring it in gradually so the
         // sidebands do not drown the played pitch halfway up the control.
         let hum = if growl > 0.0 {
-            share(growl).powi(2) * sine(self.voice.tick(self.voice_step * (1.0 + 0.055 * f64::from(drift))))
+            growl.powi(2) * sine(self.voice.tick(self.voice_step * (1.0 + 0.055 * f64::from(drift))))
         } else {
             0.0
         };
@@ -547,28 +552,72 @@ impl Sax {
     }
 }
 
-impl Instrument for Sax {
-    fn tick(&mut self, play: &Play<'_>) -> f32 {
-        self.play(play, None)
-    }
+/// These three sizes share the reed mechanics. Each fixes its own
+/// bore and air supply on construction. Only the baritone needs
+/// extra filters for the low register.
+macro_rules! saxophone {
+    ($size:ident, $description:literal) => {
+        #[doc = $description]
+        #[derive(Debug, Clone, Copy)]
+        pub struct $size {
+            sax: Sax,
+        }
 
-    fn bytes(&self) -> usize {
-        size_of::<Self>()
-    }
+        impl $size {
+            /// Prepare one quiet player at the sample rate in Hz.
+            #[inline]
+            pub fn new(rate: f32) -> Self {
+                Self {
+                    sax: Sax::new(rate, Size::$size),
+                }
+            }
+
+            pipe_state!(sax);
+
+            /// Play one sample with the current jaw, reed and air settings.
+            #[inline]
+            pub fn tick(&mut self, settings: &Settings, play: &Play) -> f32 {
+                self.sax.play(settings, play, None)
+            }
+        }
+    };
 }
 
-/// The long instrument needs a response of its own on the lowest notes.
-struct Baritone {
+saxophone!(
+    Soprano,
+    "A B flat soprano saxophone. The jaw bends the upper notes further."
+);
+saxophone!(
+    Alto,
+    "An E flat alto saxophone. Cushioning the reed brings out a subtone."
+);
+saxophone!(
+    Tenor,
+    "A B flat tenor saxophone. A growl adds the player's voice to the reed."
+);
+
+/// An E flat baritone saxophone with a low A key and a slow lip response.
+#[derive(Debug, Clone, Copy)]
+pub struct Baritone {
     sax: Sax,
     response: LowRegister,
 }
 
-impl Instrument for Baritone {
-    fn tick(&mut self, play: &Play<'_>) -> f32 {
-        self.sax.play(play, Some(&mut self.response))
+impl Baritone {
+    /// Prepare one quiet player at the sample rate in Hz.
+    #[inline]
+    pub fn new(rate: f32) -> Self {
+        Self {
+            sax: Sax::new(rate, Size::Baritone),
+            response: LowRegister::new(rate),
+        }
     }
 
-    fn bytes(&self) -> usize {
-        size_of::<Self>()
+    pipe_state!(sax);
+
+    /// Play one sample, including the low register's moving bell resonance.
+    #[inline]
+    pub fn tick(&mut self, settings: &Settings, play: &Play) -> f32 {
+        self.sax.play(settings, play, Some(&mut self.response))
     }
 }

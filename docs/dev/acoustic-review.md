@@ -177,11 +177,11 @@ no moving controls. Compare the attack separately. During the hold,
 listen for the balance between strong harmonics as the note swells
 and eases off. A match in overall level can hide a difference here.
 
-Run the [wind checks](../../crates/kudelma-lab/src/sketch/tests/motion.rs)
+Run the [wind checks](../../crates/kudelma-lab/src/tests/motion.rs)
 on the same keys before and after a change. They need no recordings.
 
 ```sh
-cargo test -p kudelma-lab --lib sketch::tests::motion -- --nocapture
+cargo test -p kudelma-lab --lib tests::motion -- --nocapture
 ```
 
 - **Balance span** tells how far the top harmonic moves against the
@@ -226,7 +226,7 @@ the fourth and sixth harmonics around 1.32 kHz. Compare the quick
 change in their balance in dB with the quick change in level. Change
 the pair with the key to keep the same resonance in view.
 
-The [tests](../../crates/kudelma-lab/src/sketch/tests/motion/trumpet.rs)
+The [tests](../../crates/kudelma-lab/src/tests/motion/trumpet.rs)
 use the direction and size of the response on middle C. The
 [pressure study](../research/2026-12-29-trumpet-pressure.md)
 also compares notes at other pitches. Choose the gesture, bands
@@ -259,7 +259,7 @@ Keep three questions apart.
    with other seeds, and at different strengths. A weak peak lost
    in hiss can give a misleadingly low correlation.
 
-The [tests](../../crates/kudelma-lab/src/sketch/tests/motion/pressure.rs)
+The [tests](../../crates/kudelma-lab/src/tests/motion/pressure.rs)
 check the direction on a few keys. The [nine players](../research/2026-12-29-breath-and-harmonics.md)
 show how to compare many notes and seeds. A recording alone does
 not tell us the pressure at the player's lips.
@@ -267,9 +267,9 @@ not tell us the pressure at the player's lips.
 On the [six clarinet holds](../../crates/kudelma-lab/scenes/clarinet-holds.scene)
 try the fifth and seventh harmonics of the first two notes. The
 [study](../research/2026-12-30-held-clarinets.md) compares them with
-recordings. The [test](../../crates/kudelma-lab/src/sketch/tests/motion/clarinets.rs)
+recordings. The [test](../../crates/kudelma-lab/src/tests/motion/clarinets.rs)
 also checks a pair that mirrors a single change. Run it with
-`cargo test -p kudelma-lab --lib sketch::tests::motion::clarinets -- --nocapture`.
+`cargo test -p kudelma-lab --lib tests::motion::clarinets -- --nocapture`.
 
 ### Compare with several real instruments
 

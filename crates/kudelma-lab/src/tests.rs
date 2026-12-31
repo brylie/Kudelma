@@ -1,4 +1,4 @@
-//! The parts the sketches share, and what each model must do.
+//! Tests of the players in the lab, using the same algorithms as a patch.
 
 mod cone;
 use crate::instrument::{Play, catalogue, find};
@@ -52,8 +52,8 @@ fn no_breath_is_silence() {
     }
 }
 
-/// Every sketch counts its buffers in its size, and each voice of it is under the
-/// limit of 64 KB. A section counts as the voices of its players.
+/// Count the buffers in the limit of 64 KB per voice. A section counts as
+/// the voices of its players.
 #[test]
 fn a_copy_knows_its_size() {
     for entry in catalogue() {

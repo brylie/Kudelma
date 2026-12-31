@@ -314,7 +314,7 @@ fn the_brass_move_between_harmonics_as_the_key_stays_down() {
 /// a perfectly still lip sound as if it were moving.
 #[test]
 fn the_two_trumpets_still_move_well_into_the_chord() {
-    let mut lead = Scene::parse(include_str!("../../../scenes/brass-hold.scene")).unwrap();
+    let mut lead = Scene::parse(include_str!("../../scenes/brass-hold.scene")).unwrap();
     let parts = std::mem::take(&mut lead.others);
     let cup = parts.into_iter().next().unwrap();
     let trumpet = find("trumpet").unwrap();

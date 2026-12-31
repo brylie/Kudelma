@@ -8,10 +8,9 @@ mod pressure;
 use super::super::{
     breath::Breath,
     embouchure::{centred, settling},
-    share,
 };
 use super::{Colour, LowRegister, Size};
-use kudelma_dsp::filter::prewarp;
+use crate::filter::prewarp;
 
 /// The note under the hand. A slur changes the register while the
 /// same breath can continue through several fingerings.
@@ -379,7 +378,7 @@ impl Note<'_> {
             Size::Baritone => 0.0,
         };
         let lift = 0.90 * centred((v.lean + pitch + adjust + flex) / 0.90) - 0.0005776 * vibrato;
-        1.0 - share(self.lip) * c.bend + lift
+        1.0 - self.lip * c.bend + lift
     }
 
     /// On the longer alto tube let the upper modes respond to

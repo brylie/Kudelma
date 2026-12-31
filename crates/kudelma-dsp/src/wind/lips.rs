@@ -319,17 +319,19 @@ impl<const N: usize> Stops<N> {
         }
     }
 
+    /// Each position runs from 0 (open) to 1 (down).
     /// Let a valve move clear before it can hit the same stop again.
     /// A slide has no stop in this range and does not go through here.
     #[inline]
     pub fn contact(&mut self, positions: [f32; N]) -> f32 {
         self.level = crate::filter::flushed(self.level * self.decay);
         for (seat, position) in self.last.iter_mut().zip(positions) {
-            let next = if position >= 99.0 {
+            debug_assert!((0.0..=1.0).contains(&position));
+            let next = if position >= 0.99 {
                 1
-            } else if position <= 1.0 {
+            } else if position <= 0.01 {
                 -1
-            } else if (5.0..95.0).contains(&position) {
+            } else if (0.05..0.95).contains(&position) {
                 0
             } else {
                 *seat

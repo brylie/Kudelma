@@ -12,7 +12,7 @@ Render [six holds](../../crates/kudelma-lab/scenes/clarinet-holds.scene). Start 
 scratch=$(mktemp -d)
 cargo run --release -p kudelma-lab -- render \
   crates/kudelma-lab/scenes/clarinet-holds.scene -o "$scratch"
-cargo test -p kudelma-lab --lib sketch::tests::motion::clarinets -- --nocapture
+cargo test -p kudelma-lab --lib tests::motion::clarinets -- --nocapture
 ```
 
 | Start | Sounding note | Harmonics to follow | Frequencies, Hz |
@@ -129,7 +129,7 @@ Take the median over harmonics for movement and over pairs for absolute correlat
 
 ## Checks
 
-The [lab tests](../../crates/kudelma-lab/src/sketch/tests/motion/clarinets.rs) need no recordings. Start each note from the scene without the preceding silence. Read from 4.5 to 6.9 seconds after the attack. Use the [same bands and 20 ms step](2026-12-29-breath-and-harmonics.md#checks) as the pressure tests. Subtract the average of readings 100 ms before and after each reading. Check the weakest level, motion left after fitting to volume and absolute correlation. A synthetic pair that mirrors a single change still gives −1. On medium E2 the fifth and seventh give −0.20. On F3 they give −0.30.
+The [lab tests](../../crates/kudelma-lab/src/tests/motion/clarinets.rs) need no recordings. Start each note from the scene without the preceding silence. Read from 4.5 to 6.9 seconds after the attack. Use the [same bands and 20 ms step](2026-12-29-breath-and-harmonics.md#checks) as the pressure tests. Subtract the average of readings 100 ms before and after each reading. Check the weakest level, motion left after fitting to volume and absolute correlation. A synthetic pair that mirrors a single change still gives −1. On medium E2 the fifth and seventh give −0.20. On F3 they give −0.30.
 
 - At 48 kHz, sweep the eight controls on E2, F3, C4 and A4 on bass and D3, C4, C5 and A5 on B flat. At the middle three of eleven steps the largest pitch error is 3.4 cents. Outside that region the repetition finder reads 20.62 Hz on bass E2 with Flutter. Check a half-second spectrum at one second. There are peaks near 82, 247 and 412 Hz. The level near 20 Hz is more than 40 dB below the first.
 - From D flat 2 to B flat 4 on the bass and D3 to C6 on the B flat, play every semitone at velocities 0.25 and 1 at 44.1, 48 and 96 kHz. On 414 notes the largest pitch error is 3.33 cents, the highest peak is 0.356 and the largest change in an octave band across sample rates is 1.343 dB. From middle C up the slowest start is 75 ms. The level rises at every step from velocity 0.05 to 1 in steps of 0.05 at normal pressure. The small 4 Hz push in the [pressure study](2026-12-29-breath-and-harmonics.md#put-a-small-change-into-the-air) raises level on all 69 keys at both 70% and 85%.

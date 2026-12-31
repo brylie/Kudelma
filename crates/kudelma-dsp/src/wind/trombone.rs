@@ -488,39 +488,5 @@ impl Trombone {
         }
     }
 
-    /// The player's pressure and breath cycle after the last sample.
-    #[inline]
-    pub fn breath(&self) -> &Breath {
-        &self.player.breath
-    }
-
-    /// Go back to rest without replacing the delay line.
-    #[inline]
-    pub fn reset(&mut self) {
-        self.player = Player::new(self.breath().rate());
-        self.reflections.reset();
-    }
-
-    /// Continue the note and its echoes if both players use the same rate.
-    #[inline]
-    pub fn copy_from(&mut self, other: &Self) -> bool {
-        if self.breath().rate() != other.breath().rate() {
-            return false;
-        }
-        self.player = other.player;
-        self.reflections.copy_from(&other.reflections);
-        true
-    }
-
-    /// Storage besides the player.
-    #[inline]
-    pub fn heap_bytes(&self) -> usize {
-        self.reflections.bytes()
-    }
-
-    /// One sample of the instrument. Keep the controls in their documented ranges.
-    #[inline]
-    pub fn tick(&mut self, settings: &Settings, play: &Play) -> f32 {
-        self.player.tick(settings, play, &mut self.reflections)
-    }
+    brass_state!();
 }

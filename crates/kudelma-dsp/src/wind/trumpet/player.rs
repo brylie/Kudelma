@@ -3,10 +3,10 @@
 //! See docs/research/2026-12-29-trumpet-pressure.md for the measurements.
 
 use super::lips::energy_at;
-use super::{Breath, DEFAULT_PRESSURE, per_sample, share};
-use crate::sketch::air::{Vibration, ease};
-use crate::sketch::breath::gesture_rate;
-use kudelma_dsp::filter::flushed;
+use super::{Breath, DEFAULT_PRESSURE, per_sample};
+use crate::filter::flushed;
+use crate::wind::air::{Vibration, ease};
+use crate::wind::breath::gesture_rate;
 
 /// A player can blow harder or ease off at any key velocity.
 /// The two shoulders leave room to change colour in either direction.
@@ -81,6 +81,7 @@ impl Touch {
 
 /// Short and long averages of the same vibrating lip. Keep them
 /// through slurs, changes of pressure and attacks on a held key.
+#[derive(Debug, Clone, Copy)]
 pub(super) struct Response {
     step: f32,
     vibration: Vibration,
@@ -123,7 +124,7 @@ impl Response {
             medium,
             quiet,
         } = *touch;
-        let nominal = share(DEFAULT_PRESSURE) * Breath::strength(velocity);
+        let nominal = DEFAULT_PRESSURE * Breath::strength(velocity);
         let power = ease(energy / energy_at(nominal), 1.0, 0.36);
         let (front, back) = self.vibration.tick(power);
         let surge = (front - back).max(-0.15) * front * front;

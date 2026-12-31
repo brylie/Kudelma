@@ -100,7 +100,7 @@ fn short_swells_move_the_balance_across_each_brass_peak() {
 /// almost still. The whole sound and the upper ring grow in both.
 #[test]
 fn the_slow_return_reaches_different_parts_of_the_two_bells() {
-    let mut scene = Scene::parse(include_str!("../../../../scenes/wind-swells.scene")).unwrap();
+    let mut scene = Scene::parse(include_str!("../../../scenes/wind-swells.scene")).unwrap();
     scene.others.truncate(1);
     let samples = Player::of_scene(scene, RATE).play(8.25);
     for (offset, hz, harmonics) in [(0, 196.0, [1, 2, 6]), (5000, 174.61, [2, 5, 13])] {

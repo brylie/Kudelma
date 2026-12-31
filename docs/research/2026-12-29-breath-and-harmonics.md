@@ -14,7 +14,7 @@ scenes=crates/kudelma-lab/scenes
 cargo run --release -p kudelma-lab -- render \
   "$scenes/wind-swells.scene" "$scenes/brass-hold.scene" \
   "$scenes/brass-quintet.scene" -o "$scratch"
-cargo test -p kudelma-lab --lib sketch::tests::motion -- --nocapture
+cargo test -p kudelma-lab --lib tests::motion -- --nocapture
 ```
 
 | Start | Player and sounding note | What to follow |
@@ -73,7 +73,7 @@ Read every 20 ms from 500 ms for eight cycles. Use a Hann window of at least 40 
 
 On the tenor the third responds more than the eighth. On the B flat clarinet the second responds as much as the fifth, though it is about 18 dB weaker. The changes here come from a small push. The scene uses a much wider change. For the opening example, compare the windows closest to 1.875 and 3.125 seconds into each turn. The tenor also changes direction between those two windows. About 2.35 seconds in, the third is at its closest to the second.
 
-The [tests](../../crates/kudelma-lab/src/sketch/tests/motion/pressure.rs) include a sharper return. Drop from 70% to 42% at 600 ms and return at 1.1 s without striking again. Start one window 20 ms after the return and one 440 ms after it. The horn's upper edge keeps building. The trombone has already regained most of its balance. On tenor E3 the third passes the second and then falls back below it.
+The [tests](../../crates/kudelma-lab/src/tests/motion/pressure.rs) include a sharper return. Drop from 70% to 42% at 600 ms and return at 1.1 s without striking again. Start one window 20 ms after the return and one 440 ms after it. The horn's upper edge keeps building. The trombone has already regained most of its balance. On tenor E3 the third passes the second and then falls back below it.
 
 
 ## What each instrument does with the air
@@ -88,7 +88,7 @@ The [common part](../../crates/kudelma-dsp/src/wind/air.rs) reads the energy in 
 
 - On the [horn](../../crates/kudelma-dsp/src/wind/horn.rs) the two readings of lip energy take 10 and 73 ms. A peak near 480 Hz moves against a fixed one. The hand can close the opening. Near middle C the delayed reflection could reverse which harmonic gained. Reduce its share where the first two already trade weight.
 - On the [trombone](../../crates/kudelma-dsp/src/wind/trombone.rs) the edge at the bell follows the faster reading, 8 ms. The body takes 97 ms. The broad peak is near 756 Hz. [Boutin and colleagues](https://pubmed.ncbi.nlm.nih.gov/25786934/) found that the lips themselves displace appreciable air low down. The sketch adds a small component at the frequency of the swinging lip. A strong breath also changes the [air between harmonics](#air-between-harmonics).
-- On the [tuba](../../crates/kudelma-lab/src/sketch/tuba.rs) the readings take 16 and 78 ms. The bell near 454 Hz follows the narrowing of the pulse. On the pedal notes leave room for the opening to change and keep the first harmonic weak.
+- On the [tuba](../../crates/kudelma-dsp/src/wind/tuba.rs) the readings take 16 and 78 ms. The bell near 454 Hz follows the narrowing of the pulse. On the pedal notes leave room for the opening to change and keep the first harmonic weak.
 
 ### The quiet horn
 
@@ -127,7 +127,7 @@ Use the full correction up to 380 Hz from velocity 0.50 up. Ease *d* back to one
 
 ### Saxophones
 
-[Li and colleagues](https://newt.phys.unsw.edu.au/jw/reprints/SMACtimbre.pdf) found shifts in the spectral peaks as players changed the shape of the mouth. The [four saxophones](../../crates/kudelma-lab/src/sketch/saxophone/player/pressure.rs) let the opening, the slope of the pulse, the first two modes and the peak in the mouth move separately. The speed of a movement comes from the derivative of the same smooth path as the position. A player can pass through the same position in two directions.
+[Li and colleagues](https://newt.phys.unsw.edu.au/jw/reprints/SMACtimbre.pdf) found shifts in the spectral peaks as players changed the shape of the mouth. The [four saxophones](../../crates/kudelma-dsp/src/wind/saxophone/player/pressure.rs) let the opening, the slope of the pulse, the first two modes and the peak in the mouth move separately. The speed of a movement comes from the derivative of the same smooth path as the position. A player can pass through the same position in two directions.
 
 On soprano and alto the energy in the cone takes 6 and 42 ms, and 9 and 57 ms respectively for the two readings. The soprano can bring out the octave. On its highest notes bring up the mouth peak too, to leave room for the next harmonics. On a low alto note the higher harmonics can pass their held level. High up, the octave stays strong as it passes 1,390 Hz. Fit the width of that region in Hz. The tenor takes 12 and 69 ms and can bring the third forward as the air returns. Near E3 the first push has to wait for the bore to fill. The baritone takes 15 and 90 ms. It also has a narrow moving peak around 700 Hz. Only the baritone follows that peak at each sample. The other three use fixed bell settings.
 
@@ -246,7 +246,7 @@ Repeat the [earlier four-seed check](2026-12-29-moving-wind-harmonics.md#four-se
 
 ## Checks
 
-The [motion tests](../../crates/kudelma-lab/src/sketch/tests/motion.rs) run without any recordings. For a short test, take one reading every 20 ms. Compare the highest and lowest of three chosen harmonics in dB. For quick changes subtract the line through the readings 100 ms before and after. Keep the half-second comparison too. In the held notes checked by `check_player`, fitting the change in level must leave more than 0.05 dB of quick movement and 0.10 dB of slower movement. The middle harmonic must also move against the slope between the other two. Run all 37 motion tests with the earlier players and 14 fail. All 37 pass here, as do the other 100 sketch tests.
+The [motion tests](../../crates/kudelma-lab/src/tests/motion.rs) run without any recordings. For a short test, take one reading every 20 ms. Compare the highest and lowest of three chosen harmonics in dB. For quick changes subtract the line through the readings 100 ms before and after. Keep the half-second comparison too. In the held notes checked by `check_player`, fitting the change in level must leave more than 0.05 dB of quick movement and 0.10 dB of slower movement. The middle harmonic must also move against the slope between the other two. Run all 37 motion tests with the earlier players and 14 fail. All 37 pass here, as do the other 100 sketch tests.
 
 ### Range and control
 

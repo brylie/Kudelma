@@ -5,57 +5,61 @@
 #[cfg(test)]
 mod tests;
 
+use super::Play;
 use super::air::{Band, MovingBand, Vibration, ease};
 use super::breath::Breath;
 use super::embouchure::{Embouchure, centred, settling};
 use super::{
     lips::{self, Lips},
-    per_sample, share,
+    per_sample,
 };
-use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use crate::wind::{PHASE, SUPPLY, TECHNIQUE, stroke};
-use kudelma_dsp::filter::flushed;
+use crate::filter::flushed;
 
-/// Pressure at the ordinary strength of a note, in percent.
-const NORMAL: f32 = 60.0;
+/// Controls of the contrabass tuba in C. Fractions use 1 for 100%.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Settings {
+    /// Pressure, 0 to 1.
+    pub pressure: f32,
+    /// Lip slur, -1 to 1.
+    pub lip_slur: f32,
+    /// First valve travel, 0 to 1. Fully down lowers the open note a tone.
+    pub first: f32,
+    /// Fourth valve travel, 0 to 1. Fully down takes C2 to G1.
+    pub fourth: f32,
+    /// Long fifth valve travel, 0 to 1. Adds a whole step on the longer tube.
+    pub fifth: f32,
+}
+
+impl Default for Settings {
+    #[inline]
+    fn default() -> Self {
+        Self {
+            pressure: NORMAL,
+            lip_slur: 0.0,
+            first: 0.0,
+            fourth: 0.0,
+            fifth: 0.0,
+        }
+    }
+}
+
+impl Settings {
+    /// Check the documented ranges in debug builds.
+    #[inline]
+    fn check(&self) {
+        debug_assert!((0.0..=1.0).contains(&self.pressure));
+        debug_assert!((-1.0..=1.0).contains(&self.lip_slur));
+        debug_assert!((0.0..=1.0).contains(&self.first));
+        debug_assert!((0.0..=1.0).contains(&self.fourth));
+        debug_assert!((0.0..=1.0).contains(&self.fifth));
+    }
+}
+
+/// Pressure at the ordinary strength of a note, as a fraction.
+const NORMAL: f32 = 0.6;
 
 /// Centre of the two overlapping peaks of the instrument.
 const PEAK: f32 = 454.0;
-
-/// Low C, its pedal and the long combinations of a five-valve tuba.
-pub const ENTRY: Entry = Entry {
-    id: "tuba",
-    name: "Tuba",
-    sketch: true,
-    source: "Lip flow, N. H. Fletcher (1999), section 7. Pedal notes, J. Wolfe, Brass acoustics. Low fingerings, B. N. Weidner, Brass Techniques and Pedagogy",
-    struck: false,
-    pitches: &[
-        32.70,
-        41.20,
-        49.0,
-        58.27,
-        65.41,
-        82.41,
-        98.0,
-        130.81,
-        164.81,
-        196.0,
-        261.63,
-    ],
-    tuned: Tuned::Repeats,
-    controls: &[
-        Control::new("breath", "Pressure", "%", [0.0, 100.0], NORMAL),
-        Control::new("lip", "Lip slur", "%", [-100.0, 100.0], 0.0),
-        Control::new("first", "First valve", "%", [0.0, 100.0], 0.0),
-        Control::new("fourth", "Fourth valve", "%", [0.0, 100.0], 0.0),
-        Control::new("fifth", "Long fifth valve", "%", [0.0, 100.0], 0.0),
-        TECHNIQUE,
-        SUPPLY,
-        PHASE,
-        crate::instrument::SEED,
-    ],
-    make: |rate| Box::new(Tuba::new(rate)),
-};
 
 /// A whole step on the longer pipe needs more tubing than on the
 /// open instrument. Both loops keep their lengths in any combination.
@@ -71,7 +75,7 @@ const SOFT_WIDTH: f32 = 310.0;
 
 /// Colour and strength of the selected resonance. A long pipe
 /// projects less than a short one at the same air pressure.
-#[derive(Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default)]
 struct Bore {
     hz: f32,
     rise: f32,
@@ -131,7 +135,7 @@ impl Bore {
 
 /// The note and loss for the current fingering. A held key
 /// with a steady lip avoids solving the lengths every frame.
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, Default)]
 struct Fingering {
     setting: [f32; 5],
     key: f32,
@@ -153,11 +157,12 @@ impl Fingering {
         // cannot match the next note, so the glide keeps moving.
         self.setting = [0.0; 5];
         let partial = (hz / 32.703).max(if lip > 0.0 { 1.0 } else { 2.0 });
-        let jump = lips.slur(share(lip), partial, strike);
-        let (a, b, c) = (share(first), share(fourth), share(fifth));
-        let cover = (a * (1.0 - a)).max(b * (1.0 - b)).max(c * (1.0 - c));
+        let jump = lips.slur(lip, partial, strike);
+        let cover = (first * (1.0 - first))
+            .max(fourth * (1.0 - fourth))
+            .max(fifth * (1.0 - fifth));
         self.shaded = 4.0 * cover;
-        self.extension = length(a, b, c);
+        self.extension = length(first, fourth, fifth);
         let key = hz * jump / self.extension;
         if lips.slur_has_settled() {
             self.setting = setting;
@@ -168,11 +173,11 @@ impl Fingering {
 
 /// A long, wide bore. A pair of broad resonances takes much of
 /// the first harmonic out of a low pedal note.
-struct Tuba {
+#[derive(Debug, Clone, Copy)]
+struct Player {
     vibration: Vibration,
     breath: Breath,
     mouth: Embouchure<10>,
-    reflections: lips::Return,
     stops: lips::Stops<3>,
     air: lips::Air,
     lips: Lips,
@@ -184,14 +189,13 @@ struct Tuba {
     rise: f32,
 }
 
-impl Tuba {
+impl Player {
     /// Start with the bore at rest. The long tube fills slowly.
     fn new(rate: f32) -> Self {
         let bell = MovingBand::new(rate, PEAK);
         Self {
             stops: lips::Stops::new(rate, 0.014),
             vibration: Vibration::new(rate, 0.016, 0.078),
-            reflections: lips::Return::new(rate, 32.703, 960.0),
             air: lips::Air::new(rate, 0.000017, 997_817),
             mouth: Embouchure::new(
                 rate,
@@ -228,7 +232,7 @@ impl Tuba {
             let bore = self.shape.at(key);
             let released = self.breath.held_pressure - pressure;
             let shape = pressure + 0.92 * released;
-            let nominal = share(NORMAL) * Breath::strength(velocity);
+            let nominal = NORMAL * Breath::strength(velocity);
             let push = shape - nominal;
             let (body, surge) = self.vibration.relative(self.lips.energy(), lips::energy_at(nominal));
             let set = (nominal + 0.24 * velocity - 0.54) * 3.30;
@@ -317,13 +321,18 @@ impl Tuba {
             ]
         })
     }
-}
 
-impl Instrument for Tuba {
+    /// Form one pulse and return its reflection to the lips.
     #[inline]
-    fn tick(&mut self, play: &Play<'_>) -> f32 {
-        let [breath, lip, first, fourth, fifth, technique, supply, phase, seed] = play.settings();
-        let play = &stroke(play, technique, supply, phase, seed);
+    fn tick(&mut self, settings: &Settings, play: &Play, reflections: &mut lips::Return) -> f32 {
+        settings.check();
+        let Settings {
+            pressure: breath,
+            lip_slur: lip,
+            first,
+            fourth,
+            fifth,
+        } = *settings;
         let mix = self.breath.stream(play);
         if play.strike {
             self.mouth.strike(play.hz, mix);
@@ -331,8 +340,7 @@ impl Instrument for Tuba {
         if let Some(mix) = mix {
             self.air.choose(mix);
         }
-        let b = share(fourth);
-        self.breath.tick(play, share(breath), 1.88 + 0.40 * b);
+        self.breath.tick(play, breath, 1.88 + 0.40 * fourth);
         let drift = self.breath.aim(play);
         let pressure = self.breath.pressure;
         self.valves
@@ -342,15 +350,31 @@ impl Instrument for Tuba {
         let [pitch, width, gain, reflect, hiss, rim, first, speed, reach, warp] =
             self.blow(play.velocity, [first, fourth, fifth], drift);
         let pulse = self.lips.buzz(key * pitch, pressure, width, first);
-        let pulse = self.reflections.ring(pulse, self.valves.extension * reach, reflect);
+        let pulse = reflections.ring(pulse, self.valves.extension * reach, reflect);
         let mode = self.bore.tick((1.0 - 0.73 * shaded) * pulse + self.air.tick() * hiss);
         let bright = self.bell.tick(mode, warp, 1.0 / 0.60, rim) / 0.36;
         let target = (pressure * 2.4).min(1.0) * self.breath.support(0.392);
         self.level = flushed(self.level + speed * (target - self.level));
         bright * gain * self.level
     }
+}
 
-    fn bytes(&self) -> usize {
-        size_of::<Self>() + self.reflections.bytes()
+/// A single contrabass tuba in C with a wave returning from its flare.
+#[derive(Debug)]
+pub struct Tuba {
+    player: Player,
+    reflections: lips::Return,
+}
+
+impl Tuba {
+    /// Prepare a quiet bore for the sample rate in Hz. Allocates the return line.
+    #[inline]
+    pub fn new(rate: f32) -> Self {
+        Self {
+            player: Player::new(rate),
+            reflections: lips::Return::new(rate, 32.703, 960.0),
+        }
     }
+
+    brass_state!();
 }

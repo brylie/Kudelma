@@ -14,7 +14,10 @@ pub(crate) mod pan_flute;
 pub(crate) mod piccolo;
 pub(crate) mod recorder;
 pub(crate) mod reed;
+pub(crate) mod saxophone;
 pub(crate) mod trombone;
+pub(crate) mod trumpet;
+pub(crate) mod tuba;
 
 /// What the tongue does on a new attack. A slide keeps the first attack.
 pub(crate) const TECHNIQUE: Control = Control::choice(

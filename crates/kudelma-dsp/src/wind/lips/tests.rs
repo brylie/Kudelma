@@ -112,15 +112,15 @@ fn extending_the_tube_delays_the_return() {
 fn a_valve_contacts_both_stops_once() {
     let mut stops = Stops::new(48_000.0, 0.01);
     assert_eq!(stops.contact([0.0, 0.0]), 0.0);
-    assert_eq!(stops.contact([0.0, 75.0]), 0.0);
-    assert_eq!(stops.contact([0.0, 100.0]), 1.0);
+    assert_eq!(stops.contact([0.0, 0.75]), 0.0);
+    assert_eq!(stops.contact([0.0, 1.0]), 1.0);
     for _ in 0..14 {
-        stops.contact([0.0, 98.0]);
+        stops.contact([0.0, 0.98]);
     }
-    let down = stops.contact([0.0, 100.0]);
+    let down = stops.contact([0.0, 1.0]);
     assert!((down - (-1.0_f32).exp()).abs() < 1e-5);
     assert_eq!(stops.contact([0.0, 0.0]), 1.0);
-    assert!(stops.contact([10.0, 0.0]) < 1.0);
+    assert!(stops.contact([0.1, 0.0]) < 1.0);
     assert_eq!(stops.contact([0.0, 0.0]), 1.0);
 }
 

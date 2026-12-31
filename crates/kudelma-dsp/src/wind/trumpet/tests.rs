@@ -7,26 +7,26 @@ use super::*;
 #[test]
 fn the_third_slide_corrects_combined_valves_only_when_the_third_is_down() {
     let mut valves = Valves::open();
-    valves.set([100.0, 0.0, 0.0, 0.0]);
+    valves.set([1.0, 0.0, 0.0, 0.0]);
     let first = valves.ratio;
-    valves.set([100.0, 0.0, 0.0, 32.0]);
+    valves.set([1.0, 0.0, 0.0, 32.0]);
     assert_eq!(valves.ratio, first);
-    for (second, semitones, sharp, mm) in [(0.0, 5.0, 30.32, 17.15), (100.0, 6.0, 53.56, 31.88)] {
-        valves.set([100.0, second, 100.0, 0.0]);
+    for (second, semitones, sharp, mm) in [(0.0, 5.0, 30.32, 17.15), (1.0, 6.0, 53.56, 31.88)] {
+        valves.set([1.0, second, 1.0, 0.0]);
         let target = (-semitones / 12.0_f32).exp2();
         let cents = 1200.0 * (valves.ratio / target).log2();
         assert!((cents - sharp).abs() < 0.02);
-        valves.set([100.0, second, 100.0, mm]);
+        valves.set([1.0, second, 1.0, mm]);
         assert!((valves.ratio / target - 1.0).abs() < 0.00001);
         assert_eq!(valves.covered, 0.0);
     }
-    valves.set([0.0, 50.0, 100.0, 0.0]);
+    valves.set([0.0, 0.5, 1.0, 0.0]);
     assert_eq!(valves.covered, 1.0);
 }
 
 /// Compare the steady output of a mute for an equal sine at each frequency.
 fn power(straight: bool, hz: f32, loud: f32) -> f32 {
-    let mut mute = Mute::new(48000.0, if straight { 2000.0 } else { 2500.0 });
+    let mut mute = Colour::new(48000.0, if straight { 2000.0 } else { 2500.0 });
     let step = hz * std::f32::consts::TAU / 48000.0;
     (0..4800)
         .map(|frame| mute.response((frame as f32 * step).sin(), straight, loud).powi(2))
@@ -52,7 +52,7 @@ fn the_two_mutes_colour_different_bands() {
 #[test]
 fn the_mute_falls_silent_when_it_leaves_the_bell() {
     for straight in [false, true] {
-        let mut mute = Mute::new(48000.0, 2000.0);
+        let mut mute = Colour::new(48000.0, 2000.0);
         assert!(mute.change(true, 0.5));
         assert!(mute.response(1.0, straight, 0.7).abs() > 0.01);
         assert!(mute.change(false, 0.25));
@@ -91,10 +91,10 @@ fn the_lip_can_start_late_and_brighten_again() {
     for rate in [44_100.0, 48_000.0, 96_000.0] {
         let touch = Touch::new(261.63, 1.0);
         let mut response = Response::new(rate);
-        let pressure = share(DEFAULT_PRESSURE);
+        let pressure = DEFAULT_PRESSURE;
         let normal = lips::drive(pressure) - Lips::THRESHOLD;
         let mut hold = |energy, seconds| {
-            let steps = (seconds * crate::sketch::breath::gesture_rate(rate)) as usize;
+            let steps = (seconds * crate::wind::breath::gesture_rate(rate)) as usize;
             (0..steps)
                 .map(|_| response.follow(&touch, pressure, energy, 1.0, 0.0))
                 .last()
@@ -129,5 +129,43 @@ fn the_slit_can_only_restrict_the_air_between_the_lips() {
             }
             previous = lost;
         }
+    }
+}
+
+/// Move a straight mute to a cup during a note. Carry the half-finished
+/// fade, the two filters and the returning wave over to another player.
+#[test]
+fn the_mute_follows_the_hand_across_a_patch_edit() {
+    for rate in [44_100, 96_000] {
+        let mut trumpet = Trumpet::new(rate as f32);
+        let mut next = Trumpet::new(rate as f32);
+        let mut settings = Settings {
+            mute: Mute::Straight,
+            ..Settings::default()
+        };
+        let mut play = Play {
+            hz: 329.63,
+            gate: true,
+            strike: true,
+            ..Play::default()
+        };
+        for _ in 0..rate / 5 {
+            trumpet.tick(&settings, &play);
+            play.strike = false;
+        }
+        assert_eq!(trumpet.player.straight.depth, 1.0);
+        settings.mute = Mute::Cup;
+        for _ in 0..rate / 100 {
+            trumpet.tick(&settings, &play);
+        }
+        for depth in [trumpet.player.cup.depth, trumpet.player.straight.depth] {
+            assert!((depth - 0.5).abs() < 0.001);
+        }
+        assert!(next.copy_from(&trumpet));
+        for _ in 0..rate / 50 {
+            assert_eq!(trumpet.tick(&settings, &play), next.tick(&settings, &play));
+        }
+        assert_eq!(next.player.straight.depth, 0.0);
+        assert_eq!(next.player.cup.depth, 1.0);
     }
 }

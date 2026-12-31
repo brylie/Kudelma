@@ -1,6 +1,6 @@
 //! What the lab can play: one small interface, and the list of instruments.
 
-use crate::{bowed, cymbals, modal, shaken, sketch, skins, solids, wind};
+use crate::{bowed, cymbals, modal, shaken, skins, solids, wind};
 use serde::Serialize;
 
 /// How a control's value moves along its slider.
@@ -232,19 +232,19 @@ pub fn catalogue() -> &'static [Entry] {
         wind::oboe::ENTRY,
         wind::bassoon::ENTRY,
         wind::duduk::ENTRY,
-        sketch::saxophone::ENTRY,
-        sketch::saxophone::SOPRANO,
-        sketch::saxophone::ALTO,
-        sketch::saxophone::BARITONE,
+        wind::saxophone::ENTRY,
+        wind::saxophone::SOPRANO,
+        wind::saxophone::ALTO,
+        wind::saxophone::BARITONE,
         wind::flute::ENTRY,
         wind::piccolo::ENTRY,
         wind::pan_flute::ENTRY,
         wind::recorder::ENTRY,
         wind::ocarina::ENTRY,
         wind::horn::ENTRY,
-        sketch::trumpet::ENTRY,
+        wind::trumpet::ENTRY,
         wind::trombone::ENTRY,
-        sketch::tuba::ENTRY,
+        wind::tuba::ENTRY,
         solids::MARIMBA_ENTRY,
         solids::XYLOPHONE_ENTRY,
         solids::VIBRAPHONE_ENTRY,

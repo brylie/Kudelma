@@ -18,7 +18,7 @@ The two players need not move at the same instant. Compare the size and speed of
 
 ## Catch a return to a fixed tone
 
-Run `cargo test -p kudelma-lab --lib sketch::tests::motion -- --nocapture`. The [test](../../crates/kudelma-lab/src/sketch/tests/motion.rs) prints two readings in dB and a correlation per note. It takes one held key, no moving controls and no second player. The test needs no recordings. Use it when trying a new wind voice.
+Run `cargo test -p kudelma-lab --lib tests::motion -- --nocapture`. The [test](../../crates/kudelma-lab/src/tests/motion.rs) prints two readings in dB and a correlation per note. It takes one held key, no moving controls and no second player. The test needs no recordings. Use it when trying a new wind voice.
 
 - Pick three strong harmonics in the part of the range where the note sounds too still. Sum the power within 0.34 times the fundamental frequency on each side of each peak. Check that the smallest mean share of the total power is above −35 dB. A nearly empty band can give a false reading.
 - **Balance span** is the distance from the fifth to the 95th percentile of the top level minus the bottom level. This catches a return to the same proportions under a moving volume control.
@@ -144,7 +144,7 @@ Count a pitch bend separately from a change of colour. Divide the centre in Hz b
 | Trombone | 0.89 / 0.42 / 0.87 | −0.12 / 0.68 / −0.11 |
 | Tuba | 0.72 / 0.51 / 0.73 | −0.60 / 0.71 / −0.45 |
 
-On the trumpet the centre and the pitch often go opposite ways. Their correlation is −0.71 / 0.07 / −0.80. Making every swell pull the pitch up gave the wrong impression even when the sizes were close. Let the lip opening and tension change separately. The [test](../../crates/kudelma-lab/src/sketch/tests/motion.rs) checks the direction on C4 and A4 with a second pitch reader. The horn still brightens too consistently with the level. These tendencies describe the particular players and notes.
+On the trumpet the centre and the pitch often go opposite ways. Their correlation is −0.71 / 0.07 / −0.80. Making every swell pull the pitch up gave the wrong impression even when the sizes were close. Let the lip opening and tension change separately. The [test](../../crates/kudelma-lab/src/tests/motion.rs) checks the direction on C4 and A4 with a second pitch reader. The horn still brightens too consistently with the level. These tendencies describe the particular players and notes.
 
 ### Back in the quintet
 
@@ -179,7 +179,7 @@ On the low tuba a narrowing pulse can cost more level than a harder attack adds.
 
 Try 512 further seeds on each of the lowest twelve tuba keys at velocities 0.85, 0.90 and 1. An earlier trial reached 0.554. With the extra headroom the highest of these 18,432 peaks is below 0.456. Try all 149 brass keys again with 50 seeds each. The 7,450 notes stayed below 0.453. The peak and pitch tests use different windows. Even the rounding of a frequency in a scene can give the player a different seed.
 
-Try those 36 players on each quiet trumpet key from C4 to D6. The latest onset is 45 ms open, 50 ms through the straight mute and 40 ms through the cup. On the trombone from C4 to C5 the latest is 80 ms at all three velocities. A rounded C5 with seed 3223 took 105 ms to reach half its loudest level. Let a little more sound through as the tongue lifts at medium pressure. That key now also starts in time. Keep the slow cases in the [tests](../../crates/kudelma-lab/src/sketch/tests/winds.rs).
+Try those 36 players on each quiet trumpet key from C4 to D6. The latest onset is 45 ms open, 50 ms through the straight mute and 40 ms through the cup. On the trombone from C4 to C5 the latest is 80 ms at all three velocities. A rounded C5 with seed 3223 took 105 ms to reach half its loudest level. Let a little more sound through as the tongue lifts at medium pressure. That key now also starts in time. Keep the slow cases in the [tests](../../crates/kudelma-lab/src/tests/winds.rs).
 
 Sweep each control and run the continuous ones under separate 60 s cycles of a 0.5 Hz LFO at half range. All returned within 2.84 cents. There were no invalid or limited samples. The moving return uses a two-point read. A four-point read took over 16% of real time for 64 muted trumpets in one trial.
 
@@ -216,7 +216,7 @@ Return to the [thirty notes](2026-12-28-cones-and-reeds.md#thirty-single-notes).
 
 ### A straight note
 
-The takes on the three smaller instruments have no deliberate vibrato. The lab now starts all four with Jaw vibrato at zero. Change it to hear the additional pulse at 5.2 Hz. This control still spans 35 cents. A slow change of pressure, the [player's mouth](../../crates/kudelma-lab/src/sketch/saxophone/player.rs) and a quicker change of opening move even on a straight note.
+The takes on the three smaller instruments have no deliberate vibrato. The lab now starts all four with Jaw vibrato at zero. Change it to hear the additional pulse at 5.2 Hz. This control still spans 35 cents. A slow change of pressure, the [player's mouth](../../crates/kudelma-dsp/src/wind/saxophone/player.rs) and a quicker change of opening move even on a straight note.
 
 The pressure pulse in the [cone](../../crates/kudelma-dsp/src/wind/cone.rs) can close at a different height from where it opens. Give the top a slope centred on its midpoint. Adding this odd part to a symmetric pulse keeps its area, yet fills the deep holes between groups of harmonics. At a fixed pulse width, the first two modes can also change separately. The second uses the double angle of the first.
 
@@ -319,7 +319,7 @@ These are repeated players on notes used during tuning. The counts tell us how w
 
 Hold [one chord](../../crates/kudelma-lab/scenes/brass-hold.scene) for ten seconds. All five players press and release their keys together. They use the normal breath mode. No wheel, LFO or random control moves. Listen from the attack to the first intake of air on the tuba, near five seconds. The trombone follows around seven seconds, then the horn, then the trumpets.
 
-Measure each part alone to exclude beats between players. Read the quick changes in the centre of energy every 10 ms in two stretches of 1.25 s. Start 0.35 and 2.45 s after the press. On the open C4 the revision gives 7.55 and 7.61 Hz. The merged version gives 1.33 and 1.49 Hz. On the muted A3 the revision gives 7.41 and 3.43 Hz. The merged version gives 1.26 and 1.06 Hz. The [test](../../crates/kudelma-lab/src/sketch/tests/motion.rs) also checks the movement between harmonics during the second stretch on both trumpets.
+Measure each part alone to exclude beats between players. Read the quick changes in the centre of energy every 10 ms in two stretches of 1.25 s. Start 0.35 and 2.45 s after the press. On the open C4 the revision gives 7.55 and 7.61 Hz. The merged version gives 1.33 and 1.49 Hz. On the muted A3 the revision gives 7.41 and 3.43 Hz. The merged version gives 1.26 and 1.06 Hz. The [test](../../crates/kudelma-lab/src/tests/motion.rs) also checks the movement between harmonics during the second stretch on both trumpets.
 
 Repeat the longer hold on the same 106 notes with seeds 1 and 47. In the second stretch the median quick movement of the centre goes from 1.45 to 6.75 Hz. With the supply set to Endless, start the later reading at 6.25 s. The median then goes from 1.40 to 7.35 Hz. These are comparisons between sketches. Many recordings end before these readings.
 
