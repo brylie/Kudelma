@@ -60,7 +60,7 @@ fn the_descriptor_helpers_build_what_chord_declares() {
     let clock = super::input(
         "clock",
         "Clock",
-        "Each rising edge moves one step, in Clock mode while the phase input has no cable.",
+        "Each rising edge moves one step, in Clock mode while the phase input has no cable. With no cable in Clock, the module follows the song.",
         SignalType::Gate,
         PortDefault::Value(0.0),
         PortRange::Signal,

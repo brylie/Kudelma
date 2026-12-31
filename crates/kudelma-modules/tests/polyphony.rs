@@ -945,24 +945,27 @@ fn a_voice_past_a_narrower_phase_cable_keeps_its_mode() {
     assert_eq!(render(&mut parts), [0.0; 512], "voice 5 waits for a clock");
 }
 
-/// On Clock, a voice past a narrower clock cable follows the song, and the
-/// others wait for their clock (`docs/design/cables-set-a-choice.md`, rule
-/// 15).
+/// On Clock, a voice past a narrower clock or phase cable follows the song.
+/// The others wait for their clock, or follow the phase, which is held on a
+/// step with no hit (`docs/design/cables-set-a-choice.md`, rules 12 and 15).
 #[test]
-fn a_voice_past_a_narrower_clock_cable_follows_the_song() {
+fn a_voice_past_a_narrower_cable_follows_the_song() {
+    voices_past_a_cable(input!(gate::EUCLID, "clock"), 0.0);
+    voices_past_a_cable(input!(gate::EUCLID, "phase"), 0.1);
+}
+
+/// Holds `value` in the first 4 of 8 voices of `cabled`, on Clock.
+fn voices_past_a_cable(cabled: kudelma_core::InputKey, value: f32) {
     let mut parts = engine();
     let c = &mut parts.controller;
     let euclid = c.add_module(&gate::EUCLID).unwrap();
     let split = c.add_module(&voice::SPLIT).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.set(euclid, param!(gate::EUCLID, "source"), 1.0).unwrap();
-    for (voices, to) in [
-        (4.0, input!(gate::EUCLID, "clock")),
-        (8.0, input!(gate::EUCLID, "reset")),
-    ] {
+    for (voices, value, to) in [(4.0, value, cabled), (8.0, 0.0, input!(gate::EUCLID, "reset"))] {
         let silent = c.add_module(&test_modules::VOICES).unwrap();
         c.set(silent, param!(test_modules::VOICES, "voices"), voices).unwrap();
-        c.set(silent, param!(test_modules::VOICES, "value"), 0.0).unwrap();
+        c.set(silent, param!(test_modules::VOICES, "value"), value).unwrap();
         c.connect_ports(silent, output!(test_modules::VOICES, "out"), euclid, to)
             .unwrap();
     }
@@ -974,7 +977,7 @@ fn a_voice_past_a_narrower_clock_cable_follows_the_song() {
     c.commit().unwrap();
     assert_eq!(render(&mut parts), [1.0; 512], "voice 5 plays the bar's first step");
     parts.controller.set(split, param!(voice::SPLIT, "first"), 1.0).unwrap();
-    assert_eq!(render(&mut parts), [0.0; 512], "voice 1 waits for a clock");
+    assert_eq!(render(&mut parts), [0.0; 512], "voice 1 has the cable");
 }
 
 /// A phase cable drives the Multi-lane Sequencer in Clock mode voice by
