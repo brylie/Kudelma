@@ -1,5 +1,8 @@
 //! Input signals for a test render.
 
+use super::{TransportSpan, transport_at_frame};
+use kudelma_core::PortDefault;
+
 /// A signal connected to one input of the module under test.
 pub struct Signal(Source);
 
@@ -94,5 +97,24 @@ impl Signal {
                 })
                 .collect(),
         }
+    }
+}
+
+/// What an unconnected input reads, for the whole render. Computed from the
+/// same anchor as the engine's shared buffers, so it is the same value, bit
+/// for bit.
+pub(crate) fn default_signal(default: PortDefault, transport: &[TransportSpan], frames: usize) -> Vec<f32> {
+    let at = |frame: usize| transport_at_frame(transport, frame);
+    match default {
+        PortDefault::Value(value) => vec![value; frames],
+        PortDefault::OwnPhase => vec![0.0; frames],
+        PortDefault::BarPhase => (0..frames).map(|frame| at(frame).bar_phase_at(0)).collect(),
+        PortDefault::BeatPhase => (0..frames).map(|frame| at(frame).beat_phase_at(0)).collect(),
+        PortDefault::Playing => (0..frames)
+            .map(|frame| if at(frame).playing() { 1.0 } else { 0.0 })
+            .collect(),
+        PortDefault::TransportReset => (0..frames)
+            .map(|frame| if at(frame).was_reset() { 1.0 } else { 0.0 })
+            .collect(),
     }
 }

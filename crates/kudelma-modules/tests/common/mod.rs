@@ -6,6 +6,7 @@ use kudelma_core::{
     EngineConfig, EngineParts, MeterReading, MidiEvent, ModuleDescriptor, ModuleId, OutputKey, OutputSafety, ParamSpec,
     ProbeId, TimeSignature, TransportSettings, create_engine, input, offline, param,
 };
+use kudelma_modules::transport::TRANSPORT;
 use kudelma_modules::{ALL, lfo, route, sample, voice};
 use kudelma_patch::Patch;
 use kudelma_test::{Harness, Signal};
@@ -81,79 +82,7 @@ pub fn busy(hz: f32) -> Signal {
     Signal::from_fn(move |frame| 0.75 * (frame as f32 * TAU * hz / SAMPLE_RATE).sin())
 }
 
-/// How many tests a check over every module is split into. *Why:* one
-/// test that loops over every module runs on one core and grows with the
-/// catalogue; in parts, the test runner spreads it over cores
-/// (docs/research/2026-11-test-health-review.md, finding 4).
-pub const PARTS: usize = 6;
-
-/// Part `part` (0 to [`PARTS`] - 1) of `modules`: every [`PARTS`]-th one,
-/// from the `part`-th. Every module is in exactly one part, so the parts
-/// together check every module, and the slow ones spread over the parts.
-pub fn in_part<T>(modules: impl Iterator<Item = T>, part: usize) -> impl Iterator<Item = T> {
-    assert!(part < PARTS, "part {part} of {PARTS}");
-    modules
-        .enumerate()
-        .filter(move |(index, _)| index % PARTS == part)
-        .map(|(_, module)| module)
-}
-
-/// A check over every module as [`PARTS`] tests, `part_1` to `part_6`, in a
-/// module of the given name: `in_parts!(name, |part| check(part))` with
-/// the doc comment first. Each test runs the check on its [`in_part`].
-macro_rules! in_parts {
-    ($(#[$doc:meta])* $name:ident, $check:expr) => {
-        $(#[$doc])*
-        mod $name {
-            use super::*;
-
-            const _: () = assert!(crate::common::PARTS == 6, "in_parts! makes six tests");
-
-            /// Runs the check on part `part` of the modules.
-            fn run_part(part: usize) {
-                let run: fn(usize) = $check;
-                run(part);
-            }
-
-            /// The first part of the modules.
-            #[test]
-            fn part_1() {
-                run_part(0);
-            }
-
-            /// The second part of the modules.
-            #[test]
-            fn part_2() {
-                run_part(1);
-            }
-
-            /// The third part of the modules.
-            #[test]
-            fn part_3() {
-                run_part(2);
-            }
-
-            /// The fourth part of the modules.
-            #[test]
-            fn part_4() {
-                run_part(3);
-            }
-
-            /// The fifth part of the modules.
-            #[test]
-            fn part_5() {
-                run_part(4);
-            }
-
-            /// The sixth part of the modules.
-            #[test]
-            fn part_6() {
-                run_part(5);
-            }
-        }
-    };
-}
-pub(crate) use in_parts;
+pub use kudelma_test::{PARTS, in_part, in_parts};
 
 /// The DSP modules in [`ALL`]. Unit delays and audio outputs are run by the
 /// engine, not by `process`.
@@ -421,12 +350,58 @@ pub struct Note {
     pub off: usize,
 }
 
+/// Host buffers of many sizes in one render, for [`render_in`]: runs of single
+/// frames, sizes that do not divide the engine's block, and one longer than it.
+/// Together they do not divide it either, so each round cuts the block at other
+/// places. A render in them that equals one in even buffers shows what a render at
+/// each size would, that no output depends on where a buffer ends, for the price
+/// of one.
+pub const MIXED_BUFFERS: [usize; 26] = [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    77,
+    1_000,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    256,
+    3,
+    512,
+    130,
+];
+
 /// Renders `frames` frames in host buffers of `block` frames.
 /// `between` runs on the "control thread" before each buffer.
 pub fn render_with(
     parts: &mut EngineParts,
     frames: usize,
     block: usize,
+    notes: &[Note],
+    between: impl FnMut(usize, &mut EngineParts),
+) -> (Vec<f32>, Vec<f32>) {
+    render_in(parts, frames, &[block], notes, between)
+}
+
+/// [`render_with`], in host buffers of the sizes `buffers`, round and round.
+pub fn render_in(
+    parts: &mut EngineParts,
+    frames: usize,
+    buffers: &[usize],
     notes: &[Note],
     mut between: impl FnMut(usize, &mut EngineParts),
 ) -> (Vec<f32>, Vec<f32>) {
@@ -441,13 +416,49 @@ pub fn render_with(
             ]
         })
         .collect();
-    for (start, n) in offline::blocks(frames, block) {
+    let mut start = 0;
+    for &size in buffers.iter().cycle() {
+        if start == frames {
+            break;
+        }
         between(start, parts);
-        let buffer = start..start + n;
-        let refused = offline::play_block(parts, &events, start, &mut left[buffer.clone()], &mut right[buffer]);
+        let buffer = start..(start + size.max(1)).min(frames);
+        let refused = offline::play_block(
+            parts,
+            &events,
+            start,
+            &mut left[buffer.clone()],
+            &mut right[buffer.clone()],
+        );
         assert_eq!(refused, 0, "the MIDI queue takes every event");
+        start = buffer.end;
     }
     (left, right)
+}
+
+/// `patch` with only the modules that the modules in `ends` hear, over cables and
+/// assignments, those themselves, and the Transport, which every module hears with no
+/// cable. What the ends play is the same, since nothing leads back to them, and a test
+/// of a sequence does not pay for the instruments that follow it.
+pub fn upstream_of(mut patch: Patch, ends: &[u32]) -> Patch {
+    let transports = patch.modules.iter().filter(|m| m.kind == TRANSPORT.kind());
+    let mut kept: Vec<u32> = ends.iter().copied().chain(transports.map(|m| m.id)).collect();
+    let mut next = 0;
+    while next < kept.len() {
+        let to = kept[next];
+        let cables = patch.cables.iter().map(|c| (c.from.0, c.to.0));
+        let sources = cables.chain(patch.modulation.iter().map(|m| (m.source.0, m.target.0)));
+        for from in sources.filter(|&(_, heard)| heard == to).map(|(from, _)| from) {
+            if !kept.contains(&from) {
+                kept.push(from);
+            }
+        }
+        next += 1;
+    }
+    patch.modules.retain(|m| kept.contains(&m.id));
+    patch.cables.retain(|c| kept.contains(&c.to.0));
+    patch.modulation.retain(|m| kept.contains(&m.target.0));
+    patch
 }
 
 pub fn render(parts: &mut EngineParts, frames: usize, block: usize, notes: &[Note]) -> (Vec<f32>, Vec<f32>) {

@@ -199,7 +199,7 @@ use matrix::{Event as MatrixEvent, Tab as RightTab};
 use overlays::Overlay;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 /// The modules a patch can use: the built-ins, and with `test_modules`
@@ -209,10 +209,14 @@ fn registry(test_modules: bool) -> Arc<kudelma_core::Registry> {
     if !(test_modules || cfg!(test)) {
         return kudelma_modules::registry();
     }
-    let mut registry = kudelma_core::Registry::new();
-    kudelma_modules::register_all(&mut registry).expect("built-in modules are valid and unique");
-    kudelma_modules::test_modules::register(&mut registry).expect("test modules are valid and unique");
-    Arc::new(registry)
+    static WITH_TESTS: OnceLock<Arc<kudelma_core::Registry>> = OnceLock::new();
+    let with_tests = WITH_TESTS.get_or_init(|| {
+        let mut registry = kudelma_core::Registry::new();
+        kudelma_modules::register_all(&mut registry).expect("built-in modules are valid and unique");
+        kudelma_modules::test_modules::register(&mut registry).expect("test modules are valid and unique");
+        Arc::new(registry)
+    });
+    Arc::clone(with_tests)
 }
 
 #[derive(Parser, Debug, Clone)]

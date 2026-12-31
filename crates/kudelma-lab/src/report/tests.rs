@@ -2,23 +2,55 @@
 
 use super::*;
 use crate::instrument::find;
+use kudelma_test::{in_part, in_parts};
 
 /// Every instrument with a pitch plays within 15 cents of each of its tuning
 /// notes, with its default settings, and stays under the limit. The individual
-/// studies also check each semitone across the normal playing range.
-#[test]
-fn every_instrument_is_near_its_notes() {
-    for (i, entry) in catalogue().iter().enumerate() {
+/// studies also check each semitone across the normal playing range. It checks the
+/// instruments of part `part`.
+fn near_its_notes(part: usize) {
+    for (i, entry) in in_part(catalogue().iter().enumerate(), part) {
         for &hz in entry.pitches {
-            let note = tuning(i, hz);
-            let off = note
-                .cents
-                .unwrap_or_else(|| panic!("{} has no pitch at {hz}", entry.id));
+            let (sound, limited, cents) = tuned_note(i, hz, 1.0);
+            let off = cents.unwrap_or_else(|| panic!("{} has no pitch at {hz}", entry.id));
             assert!(off.abs() < 15.0, "{} is {off} cents off at {hz}", entry.id);
-            assert_eq!(note.limited, 0, "{} at {hz}", entry.id);
-            assert!(note.onset.is_some());
+            assert_eq!(limited, 0, "{} at {hz}", entry.id);
+            assert!(tone::onset_seconds(&sound, f64::from(RATE)).is_some());
         }
     }
+}
+
+in_parts!(
+    /// [`near_its_notes`] for the whole catalogue.
+    every_instrument_is_near_its_notes,
+    near_its_notes
+);
+
+/// A report's line for a note holds what the note itself says, and what a soft one
+/// says beside it.
+#[test]
+fn a_tuning_line_holds_what_the_notes_say() {
+    let index = find("marimba").unwrap();
+    let hz = catalogue()[index].pitches[0];
+    let (sound, limited, cents) = tuned_note(index, hz, 1.0);
+    let (soft, _, soft_cents) = tuned_note(index, hz, SOFT);
+    let rate = f64::from(RATE);
+    let expected = Tuning {
+        hz,
+        cents,
+        onset: tone::onset_seconds(&sound, rate),
+        peak: peak(&sound),
+        limited,
+        loudness: Some(tone::loudest(&sound, rate)),
+        soft_loudness: Some(tone::loudest(&soft, rate)),
+        soft_cents,
+    };
+    let line = tuning(index, hz);
+    assert_eq!(line, expected);
+    assert!(line.cents.is_some_and(|cents| cents.abs() < 15.0), "{line:?}");
+    assert!(line.onset.is_some_and(|onset| onset < 0.1), "{line:?}");
+    assert_eq!(line.limited, 0);
+    assert!(line.soft_loudness < line.loudness, "{line:?}");
 }
 
 /// Random controls give no sample that is not finite, and the same run twice.

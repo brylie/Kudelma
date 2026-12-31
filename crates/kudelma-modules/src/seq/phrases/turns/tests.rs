@@ -460,49 +460,62 @@ fn a_reset_drops_a_mark_that_waits_for_its_line() {
 /// Two tiles, each with Done into the other's Play, a frame late: each ends on
 /// the exact frame of its bar line, 100 times, at tempos with no whole frames. A
 /// phrase of a bar ends by itself, and a block of 32 bars by Stop after.
-#[test]
-fn tiles_hand_over_on_the_line() {
-    let blocks = [(48_000.0, 1, StopAfter::Never), (2_000.0, 32, StopAfter::Bars(32))];
-    let songs = blocks
-        .into_iter()
-        .flat_map(|block| [120.0, 123.0, 97.3].map(|tempo| (block, tempo)));
-    for ((rate, bars, stop_after), tempo) in songs {
-        let set = Settings {
-            rate,
-            stop_after,
-            ..set(&[1])
-        };
-        let transport = transport(tempo, rate);
-        let mut tiles = [Turns::new(), Turns::new()];
-        let mut plays = [true, false];
-        let mut were = [false; 2];
-        let mut ends = Vec::new();
-        let bar = f64::from(bars) * 4.0 / transport.beats_per_sample();
-        for frame in 0..(100.5 * bar) as usize {
-            let mut done = [false; 2];
-            for (tile, turns) in tiles.iter_mut().enumerate() {
-                let gate = Gate {
-                    cabled: true,
-                    high: plays[tile],
-                    rose: plays[tile] && !were[tile],
-                    fell: !plays[tile] && were[tile],
-                };
-                let heard = Heard {
-                    gate,
-                    ..Heard::default()
-                };
-                done[tile] = turns.frame(&transport.later(frame), 0, None, &set, heard, || 0.0).done;
-            }
-            were = plays;
-            plays = [done[1], done[0]];
-            if done[0] || done[1] {
-                ends.push(frame);
-            }
+fn tiles_hand_over((rate, bars, stop_after): (f32, u32, StopAfter), tempo: f64) {
+    let set = Settings {
+        rate,
+        stop_after,
+        ..set(&[1])
+    };
+    let transport = transport(tempo, rate);
+    let mut tiles = [Turns::new(), Turns::new()];
+    let mut plays = [true, false];
+    let mut were = [false; 2];
+    let mut ends = Vec::new();
+    let bar = f64::from(bars) * 4.0 / transport.beats_per_sample();
+    for frame in 0..(100.5 * bar) as usize {
+        let mut done = [false; 2];
+        for (tile, turns) in tiles.iter_mut().enumerate() {
+            let gate = Gate {
+                cabled: true,
+                high: plays[tile],
+                rose: plays[tile] && !were[tile],
+                fell: !plays[tile] && were[tile],
+            };
+            let heard = Heard {
+                gate,
+                ..Heard::default()
+            };
+            done[tile] = turns.frame(&transport.later(frame), 0, None, &set, heard, || 0.0).done;
         }
-        let lines: Vec<usize> = (1..=100).map(|n| (f64::from(n) * bar - 1e-6).ceil() as usize).collect();
-        assert_eq!(ends, lines, "{bars} bars at {tempo}");
+        were = plays;
+        plays = [done[1], done[0]];
+        if done[0] || done[1] {
+            ends.push(frame);
+        }
     }
+    let lines: Vec<usize> = (1..=100).map(|n| (f64::from(n) * bar - 1e-6).ceil() as usize).collect();
+    assert_eq!(ends, lines, "{bars} bars at {tempo}");
 }
+
+/// A phrase of a bar, which ends by itself.
+const ONE_BAR: (f32, u32, StopAfter) = (8_000.0, 1, StopAfter::Never);
+
+/// A block of 32 bars, which ends by Stop after.
+const BLOCK_OF_32: (f32, u32, StopAfter) = (2_000.0, 32, StopAfter::Bars(32));
+
+kudelma_test::in_cases!(
+    /// [`tiles_hand_over`] for both, at three tempos.
+    tiles_hand_over_on_the_line,
+    |(block, tempo)| tiles_hand_over(block, tempo),
+    {
+        a_bar_at_120 = (ONE_BAR, 120.0),
+        a_bar_at_123 = (ONE_BAR, 123.0),
+        a_bar_at_97_3 = (ONE_BAR, 97.3),
+        a_block_at_120 = (BLOCK_OF_32, 120.0),
+        a_block_at_123 = (BLOCK_OF_32, 123.0),
+        a_block_at_97_3 = (BLOCK_OF_32, 97.3),
+    }
+);
 
 /// After 1,000 changes at the loop end, the loop still starts on its bar line.
 #[test]

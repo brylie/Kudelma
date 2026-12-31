@@ -106,6 +106,11 @@ jobs:
       - name: Test selection
         if: ${{ !cancelled() }}
         run: python -m unittest discover -s scripts/tests -p test_test_run.py
+      - name: Tests of the coverage wrapper and the time limit of a test
+        if: ${{ !cancelled() }}
+        run: |
+          python -m unittest discover -s scripts/tests -p test_coverage_rustc.py
+          python -m unittest discover -s scripts/tests -p test_test_time_limit.py
       # The release tag rules (ADR-0097), so a bad rule shows before a tag.
       - name: Release tags
         if: ${{ !cancelled() }}
@@ -220,8 +225,8 @@ jobs:
   # Line coverage, in shards. Each shard runs one part of the tests with
   # coverage (nextest's `--partition`) and writes its lcov report; the
   # Coverage job merges them. Every shard builds every test binary, about 3
-  # minutes, so more shards save less each. The shards and the Module sweeps
-  # job are CI's only test run, on Linux, at the pull request's head commit
+  # minutes, so more shards save less each. The shards and the Heavy audio
+  # tests job are CI's only test run, on Linux, at the pull request's head commit
   # (not the merge commit).
   # macOS and Windows are not tested in CI during the early alpha: their
   # test jobs come back before the first release build (release.yml builds
@@ -246,11 +251,15 @@ jobs:
         # This is the one place that sets the shards. Each shard writes their
         # number (strategy.job-total) beside its report, and the Coverage job
         # checks that it got that many reports.
+        # `plain` names the crates that a group builds without coverage
+        # (scripts/coverage_rustc.py). The app's tests play sound through the
+        # engine, and counting its lines there made many of them 10 times
+        # slower. The other groups count those lines.
         include:
           - { group: modules, part: 1, parts: 2, packages: "-p kudelma-modules" }
           - { group: modules, part: 2, parts: 2, packages: "-p kudelma-modules" }
-          - { group: app, part: 1, parts: 2, packages: "-p kudelma-app -p kudelma-canvas -p kudelma-ui" }
-          - { group: app, part: 2, parts: 2, packages: "-p kudelma-app -p kudelma-canvas -p kudelma-ui" }
+          - { group: app, part: 1, parts: 2, packages: "-p kudelma-app -p kudelma-canvas -p kudelma-ui", plain: "kudelma_core kudelma_dsp kudelma_theory kudelma_codecs kudelma_modules kudelma_analysis" }
+          - { group: app, part: 2, parts: 2, packages: "-p kudelma-app -p kudelma-canvas -p kudelma-ui", plain: "kudelma_core kudelma_dsp kudelma_theory kudelma_codecs kudelma_modules kudelma_analysis" }
           - { group: rest, part: 1, parts: 1, packages: "--workspace --exclude kudelma-modules --exclude kudelma-app --exclude kudelma-canvas --exclude kudelma-ui" }
     steps:
       - uses: actions/checkout@v7
@@ -285,6 +294,12 @@ jobs:
       # The log says which processor this one has.
       - name: Processor
         run: lscpu | grep -E 'Model name|^CPU\(s\)'
+      # A slower runner gets a longer limit for each test, so that the same
+      # test does not pass in one run and fail in the next (the script says
+      # why).
+      - name: Time limit of a test
+        # A `plain` group does most of its work in crates without counts.
+        run: python3 scripts/test_time_limit.py ${{ !matrix.plain && '--counted' || '' }}
       # Runs this shard's tests with nextest (its `ci` profile writes a JUnit
       # report for Codecov). Doc tests are not measured; the Doc tests job
       # runs them.
@@ -292,8 +307,10 @@ jobs:
         run: mise run coverage-tests
         env:
           KUDELMA_COVERAGE_PACKAGES: ${{ matrix.packages }}
+          RUSTC_WORKSPACE_WRAPPER: ${{ matrix.plain && format('{0}/scripts/coverage_rustc.py', github.workspace) || '' }}
+          KUDELMA_COVERAGE_PLAIN: ${{ matrix.plain }}
           KUDELMA_COVERAGE_PARTITION: slice:${{ matrix.part }}/${{ matrix.parts }}
-          # The Module sweeps job runs the sweeps, without coverage.
+          # The Heavy audio tests job runs these, without coverage.
           KUDELMA_COVERAGE_SKIP_SWEEPS: "1"
           # The drawing tests (crates/kudelma-app/tests/screenshot.rs, the
           # harness's captures, and the layout comparison) must draw and
@@ -326,14 +343,14 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
-  # The tests the shards leave out: every module through bad, huge, reset,
-  # and copied input, with no coverage. They render audio one frame at a
-  # time, where counting every line costs the most, and they were about half
-  # of the shards' test time. `KUDELMA_SWEEPS` in mise.toml is the one list of
-  # them, so every test runs in exactly one of the two jobs. The crate needs
-  # no system packages.
+  # The tests the shards leave out, with no coverage: every module through
+  # bad, huge, reset, and copied input, and the tests that render or measure
+  # the most sound. Counting every line makes them 10 to 25 times slower, and
+  # they were more than half of the shards' test time. `KUDELMA_SWEEPS` in
+  # mise.toml is the one list of them, so every test runs in exactly one of
+  # the two jobs.
   sweeps:
-    name: Module sweeps
+    name: Heavy audio tests
     needs: changes
     if: needs.changes.outputs.rust != 'false'
     timeout-minutes: 20
@@ -345,12 +362,26 @@ jobs:
           # The same commit as the shards.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: jdx/mise-action@v5
+      # The command-line tool opens audio devices through ALSA. The package
+      # files are cached as in the shards.
+      - id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.apt-archives
+          key: apt-${{ runner.os }}-${{ steps.image.outputs.version }}-libasound2-dev
+      - run: sh scripts/ci-apt-install.sh libasound2-dev
       - uses: Swatinem/rust-cache@v2
       # Some runners take several times longer for the same audio tests.
       # The log says which processor this one has.
       - name: Processor
         run: lscpu | grep -E 'Model name|^CPU\(s\)'
-      - name: Module sweeps
+      # A slower runner gets a longer limit for each test, so that the same
+      # test does not pass in one run and fail in the next (the script says
+      # why).
+      - name: Time limit of a test
+        run: python3 scripts/test_time_limit.py
+      - name: Heavy audio tests
         run: mise run sweeps
       # The Coverage job sends it to Codecov with the shards' results.
       - uses: actions/upload-artifact@v7

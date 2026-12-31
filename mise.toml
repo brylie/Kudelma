@@ -84,10 +84,52 @@ fnox = "latest"
 # coverage" rule of the main branch ruleset on GitHub, so the local check
 # fails exactly when the pull request would be blocked.
 KUDELMA_COVERAGE_MIN = "80"
-# The module sweeps: the tests that run every module through bad, huge, reset,
-# and copied input. One list, so CI's Module sweeps job runs exactly the tests
-# its Coverage tests shards leave out, and no test falls between them.
-KUDELMA_SWEEPS = "binary_id(kudelma-modules::integration) & test(/^(copy_state|extreme|non_finite|reset)::/)"
+# The heavy audio tests: the ones that run every module through bad, huge,
+# reset, and copied input, and the ones that render or measure the most sound.
+# Counting lines makes such a test 10 to 25 times slower, so CI's Heavy audio
+# tests job runs them without it, and its Coverage tests shards leave them out.
+# One list, so every test runs in exactly one of the two. A sweep of whole
+# modules is named by its file, and any other test by its name, so the light
+# tests beside it still count toward coverage. A crate named here is also in
+# KUDELMA_SWEEPS_PACKAGES.
+KUDELMA_SWEEPS_PACKAGES = "-p kudelma-modules -p kudelma-core -p kudelma-dsp -p kudelma-lab -p kudelma-patch -p kudelma-picture -p kudelma-web -p kudelma-cli"
+KUDELMA_SWEEPS = """\
+(binary_id(kudelma-modules::integration) & test(/^(\
+acoustic_knobs|arrangement|by_ear|cable_fade|copy_state|delay_effect|extreme|live_changes|live_ports|modulation|\
+non_finite|opening_stereo|param_glide|patches|phrases|reset|reverb|stop_is_a_note_off|sync|tours|unison)::/)) | \
+(binary_id(kudelma-modules::integration) & test(/^(\
+dynamics_eq_crossover::every_module_recovers|effect_chain::the_chain_passes|euclidean_rings::each_ring|\
+follows_the_bar::a_restarted|note_pictures::(arpeggiators|repeats)_picture|panels::.*light|panels::a_level_meter_after|\
+reset_follows_the_song::a_return|transport::(a_phase_scale|a_run_keeps|a_time_signature|the_beat|the_reset)|\
+voice_spread::even_and_series|wavetable_data::a_builtin)/)) | \
+(binary_id(kudelma-modules::no_alloc) & test(/never_allocate/)) | \
+(binary_id(kudelma-modules::polyphony) & test(/phase_spread_example|on_the_large_reference_patch/)) | \
+(binary_id(kudelma-modules) & test(/^(\
+acoustic::(section::.*over_eight_voices|tests::octave::octave_moves|wind::.*extreme)|\
+distort::.*(huge_inputs_stay|match_keeps_a)|\
+filter::formant::.*trim_keeps|\
+fx::reverb::.*(does_not_click|blend_steps|passes_the_ceiling|holds_no|keep_their_headroom|glides_critically)|\
+fx::tape::.*(has_no_step|seeds_wow)|\
+(lfo::wavetable_tests|osc::wavetable)::.*reset_and_copy|osc::face::cloud::.*share_of_time|\
+phase::coupled::.*seldom_count|\
+seq::phrases::turns::.*(slow_phase_walks|hand_over_on_the_line)\
+)/)) | \
+(binary_id(kudelma-core::integration) & test(stays_in_step_for_an_hour)) | \
+(binary_id(kudelma-dsp) & test(/\
+^bowed::.*(before_the_bend|legato_leans|at_their_own_pace|keeps_its_time|sounds_and_ends|silence_is_exact)|\
+^filter::(butterworth::.*measures_as|comb::.*in_tune|hilbert::.*ninety_degrees)|\
+^(hard_sync::.*no_jump|reverb::.*(no_subnormal|dc_offset|within_its_bound)|shaken::.*extremes|shaper::.*match_keeps)|\
+^((skins|solids)::.*silence_is_exact|string::.*stays_bounded|tape::.*dropouts|unison::.*level_holds)|\
+^wavetable::(builtin|reader::.*alias_below)/)) | \
+(binary_id(kudelma-lab) & test(/\
+^bowed::.*(after_the_turn|every_semitone|sections::|techniques|family_is_in_tune|lowest_notes)|\
+^(player::.*every_instrument|plucks::.*(in_tune|stretches)|report::.*(near_its_notes|stay_finite))|\
+^(sketch::)?tests::(motion|winds)::/)) | \
+(binary_id(/^kudelma-lab::/) & test(/labs_own_note|report_is_saved_and_compared/)) | \
+(binary_id(kudelma-patch::malformed) & test(load_safely)) | \
+(binary_id(kudelma-picture) & test(/^tests::(a_tangled|every_library|lines_are|no_loop)/)) | \
+(binary_id(kudelma-web) & test(plays_itself)) | \
+(binary_id(/^kudelma-cli::/) & test(/review::tour::(motion|reference|tests)::|^review::|library_build_writes/))"""
 # Local development telemetry (docs/dev/devtel.md). The tools it runs with
 # `mise exec`. DuckDB comes from GitHub releases, because the aqua registry
 # entry in older mise versions does not match DuckDB 2's file names.
@@ -151,7 +193,7 @@ description = "Run every test with line coverage, and write no report (coverage-
 # KUDELMA_COVERAGE_PACKAGES says which crates to build and test, as cargo's own
 # arguments (`-p kudelma-modules`). CI sets it for each coverage shard. Unset, it
 # is the whole workspace.
-# KUDELMA_COVERAGE_SKIP_SWEEPS=1 leaves out the module sweeps (KUDELMA_SWEEPS). CI
+# KUDELMA_COVERAGE_SKIP_SWEEPS=1 leaves out the heavy audio tests (KUDELMA_SWEEPS). CI
 # sets it, and runs them without coverage in a job of their own.
 run = [
   # A mise template, not a shell `if`, so the line runs in any shell,
@@ -163,11 +205,9 @@ run = [
 ]
 
 [tasks.sweeps]
-description = "Run the module sweeps alone, with no coverage (CI's Module sweeps job)"
-# The sweeps render audio one frame at a time. Counting every line makes that
-# several times slower, and the other tests already reach nearly the same
-# lines. Debug assertions stay on, as in every test build.
-run = """python scripts/test_run.py queue -- cargo nextest run -p kudelma-modules --test integration --profile ci -E "{{ env.KUDELMA_SWEEPS }}\""""
+description = "Run the heavy audio tests alone, with no coverage (CI's Heavy audio tests job)"
+# Debug assertions stay on, as in every test build.
+run = """python scripts/test_run.py queue -- cargo nextest run {{ env.KUDELMA_SWEEPS_PACKAGES }} --profile ci -E "{{ env.KUDELMA_SWEEPS }}\""""
 
 [tasks.coverage-report]
 description = "Report the line coverage of the last coverage-tests run, and fail under KUDELMA_COVERAGE_MIN"

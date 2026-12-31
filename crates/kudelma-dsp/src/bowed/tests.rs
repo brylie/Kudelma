@@ -66,30 +66,50 @@ fn a_still_bow_is_silent() {
     assert!(size(&played(&mut bowed, &still, 220.0, 24_000)) < 1e-4);
 }
 
-/// Every instrument sounds with every technique at three sample rates, and a
-/// note that is let go dies away.
-#[test]
-fn everything_sounds_and_ends() {
-    for rate in [44_100.0, RATE, 96_000.0] {
-        for instrument in Instrument::ALL {
-            for technique in Technique::ALL {
-                let settings = Settings {
-                    technique,
-                    ..Settings::usual(instrument)
-                };
-                let mut bowed = Bowed::new(rate, 1);
-                let second = rate as usize;
-                let sound = played(&mut bowed, &settings, 330.0, second / 2);
-                let loudest = sound.iter().fold(0.0f32, |most, x| most.max(x.abs()));
-                assert!(
-                    (0.03..0.9).contains(&loudest),
-                    "{instrument:?} {technique:?}: {loudest}"
-                );
-                let _ = more(&mut bowed, &settings, Play::default(), 4 * second);
-                let after = more(&mut bowed, &settings, Play::default(), second / 10);
-                assert!(size(&after) < 1e-3, "{instrument:?} {technique:?} rings on");
-            }
+/// Every instrument sounds with every technique at `rate`, and a note that is let go
+/// dies away.
+fn sounds_and_ends(rate: f32) {
+    for instrument in Instrument::ALL {
+        for technique in Technique::ALL {
+            let settings = Settings {
+                technique,
+                ..Settings::usual(instrument)
+            };
+            let mut bowed = Bowed::new(rate, 1);
+            let second = rate as usize;
+            let sound = played(&mut bowed, &settings, 330.0, second / 2);
+            let loudest = sound.iter().fold(0.0f32, |most, x| most.max(x.abs()));
+            assert!(
+                (0.03..0.9).contains(&loudest),
+                "{instrument:?} {technique:?}: {loudest}"
+            );
+            let _ = more(&mut bowed, &settings, Play::default(), 4 * second);
+            let after = more(&mut bowed, &settings, Play::default(), second / 10);
+            assert!(size(&after) < 1e-3, "{instrument:?} {technique:?} rings on");
         }
+    }
+}
+
+/// [`sounds_and_ends`] at three sample rates, a test each.
+mod everything_sounds_and_ends {
+    use super::{RATE, sounds_and_ends};
+
+    /// At 44.1 kHz.
+    #[test]
+    fn at_44_100() {
+        sounds_and_ends(44_100.0);
+    }
+
+    /// At the rate of the other tests.
+    #[test]
+    fn at_the_usual_rate() {
+        sounds_and_ends(RATE);
+    }
+
+    /// At 96 kHz.
+    #[test]
+    fn at_96_000() {
+        sounds_and_ends(96_000.0);
     }
 }
 

@@ -32,22 +32,34 @@ fn looked(app: &App, path: &Path) -> (Amounts, Amounts) {
     (opening.amounts(), added)
 }
 
+/// The test file in a slot, with `rest` after its name.
+fn entry(rest: &str) -> String {
+    format!("Buffer(file: \"Song.audio/a.flac\"{rest})")
+}
+
+/// Module `id`, a `test.data` with the test file in `slot`.
+fn module(id: i32, slot: &str, rest: &str) -> String {
+    let entry = entry(rest);
+    format!("(id: {id}, kind: \"test.data@1\", data: {{\"{slot}\": {entry}}})")
+}
+
+/// One file at 35 scales, each of which the app converts, counts as
+/// [`there_is_one_count`] wants.
+#[test]
+fn there_is_one_count_of_many_scales() {
+    let scaled = |id: i32| module(id, "audio", &format!(", scale: {}", 2.0_f32.powi(11 - id)));
+    one_count_in("35 scales", (1..=35).map(scaled).collect());
+}
+
 /// The look, the load, and adding give the same amounts, whatever the patch holds.
 #[test]
 fn there_is_one_count() {
-    let entry = |rest: &str| format!("Buffer(file: \"Song.audio/a.flac\"{rest})");
-    let module = |id: i32, slot: &str, rest: &str| {
-        let entry = entry(rest);
-        format!("(id: {id}, kind: \"test.data@1\", data: {{\"{slot}\": {entry}}})")
-    };
-    let scaled = |id: i32| module(id, "audio", &format!(", scale: {}", 2.0_f32.powi(11 - id)));
     let in_part = format!(
         "(id: 1, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.source@1\", \
          held: {{Module(\"test.data@1\"): Held(data: {{\"audio\": {}}})}})))",
         entry("")
     );
     let rows = [
-        ("35 scales", (1..=35).map(scaled).collect()),
         (
             "other slice points",
             vec![
@@ -64,22 +76,26 @@ fn there_is_one_count() {
         ),
     ];
     for (row, modules) in rows {
-        let modules: Vec<String> = modules;
-        let dir = TempDir::new("one-count");
-        let path = dir.join("Song.ron");
-        write_long(&dir.join("Song.audio/a.flac"));
-        std::fs::write(&path, format!("Patch(version: 1, modules: [{}])", modules.join(", "))).unwrap();
-        let mut app = app();
-        let (look, added) = looked(&app, &path);
-        assert_eq!(look.places, modules.len() as u64, "{row}");
-        assert_eq!(added, look, "{row}: adding");
-
-        app.replace(Source::File(&path));
-        assert_eq!(app.audio_count().amounts, look, "{row}: before the load");
-        let _ = app.send(AppMessage::Tick);
-        assert!(app.session.audio.is_idle(), "{row}");
-        assert_eq!(app.audio_count().amounts, look, "{row}: the load");
+        one_count_in(row, modules);
     }
+}
+
+/// The look, the load, and adding give the same amounts for a patch of `modules`.
+fn one_count_in(row: &str, modules: Vec<String>) {
+    let dir = TempDir::new("one-count");
+    let path = dir.join("Song.ron");
+    write_long(&dir.join("Song.audio/a.flac"));
+    std::fs::write(&path, format!("Patch(version: 1, modules: [{}])", modules.join(", "))).unwrap();
+    let mut app = app();
+    let (look, added) = looked(&app, &path);
+    assert_eq!(look.places, modules.len() as u64, "{row}");
+    assert_eq!(added, look, "{row}: adding");
+
+    app.replace(Source::File(&path));
+    assert_eq!(app.audio_count().amounts, look, "{row}: before the load");
+    let _ = app.send(AppMessage::Tick);
+    assert!(app.session.audio.is_idle(), "{row}");
+    assert_eq!(app.audio_count().amounts, look, "{row}: the load");
 }
 
 /// The open app counts the built-in tables as a patch that opens does: Basic

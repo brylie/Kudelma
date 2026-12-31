@@ -5,6 +5,7 @@ use crate::ui_test::Ui;
 use kudelma_canvas::CanvasEvent;
 use kudelma_core::{input, output, param};
 use kudelma_modules::{clock, filter, fx, gate, lfo, osc};
+use kudelma_test::{PARTS, in_parts};
 use kudelma_ui_core::{Key, Modifiers};
 
 mod mapping_line;
@@ -955,10 +956,6 @@ fn with_an_unknown_module() -> Ui {
     ui
 }
 
-/// The test parts [`every_inspector_node_is_named_placed_and_acts`] spreads
-/// the example patches over.
-const PATCH_PARTS: usize = 6;
-
 /// The size of file from which an example patch is large: it has so many
 /// tiles that its selections, not the patch, are spread over the parts.
 const LARGE_PATCH: u64 = 16 * 1024;
@@ -972,10 +969,10 @@ fn is_large(patch: &str) -> bool {
 /// [`check_column`] for every selection [`walk_selections`] makes in the
 /// example patches that are not large and fall in part `part`: those whose
 /// place in the sorted list leaves `part` over when divided by
-/// [`PATCH_PARTS`].
+/// [`PARTS`].
 fn check_example_patches(part: usize) {
     for (index, patch) in example_patches().iter().enumerate() {
-        if index % PATCH_PARTS == part && !is_large(patch) {
+        if index % PARTS == part && !is_large(patch) {
             walk_selections(patch, &|_| true, &mut |ui| {
                 check_column(ui, patch);
             });
@@ -985,10 +982,10 @@ fn check_example_patches(part: usize) {
 
 /// [`check_column`] for the selections of part `part` in every large
 /// example patch: those whose count leaves `part` over when divided by
-/// [`PATCH_PARTS`].
+/// [`PARTS`].
 fn check_large_patches(part: usize) {
     for patch in example_patches().iter().filter(|patch| is_large(patch)) {
-        walk_selections(patch, &|count| count % PATCH_PARTS == part, &mut |ui| {
+        walk_selections(patch, &|count| count % PARTS == part, &mut |ui| {
             check_column(ui, patch);
         });
     }
@@ -998,81 +995,19 @@ fn check_large_patches(part: usize) {
 /// patches, at the top level and inside each sub-patch, in parts so the
 /// test runner spreads them over its cores.
 mod every_inspector_node_is_named_placed_and_acts {
-    use super::{PATCH_PARTS, check_column, check_example_patches, check_large_patches, with_an_unknown_module};
+    use super::*;
 
-    const _: () = assert!(PATCH_PARTS == 6, "one test per part");
+    in_parts!(
+        /// The example patches that are not large, some in each part.
+        small,
+        check_example_patches
+    );
 
-    /// The first part of the example patches that are not large.
-    #[test]
-    fn part_1() {
-        check_example_patches(0);
-    }
-
-    /// The second part of the example patches that are not large.
-    #[test]
-    fn part_2() {
-        check_example_patches(1);
-    }
-
-    /// The third part of the example patches that are not large.
-    #[test]
-    fn part_3() {
-        check_example_patches(2);
-    }
-
-    /// The fourth part of the example patches that are not large.
-    #[test]
-    fn part_4() {
-        check_example_patches(3);
-    }
-
-    /// The fifth part of the example patches that are not large.
-    #[test]
-    fn part_5() {
-        check_example_patches(4);
-    }
-
-    /// The sixth part of the example patches that are not large.
-    #[test]
-    fn part_6() {
-        check_example_patches(5);
-    }
-
-    /// The first part of the selections in the large example patches.
-    #[test]
-    fn large_part_1() {
-        check_large_patches(0);
-    }
-
-    /// The second part of the selections in the large example patches.
-    #[test]
-    fn large_part_2() {
-        check_large_patches(1);
-    }
-
-    /// The third part of the selections in the large example patches.
-    #[test]
-    fn large_part_3() {
-        check_large_patches(2);
-    }
-
-    /// The fourth part of the selections in the large example patches.
-    #[test]
-    fn large_part_4() {
-        check_large_patches(3);
-    }
-
-    /// The fifth part of the selections in the large example patches.
-    #[test]
-    fn large_part_5() {
-        check_large_patches(4);
-    }
-
-    /// The sixth part of the selections in the large example patches.
-    #[test]
-    fn large_part_6() {
-        check_large_patches(5);
-    }
+    in_parts!(
+        /// The selections in the large example patches, some in each part.
+        large,
+        check_large_patches
+    );
 
     /// An unknown module, which no example patch has.
     #[test]

@@ -34,22 +34,33 @@
 
 #![warn(missing_docs)]
 
+mod copy_state;
 pub mod lists;
+mod parts;
 mod quiet;
+mod recovery;
 mod reference;
 mod render;
 mod signal;
+mod span;
 mod temp_dir;
 
+pub use parts::{PARTS, in_part};
 pub use quiet::{assert_no_blocking, can_check_blocking};
+pub use recovery::{
+    BAD_EDGE, BAD_FRAMES, BAD_NEXT_EDGE, BAD_START, EXTREME_FLIP, EXTREME_FRAMES, EXTREME_NEXT_EDGE, EXTREME_RENDER,
+    EXTREME_SETTLE, EXTREME_START, RECOVERY_SECONDS,
+};
 pub use reference::{UPDATE_VAR, check_channels};
 pub use render::Render;
 pub use signal::Signal;
+use signal::default_signal;
+use span::{SpanOut, TransportSpan, transport_at_frame};
 pub use temp_dir::TempDir;
 
 use kudelma_core::{
-    DataKey, InputKey, MidiEvent, Module, ModuleConfig, ModuleDescriptor, OutputKey, ParamKey, PortDefault, SignalType,
-    TransportInfo, TransportSettings, testing,
+    DataKey, InputKey, MidiEvent, Module, ModuleConfig, ModuleDescriptor, OutputKey, ParamKey, TransportInfo,
+    TransportSettings, testing,
 };
 use std::path::Path;
 
@@ -63,59 +74,6 @@ pub const MAX_BLOCK: usize = 512;
 /// Default largest difference from a reference, per sample.
 pub const DEFAULT_TOLERANCE: f32 = 1e-5;
 
-/// First frame of the non-finite input in
-/// [`Harness::check_non_finite_recovery`]. The module runs normally before
-/// it, so it has state to lose. The bad frames cover [`BAD_EDGE`].
-pub const BAD_START: usize = 998;
-
-/// How many frames the non-finite input lasts in
-/// [`Harness::check_non_finite_recovery`].
-pub const BAD_FRAMES: usize = 8;
-
-/// The rising edge of [`Signal::non_finite_busy`] inside the bad frames. A
-/// module that stores an input on a trigger on another input takes the bad
-/// value here.
-pub const BAD_EDGE: usize = 1_002;
-
-/// The next rising edge of [`Signal::non_finite_busy`]. It overwrites bad state
-/// that [`BAD_EDGE`] captured, so the recovery time must end before it, or the
-/// check would pass a module that kept the bad value until then.
-pub const BAD_NEXT_EDGE: usize = 1_962;
-
-/// Time a module may take to give finite output again after the
-/// non-finite input ends, in [`Harness::check_non_finite_recovery`], in
-/// seconds. The check turns it into frames at the harness's sample rate, so
-/// the rule is the same 10 ms at any rate (480 frames at 48 kHz).
-pub const RECOVERY_SECONDS: f64 = 0.010;
-
-/// Frame where [`Harness::check_extreme_recovery`] starts to hold the extreme
-/// value. It holds across the first rising edge of [`Signal::extreme_busy`], so
-/// state captured on a trigger sees the value.
-pub const EXTREME_START: usize = 544;
-
-/// How long [`Harness::check_extreme_recovery`] holds the extreme value, in
-/// frames.
-pub const EXTREME_FRAMES: usize = 960;
-
-/// Frame where one pass of [`Harness::check_extreme_recovery`] flips the sign,
-/// after the first rising edge. Subtracting a new huge value from a stored one
-/// of the other sign overflows, which holding one sign never shows.
-pub const EXTREME_FLIP: usize = 1_144;
-
-/// Frames from the end of the hold until output must match a clean render, in
-/// [`Harness::check_extreme_recovery`]. A huge value takes time to leave a slow
-/// filter or envelope.
-pub const EXTREME_SETTLE: usize = 12_000;
-
-/// The second rising edge of [`Signal::extreme_busy`]. That edge overwrites bad
-/// state captured on the first one, so the comparison must end here, or it
-/// would pass a module that kept the bad value until then.
-pub const EXTREME_NEXT_EDGE: usize = 25_032;
-
-/// The shortest render for [`Harness::check_extreme_recovery`]: two periods of
-/// [`Signal::extreme_busy`].
-pub const EXTREME_RENDER: usize = 48_000;
-
 /// Default sample rate, in Hz.
 pub const DEFAULT_SAMPLE_RATE: f32 = 48_000.0;
 
@@ -126,29 +84,6 @@ macro_rules! reference {
     ($name:literal) => {
         ::std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/reference/", $name, ".wav"))
     };
-}
-
-/// Which inputs take the huge value in the extreme check.
-#[derive(Clone, Copy)]
-enum ExtremeTarget {
-    /// Each input in turn, the others staying normal.
-    Each,
-    /// One input, by index.
-    One(usize),
-    /// Every input together.
-    AllAtOnce,
-}
-
-/// What the extreme check requires of the outputs. Each level includes the ones
-/// below it.
-#[derive(Clone, Copy, PartialEq)]
-enum ExtremeLevel {
-    /// Matches a clean render after the settling time.
-    Recovers,
-    /// Returns to a normal size after the next edge.
-    Bounded,
-    /// Stays finite for the whole render.
-    Finite,
 }
 
 enum Length {
@@ -188,23 +123,6 @@ pub struct Harness {
     channel: usize,
     /// The patch's tuning and scales, from [`Harness::scale_tables`].
     scale_tables: kudelma_core::ScaleTables,
-}
-
-/// The transport from one frame of a render until the next change.
-#[derive(Clone, Copy)]
-struct TransportSpan {
-    /// The frame where this transport takes effect.
-    start: usize,
-    /// The settings in force, so the next change can tell what it changed.
-    settings: TransportSettings,
-    /// The transport at `start`.
-    info: TransportInfo,
-}
-
-/// The transport in force at `frame`, for a call that starts there.
-fn transport_at_frame(spans: &[TransportSpan], frame: usize) -> TransportInfo {
-    let span = spans[spans.partition_point(|span| span.start <= frame) - 1];
-    span.info.later(frame - span.start)
 }
 
 impl Harness {
@@ -861,285 +779,6 @@ impl Harness {
         )
     }
 
-    /// Runs `module` over the frames in `span` of the render, in blocks of
-    /// `block` frames, with the inputs, MIDI, and transport of those frames.
-    /// Writes the same frames of `outputs`. With `seen`, it takes the
-    /// module's display values after each block, as the engine does, and
-    /// keeps in `seen[0]` the highest each one published, or for a gate
-    /// mask every gate high in any block, and in `seen[1]` the last.
-    fn run_span(
-        &self,
-        module: &mut dyn Module,
-        block: usize,
-        inputs: &[Vec<f32>],
-        connected: &[bool],
-        span: std::ops::Range<usize>,
-        out: SpanOut<'_>,
-    ) {
-        let SpanOut { outputs, mut seen } = out;
-        let transport = self.transport_spans();
-        let params = self.scheduled_params();
-        let tables = self.tables();
-        let frames = span.end;
-        let bundle_aware = self.bundled();
-        let normals: Vec<_> = if bundle_aware {
-            self.descriptor
-                .inputs
-                .iter()
-                .map(|port| default_signal(port.default, &transport, frames))
-                .collect()
-        } else {
-            Vec::new()
-        };
-        let mut midi_config = kudelma_core::MidiConfigTimeline::new(self.midi.len());
-        // Copy-state checks start a span after earlier zone announcements.
-        let prior: Vec<_> = self
-            .midi
-            .iter()
-            .copied()
-            .filter(|event| (event.frame as usize) < span.start)
-            .collect();
-        midi_config.begin_block(&prior);
-        let mut block_midi = Vec::with_capacity(self.midi.len());
-        // The work of each block is kept small, since the shared checks call
-        // a module once per frame: the runner's pointer tables are reused,
-        // the next change is found by an index, and the layouts are worked
-        // out again only where a change lands. The path for modules with
-        // bundles still collects its block's slices into new lists each
-        // block, since a list of borrowed slices cannot outlive the block.
-        let mut runner = testing::Runner::default();
-        let input_layout = self.input_layout();
-        let maximum = self.output_layout(None);
-        let mut wanted = Vec::new();
-        let mut active = None;
-        let whole_inputs: Vec<&[f32]> = inputs.iter().map(Vec::as_slice).collect();
-        let mut whole_outputs: Vec<&mut [f32]> = outputs.iter_mut().map(Vec::as_mut_slice).collect();
-        let mut next_param = params.partition_point(|&(frame, ..)| frame < span.start);
-        // After a block with no MIDI, the timeline already starts where it
-        // ends, so the next block with none leaves it as it is.
-        let mut midi_settled = false;
-        let mut start = span.start;
-        while start < frames {
-            let first = start == span.start;
-            let mut changed = false;
-            while let Some(&(frame, index, value)) = params.get(next_param) {
-                if frame != start {
-                    break;
-                }
-                module.set_param(index, value);
-                next_param += 1;
-                changed = true;
-            }
-            // A block ends at the next change, so the change lands on its frame
-            // at every block size.
-            let next_transport = transport.partition_point(|span| span.start <= start);
-            let next_change = params
-                .get(next_param)
-                .map(|&(frame, ..)| frame)
-                .into_iter()
-                .chain(transport.get(next_transport).map(|span| span.start))
-                .min()
-                .unwrap_or(frames);
-            let len = block.min(next_change.min(frames) - start);
-            let end = start + len;
-            block_midi.clear();
-            block_midi.extend(
-                self.midi
-                    .iter()
-                    .filter(|event| (start..end).contains(&(event.frame as usize)))
-                    .map(|event| MidiEvent {
-                        frame: event.frame - start as u32,
-                        ..*event
-                    }),
-            );
-            if !(midi_settled && block_midi.is_empty()) {
-                midi_config.begin_block(&block_midi);
-                midi_settled = block_midi.is_empty();
-            }
-            if bundle_aware {
-                if first || changed {
-                    let layout = self.output_layout(Some(start));
-                    wanted.clear();
-                    wanted.resize(maximum.channels(), false);
-                    for port in 0..layout.ports() {
-                        let width = layout.width(port);
-                        for voice in 0..width.voices {
-                            for side in 0..width.sides {
-                                wanted[maximum.index(port, voice, side)] = true;
-                            }
-                        }
-                    }
-                    active = Some(layout);
-                }
-                let active = active.as_ref().expect("worked out on the first block");
-                let block_inputs: Vec<&[f32]> = whole_inputs.iter().map(|input| &input[start..end]).collect();
-                let mut block_outputs: Vec<&mut [f32]> = whole_outputs
-                    .iter_mut()
-                    .enumerate()
-                    .filter(|(index, _)| wanted[*index])
-                    .map(|(_, output)| &mut output[start..end])
-                    .collect();
-                let ctx = kudelma_core::ProcessContext::new(self.sample_rate, len, &block_midi)
-                    .with_transport(transport_at_frame(&transport, start))
-                    .with_voice(self.voice, self.voice_count)
-                    .with_channel(self.channel)
-                    .with_data(&self.data)
-                    .with_scale(&tables, &[])
-                    .with_midi_config(&midi_config);
-                let block_normals: Vec<_> = normals.iter().map(|normal| &normal[start..end]).collect();
-                runner.run_bundles_with_normals(
-                    module,
-                    &ctx,
-                    &input_layout,
-                    &block_inputs,
-                    connected,
-                    &block_normals,
-                    active,
-                    &mut block_outputs,
-                );
-            } else {
-                let ctx = kudelma_core::ProcessContext::new(self.sample_rate, len, &block_midi)
-                    .with_transport(transport_at_frame(&transport, start))
-                    .with_voice(self.voice, self.voice_count)
-                    .with_channel(self.channel)
-                    .with_data(&self.data)
-                    .with_scale(&tables, &[]);
-                runner.run_with_context_at(module, &ctx, start, &whole_inputs, connected, &mut whole_outputs);
-            }
-            if let Some([highest, last]) = seen.as_deref_mut() {
-                let published = &mut last[..];
-                module.displays(published);
-                let kinds = self.descriptor.displays.iter().map(|spec| spec.kind);
-                for ((highest, &value), kind) in highest.iter_mut().zip(published.iter()).zip(kinds) {
-                    *highest = render::join_seen(kind, *highest, value);
-                }
-            }
-            start = end;
-        }
-    }
-
-    /// Runs a new instance for the first `at` frames, then a second new
-    /// instance takes its state with [`Module::copy_state_from`], and both
-    /// run on to the end, in blocks of `block` frames. Returns whether the copy
-    /// took the state, and the two outputs from frame `at`: the running
-    /// instance's first.
-    #[track_caller]
-    fn copied_at(&self, at: usize, block: usize) -> (bool, Vec<Vec<f32>>, Vec<Vec<f32>>) {
-        self.refuse_scheduled_changes("check_copy_state");
-        let frames = self.frame_count();
-        assert!(
-            at < frames,
-            "{}: the copy at frame {at} is past the end of the render ({frames} frames)",
-            self.descriptor.id
-        );
-        let (inputs, connected) = self.input_buffers();
-        let outputs = || vec![vec![0.0; frames]; self.output_layout(None).channels()];
-        let mut running = self.build();
-        let mut first = outputs();
-        self.run_span(
-            running.as_mut(),
-            block,
-            &inputs,
-            &connected,
-            0..at,
-            SpanOut {
-                outputs: &mut first,
-                seen: None,
-            },
-        );
-        let mut copy = self.build();
-        let copied = copy.copy_state_from(&*running);
-        // Display values are state too: a light must not lose a pending flash.
-        let displays = self.descriptor.displays.len();
-        let (mut shown, mut shown_copy) = (vec![0.0; displays], vec![0.0; displays]);
-        running.displays(&mut shown);
-        copy.displays(&mut shown_copy);
-        for (index, (a, b)) in shown.iter().zip(&shown_copy).enumerate() {
-            assert!(
-                a.to_bits() == b.to_bits(),
-                "{}: display `{}` is {a} on the running instance, but {b} on the copy that took its state (frame {at}, \
-                 block size {block}, `copy_state_from` returned {copied}).",
-                self.descriptor.id,
-                self.descriptor.displays[index].name,
-            );
-        }
-        let mut second = outputs();
-        self.run_span(
-            running.as_mut(),
-            block,
-            &inputs,
-            &connected,
-            at..frames,
-            SpanOut {
-                outputs: &mut first,
-                seen: None,
-            },
-        );
-        self.run_span(
-            copy.as_mut(),
-            block,
-            &inputs,
-            &connected,
-            at..frames,
-            SpanOut {
-                outputs: &mut second,
-                seen: None,
-            },
-        );
-        let from = |outputs: Vec<Vec<f32>>| outputs.into_iter().map(|o| o[at..].to_vec()).collect();
-        (copied, from(first), from(second))
-    }
-
-    /// Checks [`Module::copy_state_from`] (ADR-0022, stereo spec rules 25
-    /// and 26). At each of [`BLOCK_SIZES`], it runs a new instance for `at`
-    /// frames, copies its state into a second new instance, runs both on to
-    /// the end of the render, and panics unless their outputs are bit-identical
-    /// from frame `at`. Returns whether the module copied its state. A module
-    /// with no state passes without copying; a module with state that does not
-    /// copy it fails. Not for seeded modules: see
-    /// [`Harness::check_copy_state_repeatable`].
-    #[track_caller]
-    pub fn check_copy_state(&self, at: usize) -> bool {
-        let mut copied = false;
-        for block in BLOCK_SIZES {
-            let (took, running, copy) = self.copied_at(at, block);
-            copied = took;
-            for (port, (a, b)) in running.iter().zip(&copy).enumerate() {
-                if let Some(frame) = a.iter().zip(b).position(|(a, b)| a.to_bits() != b.to_bits()) {
-                    panic!(
-                        "{}: output `{}` at frame {} is {} on the running instance, but {} on the copy that took its \
-                         state (block size {block}, `copy_state_from` returned {copied}). A module with state must \
-                         copy all of it (docs/design/stereo.md, rules 25 and 26).",
-                        self.descriptor.id,
-                        self.descriptor
-                            .outputs
-                            .get(port)
-                            .map_or("bundle channel", |port| port.name),
-                        at + frame,
-                        a[frame],
-                        b[frame],
-                    );
-                }
-            }
-        }
-        copied
-    }
-
-    /// The check for a seeded module (stereo spec, rule 27), which must not
-    /// copy its random state: copying at frame `at` twice gives two copies
-    /// with bit-identical outputs, and `copy_state_from` returns `true`.
-    #[track_caller]
-    pub fn check_copy_state_repeatable(&self, at: usize) {
-        let (copied, _, first) = self.copied_at(at, MAX_BLOCK);
-        let (_, _, second) = self.copied_at(at, MAX_BLOCK);
-        assert!(copied, "{}: `copy_state_from` returned false", self.descriptor.id);
-        assert!(
-            first == second,
-            "{}: two copies taken at frame {at} play different outputs",
-            self.descriptor.id
-        );
-    }
-
     /// Renders with each of [`BLOCK_SIZES`] and panics unless the outputs
     /// are bit-identical and finite. Returns the render in blocks of
     /// [`MAX_BLOCK`]. `docs/learn/block-size-invariance.md` explains why.
@@ -1209,229 +848,6 @@ impl Harness {
         render
     }
 
-    /// Checks that the module recovers from a non-finite input (#127).
-    ///
-    /// For each input in turn, and for each of NaN, infinity, and minus
-    /// infinity, it renders with that value on the input for
-    /// [`BAD_FRAMES`] frames from frame [`BAD_START`] (or the configured
-    /// [`Harness::non_finite_start`]), in blocks of 1 frame (as a feedback loop
-    /// calls the module) and of [`MAX_BLOCK`]. The input
-    /// counts as connected. Every other frame and input reads what the
-    /// render reads without the check: its signal, or its port default. It
-    /// panics unless every output is finite again from [`RECOVERY_SECONDS`]
-    /// after the bad frames to the end of the render.
-    ///
-    /// Only inputs get bad values. Parameters cannot: the engine fills a
-    /// modulated parameter through `ParamSpec::denormalize`, which turns NaN
-    /// into the default and clamps infinity.
-    ///
-    /// A module passes when it ignores a non-finite input or recovers from
-    /// it. It fails when it keeps the value in its state, because the patch
-    /// then stays broken after its input is sane again. The render must be
-    /// long enough to show that: more than the configured start + [`BAD_FRAMES`]
-    /// frames plus [`RECOVERY_SECONDS`] of frames, and longer for a module that holds
-    /// samples, such as a delay, so a held bad value would come out again.
-    #[track_caller]
-    pub fn check_non_finite_recovery(&self) {
-        let frames = self.frame_count();
-        let start = self.non_finite_start;
-        let recovery_frames = (RECOVERY_SECONDS * f64::from(self.sample_rate)).ceil() as usize;
-        let clean_from = start + BAD_FRAMES + recovery_frames;
-        assert!(
-            frames > clean_from,
-            "{}: the render is {frames} frames long, but the non-finite check needs more than {clean_from}",
-            self.descriptor.id
-        );
-        let (clean, connected) = self.input_buffers();
-        for (port, spec) in self.descriptor.inputs.iter().enumerate() {
-            for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-                let mut inputs = clean.clone();
-                inputs[port][start..start + BAD_FRAMES].fill(bad);
-                let mut connected = connected.clone();
-                connected[port] = true;
-                // Block size 1 is how a feedback loop calls the module.
-                for block in [1, MAX_BLOCK] {
-                    let render = self.run(block, &inputs, &connected);
-                    for (output, samples) in render.outputs.iter().enumerate() {
-                        if let Some(frame) = samples[clean_from..].iter().position(|value| !value.is_finite()) {
-                            let frame = clean_from + frame;
-                            panic!(
-                                "{}: after {bad} on input `{}` (frames {start} to {}), output `{}` is still {} at \
-                             frame {frame} (block size {block}). A module must ignore a non-finite input or recover \
-                             from it, not keep it in its state.",
-                                self.descriptor.id,
-                                spec.name,
-                                start + BAD_FRAMES - 1,
-                                self.descriptor.outputs[render.layout.port_of(output)].name,
-                                samples[frame],
-                            );
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /// Checks that a module survives huge finite inputs (#552). Cables are never
-    /// clipped (ADR-0007), so a feedback patch can send these. For each input in
-    /// turn, it holds `f32::MAX`, then `-f32::MAX`, then one flipping to the other
-    /// at [`EXTREME_FLIP`], from [`EXTREME_START`] for [`EXTREME_FRAMES`]
-    /// frames. It panics unless every output is finite for
-    /// the whole render, matches a clean render from the end of the settling
-    /// time up to [`EXTREME_NEXT_EDGE`], and has a normal size after that. A
-    /// phase output matches by its speed, not its value.
-    ///
-    /// The render must last [`EXTREME_RENDER`] frames at 48 kHz, on inputs of
-    /// [`Signal::extreme_busy`] or their defaults.
-    #[track_caller]
-    pub fn check_extreme_recovery(&self) {
-        self.check_extreme(ExtremeTarget::Each, ExtremeLevel::Recovers);
-    }
-
-    /// [`Harness::check_extreme_recovery`] for one input.
-    #[track_caller]
-    pub fn check_extreme_recovery_on(&self, input: InputKey) {
-        self.check_extreme(ExtremeTarget::One(self.extreme_port(input)), ExtremeLevel::Recovers);
-    }
-
-    /// The part of [`Harness::check_extreme_recovery`] that does not compare
-    /// with a clean render, for one input. It is for an input where a huge value
-    /// is a real event, so the module rightly diverges from a clean render, such
-    /// as a counter's trigger. The output must still stay finite and return to a
-    /// normal size.
-    #[track_caller]
-    pub fn check_extreme_stays_bounded_on(&self, input: InputKey) {
-        self.check_extreme(ExtremeTarget::One(self.extreme_port(input)), ExtremeLevel::Bounded);
-    }
-
-    /// [`Harness::check_extreme_recovery`] with the huge value on every input at
-    /// once. A bug that needs two huge inputs together, such as a product that
-    /// overflows, never shows with one input at a time.
-    #[track_caller]
-    pub fn check_extreme_recovery_all(&self) {
-        self.check_extreme(ExtremeTarget::AllAtOnce, ExtremeLevel::Recovers);
-    }
-
-    /// [`Harness::check_extreme_stays_bounded_on`] with the huge value on every
-    /// input at once, for a module with a stated exception.
-    #[track_caller]
-    pub fn check_extreme_stays_bounded_all(&self) {
-        self.check_extreme(ExtremeTarget::AllAtOnce, ExtremeLevel::Bounded);
-    }
-
-    /// Only the finite part of [`Harness::check_extreme_recovery`], each input in
-    /// turn. It is for a module with its parameters turned up, which may rightly
-    /// ring for a long time.
-    #[track_caller]
-    pub fn check_extreme_finite(&self) {
-        self.check_extreme(ExtremeTarget::Each, ExtremeLevel::Finite);
-    }
-
-    /// [`Harness::check_extreme_finite`] with the huge value on every input at
-    /// once.
-    #[track_caller]
-    pub fn check_extreme_finite_all(&self) {
-        self.check_extreme(ExtremeTarget::AllAtOnce, ExtremeLevel::Finite);
-    }
-
-    /// The index of input `key`, for the extreme check.
-    #[track_caller]
-    fn extreme_port(&self, key: InputKey) -> usize {
-        self.own(key.descriptor(), key.index(), "input")
-    }
-
-    /// Runs the extreme check on `target`, requiring `level` of the outputs.
-    #[track_caller]
-    fn check_extreme(&self, target: ExtremeTarget, level: ExtremeLevel) {
-        let id = self.descriptor.id;
-        let frames = self.frame_count();
-        assert!(
-            frames >= EXTREME_RENDER,
-            "{id}: the render is {frames} frames long, but the extreme check needs {EXTREME_RENDER}"
-        );
-        let hold_end = EXTREME_START + EXTREME_FRAMES;
-        let compare_from = hold_end + EXTREME_SETTLE;
-        let (clean_inputs, connected) = self.input_buffers();
-        let base = self.run(MAX_BLOCK, &clean_inputs, &connected);
-        for (ports, name) in self.extreme_runs(target) {
-            // A clean render differs only if the check adds a cable.
-            let added = ports.iter().any(|&port| !connected[port]);
-            let mut connected = connected.clone();
-            for &port in &ports {
-                connected[port] = true;
-            }
-            let own = added.then(|| self.run(MAX_BLOCK, &clean_inputs, &connected));
-            let clean = own.as_ref().unwrap_or(&base);
-            for (extreme, flipped) in [(f32::MAX, f32::MAX), (-f32::MAX, -f32::MAX), (f32::MAX, -f32::MAX)] {
-                let mut inputs = clean_inputs.clone();
-                for &port in &ports {
-                    inputs[port][EXTREME_START..EXTREME_FLIP].fill(extreme);
-                    inputs[port][EXTREME_FLIP..hold_end].fill(flipped);
-                }
-                let render = self.run(MAX_BLOCK, &inputs, &connected);
-                let what = |output: usize| {
-                    format!(
-                        "{id}: after {extreme:e} then {flipped:e} on {name}, output `{}`",
-                        self.descriptor.outputs[render.layout.port_of(output)].name
-                    )
-                };
-                for (output, (samples, clean)) in render.outputs.iter().zip(&clean.outputs).enumerate() {
-                    if let Some(frame) = samples.iter().position(|value| !value.is_finite()) {
-                        panic!("{} is {} at frame {frame}: not finite", what(output), samples[frame]);
-                    }
-                    if level == ExtremeLevel::Finite {
-                        continue;
-                    }
-                    let peak = clean.iter().fold(1.0f32, |peak, value| peak.max(value.abs()));
-                    if level == ExtremeLevel::Recovers {
-                        let phase = self.descriptor.outputs[render.layout.port_of(output)].signal == SignalType::Phase;
-                        let frame = (compare_from..EXTREME_NEXT_EDGE).find(|&frame| {
-                            if phase {
-                                // A captured value may rightly leave a phase at
-                                // another offset, but it must move at the same
-                                // speed, the shorter way round the cycle.
-                                let step = |s: &[f32]| s[frame] - s[frame - 1];
-                                let gap = step(samples) - step(clean);
-                                (gap - gap.round()).abs() > 1e-6
-                            } else {
-                                (samples[frame] - clean[frame]).abs() > peak * 1e-3
-                            }
-                        });
-                        if let Some(frame) = frame {
-                            panic!(
-                                "{} is {} at frame {frame}, but {} on a clean render: it did not recover",
-                                what(output),
-                                samples[frame],
-                                clean[frame]
-                            );
-                        }
-                    }
-                    if let Some(frame) = samples[EXTREME_NEXT_EDGE..].iter().position(|v| v.abs() > peak * 10.0) {
-                        let frame = EXTREME_NEXT_EDGE + frame;
-                        panic!(
-                            "{} is {} at frame {frame}, but a clean render peaks at {peak}: it stayed huge",
-                            what(output),
-                            samples[frame]
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    /// The runs `target` asks for: the inputs that take the huge value together,
-    /// and how a failure names them. A module with no inputs has no run.
-    fn extreme_runs(&self, target: ExtremeTarget) -> Vec<(Vec<usize>, String)> {
-        let inputs = self.descriptor.inputs;
-        let one = |port: usize| (vec![port], format!("input `{}`", inputs[port].name));
-        match target {
-            ExtremeTarget::Each => (0..inputs.len()).map(one).collect(),
-            ExtremeTarget::One(port) => vec![one(port)],
-            ExtremeTarget::AllAtOnce if inputs.is_empty() => Vec::new(),
-            ExtremeTarget::AllAtOnce => vec![((0..inputs.len()).collect(), "every input at once".to_string())],
-        }
-    }
-
     #[track_caller]
     fn compare_or_update(&self, render: &Render, path: &Path, update: bool) {
         let selected;
@@ -1476,32 +892,5 @@ fn played_now(value: kudelma_core::SlotData, spec: &kudelma_core::DataSlotSpec) 
     SlotData::Wavetable(std::sync::Arc::new(Wavetable::new(table, levels)))
 }
 
-/// What an unconnected input reads, for the whole render. Computed from the
-/// same anchor as the engine's shared buffers, so it is the same value, bit
-/// for bit.
-fn default_signal(default: PortDefault, transport: &[TransportSpan], frames: usize) -> Vec<f32> {
-    let at = |frame: usize| transport_at_frame(transport, frame);
-    match default {
-        PortDefault::Value(value) => vec![value; frames],
-        PortDefault::OwnPhase => vec![0.0; frames],
-        PortDefault::BarPhase => (0..frames).map(|frame| at(frame).bar_phase_at(0)).collect(),
-        PortDefault::BeatPhase => (0..frames).map(|frame| at(frame).beat_phase_at(0)).collect(),
-        PortDefault::Playing => (0..frames)
-            .map(|frame| if at(frame).playing() { 1.0 } else { 0.0 })
-            .collect(),
-        PortDefault::TransportReset => (0..frames)
-            .map(|frame| if at(frame).was_reset() { 1.0 } else { 0.0 })
-            .collect(),
-    }
-}
-
 #[cfg(test)]
 mod tests;
-
-/// Where `Harness::run_span` writes: the outputs, and with `seen`, the
-/// highest and the last value each display published, taken after each
-/// block as the engine takes them.
-struct SpanOut<'a> {
-    outputs: &'a mut [Vec<f32>],
-    seen: Option<&'a mut [Vec<f32>; 2]>,
-}

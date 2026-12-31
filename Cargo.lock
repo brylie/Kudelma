@@ -2122,6 +2122,7 @@ dependencies = [
  "clap",
  "kudelma-analysis",
  "kudelma-dsp",
+ "kudelma-test",
  "png",
  "serde",
  "serde_json",
@@ -2169,6 +2170,7 @@ dependencies = [
  "kudelma-modules",
  "kudelma-patch",
  "kudelma-style",
+ "kudelma-test",
  "kudelma-ui-core",
 ]
 
@@ -2238,6 +2240,7 @@ dependencies = [
  "kudelma-core",
  "kudelma-modules",
  "kudelma-patch",
+ "kudelma-test",
 ]
 
 [[package]]

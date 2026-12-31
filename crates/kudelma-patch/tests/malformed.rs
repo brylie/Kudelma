@@ -289,7 +289,7 @@ fn mutate(text: &[u8], random: &mut Random) -> Vec<u8> {
 
 /// The test parts [`changed_example_patches_load_safely`] spreads the
 /// example patches over, so the test runner runs them on several cores.
-const PARTS: usize = 4;
+const PARTS: usize = 8;
 
 /// Random changes to every example patch of part `part` give an error or a
 /// working engine: the patches whose place in the sorted list leaves `part`
@@ -330,7 +330,7 @@ fn changed_patches_load_safely(part: usize) {
 mod changed_example_patches_load_safely {
     use super::{PARTS, changed_patches_load_safely};
 
-    const _: () = assert!(PARTS == 4, "one test per part");
+    const _: () = assert!(PARTS == 8, "one test per part");
 
     /// The first part.
     #[test]
@@ -354,5 +354,29 @@ mod changed_example_patches_load_safely {
     #[test]
     fn part_4() {
         changed_patches_load_safely(3);
+    }
+
+    /// The fifth part.
+    #[test]
+    fn part_5() {
+        changed_patches_load_safely(4);
+    }
+
+    /// The sixth part.
+    #[test]
+    fn part_6() {
+        changed_patches_load_safely(5);
+    }
+
+    /// The seventh part.
+    #[test]
+    fn part_7() {
+        changed_patches_load_safely(6);
+    }
+
+    /// The eighth part.
+    #[test]
+    fn part_8() {
+        changed_patches_load_safely(7);
     }
 }

@@ -1118,7 +1118,7 @@ A module can work before each of its choices is good enough to offer. `.held_bac
 
 Acceptance criteria:
 
-- [x] From every place, each row of a tile's list and of the inspector's stores the choice it names, by the pointer, the keys, and a screen reader (`every_row_of_a_tiles_list_stores_the_choice_it_names`, `every_row_of_the_inspectors_list_stores_the_choice_it_names`).
+- [x] From every place, each row of a tile's list and of the inspector's stores the choice it names, by the pointer, the keys, and a screen reader (`every_row_of_a_tiles_list_stores_the_choice_it_names_by_a_click` and `..._by_the_keys`, `every_row_of_the_inspectors_list_stores_the_choice_it_names`).
 - [x] Typed letters and steps pass over a choice held back (`a_typed_letter_finds_no_choice_held_back`, `a_closed_list_steps_over_the_choices_held_back`).
 - [x] A value that moves while a list is open moves no row under the pointer (`a_pick_is_right_though_the_value_moved_while_the_list_was_open`), and undo brings back a choice and its row (`undo_brings_a_choice_held_back_and_its_row_back`).
 - [x] A new module and a reset land on an offered choice, for every module with some held back (`a_new_module_and_a_reset_land_on_an_offered_choice`).

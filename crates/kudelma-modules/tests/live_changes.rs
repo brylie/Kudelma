@@ -4,18 +4,18 @@
 
 use crate::common;
 
-use common::{busy_each, changed, dsp_modules};
+use common::{busy_each, changed, dsp_modules, in_part, in_parts};
 use kudelma_core::{ModuleDescriptor, TimeSignature, TransportSettings, input, output, param};
 use kudelma_modules::{clock, level, lfo, mix, transport};
 use kudelma_test::{DEFAULT_SAMPLE_RATE, Harness, Signal};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 /// Frames in each render.
-const FRAMES: usize = 9_600;
+const FRAMES: usize = 5_600;
 
 /// The frame of each change. No block size above 1 lands on it, so a block must
 /// end there for the change to land on its frame.
-const CHANGE: usize = 5_003;
+const CHANGE: usize = 1_003;
 
 /// [`CHANGE`] in seconds.
 fn change_at() -> f64 {
@@ -30,11 +30,11 @@ fn playing(tempo: f64) -> TransportSettings {
     }
 }
 
-/// Moves each parameter of every DSP module in turn, on `inputs`, and panics with
-/// all that depend on the block size.
-fn check_every_parameter(inputs: impl Fn(Harness, &'static ModuleDescriptor) -> Harness) {
+/// Moves each parameter of the DSP modules of part `part` in turn, on `inputs`, and
+/// panics with all that depend on the block size.
+fn check_every_parameter(part: usize, inputs: impl Fn(Harness, &'static ModuleDescriptor) -> Harness) {
     let mut failed = Vec::new();
-    for descriptor in dsp_modules() {
+    for descriptor in in_part(dsp_modules(), part) {
         for key in descriptor.param_keys() {
             let harness = inputs(
                 Harness::new(descriptor).frames(FRAMES).transport(playing(130.0)),
@@ -49,17 +49,17 @@ fn check_every_parameter(inputs: impl Fn(Harness, &'static ModuleDescriptor) -> 
     assert!(failed.is_empty(), "these depend on the block size: {failed:?}");
 }
 
-/// Every parameter of every module, with inputs on their port defaults.
-#[test]
-fn every_parameter_change_lands_on_its_frame_with_default_inputs() {
-    check_every_parameter(|harness, _| harness);
-}
+in_parts!(
+    /// Every parameter of every module, with inputs on their port defaults.
+    every_parameter_change_lands_on_its_frame_with_default_inputs,
+    |part| check_every_parameter(part, |harness, _| harness)
+);
 
-/// Every parameter of every module, with a busy signal on every input.
-#[test]
-fn every_parameter_change_lands_on_its_frame_with_busy_inputs() {
-    check_every_parameter(busy_each);
-}
+in_parts!(
+    /// Every parameter of every module, with a busy signal on every input.
+    every_parameter_change_lands_on_its_frame_with_busy_inputs,
+    |part| check_every_parameter(part, busy_each)
+);
 
 /// Runs every DSP module through a tempo change, a stop, and a time signature
 /// change, on `inputs`, and panics with all that depend on the block size.

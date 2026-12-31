@@ -1889,8 +1889,8 @@ fn each_voice_of_an_lfo_resets_on_its_own_gate() {
 /// output's fade-in: before any note, while
 /// a chord of 8 is held, and after it ends, so the gate in Voice Spread
 /// never moves a voice. The phases move at the free rate and stay apart,
-/// and every block size gives the same frames (p1-modules.md, LFO, and the
-/// example patch).
+/// and host buffers of mixed sizes give the same frames (p1-modules.md, LFO,
+/// and the example patch).
 #[test]
 fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
     use crate::common::{self, Note};
@@ -1910,7 +1910,7 @@ fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
     });
     // Voices `first` and `first + 1` of LFO B's phase, the end of the
     // route, on the left and right of Audio Out.
-    let pair = |first: usize, block: usize| {
+    let pair = |first: usize, buffers: &[usize]| {
         let mut parts = engine();
         let mut ids = FlatIds::new();
         common::load_patch(&common::patch_path("lfo-phase-spread.ron"))
@@ -1932,14 +1932,14 @@ fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
         c.connect_ports(join, output!(mix::JOIN, "out"), at(13), input!(io::AUDIO_OUT, "in"))
             .unwrap();
         c.commit().unwrap();
-        common::render(&mut parts, FRAMES, block, &notes)
+        common::render_in(&mut parts, FRAMES, buffers, &notes, |_, _| {})
     };
     // Every voice, rendered two at a time.
-    let all = |block: usize| -> Vec<Vec<f32>> {
+    let all = |buffers: &[usize]| -> Vec<Vec<f32>> {
         (1..=VOICES)
             .step_by(2)
             .flat_map(|first| {
-                let (a, b) = pair(first, block);
+                let (a, b) = pair(first, buffers);
                 [a, b]
             })
             .collect()
@@ -1948,7 +1948,7 @@ fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
         let d = (b - a - cycles).rem_euclid(1.0);
         d.min(1.0 - d)
     };
-    let voices = all(512);
+    let voices = all(&[512]);
     for frame in SETTLED..FRAMES {
         for (k, voice) in voices.iter().enumerate().skip(1) {
             let off = apart(voices[0][frame], voice[frame], k as f32 / VOICES as f32);
@@ -1957,9 +1957,7 @@ fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
     }
     // A free 0.5 Hz phase: a quarter of a cycle every half second.
     assert!(apart(voices[0][24_000], voices[0][48_000], 0.25) < 1e-4);
-    for block in [1, 77] {
-        assert_eq!(all(block), voices, "block size {block}");
-    }
+    assert!(all(&common::MIXED_BUFFERS) == voices, "host buffers of mixed sizes");
 }
 
 /// A voice past the end of a narrower `modulator` bundle on the Ring

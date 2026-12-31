@@ -1,6 +1,7 @@
 //! The player, as the page uses it.
 
 use super::*;
+use kudelma_test::{in_part, in_parts};
 use std::path::PathBuf;
 
 /// The rate of every test.
@@ -111,14 +112,11 @@ fn values_round_to_three_digits() {
     }
 }
 
-/// Every featured patch of the library, and of the ones kept outside it in
-/// `examples/held`, opens in the player and sounds within its first ten seconds,
-/// with nobody playing it. The site gives each a Play button, so
-/// one that does not open fails here, not in a visitor's browser.
-#[test]
-fn every_featured_patch_plays_itself() {
+/// The name and the text of each featured patch of the library, and of the ones kept
+/// outside it in `examples/held`.
+fn featured_patches() -> Vec<(String, String)> {
     let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut featured = 0;
+    let mut featured = Vec::new();
     let folders = ["patch-library/patches", "examples/held"].iter();
     for entry in folders.flat_map(|f| std::fs::read_dir(folder.join(f)).unwrap()) {
         let path = entry.unwrap().path();
@@ -126,16 +124,37 @@ fn every_featured_patch_plays_itself() {
         // The flag as the patch itself reads it, however the file is laid out.
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         let patch = Patch::from_ron(&text).unwrap_or_else(|error| panic!("{name}: {error}"));
-        if !patch.metadata.featured {
-            continue;
+        if patch.metadata.featured {
+            featured.push((name, text));
         }
-        featured += 1;
+    }
+    featured.sort();
+    featured
+}
+
+/// Each featured patch of part `part` opens in the player, sounds within its first ten
+/// seconds with nobody playing it, and stays within full scale for all of them. The site
+/// gives each a Play button, so one that does not open fails here, not in a visitor's
+/// browser.
+fn plays_itself(part: usize) {
+    for (name, text) in in_part(featured_patches().into_iter(), part) {
         let mut player = Player::open(&text, RATE).unwrap_or_else(|error| panic!("{name}: {error:?}"));
-        let blocks = (10.0 * RATE) as usize / BLOCK;
-        let loudest = peak(&mut player, blocks);
+        let loudest = peak(&mut player, (10.0 * RATE) as usize / BLOCK);
         assert!(loudest > 0.01 && loudest <= 1.0, "{name}: {loudest}");
     }
-    assert!(featured >= 18, "only {featured} featured patches");
+}
+
+in_parts!(
+    /// [`plays_itself`] for every featured patch.
+    every_featured_patch_plays_itself,
+    plays_itself
+);
+
+/// The walk of the featured patches finds them.
+#[test]
+fn the_library_has_featured_patches() {
+    let found = featured_patches().len();
+    assert!(found >= 18, "only {found} featured patches");
 }
 
 /// Only the guide host plays the missing input. The identical patch stays

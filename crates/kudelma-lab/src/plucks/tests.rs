@@ -168,10 +168,9 @@ fn the_body_is_in_the_pluck() {
 }
 
 /// The lowest and the highest note are in tune, and one beyond them plays at
-/// them: B0 and D8, on every instrument.
-#[test]
-fn the_ends_of_the_range_are_in_tune() {
-    for (id, _) in ALL {
+/// them: B0 and D8.
+fn ends_are_in_tune(instruments: &[(&str, Plucker)]) {
+    for &(id, _) in instruments {
         for (asked, wanted) in [
             (25.0f32, 30.868f32),
             (30.868, 30.868),
@@ -182,9 +181,32 @@ fn the_ends_of_the_range_are_in_tune() {
             let seconds = if asked < 100.0 { 1.0 } else { 0.4 };
             let sound = played(id, asked, [seconds, seconds], &[]);
             let wide = f64::from(wanted);
-            let found = tone::partial_near(&sound[960..], f64::from(RATE), wide, 0.1 * wide).unwrap();
+            let found = tone::partial_near(&sound[960..], f64::from(RATE), wide, 50.0).unwrap();
             let cents = tone::cents(found, wide);
             assert!(cents.abs() < 5.0, "{id}, {asked} Hz: {cents} cents");
         }
+    }
+}
+
+/// [`ends_are_in_tune`] on every instrument, two in each test.
+mod the_ends_of_the_range_are_in_tune {
+    use super::{ALL, ends_are_in_tune};
+
+    /// The nylon guitar and the harp.
+    #[test]
+    fn part_1() {
+        ends_are_in_tune(&ALL[..2]);
+    }
+
+    /// The steel guitar and the lute.
+    #[test]
+    fn part_2() {
+        ends_are_in_tune(&ALL[2..4]);
+    }
+
+    /// The koto and the kora.
+    #[test]
+    fn part_3() {
+        ends_are_in_tune(&ALL[4..]);
     }
 }

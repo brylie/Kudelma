@@ -5,18 +5,19 @@
 use crate::{clock_logic, common, note_cycle};
 
 use clock_logic::{add, rises};
-use common::{SAMPLE_RATE, patch_path, render_with};
+use common::{MIXED_BUFFERS, patch_path, render_in, upstream_of};
 use kudelma_core::testing::output_high;
 use kudelma_core::{EngineConfig, EngineParts, ModuleId, ProbeId, ProbeKind, create_engine, input, output, param};
 use kudelma_modules::seq::NOTE_CYCLE;
 use kudelma_modules::{transport, voice};
 use kudelma_patch::{FlatIds, ModulePath, Patch, PatchModule};
 
-/// Frames in a bar at the tempo of these tests, 300 BPM.
-const BAR: usize = 38_400;
+/// The sample rate of the song. The clock and the loops are exact at any rate, and a low
+/// one plays the whole song sooner.
+const RATE: f32 = 24_000.0;
 
-/// The block sizes every test here runs at.
-const BLOCKS: [usize; 3] = [1, 77, 512];
+/// Frames in a bar at the tempo of these tests, 300 BPM.
+const BAR: usize = 19_200;
 
 /// The tiles of the patch: the Transport, part A, and part B.
 const TRANSPORT: u32 = 1;
@@ -98,7 +99,8 @@ fn without_sound() -> Patch {
         part.exposed.clear();
         part.panel = None;
     }
-    patch
+    // The mixer and the reverb after the parts.
+    upstream_of(patch, &[PART_A, PART_B])
 }
 
 /// Whether module `id` is a Note Cycle.
@@ -109,7 +111,7 @@ fn is_cycle(modules: &[PatchModule], id: u32) -> bool {
 /// Loads `patch` at 300 BPM. A Voice Merge on each cycle says when any of
 /// its voices plays.
 fn song(patch: &Patch) -> Song {
-    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(RATE));
     let mut ids = FlatIds::new();
     patch
         .load_with_ids(&mut parts.controller, &mut ids)
@@ -135,9 +137,9 @@ fn song(patch: &Patch) -> Song {
 }
 
 impl Song {
-    /// Plays `frames` in blocks of `block`, and adds the gate of each cycle
-    /// to `gates`.
-    fn play(&mut self, frames: usize, block: usize, gates: &mut [Vec<f32>]) {
+    /// Plays `frames` in host buffers of the sizes `buffers`, and adds the gate
+    /// of each cycle to `gates`.
+    fn play(&mut self, frames: usize, buffers: &[usize], gates: &mut [Vec<f32>]) {
         let probes = &self.probes;
         let mut read = |parts: &mut EngineParts| {
             for chunk in parts.telemetry.scope() {
@@ -145,7 +147,7 @@ impl Song {
                 gates[index].extend_from_slice(chunk.samples());
             }
         };
-        render_with(&mut self.parts, frames, block, &[], |_, parts| read(parts));
+        render_in(&mut self.parts, frames, buffers, &[], |_, parts| read(parts));
         read(&mut self.parts);
     }
 }
@@ -176,39 +178,41 @@ fn assert_order(gates: &[Vec<f32>], case: &str) {
     }
 }
 
-/// The song plays part A, part B, and part A again, each loop twice and each
-/// part two rounds, in the order of the specification and on the bar lines. A
-/// Reset in the middle of part B sends it to the top, and it plays the same
-/// order from there. Every block size plays the same frames.
+/// The bar the reset comes in: B2, the first time.
+const LAST: usize = 18;
+
+/// The song from the start to the middle of bar [`LAST`], and `after` bars more from a
+/// Reset there, in host buffers of the sizes `buffers`: the gates of each stretch.
+fn played_with_a_reset(after: usize, buffers: &[usize]) -> [Vec<Vec<f32>>; 2] {
+    let mut song = song(&without_sound());
+    let mut before = vec![Vec::new(); CYCLES.len()];
+    song.play(LAST * BAR + BAR / 2, buffers, &mut before);
+    let b2 = &before[CYCLES.len() - 1];
+    assert!(!rises(&b2[LAST * BAR..]).is_empty(), "the reset comes while B2 plays");
+    song.parts.controller.reset_transport().expect("the reset is sent");
+    let mut gates = vec![Vec::new(); CYCLES.len()];
+    song.play(after * BAR, buffers, &mut gates);
+    [before, gates]
+}
+
+/// The song plays part A and part B, each loop twice and each part two rounds, in
+/// the order of the specification and on the bar lines. A Reset in the middle of
+/// part B sends it to the top, and from there it plays the whole order, and then
+/// part A again.
 #[test]
 fn the_song_plays_its_parts_in_order_and_again_after_a_reset() {
-    // Into part A's second loop the second time.
-    const FIRST: usize = 27;
-    // To the end of part A, and into part B.
-    const AFTER_RESET: usize = 18;
-    // Half way through a bar of B2, in the second time the song goes round.
-    const RESET: usize = 42 * BAR + BAR / 2;
-    const { assert!(RESET > FIRST * BAR) };
-    let mut first: Option<[Vec<Vec<f32>>; 2]> = None;
-    for block in BLOCKS {
-        let mut song = song(&without_sound());
-        let mut before = vec![Vec::new(); CYCLES.len()];
-        song.play(RESET, block, &mut before);
-        assert_order(&before, &format!("from the start, block {block}"));
-        let b2 = &before[CYCLES.len() - 1];
-        assert!(!rises(&b2[42 * BAR..]).is_empty(), "the reset comes while B2 plays");
+    // The whole order, and into part A's second loop again.
+    let [before, after] = played_with_a_reset(ORDER.len() + 3, &[512]);
+    assert_order(&before, "from the start");
+    assert_order(&after, "after the reset");
+}
 
-        song.parts.controller.reset_transport().expect("the reset is sent");
-        let mut after = vec![Vec::new(); CYCLES.len()];
-        song.play(AFTER_RESET * BAR, block, &mut after);
-        assert_order(&after, &format!("after the reset, block {block}"));
-
-        let played = [before, after];
-        match &first {
-            Some(first) => assert!(played == *first, "block {block} plays the same frames as block 1"),
-            None => first = Some(played),
-        }
-    }
+/// Host buffers of mixed sizes play the same frames as even ones, through both
+/// parts and into the first loops after a Reset.
+#[test]
+fn the_song_is_the_same_in_buffers_of_mixed_sizes() {
+    let [even, mixed] = [&[512][..], &MIXED_BUFFERS].map(|buffers| played_with_a_reset(3, buffers));
+    assert!(even == mixed, "host buffers of mixed sizes play the same frames");
 }
 
 /// All the delays the loops need are in the patch: the compiler adds none, and

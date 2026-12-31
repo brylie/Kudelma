@@ -93,10 +93,35 @@ const COLOUR_BUILDERS: &[&str] = &[
     "hex(",
 ];
 
+/// Source code as the scanner reads it: its characters, and the same places as bytes.
+struct Code {
+    chars: Vec<char>,
+    /// One byte for each of `chars`, so a place is the same in both. *Why:* the search of
+    /// the standard library is optimised in a test build, and a walk over `chars` is not.
+    bytes: String,
+}
+
+impl Code {
+    /// The code in `chars`.
+    fn new(chars: Vec<char>) -> Self {
+        let byte = |&c: &char| if c.is_ascii() { c } else { '\0' };
+        let bytes = chars.iter().map(byte).collect();
+        Self { chars, bytes }
+    }
+}
+
+impl std::ops::Deref for Code {
+    type Target = [char];
+
+    fn deref(&self) -> &[char] {
+        &self.chars
+    }
+}
+
 /// `source` with every comment and string literal blanked to spaces, the
 /// line breaks kept, so the scanner reads only code and a finding keeps its
 /// line.
-fn code_only(source: &str) -> Vec<char> {
+fn code_only(source: &str) -> Code {
     let chars: Vec<char> = source.chars().collect();
     let mut out = chars.clone();
     let blank = |out: &mut Vec<char>, from: usize, to: usize| {
@@ -165,7 +190,7 @@ fn code_only(source: &str) -> Vec<char> {
             _ => i += 1,
         }
     }
-    out
+    Code::new(out)
 }
 
 /// True for a character that can be part of a name.
@@ -181,11 +206,11 @@ fn line_of(code: &[char], at: usize) -> usize {
 /// Every place `pattern` starts in `code`, where the character before it
 /// cannot continue a name, so `Shape::new(` is not found inside
 /// `ArcShape::new(`.
-fn find_all(code: &[char], pattern: &str) -> Vec<usize> {
-    let pattern: Vec<char> = pattern.chars().collect();
-    let first_is_ident = pattern.first().is_some_and(|&c| is_ident(c));
-    (0..code.len().saturating_sub(pattern.len() - 1))
-        .filter(|&i| code[i..].starts_with(&pattern))
+fn find_all(code: &Code, pattern: &str) -> Vec<usize> {
+    assert!(pattern.is_ascii());
+    let first_is_ident = pattern.starts_with(is_ident);
+    let places = code.bytes.match_indices(pattern).map(|(i, _)| i);
+    places
         .filter(|&i| !first_is_ident || i == 0 || !is_ident(code[i - 1]))
         .collect()
 }
@@ -273,7 +298,7 @@ fn before_path(code: &[char], at: usize) -> String {
 /// struct literal with a number in a field or a field taken from another
 /// colour. A return type (`-> Color {`) and a type's own declaration are
 /// not literals.
-fn colours(code: &[char], found: &mut Vec<Finding>) {
+fn colours(code: &Code, found: &mut Vec<Finding>) {
     for builder in COLOUR_BUILDERS {
         for at in find_all(code, builder) {
             let end = at + builder.chars().count();
@@ -318,7 +343,7 @@ fn colours(code: &[char], found: &mut Vec<Finding>) {
 }
 
 /// Every size call with a number, other than zero, where it takes a size.
-fn size_calls(code: &[char], found: &mut Vec<Finding>) {
+fn size_calls(code: &Code, found: &mut Vec<Finding>) {
     for (call, places) in SIZE_CALLS {
         for at in find_all(code, call) {
             let open = at + call.chars().count() - 1;
@@ -339,7 +364,7 @@ fn size_calls(code: &[char], found: &mut Vec<Finding>) {
 /// Every float, other than zero, given whole to a struct literal's field
 /// named for a size: `radius: 4.0,`. A whole number is not read: the same
 /// names hold grid units and counts.
-fn size_fields(code: &[char], found: &mut Vec<Finding>) {
+fn size_fields(code: &Code, found: &mut Vec<Finding>) {
     for field in SIZE_FIELDS {
         for at in find_all(code, field) {
             let mut i = at + field.len();
@@ -372,7 +397,7 @@ fn size_fields(code: &[char], found: &mut Vec<Finding>) {
 /// Every `const` or `static` of type `f32` or `f64` whose value starts with
 /// a number or a minus sign and a number, in Rust or in WGSL. A constant
 /// built from another, such as `KNOB_RADIUS + 1.5`, is not one.
-fn constants(code: &[char], found: &mut Vec<Finding>) {
+fn constants(code: &Code, found: &mut Vec<Finding>) {
     for keyword in ["const", "static"] {
         for at in find_all(code, keyword) {
             let mut i = at + keyword.len();
@@ -419,7 +444,7 @@ fn constants(code: &[char], found: &mut Vec<Finding>) {
 /// Every WGSL `const` with no type whose value starts with a number or a
 /// minus sign and a number, such as `const SPACING = 24.0;`: the shader's
 /// abstract numbers, which the typed rule above cannot see.
-fn untyped_constants(code: &[char], found: &mut Vec<Finding>) {
+fn untyped_constants(code: &Code, found: &mut Vec<Finding>) {
     for at in find_all(code, "const") {
         let rest: String = code[at + "const".len()..code.len().min(at + 400)].iter().collect();
         let Some(rest) = rest.strip_prefix(' ') else {

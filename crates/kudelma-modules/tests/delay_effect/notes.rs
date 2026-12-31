@@ -26,8 +26,7 @@ fn notes_follow_the_tempo() {
 /// Four bars at 60 BPM, and four dotted bars at 90, come back exactly 16 s
 /// later, to the sample and bit for bit, with nothing before them, and the
 /// render is the same at block sizes 1, 77, and 512 (rules 5 and 6).
-#[test]
-fn a_four_bar_echo_comes_back_after_16_seconds() {
+fn an_echo_comes_back_after_16_seconds((name, tempo): (&str, f64)) {
     // The index of a note name in the Notes list.
     let note = |name: &str| {
         DELAY.params[param!(DELAY, "note").index()]
@@ -37,22 +36,27 @@ fn a_four_bar_echo_comes_back_after_16_seconds() {
             .position(|&n| n == name)
             .expect("a note name") as f32
     };
-    for (name, tempo) in [("4 bars", 60.0), ("4 bars dotted", 90.0)] {
-        let harness = || {
-            both(plain(16.1), impulse(1.0), impulse(1.0))
-                .param(param!(DELAY, "time_mode"), 1.0)
-                .param(param!(DELAY, "note"), note(name))
-                .transport(TransportSettings {
-                    tempo,
-                    time_signature: TimeSignature::FOUR_FOUR,
-                    running: true,
-                })
-        };
-        let render = harness().render();
-        let left = side(&render, 0);
-        let frames = 16 * RATE as usize;
-        assert!(left[..frames].iter().all(|&x| x == 0.0), "{name}: early");
-        assert_eq!(left[frames], blocked_impulse(1.0, 1)[0], "{name}");
-        harness().check_block_sizes();
-    }
+    let harness = || {
+        both(plain(16.1), impulse(1.0), impulse(1.0))
+            .param(param!(DELAY, "time_mode"), 1.0)
+            .param(param!(DELAY, "note"), note(name))
+            .transport(TransportSettings {
+                tempo,
+                time_signature: TimeSignature::FOUR_FOUR,
+                running: true,
+            })
+    };
+    let render = harness().render();
+    let left = side(&render, 0);
+    let frames = 16 * RATE as usize;
+    assert!(left[..frames].iter().all(|&x| x == 0.0), "{name}: early");
+    assert_eq!(left[frames], blocked_impulse(1.0, 1)[0], "{name}");
+    harness().check_block_sizes();
 }
+
+kudelma_test::in_cases!(
+    /// [`an_echo_comes_back_after_16_seconds`] for both lengths.
+    a_four_bar_echo_comes_back_after_16_seconds,
+    an_echo_comes_back_after_16_seconds,
+    { straight = ("4 bars", 60.0), dotted = ("4 bars dotted", 90.0) }
+);

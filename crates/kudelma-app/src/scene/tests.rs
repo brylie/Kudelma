@@ -90,6 +90,25 @@ fn tile_of(d: &'static kudelma_core::ModuleDescriptor, values: &[f32]) -> Module
     }
 }
 
+/// The tile of each of `modules` at each set of values that `values_of` gives it.
+fn tiles(
+    modules: impl Iterator<Item = &'static ModuleDescriptor>,
+    values_of: fn(&ModuleDescriptor) -> Vec<Vec<f32>>,
+) -> impl Iterator<Item = (&'static ModuleDescriptor, Vec<f32>, ModuleView)> {
+    modules.flat_map(move |d| {
+        values_of(d).into_iter().map(move |values| {
+            let tile = tile_of(d, &values);
+            (d, values, tile)
+        })
+    })
+}
+
+/// Every module of the built-in registry.
+fn built_in() -> impl Iterator<Item = &'static ModuleDescriptor> {
+    let modules: Vec<_> = kudelma_modules::registry().iter().collect();
+    modules.into_iter()
+}
+
 /// Every built-in module's parameter values at their defaults, and again at
 /// eight voices where it has a voice count, which changes its choices.
 fn default_and_eight_voices(d: &kudelma_core::ModuleDescriptor) -> Vec<Vec<f32>> {
@@ -113,6 +132,10 @@ const LETTERS: (f32, f32, f32) = (kudelma_style::text::ABOVE_MIDDLE, 0.57, 0.42)
 /// True when the band a ring draws, `width` inward from a rounded rectangle,
 /// meets `letters`, read at points a quarter of a unit apart.
 fn band_meets(ring: kudelma_ui_core::Rect, radius: f32, width: f32, letters: kudelma_ui_core::Rect) -> bool {
+    // The band lies in the ring's rectangle, and most letters of a tile are far from it.
+    if !ring.expand(0.01).intersects(letters) {
+        return false;
+    }
     let outside = |x: f32, y: f32| {
         let dx = (x - ring.center_x()).abs() - (ring.width * 0.5 - radius);
         let dy = (y - ring.center_y()).abs() - (ring.height * 0.5 - radius);
@@ -172,35 +195,43 @@ fn captions_of(tile: &ModuleView) -> Vec<Caption> {
     captions
 }
 
-/// Checks each value the control can have in its caption's place, and gives
-/// how many show whole. A value that is cut goes in `cut`.
+/// Checks values from one end of the control to the other, in `steps` steps, in its
+/// caption's place, and gives how many show whole. A value that is cut goes in `cut`.
+/// Where a text shows depends on the text alone, so values that read the same are laid
+/// out once.
 fn check_values(
     d: &'static kudelma_core::ModuleDescriptor,
     tile: &ModuleView,
-    index: usize,
+    (index, steps): (usize, u8),
     spec: &kudelma_core::ParamSpec,
     cut: &mut std::collections::BTreeSet<(&'static str, &'static str)>,
 ) -> usize {
     let style = &kudelma_style::DARK;
     let mut whole = 0;
-    let mut ports = Vec::new();
+    let mut laid_out = std::collections::BTreeMap::new();
+    let mut port_labels = Vec::new();
     kudelma_canvas::for_each_tile_text(tile, style, |item| {
         if matches!(item.kind, kudelma_canvas::TextKind::Port(_)) {
-            ports.push((item.bounds(), ()));
+            port_labels.push(item.bounds());
         }
     });
     kudelma_canvas::for_each_tile_text(tile, style, |item| {
         if item.kind != kudelma_canvas::TextKind::Caption(index) {
             return;
         }
-        for step in 0..=200u8 {
-            let value = spec.clamp(spec.denormalize(f32::from(step) / 200.0));
+        for step in 0..=steps {
+            let value = spec.clamp(spec.denormalize(f32::from(step) / f32::from(steps)));
             let ranged = spec
                 .load_range(None, value)
                 .map_or(*spec, |(range, _)| spec.in_range(range));
-            let text = crate::param::format(&ranged, value);
+            let read = crate::param::format(&ranged, value);
+            if let Some(shows_whole) = laid_out.get(&read) {
+                whole += usize::from(*shows_whole);
+                continue;
+            }
             // A unit that does not fit is left out; a digit never is.
-            let text = item.fit_value(tile, style, &text);
+            let text = item.fit_value(tile, style, &read).into_owned();
+            laid_out.insert(read, !text.contains('…'));
             // A cut keeps the digits, "Da… 100", so look for the mark.
             if text.contains('…') {
                 cut.insert((d.id, spec.name));
@@ -210,58 +241,70 @@ fn check_values(
             let half = kudelma_canvas::text_width(&text, item.size) * 0.5;
             assert!(x - half >= 2.5 && x + half <= tile.width() - 2.5, "{}: {text}", d.id);
             assert!((x - item.anchor.x).abs() <= 4.0, "{}: {text} moves far", d.id);
-            // Its plate may cover the captions beside it, but stays inside
-            // the tile and meets no port label and no other control's focus
-            // ring (designer, 2026-12-21).
             let plate = item.value_plate(tile, style, &text);
-            let inside = tile.bounds().expand(-style.canvas.tile.edge);
-            assert!(
-                plate.x >= inside.x && plate.x + plate.width <= inside.x + inside.width,
-                "{} {}: {text}'s plate {plate:?} leaves the tile",
-                d.id,
-                spec.name
+            check_plate(
+                d,
+                (tile, &port_labels),
+                (index, spec.name),
+                &text,
+                (plate, x - half, x + half),
             );
-            for (port, _) in ports.iter() {
-                assert!(
-                    !plate.intersects(*port),
-                    "{} {}: {text}'s plate covers a port label",
-                    d.id,
-                    spec.name
-                );
-            }
-            for (other, widget) in tile.panel.widgets.iter().enumerate() {
-                if other == index || widget.hidden || !widget.is_control() {
-                    continue;
-                }
-                let Some(cell) = tile.widget_bounds(other) else {
-                    continue;
-                };
-                // The plate's room past the text, that is: the text itself
-                // keeps at least its own cell, as before the plate.
-                let (ring, _) = kudelma_canvas::focus_ring(&widget.kind, cell, style);
-                let pads = [
-                    kudelma_ui_core::Rect {
-                        width: x - half - plate.x,
-                        ..plate
-                    },
-                    kudelma_ui_core::Rect {
-                        x: x + half,
-                        width: plate.x + plate.width - x - half,
-                        ..plate
-                    },
-                ];
-                assert!(
-                    pads.iter().all(|pad| pad.width <= 0.01 || !pad.intersects(ring)),
-                    "{} {}: {text}'s plate meets {}'s focus ring",
-                    d.id,
-                    spec.name,
-                    widget.label
-                );
-            }
             whole += 1;
         }
     });
     whole
+}
+
+/// Checks the plate behind `text`, the value of control `index`, whose letters run from
+/// `left` to `right`. It may cover the captions beside it, but stays inside the tile and
+/// meets no port label and no other control's focus ring (designer, 2026-12-21).
+fn check_plate(
+    d: &ModuleDescriptor,
+    (tile, port_labels): (&ModuleView, &[kudelma_ui_core::Rect]),
+    (index, name): (usize, &str),
+    text: &str,
+    (plate, left, right): (kudelma_ui_core::Rect, f32, f32),
+) {
+    let style = &kudelma_style::DARK;
+    let inside = tile.bounds().expand(-style.canvas.tile.edge);
+    assert!(
+        plate.x >= inside.x && plate.x + plate.width <= inside.x + inside.width,
+        "{} {name}: {text}'s plate {plate:?} leaves the tile",
+        d.id
+    );
+    assert!(
+        !port_labels.iter().any(|label| plate.intersects(*label)),
+        "{} {name}: {text}'s plate covers a port label",
+        d.id
+    );
+    // The plate's room past the text, that is: the text itself keeps at least its own
+    // cell, as before the plate.
+    let pads = [
+        kudelma_ui_core::Rect {
+            width: left - plate.x,
+            ..plate
+        },
+        kudelma_ui_core::Rect {
+            x: right,
+            width: plate.x + plate.width - right,
+            ..plate
+        },
+    ];
+    for (other, widget) in tile.panel.widgets.iter().enumerate() {
+        if other == index || widget.hidden || !widget.is_control() {
+            continue;
+        }
+        let Some(cell) = tile.widget_bounds(other) else {
+            continue;
+        };
+        let (ring, _) = kudelma_canvas::focus_ring(&widget.kind, cell, style);
+        assert!(
+            pads.iter().all(|pad| pad.width <= 0.01 || !pad.intersects(ring)),
+            "{} {name}: {text}'s plate meets {}'s focus ring",
+            d.id,
+            widget.label
+        );
+    }
 }
 
 /// The row a widget belongs to: its own grid row, except that a number one

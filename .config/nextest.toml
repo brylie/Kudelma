@@ -5,6 +5,11 @@
 [profile.ci]
 # Run every test even after one fails, so the report lists all failures.
 fail-fast = false
+# CI stops a test that takes ten seconds, and the run fails. Make such a test do
+# less, or split it into parts (CONTRIBUTING.md, Test speed and health), rather
+# than raise the limit or give the test a longer one of its own. On a runner that is
+# measured to be slow, CI raises it for every test (scripts/test_time_limit.py).
+slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
 
 [profile.ci.junit]
 path = "junit.xml"

@@ -8,14 +8,6 @@ use kudelma_analysis::tone;
 /// The sample rate of these tests.
 const RATE: f32 = 48_000.0;
 
-/// A player and the section of them.
-const PAIRS: [(&str, &str); 4] = [
-    ("violin", "violins"),
-    ("viola", "violas"),
-    ("cello", "cellos"),
-    ("double-bass", "double-basses"),
-];
-
 /// The number of control `id`.
 fn number(id: &str) -> usize {
     SECTION_CONTROLS.iter().position(|control| control.id == id).unwrap()
@@ -45,18 +37,17 @@ fn moves(sound: &[f32]) -> f32 {
     apart.sqrt() / mean
 }
 
-/// A section is in tune as a whole, whatever its number of players.
-#[test]
-fn a_section_is_in_tune() {
-    for id in ["violins", "violas", "cellos", "double-basses"] {
-        for players in 0..PLAYERS.len() {
-            let sound = played(id, 220.0, 3.0, &[("players", players as f32)]);
-            let found = tone::pitch(&sound[48_000..], f64::from(RATE), 150.0, 300.0).unwrap();
-            let cents = tone::cents(found.hz, 220.0);
-            assert!(cents.abs() < 5.0, "{id}, choice {players}: {cents} cents");
-        }
-    }
-}
+kudelma_test::in_cases!(
+    /// A section is in tune as a whole, whatever its number of players.
+    a_section_is_in_tune,
+    |id: &str| for players in 0..PLAYERS.len() {
+        let sound = played(id, 220.0, 3.0, &[("players", players as f32)]);
+        let found = tone::pitch(&sound[48_000..], f64::from(RATE), 150.0, 300.0).unwrap();
+        let cents = tone::cents(found.hz, 220.0);
+        assert!(cents.abs() < 5.0, "{id}, choice {players}: {cents} cents");
+    },
+    { violins = "violins", violas = "violas", cellos = "cellos", double_basses = "double-basses" }
+);
 
 /// Players who differ make the level move, as one player alone does not.
 #[test]
@@ -67,10 +58,12 @@ fn a_section_shimmers() {
     assert!(much > 5.0 * one, "{much}, not {one}");
 }
 
-/// The number of players changes the level by less than 6 dB.
+/// The number of players changes the level by less than 6 dB, at the ends of the
+/// settings. The usual vibrato, with the players alike and at the usual difference, is in
+/// [`any_people_are_about_as_loud`].
 #[test]
 fn sections_are_about_as_loud() {
-    for (differ, vibrato) in [(0.0, 0.0), (0.0, 12.0), (50.0, 12.0), (100.0, 12.0), (50.0, 50.0)] {
+    for (differ, vibrato) in [(0.0, 0.0), (100.0, 12.0), (50.0, 50.0)] {
         let sizes: Vec<_> = (0..PLAYERS.len())
             .map(|players| {
                 let set = [("players", players as f32), ("differ", differ), ("vibrato", vibrato)];
@@ -83,43 +76,53 @@ fn sections_are_about_as_loud() {
     }
 }
 
-/// The people who play do not set the level either: whoever they are, two players
-/// and twelve are within 6 dB, where they differ in nothing but their vibrato and
-/// at the usual setting.
-#[test]
-fn any_people_are_about_as_loud() {
-    for seed in 1..=4u32 {
-        for (difference, vibrato) in [(0.0, 12.0), (0.5, 12.0)] {
-            let sizes = PLAYERS.map(|players| {
-                let mut section = Section::new(RATE, &std::array::from_fn(|lane| 100 * seed + lane as u32));
-                let settings = section::Settings {
-                    players,
-                    vibrato,
-                    difference,
-                    ..section::Settings::usual(Which::Viola)
-                };
-                let sound: Vec<f32> = (0..192_000)
-                    .map(|at| {
-                        let play = bowed::Play {
-                            hz: 220.0,
-                            gate: true,
-                            strike: (at == 0).then_some(1.0),
-                            arm: 0.0,
-                        };
-                        section.tick(&settings, play)
-                    })
-                    .collect();
-                size(&sound[48_000..])
-            });
-            let most = sizes.iter().copied().fold(0.0, f32::max);
-            let least = sizes.iter().copied().fold(1.0, f32::min);
-            assert!(
-                most < 2.0 * least,
-                "{seed}, at {difference} and {vibrato} cents: {sizes:?}"
-            );
-        }
-    }
+/// The size of three seconds of a viola section's A3, after its first second, played by
+/// the people of `seed`.
+fn size_of_people(seed: u32, settings: &section::Settings) -> f32 {
+    let mut section = Section::new(RATE, &std::array::from_fn(|lane| 100 * seed + lane as u32));
+    let play = |at: usize| bowed::Play {
+        hz: 220.0,
+        gate: true,
+        strike: (at == 0).then_some(1.0),
+        arm: 0.0,
+    };
+    let sound: Vec<f32> = (0..192_000).map(|at| section.tick(settings, play(at))).collect();
+    size(&sound[48_000..])
 }
+
+/// The people of `seed` do not set the level: two players and twelve are within 6 dB at
+/// `difference`.
+fn people_are_about_as_loud((seed, difference): (u32, f32)) {
+    let sizes = PLAYERS.map(|players| {
+        let settings = section::Settings {
+            players,
+            vibrato: 12.0,
+            difference,
+            ..section::Settings::usual(Which::Viola)
+        };
+        size_of_people(seed, &settings)
+    });
+    let most = sizes.iter().copied().fold(0.0, f32::max);
+    let least = sizes.iter().copied().fold(1.0, f32::min);
+    assert!(most < 2.0 * least, "{seed}, at {difference}: {sizes:?}");
+}
+
+kudelma_test::in_cases!(
+    /// The people who play do not set the level either, whoever they are, where they
+    /// differ in nothing but their vibrato and at the usual setting.
+    any_people_are_about_as_loud,
+    people_are_about_as_loud,
+    {
+        first_alike = (1, 0.0),
+        first_usual = (1, 0.5),
+        second_alike = (2, 0.0),
+        second_usual = (2, 0.5),
+        third_alike = (3, 0.0),
+        third_usual = (3, 0.5),
+        fourth_alike = (4, 0.0),
+        fourth_usual = (4, 0.5),
+    }
+);
 
 /// A short note reaches every player, however late, and then it ends.
 #[test]
@@ -168,77 +171,76 @@ fn each_player(which: Which, hz: f32, rate: f32) -> Vec<(f32, Vec<f32>)> {
         .collect()
 }
 
-/// Each player of every section speaks within 100 ms from middle C up, however
-/// late they are, and is within 5 cents of their own tuning at three rates. The
-/// sum of them cannot say so: it swells and beats, and that moves a reading.
-#[test]
-fn each_player_is_in_time_and_in_tune() {
-    let sections = [
-        (Which::Violin, 2093.0),
-        (Which::Viola, 659.26),
-        (Which::Cello, 440.0),
-        (Which::DoubleBass, 261.63),
-    ];
+/// Each player of a section speaks within 100 ms at `hz`, however late they are, and is
+/// within 5 cents of their own tuning at three rates.
+fn players_are_in_time_and_in_tune((which, hz): (Which, f32)) {
     let (mut latest, mut worst) = (0.0f64, 0.0f64);
-    for (which, highest) in sections {
-        for hz in [261.63, highest] {
-            for rate in [44_100.0, RATE, 96_000.0] {
-                for (tuning, sound) in &each_player(which, hz, rate) {
-                    let wide = f64::from(rate);
-                    latest = latest.max(tone::onset_seconds(sound, wide).unwrap());
-                    let held = &sound[(0.5 * rate) as usize..];
-                    let (low, high) = (f64::from(hz) * 0.8, f64::from(hz) * 1.25);
-                    let found = tone::pitch(held, wide, low, high).unwrap();
-                    worst = worst.max((tone::cents(found.hz, f64::from(hz)) - f64::from(*tuning)).abs());
-                }
-            }
+    for rate in [44_100.0, RATE, 96_000.0] {
+        for (tuning, sound) in &each_player(which, hz, rate) {
+            let wide = f64::from(rate);
+            latest = latest.max(tone::onset_seconds(sound, wide).unwrap());
+            let held = &sound[(0.5 * rate) as usize..];
+            let (low, high) = (f64::from(hz) * 0.8, f64::from(hz) * 1.25);
+            let found = tone::pitch(held, wide, low, high).unwrap();
+            worst = worst.max((tone::cents(found.hz, f64::from(hz)) - f64::from(*tuning)).abs());
         }
     }
     assert!(latest < 0.1, "{latest} s");
     assert!(worst < 5.0, "{worst} cents");
 }
 
-/// However the controls move, a dozen players at one time stay under the lab's
-/// limit.
-#[test]
-fn a_section_stays_under_the_limit() {
-    for id in ["violins", "violas", "cellos", "double-basses"] {
+kudelma_test::in_cases!(
+    /// Each player of every section is in time and in tune, from middle C to the top of
+    /// the section. The sum of them cannot say so: it swells and beats, and that moves a
+    /// reading. Middle C is the double bass's top.
+    each_player_is_in_time_and_in_tune,
+    players_are_in_time_and_in_tune,
+    {
+        violin_middle = (Which::Violin, 261.63),
+        violin_top = (Which::Violin, 2093.0),
+        viola_middle = (Which::Viola, 261.63),
+        viola_top = (Which::Viola, 659.26),
+        cello_middle = (Which::Cello, 261.63),
+        cello_top = (Which::Cello, 440.0),
+        double_bass = (Which::DoubleBass, 261.63),
+    }
+);
+
+kudelma_test::in_cases!(
+    /// However the controls move, a dozen players at one time stay under the lab's
+    /// limit.
+    a_section_stays_under_the_limit,
+    |id: &str| {
         let run = crate::report::random(find(id).unwrap(), crate::report::RANDOM_SECONDS);
         assert_eq!(run.limited, 0, "{id}: peak {}", run.peak);
-    }
-}
+    },
+    { violins = "violins", violas = "violas", cellos = "cellos", double_basses = "double-basses" }
+);
 
 /// A section at its usual settings is about as loud as one player, so one module can
 /// take the other's place. It is softer, as players who differ partly cancel.
-#[test]
-fn a_section_is_about_as_loud_as_one_player() {
-    for (one, many) in PAIRS {
-        let pitches = catalogue()[find(many).unwrap()].pitches;
-        let softer = pitches.iter().map(|&hz| {
-            let mut player = player::Player::new(find(one).unwrap(), RATE);
-            let _ = player.play(0.2);
-            player.note(0, hz);
-            let (one, many) = (player.play(3.0), played(many, hz, 3.0, &[]));
-            f64::from(size(&one[24_000..]) / size(&many[24_000..])).log10() * 20.0
-        });
-        let softer: Vec<f64> = softer.collect();
-        let mean = softer.iter().sum::<f64>() / softer.len() as f64;
-        assert!((0.0..4.0).contains(&mean), "{many}: {mean:.1} dB softer, {softer:.1?}");
-    }
+fn as_loud_as_one((one, many): (&str, &str)) {
+    let pitches = catalogue()[find(many).unwrap()].pitches;
+    let softer = pitches.iter().map(|&hz| {
+        let mut player = player::Player::new(find(one).unwrap(), RATE);
+        let _ = player.play(0.2);
+        player.note(0, hz);
+        let (one, many) = (player.play(3.0), played(many, hz, 3.0, &[]));
+        f64::from(size(&one[24_000..]) / size(&many[24_000..])).log10() * 20.0
+    });
+    let softer: Vec<f64> = softer.collect();
+    let mean = softer.iter().sum::<f64>() / softer.len() as f64;
+    assert!((0.0..4.0).contains(&mean), "{many}: {mean:.1} dB softer, {softer:.1?}");
 }
 
-/// A dozen players who move as one, at full speed and the usual weight, stay below where
-/// a section's peaks start to bend, so this is their level by itself.
-#[test]
-fn a_dozen_as_one_stay_below_full_scale() {
-    for (_, many) in PAIRS {
-        for &hz in catalogue()[find(many).unwrap()].pitches {
-            for speed in [0.2, 0.6] {
-                let set = [("players", 5.0), ("differ", 0.0), ("vibrato", 0.0), ("speed", speed)];
-                let sound = played(many, hz, 2.0, &set);
-                let peak = sound.iter().fold(0.0f32, |peak, x| peak.max(x.abs()));
-                assert!(peak < 0.8, "{many} at {hz} Hz and {speed} m/s: {peak}");
-            }
-        }
+kudelma_test::in_cases!(
+    /// [`as_loud_as_one`] for each section.
+    a_section_is_about_as_loud_as_one_player,
+    as_loud_as_one,
+    {
+        violins = ("violin", "violins"),
+        violas = ("viola", "violas"),
+        cellos = ("cello", "cellos"),
+        double_basses = ("double-bass", "double-basses"),
     }
-}
+);

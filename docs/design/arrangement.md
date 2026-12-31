@@ -164,7 +164,7 @@ Acceptance criteria:
 
 - [x] The patch plays the 24 bars in order, each loop on its bar line, then starts part A again. In each bar only the expected cycle is heard (`the_song_plays_its_parts_in_order_and_again_after_a_reset`).
 - [x] After a Reset in the middle of part B, it plays the same order from the top (the same test).
-- [x] Both are the same, frame for frame, at block sizes 1, 77, and 512 (the same test).
+- [x] Both parts, and the first bars after the Reset, are the same, frame for frame, in host buffers of 512 frames and of mixed sizes from 1 to 1,000 (`the_song_is_the_same_in_buffers_of_mixed_sizes`).
 - [x] The compiler adds no delay to the patch, and there is one on the way from each End to its Play (`the_patch_places_its_own_delays`).
 
 ## Built-in abstractions

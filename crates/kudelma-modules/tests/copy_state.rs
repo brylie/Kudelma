@@ -10,7 +10,7 @@ use crate::common;
 use common::transport_readers::follows_transport;
 use common::{
     SEEDED_SIDES_TOGETHER, WRAP_FRAME, assert_plays, busy_each, busy_without_reset, choice_failures, dsp_modules, fed,
-    in_part, in_parts, playing_short_bar, pulses, selector, walk_value, walked_modules,
+    in_part, in_parts, playing_short_bar, pulses, selector, setting_failure, settings, walk_value, walked_modules,
 };
 use kudelma_core::{MidiEvent, ModuleDescriptor, ModuleRole, TransportSettings, input, output, param};
 use kudelma_modules::{clock, filter, gate, osc, route, time, transport};
@@ -138,46 +138,56 @@ fn check_busy_copies(part: Option<usize>, reset_busy: bool, repeatable: bool) {
     );
 }
 
-/// All default-input playing scenarios, at one copy frame, for the modules
-/// of part `part` ([`in_part`]) that `takes`. Separate tests let the runner
-/// spread the longer per-option renders across workers.
+/// The value of a parameter of `descriptor` where no option sets it: its default, or
+/// with `turned` its [`walk_value`].
+fn baseline(descriptor: &ModuleDescriptor, spec: &kudelma_core::ParamSpec, turned: bool) -> f32 {
+    if turned {
+        walk_value(descriptor, spec)
+    } else {
+        spec.default
+    }
+}
+
+/// All default-input playing scenarios, at one copy frame, for part `part`
+/// ([`in_part`]) of the modules that `takes`, each at its defaults and turned, in each
+/// of its settings ([`settings`]). *Why split by setting:* one module with many choices
+/// would take most of a part's time.
 fn check_playing_copies(part: usize, at: usize, takes: fn(&ModuleDescriptor) -> bool) {
     let mut failed = Vec::new();
-    for descriptor in in_part(walked_modules(), part).filter(|descriptor| takes(descriptor)) {
-        for turned in [false, true] {
-            let baseline = |spec: &kudelma_core::ParamSpec| {
-                if turned {
-                    walk_value(descriptor, spec)
-                } else {
-                    spec.default
-                }
-            };
-            let build = || {
-                descriptor.param_keys().fold(
-                    fed(
-                        Harness::new(descriptor)
-                            .frames(PLAYING_FRAMES)
-                            .transport(playing_short_bar())
-                            .midi(notes()),
-                        descriptor,
-                        2,
-                    ),
-                    |h, key| h.param(key, baseline(key.spec())),
-                )
-            };
+    let cases = walked_modules()
+        .filter(|descriptor| takes(descriptor))
+        .flat_map(|descriptor| [(descriptor, false), (descriptor, true)])
+        .flat_map(|(descriptor, turned)| {
+            settings(descriptor, move |spec| baseline(descriptor, spec, turned))
+                .map(move |option| (descriptor, turned, option))
+        });
+    for (descriptor, turned, option) in in_part(cases, part) {
+        let build = || {
+            descriptor.param_keys().fold(
+                fed(
+                    Harness::new(descriptor)
+                        .frames(PLAYING_FRAMES)
+                        .transport(playing_short_bar())
+                        .midi(notes()),
+                    descriptor,
+                    2,
+                ),
+                |h, key| h.param(key, baseline(descriptor, key.spec(), turned)),
+            )
+        };
+        if option.is_none() {
             assert_plays(&build(), descriptor);
-            failed.extend(
-                choice_failures(descriptor, baseline, build, |h| {
-                    if seeded(descriptor) {
-                        h.check_copy_state_repeatable(at);
-                    } else {
-                        h.check_copy_state(at);
-                    }
-                })
-                .into_iter()
-                .map(|message| format!("turned = {turned}: {message}")),
-            );
         }
+        failed.extend(
+            setting_failure(descriptor, option, build, |h| {
+                if seeded(descriptor) {
+                    h.check_copy_state_repeatable(at);
+                } else {
+                    h.check_copy_state(at);
+                }
+            })
+            .map(|message| format!("turned = {turned}: {message}")),
+        );
     }
     assert!(failed.is_empty(), "playing copy at {at}:\n{}", failed.join("\n"));
 }

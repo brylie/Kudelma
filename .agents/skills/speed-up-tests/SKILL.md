@@ -16,7 +16,7 @@ $ARGUMENTS
 - **A crate:** its tests over the budget.
 - **Nothing:** every test over the budget in the latest green CI run on `main`.
 
-**The budget:** about 5 to 10 s in CI's Coverage tests shards, which run 3 to 10 times slower than a local run (Reverb renders about 10 times, UI tests about 2.5 times). So a heavy DSP test should take about 1 s locally, and a UI test about 3 s.
+**The budget:** about 4 s in CI, where a test that takes ten seconds is stopped and fails the run (`slow-timeout` in `.config/nextest.toml`; a slow runner gets a longer limit, `scripts/test_time_limit.py`). Some runners take up to four times as long as others, so compare times only between runners with the same processor, which each job's log names. The Coverage tests shards run a sound test 10 to 25 times slower than a local run, and a UI test about 3 times. The Heavy audio tests job, which counts no lines, takes about 1.3 times as long as a local run. So a UI test should take about 1.3 s locally, a sound test in the shards about 0.3 s, and one in `KUDELMA_SWEEPS` (`mise.toml`) about 3 s.
 
 ## Ground rules
 
@@ -60,7 +60,7 @@ On macOS, run the test binary alone and sample it (`$BIN NAME --exact --test-thr
 
 nextest runs each test in its own process, side by side, so a sweep split into parts finishes in the time of its slowest part.
 
-- Turn the test into a module with the old name, holding `part_1` to `part_N`, each running the items whose index leaves `part` over when divided by N. `tests/common/mod.rs` in `kudelma-modules` has `in_part` and the `in_parts!` macro. Elsewhere, write the parts by hand with a `const _: () = assert!(PARTS == N)`.
+- Turn the test into a module with the old name, holding `part_1` to `part_N`, each running the items whose index leaves `part` over when divided by N. `kudelma-test` has `in_part` and the `in_parts!` macro, which makes 32 parts. For a few long cases, `in_cases!` makes one named test for each.
 - Give each part its own seed from the item (for example the item's index), so its cases do not depend on how the items are split.
 - An assertion over the whole sweep, such as "every kind was seen", becomes a test of its own that stops as soon as it has seen everything.
 - If one item dominates, spread that item's cases over the parts instead (as the inspector test does with the large example patch).
