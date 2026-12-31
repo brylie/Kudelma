@@ -76,7 +76,7 @@ The descriptor says which input needs which choices, beside the parameter's othe
 - [ ] On Clock with no cable in Clock or in `phase`, each of the seven modules gives the same output as on its choice that follows the song, bit for bit (rule 12).
 - [ ] On Clock with a cable in `phase` and none in Clock, the voices that the cable reaches follow it, and the others follow the song (rules 12 and 15).
 - [ ] With a silent cable in Clock, no step moves (rule 13).
-- [ ] The empty Clock input says "Not connected, follows the song" on Clock, and what it said before on the other choices (rule 16).
+- [ ] The empty Clock input says "Not connected, follows the song" on Clock with no cable in `phase`. With a cable there, and on the other choices, it says what it said before (rule 16).
 - [ ] The status bar's words are announced to a screen reader.
 - [ ] A test over the registry finds every input that changes no output on a module as it is added, however it is wired. Each one is in the table, or on a list with its reason, such as an input past the set count.
 
