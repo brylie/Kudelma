@@ -66,7 +66,7 @@ fn the_runtime_draws_every_variant_and_no_other_tab() {
     );
 
     ui.send(Message::Canvas(CanvasEvent::Select(Vec::new())));
-    ui.send(Message::Matrix(crate::MatrixEvent::Tab(Tab::Matrix)));
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(Tab::Matrix)));
     assert!(!ui.app().inspector_ours(), "the matrix tab shows, not the inspector");
     ui.lay_out_panels();
     assert!(

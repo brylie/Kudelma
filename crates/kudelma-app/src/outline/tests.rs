@@ -1248,7 +1248,7 @@ fn a_real_press_after_a_scripted_one_held_on_the_jump_list_closes_it() {
 #[test]
 fn the_frames_nodes_have_bounds() {
     let mut ui = Ui::open("subtractive.ron");
-    ui.send(Message::Matrix(crate::MatrixEvent::Tab(crate::RightTab::Outline)));
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::RightTab::Outline)));
     let _ = ui.redraw();
     let tree = ui.a11y_tree();
     let tab = tree.node_by_id(&crate::tabs::tab_id(crate::RightTab::Inspector));
@@ -1265,7 +1265,7 @@ fn the_frames_nodes_have_bounds() {
     let mut ui = Ui::with_app(crate::tests::app_with_text(include_str!(
         "../../../../patch-library/patches/subtractive.ron"
     )));
-    ui.send(Message::Matrix(crate::MatrixEvent::Tab(crate::RightTab::Inspector)));
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::RightTab::Inspector)));
     open_branch(&mut ui);
     let _ = ui.redraw();
     assert!(!ui.app().inspector_ours(), "the jump list covers the inspector");

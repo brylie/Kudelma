@@ -168,7 +168,7 @@ Shader names must not be reserved words in Metal or HLSL, because wgpu's transla
 
 Every message goes through one entry point, `App::update` in `crates/kudelma-app/src/lib.rs`, which returns `kudelma_ui::Effects`. The app runs inside our own runtime, `kudelma_ui::Runtime`, which calls `update` once per message and carries out its effects right after it ([UI layer](../design/ui-layer.md), section 2). The runtime runs on `kudelma-ui`'s `winit` shell, which owns the event loop and the window; the app implements `kudelma_ui::App` (`runtime_app.rs`), builds its window as a root panel of the runtime's (`chrome.rs`) with the canvas as a custom element in it (`canvas.rs`), and draws each frame through the shell's layers (`layers.rs`, `drawing.rs`). The runtime routes every event inside its turn, and what the window shows now (the canvas's place and camera, its typed field, the focused field) an update reads from its context (`window_now.rs`). A message the player sends through another part, such as a menu item's Enter, is posted for the next turn as its own update (`App::post`). A native dialog is an effect, and its answer is a later turn's message; `dialogs.rs` holds what waits on it. It owns the work that crosses workflows, in a fixed order: frame accounting, a safety change the engine's queue refused, telling autosave to look again, handing the message to its workflow, running the idle engine and retrying a waiting commit, and quitting cleanly. Each step is listed in its doc comment.
 
-A workflow's messages go to a named handler, next to its view, that puts the effects it needs on the app (`App::effect`), and posts any message for the next turn (`App::post`): `inspector_message` (`inspector.rs`), `modulation_message` (`modulation.rs`), `learn_message` (`controls.rs`), `matrix_message` and `matrix_key_message` (`matrix.rs`), `browser_message`, `control` for the control channel, and `file_action` for `Message::File(FileAction)`, which the toolbar, the shortcuts, and the window's close request all send. The rest go to `App::handle`. There is no event bus and no second application state.
+A workflow's messages go to a named handler, next to its view, that puts the effects it needs on the app (`App::effect`), and posts any message for the next turn (`App::post`): `inspector_message` (`inspector.rs`), `modulation_message` (`modulation.rs`), `learn_message` (`controls.rs`), `matrix_message` and `matrix_key_message` (`matrix.rs`), `browser_message`, `control` for the control channel, and `file_action` for `Message::File(FileAction)`, which the toolbar, the shortcuts, and the window's close request all send. `App::handle` (`dispatch.rs`) is the one match that names the handler of every message; a group with no view of its own, such as the keys or the readings, has a handler in a file of its own. There is no event bus and no second application state.
 
 The app's state has three levels, by how long it lives:
 
@@ -189,10 +189,27 @@ The app's state has three levels, by how long it lives:
 | `input_session::InputSession` (`input_session.rs`, in `settings::Rig`) | The audio input stream and its drift tracker, whether it is off, waiting, or open, the retry time, a lost named device, and which input messages have been shown | `App::sync_audio_input` gives it a `Demand`, and the input watcher's events call that sync; it writes the status line through `Alerts` |
 | `alerts::Alerts` (`alerts.rs`) | The status line, the stats bar's dropout and input drift warnings, and problems reported once: a full live-value table, and a recording that stopped early | None of its own: every workflow writes the status line through `say` and `append` |
 
-`App` itself keeps only what coordinates the parts. `lib.rs` holds the `App` struct, `Message`, `update`, `handle`, and the live-value and probe sync that run after each change. The rest of `impl App` is split by workflow, one block per file, and each block works through the parts' methods:
+`App` itself keeps only what coordinates the parts. `lib.rs` holds the `App` struct and `update`. The rest of `impl App` is split by workflow, one block per file, and each block works through the parts' methods:
 
 | File | What it coordinates |
 |---|---|
+| `args.rs` | The command line's flags (`Args`) |
+| `message.rs` | `Message`, every message the app takes, and `FileAction` |
+| `message_gates.rs` | Which messages a covered text field may not send, and which run while a question is open |
+| `dispatch.rs` | One message from start to end: the checks before it, `App::handle`, which names its handler, and the work after it |
+| `keys.rs` | A key the canvas did not take, in the order the app asks who wants it, and the Cmd and Ctrl shortcuts |
+| `focus_messages.rs` | Where the focus goes, and what the app keeps of it |
+| `tile_menu.rs` | What the items of a tile's menu do |
+| `help_messages.rs` | Opening and closing help, its example, and its links |
+| `readings.rs` | News no player asked for: the timers' checks, and readings from the engine, the audio device, and MIDI |
+| `measuring.rs` | The frame meter's messages |
+| `browsing.rs` | The module browser's and Your patches' messages, and adding what they pick |
+| `run_state.rs` | Starting and stopping the transport, and which cable or clock drives it |
+| `refresh.rs` | Reading the scene and the panel values again after a change |
+| `live_sync.rs` | Which outputs have probes: those the displays on screen show |
+| `watch_list.rs` | What the telemetry thread reads for those displays, and how large each is drawn |
+| `commit_report.rs` | What the status line says after a commit |
+| `patch_now.rs` | The patch as it stands, for a save, autosave, and the title |
 | `boot.rs` | Building the app at start, loading a patch into a new engine (`Loaded::read`), and what a new session needs from the app (`settle_session`) |
 | `session.rs` | The fields of a session, and attaching audio and MIDI to a loaded patch (`PatchSession::start`) |
 | `file_commands.rs` | Save, Save As, New, Open, and replacing the patch |
@@ -386,7 +403,7 @@ controller.set(svf, param!(filter::SVF, "cutoff"), 0.25)?;
 | Add a `Controller` method | The group it belongs to, in `crates/kudelma-core/src/controller/` (modules, cables, assignments, params, midi, transport, displays, audio, data). The API stays one flat list; each group is its own `impl Controller` block, shown as a section in the API docs. State with rules of its own is a typed part with private fields (`Slots`, `MidiSync`, `Probes`, `LiveValues`); a helper that two groups need goes in `controller.rs` ([ADR-0034](../adr/0034-controller-flat-api-typed-parts.md)). |
 | Change the patch format | `crates/kudelma-patch/src/lib.rs`. Update the example patches in the same change ([AGENTS.md](../../AGENTS.md#project-stage-before-10)). In 0.x releases, add an upgrade step where it is cheap (`upgrade.rs`, [patch upgrades](../design/patch-upgrades.md)), and otherwise list how to move a patch by hand; from 1.0.0, add a migration and never break old files (ADR-0008, ADR-0097). |
 | Change how the canvas looks or responds | `crates/kudelma-canvas/src/`. Keep per-frame work small. |
-| Add a panel, button, or setting to the app | The window is drawn in `crates/kudelma-app/src/view.rs`, panels have their own files (`inspector.rs`, `matrix.rs`), and preferences live in `settings.rs` and `settings/`. A new message goes in the `Message` of its group, or in `Message` in `lib.rs` if it has none, and its handler in the file of the workflow it belongs to. |
+| Add a panel, button, or setting to the app | The window is drawn in `crates/kudelma-app/src/view.rs`, panels have their own files (`inspector.rs`, `matrix.rs`), and preferences live in `settings.rs` and `settings/`. A new message goes in the `Message` of its group, or in `Message` in `message.rs` if it has none. Its handler goes in the file of the workflow it belongs to, and `App::handle` in `dispatch.rs` names it. |
 | Support another audio or MIDI case | `crates/kudelma-host-desktop/src/lib.rs`. |
 
 ## Tests

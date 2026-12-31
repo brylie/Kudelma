@@ -1277,7 +1277,7 @@ pub fn headless(args: &Args) -> Result<App, String> {
         if app.session.selection.len() != 1 {
             return Err("--show-help needs exactly one selected module".to_string());
         }
-        app.handle(crate::Message::ShowHelp);
+        app.help_message(crate::Message::ShowHelp);
     }
     if let Some(frames) = args.frames {
         if args.hold_note

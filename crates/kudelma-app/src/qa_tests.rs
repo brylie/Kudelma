@@ -13,7 +13,7 @@ use crate::preferences::DeviceChoice;
 use crate::settings::{Change, Message as Prefs};
 use kudelma_analysis::{max_step, peak};
 use kudelma_core::safety::{CEILING, FADE_SECONDS};
-use kudelma_core::{EngineConfig, input, output};
+use kudelma_core::{EngineConfig, MidiEvent, ModuleId, OutputSafety, input, output};
 use kudelma_host_desktop::{OutputInfo, Tape};
 use kudelma_modules::{filter, io, level, math, mix, structure};
 use kudelma_test::TempDir;

@@ -332,7 +332,7 @@ const SEQUENCES: &[Sequence] = &[
 /// The filter selected with the Outline tab open.
 fn outline_open() -> Ui {
     let mut ui = with_filter_selected();
-    ui.send(Message::Matrix(crate::MatrixEvent::Tab(crate::RightTab::Outline)));
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::RightTab::Outline)));
     ui
 }
 
@@ -381,12 +381,12 @@ const VIEWS: &[View] = &[
     }),
     ("11-matrix", || {
         let mut ui = with_filter_selected();
-        ui.send(Message::Matrix(crate::MatrixEvent::Tab(crate::RightTab::Matrix)));
+        ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::RightTab::Matrix)));
         ui
     }),
     ("12-outline", || {
         let mut ui = with_filter_selected();
-        ui.send(Message::Matrix(crate::MatrixEvent::Tab(crate::RightTab::Outline)));
+        ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::RightTab::Outline)));
         ui
     }),
     ("13-tile-menu", || {
@@ -415,7 +415,7 @@ const VIEWS: &[View] = &[
     ("16-modulation-inspector", modulation_inspector),
     ("17-modulation-matrix", || {
         let mut ui = modulation_inspector();
-        ui.send(Message::Matrix(crate::MatrixEvent::Tab(crate::RightTab::Matrix)));
+        ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::RightTab::Matrix)));
         ui
     }),
     ("18-inside-a-sub-patch", || {

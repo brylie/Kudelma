@@ -1,12 +1,12 @@
 //! What the app does with one update from the telemetry thread: it takes
 //! each kind of reading in turn (`monitor.rs`, docs/design/telemetry.md).
 
-use crate::{App, Message};
+use crate::App;
 
 impl App {
     /// Takes one telemetry update: the traces, histories, spectra, XY
     /// points, time traces, captured cycles, images, and peaks; which outputs carry a signal; and the
-    /// meters' levels, as a [`Message::Meters`].
+    /// meters' levels, as `Message::Meters` brings them.
     pub(crate) fn take_telemetry(&mut self, update: crate::monitor::Update) {
         self.take_traces(update.traces);
         self.take_histories(update.histories);
@@ -26,7 +26,7 @@ impl App {
             }
         }
         if !update.levels.is_empty() {
-            self.handle(Message::Meters(update.levels));
+            self.meters_arrived(update.levels);
         }
     }
 }

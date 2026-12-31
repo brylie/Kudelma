@@ -1,12 +1,15 @@
 mod copy_paste;
 
 use super::*;
-use kudelma_core::{EngineConfig, KudelmaError, create_engine, input, output, param};
+use kudelma_core::{
+    EngineConfig, KudelmaError, ModuleId, OutputRef, OutputSafety, create_engine, input, output, param,
+};
 use kudelma_modules::{
     display, dynamics, env, filter, io, level, lfo, logic, math, osc, phase, sample, test_modules, transport, ui,
 };
 use kudelma_test::TempDir;
-use kudelma_ui_core::{Key, Modifiers};
+use kudelma_ui_core::{Key, Modifiers, Point};
+use std::collections::BTreeSet;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
