@@ -252,7 +252,7 @@ fn a_peak_bends_and_never_arrives() {
 /// is bent. At full speed and the usual weight they stay far below where the bend
 /// starts, and with the heaviest bow, at any place and on any body, below 1. This
 /// holds from the lowest note of each instrument up. The lowest notes are the loudest.
-fn stay_below_full_scale(instrument: Instrument, lowest: f32) {
+fn stay_below_full_scale(instrument: Instrument, lowest: f32, semitones_up: &[f32]) {
     let loudest = |settings: &Settings, hz: f32| {
         let mut section = Section::new(RATE, &seeds(1));
         let start = Play {
@@ -267,7 +267,7 @@ fn stay_below_full_scale(instrument: Instrument, lowest: f32) {
             peak.max(section.straight(settings, held, |_, _| ()).abs())
         })
     };
-    for up in [0.0, 3.0, 7.0, 12.0, 24.0] {
+    for &up in semitones_up {
         let hz = lowest * exp2(up / 12.0);
         let mut settings = Settings {
             players: MOST,
@@ -294,45 +294,85 @@ fn stay_below_full_scale(instrument: Instrument, lowest: f32) {
     }
 }
 
-/// [`stay_below_full_scale`] for each instrument, one test each, so the test runner
-/// plays them side by side.
+/// [`stay_below_full_scale`] for each instrument, its lowest notes and higher ones in a
+/// test each, so the test runner plays them side by side.
 mod a_dozen_as_one_stay_below_full_scale_before_the_bend {
     use super::{Instrument, stay_below_full_scale};
 
-    /// Violin.
+    /// How many semitones above the lowest note the low notes are, and the higher ones.
+    const LOW: [f32; 2] = [0.0, 3.0];
+    const HIGH: [f32; 3] = [7.0, 12.0, 24.0];
+
+    /// Violin, low notes.
     #[test]
-    fn violin() {
-        stay_below_full_scale(Instrument::Violin, 196.0);
+    fn violin_low() {
+        stay_below_full_scale(Instrument::Violin, 196.0, &LOW);
     }
 
-    /// Viola.
+    /// Violin, higher notes.
     #[test]
-    fn viola() {
-        stay_below_full_scale(Instrument::Viola, 130.81);
+    fn violin_high() {
+        stay_below_full_scale(Instrument::Violin, 196.0, &HIGH);
     }
 
-    /// Cello.
+    /// Viola, low notes.
     #[test]
-    fn cello() {
-        stay_below_full_scale(Instrument::Cello, 65.41);
+    fn viola_low() {
+        stay_below_full_scale(Instrument::Viola, 130.81, &LOW);
     }
 
-    /// Double bass.
+    /// Viola, higher notes.
     #[test]
-    fn double_bass() {
-        stay_below_full_scale(Instrument::DoubleBass, 41.2);
+    fn viola_high() {
+        stay_below_full_scale(Instrument::Viola, 130.81, &HIGH);
     }
 
-    /// Viola da gamba.
+    /// Cello, low notes.
     #[test]
-    fn viola_da_gamba() {
-        stay_below_full_scale(Instrument::ViolaDaGamba, 73.42);
+    fn cello_low() {
+        stay_below_full_scale(Instrument::Cello, 65.41, &LOW);
     }
 
-    /// Erhu.
+    /// Cello, higher notes.
     #[test]
-    fn erhu() {
-        stay_below_full_scale(Instrument::Erhu, 293.66);
+    fn cello_high() {
+        stay_below_full_scale(Instrument::Cello, 65.41, &HIGH);
+    }
+
+    /// Double bass, low notes.
+    #[test]
+    fn double_bass_low() {
+        stay_below_full_scale(Instrument::DoubleBass, 41.2, &LOW);
+    }
+
+    /// Double bass, higher notes.
+    #[test]
+    fn double_bass_high() {
+        stay_below_full_scale(Instrument::DoubleBass, 41.2, &HIGH);
+    }
+
+    /// Viola da gamba, low notes.
+    #[test]
+    fn viola_da_gamba_low() {
+        stay_below_full_scale(Instrument::ViolaDaGamba, 73.42, &LOW);
+    }
+
+    /// Viola da gamba, higher notes.
+    #[test]
+    fn viola_da_gamba_high() {
+        stay_below_full_scale(Instrument::ViolaDaGamba, 73.42, &HIGH);
+    }
+
+    /// Erhu, low notes.
+    #[test]
+    fn erhu_low() {
+        stay_below_full_scale(Instrument::Erhu, 293.66, &LOW);
+    }
+
+    /// Erhu, higher notes.
+    #[test]
+    fn erhu_high() {
+        stay_below_full_scale(Instrument::Erhu, 293.66, &HIGH);
     }
 }
 

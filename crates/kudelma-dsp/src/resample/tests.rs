@@ -31,6 +31,9 @@ fn level(samples: &[f32]) -> f64 {
 /// place: the same phase, so no delay, and the same level.
 #[test]
 fn the_pass_band_is_unchanged_and_not_delayed() {
+    // A quarter of a second: the middle half is still far from the ends, as the
+    // filter reaches 64 frames of the lower rate, 8 ms at most here.
+    let sine = |hz: f64, rate: f64| sine(hz, rate)[..(rate / 4.0) as usize].to_vec();
     for (from, to) in [
         (48_000.0, 44_100.0),
         (44_100.0, 48_000.0),

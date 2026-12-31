@@ -118,16 +118,18 @@ fn band_limited(n: usize) -> Vec<f32> {
     let harmonics: Vec<(f64, f64)> = (0..1_024)
         .map(|_| (f64::from(rng.draw()) / 32.0, TAU * f64::from(rng.draw())))
         .collect();
-    (0..n)
-        .map(|i| {
-            let sum: f64 = harmonics
-                .iter()
-                .enumerate()
-                .map(|(h, &(amplitude, phase))| amplitude * (TAU * ((h * i) % n) as f64 / n as f64 + phase).cos())
-                .sum();
-            sum as f32
-        })
-        .collect()
+    // One turn of a sine and a cosine, which every harmonic reads at its own step.
+    let turn: Vec<(f64, f64)> = (0..n).map(|i| (TAU * i as f64 / n as f64).sin_cos()).collect();
+    let mut wave = vec![0.0; n];
+    for (h, &(amplitude, phase)) in harmonics.iter().enumerate() {
+        let (sin, cos) = (amplitude * phase.sin(), amplitude * phase.cos());
+        let mut at = 0;
+        for x in &mut wave {
+            *x += cos * turn[at].1 - sin * turn[at].0;
+            at = (at + h) % n;
+        }
+    }
+    wave.into_iter().map(|x| x as f32).collect()
 }
 
 /// Criterion "The FFT": the direct DFT of a band-limited wave at 65,535

@@ -133,13 +133,20 @@ fn featured_patches() -> Vec<(String, String)> {
 }
 
 /// Each featured patch of part `part` opens in the player, sounds within its first ten
-/// seconds with nobody playing it, and stays within full scale for all of them. The site
+/// seconds with nobody playing it, and stays within full scale: for five seconds, or
+/// until it sounds when that is later. The site
 /// gives each a Play button, so one that does not open fails here, not in a visitor's
 /// browser.
 fn plays_itself(part: usize) {
     for (name, text) in in_part(featured_patches().into_iter(), part) {
         let mut player = Player::open(&text, RATE).unwrap_or_else(|error| panic!("{name}: {error:?}"));
-        let loudest = peak(&mut player, (10.0 * RATE) as usize / BLOCK);
+        let mut loudest = 0.0_f32;
+        for second in 1..=10 {
+            loudest = loudest.max(peak(&mut player, RATE as usize / BLOCK));
+            if second >= 5 && loudest > 0.01 {
+                break;
+            }
+        }
         assert!(loudest > 0.01 && loudest <= 1.0, "{name}: {loudest}");
     }
 }

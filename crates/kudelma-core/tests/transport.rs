@@ -217,6 +217,12 @@ fn transport_stays_in_step_for_an_hour() {
     // last sample matches the exact value within one sample.
     let hour = 3_600 * 48_000;
     let mut parts = engine(1024);
+    // The output is silent and nothing here reads it, so its safety stage is off. It
+    // was 90% of the hour's work.
+    parts
+        .controller
+        .set_output_safety(kudelma_core::OutputSafety::Off)
+        .unwrap();
     let bar = parts.controller.add_module(&BAR_COPY).unwrap();
     parts.controller.commit().unwrap();
     let mut nothing = Capture::new(&mut parts, &[]);

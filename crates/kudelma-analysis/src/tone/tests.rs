@@ -235,3 +235,25 @@ fn short_periods_between_samples_keep_their_octave() {
         }
     }
 }
+
+/// The level that [`level_at`] reads by turning one number step by step is the one that
+/// a sine and a cosine for every sample give, over 20 s at 48 kHz: the rounding of a
+/// million products does not show.
+#[test]
+fn turning_step_by_step_reads_the_same_level() {
+    let rate = 48_000.0;
+    let mut rng = kudelma_dsp::random::Rng::new(5);
+    let samples: Vec<f32> = (0..960_000)
+        .map(|n| 0.3 * (TAU * 441.3 * f64::from(n) / rate).sin() as f32 + 0.01 * rng.draw())
+        .collect();
+    let windowed = windowed(&samples);
+    for hz in [31.7, 441.3, 9_876.5] {
+        let (re, im) = windowed.iter().enumerate().fold((0.0, 0.0), |(re, im), (i, x)| {
+            let (sin, cos) = (TAU * hz / rate * i as f64).sin_cos();
+            (re + x * cos, im - x * sin)
+        });
+        let direct = level(f64::hypot(re, im) * 4.0 / samples.len() as f64);
+        let stepped = level_at(&windowed, rate, hz);
+        assert!((stepped - direct).abs() < 1e-5, "{hz} Hz: {stepped} and {direct} dB");
+    }
+}

@@ -16,7 +16,8 @@ use kudelma_core::{
 };
 use kudelma_modules::{logic, note, phase, seq};
 use kudelma_test::{Harness, Render, Signal};
-use std::collections::BTreeSet;
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap};
 use std::f32::consts::TAU;
 use std::sync::Arc;
 
@@ -28,7 +29,7 @@ use lists::{IDLE_INPUTS, OF_THE_ENGINE, REPEATS, STILL_OUTPUTS};
 const FRAMES: usize = 24_000;
 
 /// What the inputs with a cable get. Each gets a signal of its own.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Feed {
     /// Slow waves from 0.05 to 0.95.
     Slow,
@@ -67,8 +68,22 @@ struct Case {
     option: Option<(ParamKey, f32)>,
 }
 
-/// The signal of input `index`, voice or side `voice`.
+/// The signal of input `index`, voice or side `voice`. Each is worked out once in a
+/// test, as a module is played with the same few signals hundreds of times.
 fn signal(feed: Feed, index: usize, voice: usize) -> Signal {
+    thread_local! {
+        static PLAYED: RefCell<HashMap<(Feed, usize, usize), Vec<f32>>> = RefCell::default();
+    }
+    PLAYED.with_borrow_mut(|played| {
+        let samples = played
+            .entry((feed, index, voice))
+            .or_insert_with(|| wave(feed, index, voice).render(FRAMES, common::SAMPLE_RATE));
+        Signal::samples(samples.clone())
+    })
+}
+
+/// The wave behind [`signal`].
+fn wave(feed: Feed, index: usize, voice: usize) -> Signal {
     let at = index as f32 * 1.37 + voice as f32 * 0.41;
     let turns = move |frame: usize, hz: f32| frame as f32 * hz / common::SAMPLE_RATE + at;
     match feed {

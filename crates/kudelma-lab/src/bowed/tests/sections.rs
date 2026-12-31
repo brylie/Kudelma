@@ -58,23 +58,27 @@ fn a_section_shimmers() {
     assert!(much > 5.0 * one, "{much}, not {one}");
 }
 
-/// The number of players changes the level by less than 6 dB, at the ends of the
-/// settings. The usual vibrato, with the players alike and at the usual difference, is in
-/// [`any_people_are_about_as_loud`].
-#[test]
-fn sections_are_about_as_loud() {
-    for (differ, vibrato) in [(0.0, 0.0), (100.0, 12.0), (50.0, 50.0)] {
-        let sizes: Vec<_> = (0..PLAYERS.len())
-            .map(|players| {
-                let set = [("players", players as f32), ("differ", differ), ("vibrato", vibrato)];
-                size(&played("violas", 220.0, 4.0, &set)[48_000..])
-            })
-            .collect();
-        let most = sizes.iter().copied().fold(0.0, f32::max);
-        let least = sizes.iter().copied().fold(1.0, f32::min);
-        assert!(most < 2.0 * least, "at {differ}% and {vibrato} cents: {sizes:?}");
-    }
+/// The number of players changes the level by less than 6 dB, at `differ` percent and
+/// `vibrato` cents.
+fn about_as_loud((differ, vibrato): (f32, f32)) {
+    let sizes: Vec<_> = (0..PLAYERS.len())
+        .map(|players| {
+            let set = [("players", players as f32), ("differ", differ), ("vibrato", vibrato)];
+            size(&played("violas", 220.0, 4.0, &set)[48_000..])
+        })
+        .collect();
+    let most = sizes.iter().copied().fold(0.0, f32::max);
+    let least = sizes.iter().copied().fold(1.0, f32::min);
+    assert!(most < 2.0 * least, "at {differ}% and {vibrato} cents: {sizes:?}");
 }
+
+kudelma_test::in_cases!(
+    /// [`about_as_loud`] at the ends of the settings. The usual vibrato, with the players
+    /// alike and at the usual difference, is in [`any_people_are_about_as_loud`].
+    sections_are_about_as_loud,
+    about_as_loud,
+    { alike = (0.0, 0.0), most_different = (100.0, 12.0), most_vibrato = (50.0, 50.0) }
+);
 
 /// The size of three seconds of a viola section's A3, after its first second, played by
 /// the people of `seed`.

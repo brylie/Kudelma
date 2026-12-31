@@ -252,8 +252,9 @@ pub fn partial_near(samples: &[f32], rate: f64, hz: f64, within: f64) -> Option<
     let high = hz * (within / 1200.0).exp2();
     let step = (rate / samples.len() as f64 / 4.0).min((high - low) / 8.0);
     let steps = ((high - low) / step).ceil() as usize;
+    let windowed = windowed(samples);
     let levels: Vec<f64> = (0..=steps)
-        .map(|i| level_at(samples, rate, low + step * i as f64))
+        .map(|i| level_at(&windowed, rate, low + step * i as f64))
         .collect();
     let at = (1..steps)
         .filter(|&i| levels[i] >= levels[i - 1] && levels[i] > levels[i + 1])
@@ -330,20 +331,30 @@ pub fn brightness(levels: &[f32], rate: f64) -> Option<f64> {
     (total > 0.0).then_some(sum / total)
 }
 
-/// The level at exactly `hz`, read through a Hann window over all of
-/// `samples`.
-fn level_at(samples: &[f32], rate: f64, hz: f64) -> f64 {
+/// `samples` under a Hann window over all of them, for [`level_at`].
+fn windowed(samples: &[f32]) -> Vec<f64> {
     let len = samples.len();
+    let each = samples.iter().enumerate();
+    each.map(|(i, &x)| f64::from(x) * hann(i, len)).collect()
+}
+
+/// The level at exactly `hz` of samples that [`windowed`] gave.
+///
+/// The turning number `e^(-iωn)` comes from the one before by one complex
+/// product. Each product rounds by about 1e-16, so after a million samples it is
+/// off by about 1e-10, far below what a level shows.
+fn level_at(windowed: &[f64], rate: f64, hz: f64) -> f64 {
+    let len = windowed.len();
     if len < 4 || hz >= rate / 2.0 {
         return SILENCE_DB;
     }
-    let step = TAU * hz / rate;
+    let (turn_sin, turn_cos) = (TAU * hz / rate).sin_cos();
+    let (mut sin, mut cos) = (0.0, 1.0);
     let (mut re, mut im) = (0.0, 0.0);
-    for (i, &x) in samples.iter().enumerate() {
-        let (sin, cos) = (step * i as f64).sin_cos();
-        let x = f64::from(x) * hann(i, len);
+    for &x in windowed {
         re += x * cos;
         im -= x * sin;
+        (sin, cos) = (sin * turn_cos + cos * turn_sin, cos * turn_cos - sin * turn_sin);
     }
     level(re.hypot(im) * 4.0 / len as f64)
 }
@@ -359,7 +370,8 @@ pub fn harmonic_window(rate: f64, hz: f64) -> usize {
 /// [`harmonic_window`] blur neighbours together.
 #[must_use]
 pub fn harmonics(samples: &[f32], rate: f64, hz: f64, count: usize) -> Vec<f64> {
-    (1..=count).map(|k| level_at(samples, rate, hz * k as f64)).collect()
+    let windowed = windowed(samples);
+    (1..=count).map(|k| level_at(&windowed, rate, hz * k as f64)).collect()
 }
 
 /// How the whole sound and each of its harmonics change over time.

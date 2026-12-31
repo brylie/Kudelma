@@ -354,8 +354,10 @@ impl<A: App> Panels<'_, A> {
                 hosted.live_due = None;
                 // A debug build checks the element told the truth: nodes
                 // that follow the app's model, with a version that does
-                // not, would give a screen reader stale names and values.
-                if panics {
+                // not, would give a screen reader stale names and values. It
+                // checks once a turn: a layout changes no model, and one that
+                // moves the element builds its nodes above.
+                if panics && now.is_some() {
                     let mut nodes = CustomNodes::default();
                     state.access(self.app, hosted.bounds, &mut nodes);
                     assert!(

@@ -70,7 +70,7 @@ impl Signal {
 
     /// The signal's first `frames` frames.
     #[track_caller]
-    pub(crate) fn render(&self, frames: usize, sample_rate: f32) -> Vec<f32> {
+    pub fn render(&self, frames: usize, sample_rate: f32) -> Vec<f32> {
         let sample_rate = f64::from(sample_rate);
         match &self.0 {
             Source::Constant(value) => vec![*value; frames],

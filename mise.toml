@@ -92,7 +92,7 @@ KUDELMA_COVERAGE_MIN = "80"
 # modules is named by its file, and any other test by its name, so the light
 # tests beside it still count toward coverage. A crate named here is also in
 # KUDELMA_SWEEPS_PACKAGES.
-KUDELMA_SWEEPS_PACKAGES = "-p kudelma-modules -p kudelma-core -p kudelma-dsp -p kudelma-lab -p kudelma-patch -p kudelma-picture -p kudelma-web -p kudelma-cli"
+KUDELMA_SWEEPS_PACKAGES = "-p kudelma-modules -p kudelma-core -p kudelma-dsp -p kudelma-lab -p kudelma-patch -p kudelma-picture -p kudelma-web -p kudelma-cli -p kudelma-codecs -p kudelma-host-desktop"
 KUDELMA_SWEEPS = """\
 (binary_id(kudelma-modules::integration) & test(/^(\
 acoustic_knobs|arrangement|by_ear|cable_fade|copy_state|delay_effect|extreme|live_changes|live_ports|modulation|\
@@ -129,7 +129,9 @@ seq::phrases::turns::.*(slow_phase_walks|hand_over_on_the_line)\
 (binary_id(kudelma-patch::malformed) & test(load_safely)) | \
 (binary_id(kudelma-picture) & test(/^tests::(a_tangled|every_library|lines_are|no_loop)/)) | \
 (binary_id(kudelma-web) & test(plays_itself)) | \
-(binary_id(/^kudelma-cli::/) & test(/review::tour::(motion|reference|tests)::|^review::|library_build_writes/))"""
+(binary_id(/^kudelma-(codecs|host-desktop)::memory$/)) | \
+(binary_id(kudelma-codecs) & test(changed_streams_take_bounded_work)) | \
+(binary_id(/^kudelma-cli::/) & test(/review::tour::(motion|reference|tests)::|^review::|library_build_writes|has_its_wavetables_built/))"""
 # Local development telemetry (docs/dev/devtel.md). The tools it runs with
 # `mise exec`. DuckDB comes from GitHub releases, because the aqua registry
 # entry in older mise versions does not match DuckDB 2's file names.

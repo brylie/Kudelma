@@ -4,8 +4,6 @@
 use super::lists::ASLEEP;
 use super::*;
 use kudelma_core::InputChoices;
-use std::collections::HashMap;
-use std::hash::{DefaultHasher, Hasher as _};
 
 /// The inputs with a cable, by index.
 type Plugged = Vec<usize>;
@@ -70,11 +68,12 @@ impl Played {
         let (descriptor, setting) = (self.descriptor, self.setting);
         *self.prints.entry((feed, plugged)).or_insert_with_key(|(_, plugged)| {
             let render = wired(descriptor, setting, FEEDS[feed], plugged.iter().copied()).render();
-            let mut hasher = DefaultHasher::new();
-            for sample in render.outputs().iter().flatten() {
-                hasher.write_u32(sample.to_bits());
-            }
-            hasher.finish()
+            // FNV-1a over pairs of samples: a library hasher took a fifth of the test.
+            let bits = |pair: &[f32]| pair.iter().fold(0, |bits, x| bits << 32 | u64::from(x.to_bits()));
+            let pairs = render.outputs().iter().flat_map(|output| output.chunks(2));
+            pairs.map(bits).fold(0xcbf2_9ce4_8422_2325, |hash: u64, bits| {
+                (hash ^ bits).wrapping_mul(0x0100_0000_01b3).rotate_left(23)
+            })
         })
     }
 

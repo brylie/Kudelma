@@ -654,19 +654,6 @@ where
     assert_eq!(split.len(), all.len(), "two cases are alike");
 }
 
-/// Runs the baseline and each choice separately, preserving the other parameters.
-/// Failures name the option as well as the module; the caller names the scenario.
-pub fn choice_failures(
-    descriptor: &'static ModuleDescriptor,
-    baseline: impl Fn(&ParamSpec) -> f32,
-    build: impl Fn() -> Harness,
-    check: impl Fn(&Harness),
-) -> Vec<String> {
-    settings(descriptor, baseline)
-        .filter_map(|option| setting_failure(descriptor, option, &build, &check))
-        .collect()
-}
-
 /// Busy inputs at their usual frequencies, with reset inputs left on defaults.
 /// A frequent reset can restart a random stream before every draw and hide a
 /// lost stream on copy. Keep the original frequencies when skipping an input.

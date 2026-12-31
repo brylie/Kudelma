@@ -9,8 +9,8 @@ use crate::common;
 
 use common::transport_readers::follows_transport;
 use common::{
-    SEEDED_SIDES_TOGETHER, WRAP_FRAME, assert_plays, busy_each, busy_without_reset, choice_failures, dsp_modules, fed,
-    in_part, in_parts, playing_short_bar, pulses, selector, setting_failure, settings, walk_value, walked_modules,
+    SEEDED_SIDES_TOGETHER, WRAP_FRAME, assert_plays, busy_each, busy_without_reset, dsp_modules, fed, in_part,
+    in_parts, playing_short_bar, pulses, selector, setting_failure, settings, walk_value, walked_modules,
 };
 use kudelma_core::{MidiEvent, ModuleDescriptor, ModuleRole, TransportSettings, input, output, param};
 use kudelma_modules::{clock, filter, gate, osc, route, time, transport};
@@ -71,64 +71,69 @@ in_parts!(
     /// Every choice continues identically on distinct busy inputs, including
     /// reset.
     every_module_hands_over_its_state,
-    |part| check_busy_copies(Some(part), true, false)
+    |part| check_busy_copies(part, true, false)
 );
 
-/// Modules with reset inputs also run without reset edges, so a random stream
-/// advances far enough to expose its loss.
+in_parts!(
+    /// Modules with reset inputs also run without reset edges, so a random stream
+    /// advances far enough to expose its loss.
+    every_module_hands_over_its_state_without_busy_resets,
+    |part| check_busy_copies(part, false, false)
+);
+
+/// The run without reset edges has modules to check, Selector among them.
 #[test]
-fn every_module_hands_over_its_state_without_busy_resets() {
-    check_busy_copies(None, false, false);
+fn some_modules_have_a_reset_input() {
+    let mut with_reset = busy_modules(false, false);
+    assert!(
+        with_reset.any(|d| d.id == route::SELECTOR.id),
+        "the reset-inactive run must include Selector; check its reset port name"
+    );
 }
 
-/// A seeded signal generator re-derives its stream; each option copies repeatably.
+/// Noise has a seed, so the runs below have a module.
 #[test]
-fn seeded_modules_copy_repeatably() {
-    assert!(dsp_modules().any(seeded), "Noise has a seed");
-    check_busy_copies(None, true, true);
+fn some_modules_have_a_seed() {
+    assert!(dsp_modules().any(seeded));
 }
 
-/// Runs every option, retaining strict continuation for seeded routing
-/// modules. With `part`, only the modules of that part ([`in_part`]).
+in_parts!(
+    /// A seeded signal generator re-derives its stream; each option copies repeatably.
+    seeded_modules_copy_repeatably,
+    |part| check_busy_copies(part, true, true)
+);
+
+/// The modules that [`check_busy_copies`] runs.
 #[expect(
     clippy::disallowed_methods,
     reason = "edge: finds every module with a `reset` input, a name many share (ADR-0080)"
 )]
-fn check_busy_copies(part: Option<usize>, reset_busy: bool, repeatable: bool) {
-    let walked: Box<dyn Iterator<Item = &'static ModuleDescriptor>> = match part {
-        Some(part) => Box::new(in_part(walked_modules(), part)),
-        None => Box::new(walked_modules()),
-    };
-    let descriptors: Vec<_> = walked
-        .filter(|d| seeded(d) == repeatable)
-        .filter(|d| reset_busy || d.input_index("reset").is_some())
-        .collect();
-    if !reset_busy {
-        assert!(
-            !descriptors.is_empty(),
-            "the reset-inactive run needs modules with reset inputs"
-        );
-        assert!(
-            descriptors.iter().any(|d| d.id == route::SELECTOR.id),
-            "the reset-inactive run must include Selector; check its reset port name"
-        );
-    }
-    let failed: Vec<String> = descriptors
-        .into_iter()
-        .flat_map(|descriptor| {
-            assert_plays(&harness(descriptor, reset_busy), descriptor);
-            choice_failures(
-                descriptor,
-                |spec| walk_value(descriptor, spec),
-                || harness(descriptor, reset_busy),
-                |h| {
-                    if repeatable {
-                        h.check_copy_state_repeatable(AT);
-                    } else {
-                        h.check_copy_state(AT);
-                    }
-                },
-            )
+fn busy_modules(reset_busy: bool, repeatable: bool) -> impl Iterator<Item = &'static ModuleDescriptor> {
+    walked_modules()
+        .filter(move |d| seeded(d) == repeatable)
+        .filter(move |d| reset_busy || d.input_index("reset").is_some())
+}
+
+/// Runs every option of every module, retaining strict continuation for seeded
+/// routing modules. Only the runs of `part` ([`in_part`]), which are split by module
+/// and option, as one module has far more options than another.
+fn check_busy_copies(part: usize, reset_busy: bool, repeatable: bool) {
+    let runs = busy_modules(reset_busy, repeatable).flat_map(|descriptor| {
+        settings(descriptor, |spec| walk_value(descriptor, spec)).map(move |option| (descriptor, option))
+    });
+    let failed: Vec<String> = in_part(runs, part)
+        .filter_map(|(descriptor, option)| {
+            let build = || harness(descriptor, reset_busy);
+            if option.is_none() {
+                assert_plays(&build(), descriptor);
+            }
+            setting_failure(descriptor, option, build, |h| {
+                if repeatable {
+                    h.check_copy_state_repeatable(AT);
+                } else {
+                    h.check_copy_state(AT);
+                }
+            })
         })
         .collect();
     assert!(

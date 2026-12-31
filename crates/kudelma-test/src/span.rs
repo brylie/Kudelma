@@ -2,7 +2,7 @@
 
 use super::{Harness, render};
 use crate::signal::default_signal;
-use kudelma_core::testing::{BundleLayout, Runner};
+use kudelma_core::testing::{BundleLayout, Runner, Whole};
 use kudelma_core::{MidiConfigTimeline, MidiEvent, Module, ProcessContext, TransportInfo, TransportSettings};
 use std::ops::Range;
 
@@ -126,6 +126,13 @@ impl<'a> Score<'a> {
     }
 }
 
+/// How a span is played: over whole buffers, or with bundles, whose outputs change with
+/// the settings.
+enum Playing<'a, 'b> {
+    Whole(Whole<'a>),
+    Bundles(&'a mut Bundles, &'a mut [&'b mut [f32]]),
+}
+
 /// The channels of a module with bundles: which of the render's outputs it writes now,
 /// and what its unconnected inputs read.
 struct Bundles {
@@ -168,8 +175,8 @@ impl Bundles {
         self.active = layout;
     }
 
-    /// Runs `module` over the block `span`. It collects the block's slices into new lists,
-    /// since a list of borrowed slices cannot outlive the block.
+    /// Runs `module` over the block `span` of whole buffers. It makes no list, as the
+    /// shared checks call a module once per frame.
     fn run(
         &self,
         runner: &mut Runner,
@@ -179,23 +186,21 @@ impl Bundles {
         (inputs, connected): (&[&[f32]], &[bool]),
         outputs: &mut [&mut [f32]],
     ) {
-        let inputs: Vec<&[f32]> = inputs.iter().map(|input| &input[span.clone()]).collect();
-        let normals: Vec<&[f32]> = self.normals.iter().map(|normal| &normal[span.clone()]).collect();
-        let mut outputs: Vec<&mut [f32]> = outputs
+        let outputs = outputs
             .iter_mut()
             .zip(&self.wanted)
             .filter(|(_, wanted)| **wanted)
-            .map(|(output, _)| &mut output[span.clone()])
-            .collect();
-        runner.run_bundles_with_normals(
+            .map(|(output, _)| &mut **output);
+        runner.run_bundles_with_normals_at(
             module,
             ctx,
+            span.start,
             &self.input_layout,
-            &inputs,
+            inputs,
             connected,
-            &normals,
+            &self.normals,
             &self.active,
-            &mut outputs,
+            outputs,
         );
     }
 }
@@ -223,26 +228,31 @@ impl Harness {
             .bundled()
             .then(|| Bundles::new(self, &score.transport, span.start, frames));
         // The work of each block is kept small, since the shared checks call a module once
-        // per frame: the runner's pointer tables are reused, and the layouts are worked
-        // out again only where a change lands.
-        let mut runner = Runner::default();
+        // per frame: the runner's pointer tables are reused, without bundles written only
+        // once, and the layouts are worked out again only where a change lands.
+        let (mut runner, mut whole_runner) = (Runner::default(), Runner::default());
         let whole_inputs: Vec<&[f32]> = inputs.iter().map(Vec::as_slice).collect();
         let mut whole_outputs: Vec<&mut [f32]> = outputs.iter_mut().map(Vec::as_mut_slice).collect();
+        let mut whole = match bundles {
+            None => Playing::Whole(whole_runner.whole(&whole_inputs, connected, &mut whole_outputs)),
+            Some(ref mut bundles) => Playing::Bundles(bundles, &mut whole_outputs),
+        };
         let mut start = span.start;
         while start < frames {
             let changed = score.set_params(module, start);
             let now = start..score.block_end(start, block, frames);
             score.take_midi(&now);
             let ctx = score.context(&now);
-            if let Some(bundles) = &mut bundles {
-                if changed {
-                    bundles.set_active(self.output_layout(Some(start)));
+            match &mut whole {
+                Playing::Whole(whole) => whole.run(module, &ctx, start),
+                Playing::Bundles(bundles, whole_outputs) => {
+                    if changed {
+                        bundles.set_active(self.output_layout(Some(start)));
+                    }
+                    let ctx = ctx.with_midi_config(&score.midi_config);
+                    let played = (whole_inputs.as_slice(), connected);
+                    bundles.run(&mut runner, module, &ctx, &now, played, whole_outputs);
                 }
-                let ctx = ctx.with_midi_config(&score.midi_config);
-                let played = (whole_inputs.as_slice(), connected);
-                bundles.run(&mut runner, module, &ctx, &now, played, &mut whole_outputs);
-            } else {
-                runner.run_with_context_at(module, &ctx, start, &whole_inputs, connected, &mut whole_outputs);
             }
             if let Some(seen) = seen.as_deref_mut() {
                 self.see_displays(module, seen);

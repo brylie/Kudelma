@@ -100,16 +100,18 @@ fn heard(descriptor: &'static ModuleDescriptor) -> BTreeMap<&'static str, Heard>
 
 /// Every output of a driven module carries a signal that changes at some
 /// time in the run, except two named lists, each of which really is quiet or
-/// steady. No driven patch sends a sound to the audio output.
-#[test]
-fn every_driven_output_carries_a_signal() {
+/// steady. No driven patch sends a sound to the audio output. For every fourth
+/// module, from `part`.
+fn driven_outputs_carry_a_signal(part: usize) {
+    let modules: Vec<_> = every_module().into_iter().skip(part).step_by(4).collect();
     let named = |list: &[(OutputKey, &'static str)]| -> BTreeSet<_> {
         list.iter()
             .map(|&(output, _)| (output.descriptor().id, output.name()))
+            .filter(|(id, _)| modules.iter().any(|module| module.id == *id))
             .collect()
     };
     let (mut quiet, mut steady) = (BTreeSet::new(), BTreeSet::new());
-    for descriptor in every_module() {
+    for &descriptor in &modules {
         for (output, heard) in heard(descriptor) {
             if heard.peak <= crate::monitor::ACTIVITY_THRESHOLD {
                 quiet.insert((descriptor.id, output));
@@ -120,6 +122,22 @@ fn every_driven_output_carries_a_signal() {
     }
     assert_eq!(quiet, named(QUIET));
     assert_eq!(steady, named(STEADY));
+}
+
+kudelma_test::in_cases!(
+    /// [`driven_outputs_carry_a_signal`] for every module.
+    every_driven_output_carries_a_signal,
+    driven_outputs_carry_a_signal,
+    { part_1 = 0, part_2 = 1, part_3 = 2, part_4 = 3 }
+);
+
+/// Each output on the two lists is one of a module that is driven, so a part checks it.
+#[test]
+fn the_lists_name_driven_modules() {
+    let modules: BTreeSet<_> = every_module().iter().map(|module| module.id).collect();
+    for (output, _) in QUIET.iter().chain(STEADY) {
+        assert!(modules.contains(output.descriptor().id), "{}", output.descriptor().id);
+    }
 }
 
 /// A driven Audio Out gets a cable, and only zeros come down it: its driven

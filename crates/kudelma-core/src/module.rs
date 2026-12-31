@@ -1158,6 +1158,48 @@ pub mod testing {
         bundles: Vec<BundlePort>,
     }
 
+    /// Whole input and output buffers, ready for calls over parts of them. See
+    /// [`Runner::whole`].
+    pub struct Whole<'a> {
+        runner: &'a mut Runner,
+        /// Bit `i` is set when input `i` has a cable.
+        connected: u64,
+        /// The frames that every buffer has.
+        frames: usize,
+        /// The runner's tables point into buffers that are borrowed for `'a`.
+        buffers: PhantomData<(&'a [f32], &'a mut [f32])>,
+    }
+
+    impl Whole<'_> {
+        /// Runs `module` over frames `offset` to `offset + ctx.frames`, which must
+        /// be inside every buffer. Each frame is meant to be played once: the right
+        /// side of an output starts as silence, and a second call would find what
+        /// the first one wrote.
+        pub fn run(&mut self, module: &mut dyn Module, ctx: &ProcessContext<'_>, offset: usize) {
+            assert!(offset + ctx.frames <= self.frames);
+            // SAFETY: the pointers come from distinct slices that hold at
+            // least `offset + frames` floats (checked above) and are borrowed for
+            // as long as this value lives; `&mut [&mut [f32]]` guarantees outputs
+            // are unique and cannot alias the shared input slices. The right
+            // buffers are the runner's own, distinct, as long as their outputs,
+            // and not touched while this value borrows the runner.
+            let mut io = unsafe {
+                PortIo::new(
+                    &self.runner.inputs,
+                    &self.runner.outputs,
+                    &[],
+                    &self.runner.right,
+                    &[],
+                    self.connected,
+                    offset,
+                    ctx.frames,
+                )
+            }
+            .with_data(ctx.data);
+            module.process(ctx, &mut io);
+        }
+    }
+
     impl Runner {
         /// [`run_with_context`] through this runner's tables.
         pub fn run_with_context(
@@ -1171,28 +1213,21 @@ pub mod testing {
             let frames = ctx.frames;
             assert!(inputs.iter().all(|i| i.len() == frames));
             assert!(outputs.iter().all(|o| o.len() == frames));
-            self.run_with_context_at(module, ctx, 0, inputs, connected, outputs);
+            self.whole(inputs, connected, outputs).run(module, ctx, 0);
         }
 
-        /// Like [`Runner::run_with_context`], over frames `offset` to
-        /// `offset + ctx.frames` of whole buffers, as the engine calls a
-        /// module part of the way into a buffer. The pointer tables then stay
-        /// the same from one call to the next.
-        ///
-        /// Every input and output slice must hold at least `offset +
-        /// ctx.frames` frames.
-        pub fn run_with_context_at(
-            &mut self,
-            module: &mut dyn Module,
-            ctx: &ProcessContext<'_>,
-            offset: usize,
-            inputs: &[&[f32]],
+        /// Like [`Runner::run_with_context`], for many calls over the same whole
+        /// buffers: the pointer tables are written once, here, and
+        /// [`Whole::run`] then plays any part of the buffers, as the engine calls
+        /// a module part of the way into a buffer.
+        pub fn whole<'a>(
+            &'a mut self,
+            inputs: &[&'a [f32]],
             connected: &[bool],
-            outputs: &mut [&mut [f32]],
-        ) {
-            let end = offset + ctx.frames;
-            assert!(inputs.iter().all(|i| i.len() >= end));
-            assert!(outputs.iter().all(|o| o.len() >= end));
+            outputs: &'a mut [&mut [f32]],
+        ) -> Whole<'a> {
+            let lengths = inputs.iter().map(|i| i.len()).chain(outputs.iter().map(|o| o.len()));
+            let frames = lengths.min().unwrap_or(usize::MAX);
             self.inputs.clear();
             self.inputs.extend(inputs.iter().map(|i| i.as_ptr()));
             self.outputs.clear();
@@ -1202,11 +1237,9 @@ pub mod testing {
             // too. Each call finds its frames of it at 0, as a new buffer.
             self.right_buffers.resize_with(outputs.len(), Vec::new);
             self.right.clear();
-            for (port, buffer) in self.right_buffers.iter_mut().enumerate() {
-                if buffer.len() < end {
-                    buffer.resize(end, 0.0);
-                }
-                buffer[offset..end].fill(0.0);
+            for (port, (buffer, output)) in self.right_buffers.iter_mut().zip(outputs).enumerate() {
+                buffer.clear();
+                buffer.resize(output.len(), 0.0);
                 self.right.push(RightPtr {
                     port: u16::try_from(port).expect("port index fits in u16"),
                     output: true,
@@ -1219,25 +1252,12 @@ pub mod testing {
                 .iter()
                 .enumerate()
                 .fold(0u64, |mask, (i, &c)| if c { mask | (1 << i) } else { mask });
-            // SAFETY: the pointers come from distinct slices that hold at
-            // least `offset + frames` floats and outlive this call (checked
-            // above); `&mut [&mut [f32]]` guarantees outputs are unique and
-            // cannot alias the shared input slices. The right buffers are this
-            // runner's own, distinct, and hold `offset + frames` floats.
-            let mut io = unsafe {
-                PortIo::new(
-                    &self.inputs,
-                    &self.outputs,
-                    &[],
-                    &self.right,
-                    &[],
-                    mask,
-                    offset,
-                    ctx.frames,
-                )
+            Whole {
+                runner: self,
+                connected: mask,
+                frames,
+                buffers: PhantomData,
             }
-            .with_data(ctx.data);
-            module.process(ctx, &mut io);
         }
 
         /// [`run_bundles_with_normals`] through this runner's tables. While
@@ -1257,18 +1277,59 @@ pub mod testing {
             output_layout: &BundleLayout,
             outputs: &mut [&mut [f32]],
         ) {
-            assert_eq!(normals.len(), input_layout.ports());
             assert!(normals.iter().all(|buffer| buffer.len() == ctx.frames));
-            assert_eq!(inputs.len(), input_layout.channels());
-            assert_eq!(outputs.len(), output_layout.channels());
-            assert_eq!(connected.len(), input_layout.ports());
             assert!(inputs.iter().all(|buffer| buffer.len() == ctx.frames));
             assert!(outputs.iter().all(|buffer| buffer.len() == ctx.frames));
+            let outputs = outputs.iter_mut().map(|buffer| &mut **buffer);
+            self.run_bundles_with_normals_at(
+                module,
+                ctx,
+                0,
+                input_layout,
+                inputs,
+                connected,
+                normals,
+                output_layout,
+                outputs,
+            );
+        }
+
+        /// Like [`Runner::run_bundles_with_normals`], over frames `offset` to
+        /// `offset + ctx.frames` of whole buffers, as
+        /// [`Runner::whole`] does. The caller then needs no list
+        /// of slices for each block.
+        ///
+        /// Every buffer must hold at least `offset + ctx.frames` frames.
+        #[expect(
+            clippy::too_many_arguments,
+            reason = "a test helper that mirrors the engine's buffers one to one"
+        )]
+        pub fn run_bundles_with_normals_at<'o>(
+            &mut self,
+            module: &mut dyn Module,
+            ctx: &ProcessContext<'_>,
+            offset: usize,
+            input_layout: &BundleLayout,
+            inputs: &[&[f32]],
+            connected: &[bool],
+            normals: &[impl AsRef<[f32]>],
+            output_layout: &BundleLayout,
+            outputs: impl Iterator<Item = &'o mut [f32]>,
+        ) {
+            let end = offset + ctx.frames;
+            assert_eq!(normals.len(), input_layout.ports());
+            assert!(normals.iter().all(|buffer| buffer.as_ref().len() >= end));
+            assert_eq!(inputs.len(), input_layout.channels());
+            assert_eq!(connected.len(), input_layout.ports());
+            assert!(inputs.iter().all(|buffer| buffer.len() >= end));
             self.inputs.clear();
             self.inputs.extend(inputs.iter().map(|buffer| buffer.as_ptr()));
             self.outputs.clear();
-            self.outputs
-                .extend(outputs.iter_mut().map(|buffer| buffer.as_mut_ptr()));
+            self.outputs.extend(outputs.map(|buffer| {
+                assert!(buffer.len() >= end);
+                buffer.as_mut_ptr()
+            }));
+            assert_eq!(self.outputs.len(), output_layout.channels());
             let ports = input_layout.ports() + output_layout.ports();
             let widths = (0..input_layout.ports())
                 .map(|port| input_layout.width(port))
@@ -1325,7 +1386,11 @@ pub mod testing {
                     bundle.normal = if output {
                         bundle.channels[0] as *const f32
                     } else {
-                        normals.get(port).expect("each input has a normal buffer").as_ptr()
+                        normals
+                            .get(port)
+                            .expect("each input has a normal buffer")
+                            .as_ref()
+                            .as_ptr()
                     };
                 }
             }
@@ -1333,7 +1398,8 @@ pub mod testing {
                 .iter()
                 .enumerate()
                 .fold(0, |mask, (i, &connected)| mask | if connected { 1 << i } else { 0 });
-            // SAFETY: buffer sizes are checked above. Shared inputs outlive the
+            // SAFETY: each buffer holds at least `offset + frames` floats,
+            // checked above. Shared inputs outlive the
             // call; mutable output slices prove that all outputs are distinct
             // from each other and the inputs. Every pointer in the tables was
             // written above from this call's buffers, so metadata only names
@@ -1346,7 +1412,7 @@ pub mod testing {
                     &self.right,
                     &self.bundles,
                     mask,
-                    0,
+                    offset,
                     ctx.frames,
                 )
                 .with_data(ctx.data)

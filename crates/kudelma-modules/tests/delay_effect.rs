@@ -141,11 +141,9 @@ fn each_repeat_is_exactly_half_the_last() {
     }
 }
 
-/// At 100% feedback, Clean holds a burst below 0 dBFS for a minute, and
-/// Diffuse holds a quiet one, within 0.1 dB.
-#[test]
-fn feedback_at_100_percent_holds_below_the_knee() {
-    // Clean: a burst at -7 dBFS, 10 ms long, every repeat an exact copy.
+/// At 100% feedback, `mode` holds a burst of 10 ms at `db` dBFS for a minute, within
+/// 0.1 dB.
+fn holds_below_the_knee((mode, db): (f32, f32)) {
     let burst = |level: f32| {
         Signal::from_fn(move |frame| {
             if frame < 480 {
@@ -155,25 +153,32 @@ fn feedback_at_100_percent_holds_below_the_knee() {
             }
         })
     };
-    for (mode, level) in [(0.0, 10f32.powf(-7.0 / 20.0)), (2.0, 10f32.powf(-40.0 / 20.0))] {
-        let render = both(plain(61.0), burst(level), burst(level))
-            .param(param!(DELAY, "mode"), mode)
-            .param(param!(DELAY, "time"), 0.5)
-            .param(param!(DELAY, "feedback"), 1.0)
-            .param(param!(DELAY, "tone"), 0.0)
-            .render();
-        let left = side(&render, 0);
-        // Diffuse's all-passes delay each frequency by its own amount, so the
-        // energy moves across the edges of one period from pass to pass. Over
-        // 20 periods that evens out, and what is left is the loop's loss.
-        let window = 20 * 24_000;
-        let first = rms(&left[24_000..24_000 + window]);
-        let last = rms(&left[left.len() - window..]);
-        let drift = 20.0 * (last / first).log10();
-        assert!(drift.abs() < 0.1, "mode {mode}: {drift} dB after a minute");
-        assert!(left.iter().all(|x| x.abs() <= KNEE), "mode {mode}: above the knee");
-    }
+    let level = 10f32.powf(db / 20.0);
+    let render = both(plain(61.0), burst(level), burst(level))
+        .param(param!(DELAY, "mode"), mode)
+        .param(param!(DELAY, "time"), 0.5)
+        .param(param!(DELAY, "feedback"), 1.0)
+        .param(param!(DELAY, "tone"), 0.0)
+        .render();
+    let left = side(&render, 0);
+    // Diffuse's all-passes delay each frequency by its own amount, so the
+    // energy moves across the edges of one period from pass to pass. Over
+    // 20 periods that evens out, and what is left is the loop's loss.
+    let window = 20 * 24_000;
+    let first = rms(&left[24_000..24_000 + window]);
+    let last = rms(&left[left.len() - window..]);
+    let drift = 20.0 * (last / first).log10();
+    assert!(drift.abs() < 0.1, "mode {mode}: {drift} dB after a minute");
+    assert!(left.iter().all(|x| x.abs() <= KNEE), "mode {mode}: above the knee");
 }
+
+kudelma_test::in_cases!(
+    /// [`holds_below_the_knee`] for Clean, whose every repeat is an exact copy, and for
+    /// Diffuse with a quiet burst.
+    feedback_at_100_percent_holds_below_the_knee,
+    holds_below_the_knee,
+    { clean = (0.0, -7.0), diffuse = (2.0, -40.0) }
+);
 
 /// Full-scale noise at 100% feedback for a minute, at +12 dB, in `mode`
 /// and, for Shimmer, at `interval`: every output sample is finite and

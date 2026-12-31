@@ -152,7 +152,10 @@ fn what_a_key_did_is_spoken() {
     press(&mut ui, Key::Enter);
     assert_eq!(heard(&ui), (words::LET_GO.to_string(), None));
 
-    let mut ui = opened(vec![note(0.0, 0.0, 1.0); kudelma_core::Notes::MAX_NOTES]);
+    // Over a whole bar, 64 to a step, as each note's words name the notes that start
+    // with it.
+    let full = (0..kudelma_core::Notes::MAX_NOTES).map(|i| note(0.0, (i % 16) as f32 * 0.25, 0.25));
+    let mut ui = opened(full.collect());
     let _ = ui.typewrite("+");
     let _ = ui.redraw();
     assert_eq!(heard(&ui).0, crate::dock::notes::FULL);

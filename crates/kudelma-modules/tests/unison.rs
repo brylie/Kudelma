@@ -271,14 +271,19 @@ mod synced_copies_add_no_aliasing {
 /// second at `rate`, from a Hann window.
 fn lows(samples: &[f32], rate: f64) -> Vec<f64> {
     let n = samples.len() as f64;
+    let hann = |i: usize| 1.0 - (TAU * i as f64 / n).cos();
+    let windowed: Vec<f64> = samples
+        .iter()
+        .enumerate()
+        .map(|(i, &x)| f64::from(x) * hann(i))
+        .collect();
     (5..750)
         .map(|bin| {
             let turn = TAU * f64::from(bin * 4) / rate;
             let k = 2.0 * turn.cos();
             let (mut a, mut b) = (0.0, 0.0);
-            for (i, &x) in samples.iter().enumerate() {
-                let windowed = f64::from(x) * (1.0 - (TAU * i as f64 / n).cos());
-                (a, b) = (windowed + k * a - b, a);
+            for &x in &windowed {
+                (a, b) = (x + k * a - b, a);
             }
             2.0 * (a * a + b * b - k * a * b).max(0.0).sqrt() / n
         })

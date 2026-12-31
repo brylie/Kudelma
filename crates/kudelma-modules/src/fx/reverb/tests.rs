@@ -392,9 +392,10 @@ const CLICK_CEILING: f32 = 1e-3;
 /// output's slope never bends at once either.
 #[test]
 fn a_mode_change_does_not_click() {
-    let input = sine_220((3.0 * RATE) as usize);
-    let half = input.len() / 2;
+    // 1.5 s for the loop to fill, then the half second that is measured.
+    let half = (1.5 * RATE) as usize;
     let window = half - 4800..half + (0.5 * RATE) as usize;
+    let input = sine_220(window.end);
 
     let mut stepped = play_changes(1.0, &input, &[])[0].clone();
     stepped[half..].iter_mut().for_each(|x| *x += 0.01);
@@ -894,9 +895,10 @@ type IntervalCase = (String, f32, Vec<(usize, f32)>);
 /// (rule 18).
 #[test]
 fn an_interval_change_does_not_click() {
-    let input = sine_220((3.0 * RATE) as usize);
-    let half = input.len() / 2;
+    // 1.5 s for the loop to fill, then the half second that is measured.
+    let half = (1.5 * RATE) as usize;
     let window = half - 4800..half + (0.5 * RATE) as usize;
+    let input = sine_220(window.end);
     let (ten, twenty) = (480, 960);
     let mut cases: Vec<IntervalCase> = Vec::new();
     for (from, to) in [(0.0, 1.0), (1.0, 2.0), (2.0, 0.0), (0.0, 2.0)] {

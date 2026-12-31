@@ -243,7 +243,11 @@ fn read_back(
     // The wait above has run the callback, so its answer is here.
     receiver.try_recv().ok()?.ok()?;
     let mapped = slice.get_mapped_range();
-    Some(mapped.chunks(padded).flat_map(|line| &line[..row]).copied().collect())
+    let mut rows = Vec::with_capacity(row * extent.height as usize);
+    for line in mapped.chunks(padded) {
+        rows.extend_from_slice(&line[..row]);
+    }
+    Some(rows)
 }
 
 /// Finds a GPU and opens a device on it, with no window to draw to.

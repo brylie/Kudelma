@@ -8,15 +8,18 @@ use kudelma_host_desktop::opening::ReadPatch;
 /// The engine's rate in the tests.
 const RATE: f32 = 48_000.0;
 
-/// A stereo file of 3 s at 44.1 kHz. That is longer than a slot of `test.data`.
-fn write_long(path: &Path) {
+/// The frames of a file of 3 s at 44.1 kHz. That is longer than a slot of `test.data`.
+const LONG: i32 = 132_300;
+
+/// Writes a stereo file of `frames` frames at 44.1 kHz.
+fn write_file(path: &Path, frames: i32) {
     let format = Format {
         sample_rate: 44_100,
         channels: 2,
         bits: 16,
     };
     let mut writer = Writer::new(format).unwrap();
-    let ramp: Vec<i32> = (0..132_300).map(|frame| frame % 30_000).collect();
+    let ramp: Vec<i32> = (0..frames).map(|frame| frame % 30_000).collect();
     writer.write(&[&ramp, &ramp]).unwrap();
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, writer.finish().unwrap()).unwrap();
@@ -48,7 +51,8 @@ fn module(id: i32, slot: &str, rest: &str) -> String {
 #[test]
 fn there_is_one_count_of_many_scales() {
     let scaled = |id: i32| module(id, "audio", &format!(", scale: {}", 2.0_f32.powi(11 - id)));
-    one_count_in("35 scales", (1..=35).map(scaled).collect());
+    // A tenth of a second: each scale is one more conversion of the whole file.
+    one_count_in("35 scales", 4_410, (1..=35).map(scaled).collect());
 }
 
 /// The look, the load, and adding give the same amounts, whatever the patch holds.
@@ -76,15 +80,16 @@ fn there_is_one_count() {
         ),
     ];
     for (row, modules) in rows {
-        one_count_in(row, modules);
+        one_count_in(row, LONG, modules);
     }
 }
 
-/// The look, the load, and adding give the same amounts for a patch of `modules`.
-fn one_count_in(row: &str, modules: Vec<String>) {
+/// The look, the load, and adding give the same amounts for a patch of `modules`,
+/// whose file has `frames` frames.
+fn one_count_in(row: &str, frames: i32, modules: Vec<String>) {
     let dir = TempDir::new("one-count");
     let path = dir.join("Song.ron");
-    write_long(&dir.join("Song.audio/a.flac"));
+    write_file(&dir.join("Song.audio/a.flac"), frames);
     std::fs::write(&path, format!("Patch(version: 1, modules: [{}])", modules.join(", "))).unwrap();
     let mut app = app();
     let (look, added) = looked(&app, &path);

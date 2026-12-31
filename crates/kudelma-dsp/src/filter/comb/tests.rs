@@ -22,7 +22,8 @@ fn extreme_within(guess: f64, span: f64, lowest: bool, mut gain: impl FnMut(f64)
     let mut c = b - ratio * (b - a);
     let mut d = a + ratio * (b - a);
     let (mut gc, mut gd) = (sign * gain(c), sign * gain(d));
-    for _ in 0..30 {
+    // To a hundredth of a cent, where the tests ask for one cent.
+    while b - a > guess * 1e-5 {
         if gc > gd {
             b = d;
             d = c;
