@@ -97,15 +97,20 @@ KUDELMA_SWEEPS = """\
 (binary_id(kudelma-modules::integration) & test(/^(\
 acoustic_knobs|arrangement|by_ear|cable_fade|copy_state|delay_effect|extreme|live_changes|live_ports|modulation|\
 non_finite|opening_stereo|param_glide|patches|phrases|reset|reverb|stop_is_a_note_off|sync|tours|unison)::/)) | \
+(binary_id(kudelma-modules::integration) & test(/^(\
+dynamics_eq_crossover::every_module_recovers|effect_chain::the_chain_passes|euclidean_rings::each_ring|\
+follows_the_bar::a_restarted|note_pictures::(arpeggiators|repeats)_picture|panels::.*light|panels::a_level_meter_after|\
+reset_follows_the_song::a_return|transport::(a_phase_scale|a_run_keeps|a_time_signature|the_beat|the_reset)|\
+voice_spread::even_and_series|wavetable_data::a_builtin)/)) | \
 (binary_id(kudelma-modules::no_alloc) & test(/never_allocate/)) | \
 (binary_id(kudelma-modules::polyphony) & test(/phase_spread_example|on_the_large_reference_patch/)) | \
 (binary_id(kudelma-modules) & test(/^(\
-acoustic::section::.*over_eight_voices|\
+acoustic::(section::.*over_eight_voices|tests::octave::octave_moves|wind::.*extreme)|\
 distort::.*(huge_inputs_stay|match_keeps_a)|\
 filter::formant::.*trim_keeps|\
 fx::reverb::.*(does_not_click|blend_steps|passes_the_ceiling|holds_no|keep_their_headroom|glides_critically)|\
 fx::tape::.*(has_no_step|seeds_wow)|\
-(lfo::wavetable_tests|osc::wavetable)::.*reset_and_copy|\
+(lfo::wavetable_tests|osc::wavetable)::.*reset_and_copy|osc::face::cloud::.*share_of_time|\
 phase::coupled::.*seldom_count|\
 seq::phrases::turns::.*(slow_phase_walks|hand_over_on_the_line)\
 )/)) | \

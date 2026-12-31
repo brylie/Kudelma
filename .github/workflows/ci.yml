@@ -247,7 +247,7 @@ jobs:
         # number (strategy.job-total) beside its report, and the Coverage job
         # checks that it got that many reports.
         # `plain` names the crates that a group builds without coverage
-        # (scripts/coverage-rustc.sh). The app's tests play sound through the
+        # (scripts/coverage_rustc.py). The app's tests play sound through the
         # engine, and counting its lines there made many of them 10 times
         # slower. The other groups count those lines.
         include:
@@ -296,7 +296,7 @@ jobs:
         run: mise run coverage-tests
         env:
           KUDELMA_COVERAGE_PACKAGES: ${{ matrix.packages }}
-          RUSTC_WORKSPACE_WRAPPER: ${{ github.workspace }}/scripts/coverage-rustc.sh
+          RUSTC_WORKSPACE_WRAPPER: ${{ matrix.plain && format('{0}/scripts/coverage_rustc.py', github.workspace) || '' }}
           KUDELMA_COVERAGE_PLAIN: ${{ matrix.plain }}
           KUDELMA_COVERAGE_PARTITION: slice:${{ matrix.part }}/${{ matrix.parts }}
           # The Heavy audio tests job runs these, without coverage.

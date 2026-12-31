@@ -1,17 +1,18 @@
-"""Tests of scripts/coverage-rustc.sh, with `echo` in the place of rustc."""
+"""Tests of scripts/coverage_rustc.py, with `echo` in the place of rustc."""
 
 import os
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "coverage-rustc.sh"
+SCRIPT = Path(__file__).resolve().parent.parent / "coverage_rustc.py"
 
 
 def passed_on(plain, *arguments):
     """What the wrapper hands to rustc, with `plain` as the crates left out."""
     run = subprocess.run(
-        ["sh", SCRIPT, "echo", *arguments],
+        [sys.executable, SCRIPT, "echo", *arguments],
         env={**os.environ, "KUDELMA_COVERAGE_PLAIN": plain},
         capture_output=True,
         text=True,
@@ -33,6 +34,16 @@ class CoverageRustc(unittest.TestCase):
 
     def test_a_question_to_rustc_is_passed_on(self):
         self.assertEqual(passed_on("", "-vV"), "-vV")
+
+    def test_a_variable_with_a_hyphen_reaches_rustc(self):
+        run = subprocess.run(
+            [sys.executable, SCRIPT, "env"],
+            env={**os.environ, "CARGO_BIN_EXE_kudelma-app": "here"},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("CARGO_BIN_EXE_kudelma-app=here", run.stdout.splitlines())
 
 
 if __name__ == "__main__":
