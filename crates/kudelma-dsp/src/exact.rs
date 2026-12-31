@@ -203,6 +203,41 @@ pub fn exp2_wide(x: f64) -> f32 {
     exp2_unrounded(x) as f32
 }
 
+/// How many values [`exp2_lanes`] takes.
+pub const LANES: usize = 8;
+
+/// [`exp2_wide`] of [`LANES`] values side by side, each with the same bits as
+/// alone. Every step of the sum runs over all of them before the next, so a
+/// processor that adds several numbers at once needs far fewer instructions.
+#[inline]
+#[must_use]
+pub fn exp2_lanes(x: [f64; LANES]) -> [f32; LANES] {
+    // The sum of `exp2_unrounded`, in the same order. A value it has no range
+    // for gives a number here that means nothing, and is replaced below.
+    let n = x.map(f64::floor);
+    let mut h = [0.0; LANES];
+    for ((h, x), n) in h.iter_mut().zip(x).zip(n) {
+        *h = (x - n - 0.5) * core::f64::consts::LN_2;
+    }
+    let mut series = [0.0; LANES];
+    for &c in TAYLOR.iter().rev() {
+        for (sum, h) in series.iter_mut().zip(h) {
+            *sum = *sum * h + c;
+        }
+    }
+    let mut out = [0.0; LANES];
+    for ((out, sum), n) in out.iter_mut().zip(series).zip(n) {
+        let whole = f64::from_bits((n as i64).wrapping_add(1023).cast_unsigned() << 52);
+        *out = (core::f64::consts::SQRT_2 * sum * whole) as f32;
+    }
+    if !x.iter().all(|x| (-150.0..128.0).contains(x)) {
+        for (out, x) in out.iter_mut().zip(x) {
+            *out = exp2_wide(x);
+        }
+    }
+    out
+}
+
 /// `2^x` in `f64` before the one rounding to `f32`, for `x` from -150 to
 /// below 128. Tests check it in `f64` too, where every term of the series
 /// shows.

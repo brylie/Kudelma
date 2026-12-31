@@ -139,6 +139,14 @@ impl EdgeDetector {
         self.gate.read(value) && !was_high
     }
 
+    /// True when the gate is low and stays low through all of `values`. Then
+    /// reading them would find no edge and change nothing here.
+    #[inline]
+    pub fn stays_low(&self, values: &[f32]) -> bool {
+        // No early way out, so the compiler can compare several at once.
+        !self.gate.is_high() && !values.iter().fold(false, |rises, &value| rises | (value > GATE_HIGH))
+    }
+
     /// Whether the last frame read was high.
     #[inline]
     pub fn is_high(&self) -> bool {
@@ -183,11 +191,18 @@ impl WrapDetector {
         Self { previous: None }
     }
 
+    /// True when a phase that was at `previous` one frame ago has wrapped to
+    /// get to `phase`.
+    #[inline]
+    pub fn between(previous: f32, phase: f32) -> bool {
+        (phase - previous).abs() > 0.5
+    }
+
     /// Takes the next frame's phase. True when the phase has wrapped.
     #[inline]
     pub fn wrapped(&mut self, phase: f32) -> bool {
         let wrapped = match self.previous {
-            Some(previous) => (phase - previous).abs() > 0.5,
+            Some(previous) => Self::between(previous, phase),
             None => phase == 0.0,
         };
         self.previous = Some(phase);
@@ -222,6 +237,17 @@ pub mod pitch {
     #[inline]
     pub fn to_hz(pitch: f32) -> f32 {
         REFERENCE_HZ * kudelma_dsp::exact::exp2_wide(f64::from(pitch) / f64::from(PER_OCTAVE))
+    }
+
+    /// How many pitches [`to_hz_lanes`] takes.
+    pub const LANES: usize = kudelma_dsp::exact::LANES;
+
+    /// [`to_hz`] of several pitches at once, each with the same bits as alone,
+    /// for much less work.
+    #[inline]
+    pub fn to_hz_lanes(pitches: &[f32; LANES]) -> [f32; LANES] {
+        kudelma_dsp::exact::exp2_lanes(pitches.map(|pitch| f64::from(pitch) / f64::from(PER_OCTAVE)))
+            .map(|ratio| REFERENCE_HZ * ratio)
     }
 
     /// Converts Hz to a pitch value, the same bits on every machine.

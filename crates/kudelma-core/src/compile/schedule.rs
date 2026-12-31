@@ -10,6 +10,8 @@ pub(crate) struct ModuleOp {
     pub connected: u64,
     /// Inputs reading defaults on this copy, including missing bundle voices.
     pub defaulted: u64,
+    /// Outputs nothing in this schedule reads (`compile/unread.rs`).
+    pub unread: u64,
     /// Range into [`Schedule::fills`].
     pub fills: (u32, u32),
     /// Range into [`Schedule::param_ptrs`], one entry per modulated parameter.

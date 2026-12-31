@@ -2,6 +2,7 @@
 //!
 //! Spec: `docs/design/envelope.md`.
 
+use crate::cached::Cached;
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
     Channels, Contour, ContourDraw, ContourPart, ContourStage, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
@@ -344,6 +345,8 @@ struct Envelope {
     delay: f32,
     hold: f32,
     looping: bool,
+    /// The shaping power at the last curve.
+    power: Cached<f32, f32>,
 }
 
 impl Envelope {
@@ -371,6 +374,7 @@ impl Envelope {
             delay: 0.0,
             hold: 0.0,
             looping: false,
+            power: Cached::new(0.0, power),
         }
     }
 }
@@ -399,7 +403,7 @@ impl Module for Envelope {
             let release = release.at_or(i, self.release);
             // A modulated mode rounds to the nearest choice.
             let mode = mode.map_or(i, self.mode, Mode::from_index);
-            let k = power(curve.at_or(i, self.curve));
+            let k = self.power.get(curve.at_or(i, self.curve), power);
             // A modulated time below 0 counts as 0.
             let delay = delay.at_or(i, self.delay).max(0.0);
             let hold = hold.at_or(i, self.hold).max(0.0);

@@ -327,3 +327,32 @@ fn log2_edges() {
     assert_eq!(log2(f64::INFINITY), f64::INFINITY);
     assert!(log2(-1.0).is_nan() && log2(f64::NAN).is_nan());
 }
+
+/// Values side by side have the bits of one at a time, at every place in the
+/// run: over the whole range of `f32`, past its ends, and for what is not a
+/// number.
+#[test]
+fn powers_side_by_side_have_the_bits_of_one() {
+    let special = [
+        f64::NAN,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        128.0,
+        127.999_999,
+        -149.5,
+        -150.0,
+        -150.1,
+        1e300,
+        -1e300,
+        -0.0,
+    ];
+    let sweep = (0..40_000).map(|i| -152.0 + f64::from(i) * 0.007_013);
+    let values: Vec<f64> = special.into_iter().chain(sweep).collect();
+    for first in 0..LANES {
+        for run in values[first..].as_chunks::<LANES>().0 {
+            for (&x, together) in run.iter().zip(exp2_lanes(*run)) {
+                assert_eq!(together.to_bits(), exp2_wide(x).to_bits(), "2^{x:e}");
+            }
+        }
+    }
+}

@@ -352,3 +352,17 @@ fn run_assigned_counts_frames_without_outputs() {
     testing::run_assigned(&mut module, 48_000.0, &[], &[], &mut [], &[(0, &[0.0; 3])]);
     assert_eq!(module.0, 3);
 }
+
+/// An unread output is spoiled on both its sides except on the last frame,
+/// and one that is read is left alone.
+#[test]
+fn a_spoiled_output_keeps_its_last_frame() {
+    let buffers = with_three_outputs(|io| {
+        io.unread = 0b010;
+        assert_eq!([0, 1, 2].map(|port| io.is_read(port)), [true, false, true]);
+        io.spoil_unread();
+    });
+    assert!(buffers[1][1].is_nan());
+    assert_eq!([buffers[1][0], buffers[1][2]], [0.0; 2]);
+    assert_eq!([buffers[0], buffers[2]], [[0.0; 3]; 2]);
+}

@@ -7,7 +7,7 @@ use crate::math::{DEFAULT_RANGE, line_face};
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LevelCurveDraw, LineForm, Module,
-    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec,
+    ModuleDescriptor, ModuleRole, Panel, Param, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec,
     ProcessContext, SignalType, Widget, param_index,
 };
 use kudelma_rt::Smoothed;
@@ -137,6 +137,26 @@ impl Amp {
             kudelma_dsp::decibels::db_to_gain(EXP_RANGE_DB * (level - 1.0))
         }
     }
+
+    /// `input` at `level`, through its curve, and `gain`. With no cable
+    /// `level` reads its default, 1, which the curve keeps at 1 (unity gain).
+    #[inline]
+    fn amplified(exponential: bool, input: f32, level: f32, gain: f32) -> f32 {
+        let finite = input.is_finite() && level.is_finite();
+        let level = Self::curve(exponential, level);
+        if finite {
+            hold_finite(hold_finite(input * hold_finite(level)) * gain)
+        } else {
+            input * level * gain
+        }
+    }
+
+    /// Keeps the last frame's level for the face.
+    fn show(&mut self, level: &[f32]) {
+        if let Some(&level) = level.last() {
+            self.level = if level.is_finite() { level.max(0.0) } else { 0.0 };
+        }
+    }
 }
 
 impl Module for Amp {
@@ -148,21 +168,22 @@ impl Module for Amp {
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let modulated = io.param(Self::GAIN);
         let ([input, level], [out]) = io.split::<2, 1>();
+        let still = !modulated.is_modulated() && self.gain.gliding().is_none();
+        if still && !self.exponential {
+            // One gain for the whole call and no curve, so the compiler can
+            // work on several frames at once.
+            let gain = self.gain.current();
+            for ((out, &input), &level) in out.iter_mut().zip(input).zip(level) {
+                *out = Self::amplified(false, input, level, gain);
+            }
+            self.show(level);
+            return;
+        }
         for (i, ((out, &input), &level)) in out.iter_mut().zip(input).zip(level).enumerate() {
-            let finite = input.is_finite() && level.is_finite();
-            // With no cable `level` reads its default, 1, which the curve
-            // keeps at 1 (unity gain).
-            let level = Self::curve(self.exponential, level);
             let gain = modulated.at_or(i, self.gain.tick());
-            *out = if finite {
-                hold_finite(hold_finite(input * hold_finite(level)) * gain)
-            } else {
-                input * level * gain
-            };
+            *out = Self::amplified(self.exponential, input, level, gain);
         }
-        if let Some(&level) = level.last() {
-            self.level = if level.is_finite() { level.max(0.0) } else { 0.0 };
-        }
+        self.show(level);
     }
 
     /// Voice values (telemetry.md): this voice's level.
@@ -472,6 +493,14 @@ impl Scale {
     const OFFSET: usize = param_index!(SCALE, "offset");
 }
 
+/// `x` times `depth` plus `offset`. A finite input that overflows holds at
+/// the largest finite value (ADR-0037); a non-finite one follows IEEE rules.
+#[inline]
+fn scaled(x: f32, depth: f32, offset: f32) -> f32 {
+    let y = x * depth + offset;
+    if x.is_finite() { hold_finite(y) } else { y }
+}
+
 impl Module for Scale {
     /// Takes the running state of another instance (ADR-0022).
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
@@ -481,16 +510,21 @@ impl Module for Scale {
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let (depth_mod, offset_mod) = (io.param(Self::DEPTH), io.param(Self::OFFSET));
         let ([input], [out]) = io.split::<1, 1>();
+        let still = |knob: &Smoothed, modulated: Param<'_>| !modulated.is_modulated() && knob.gliding().is_none();
+        if still(&self.depth, depth_mod) && still(&self.offset, offset_mod) {
+            // Nothing moves, so the loop below would read the same two
+            // numbers on every frame. Without them the compiler can work on
+            // several frames at once.
+            let (depth, offset) = (self.depth.current(), self.offset.current());
+            for (out, &x) in out.iter_mut().zip(input) {
+                *out = scaled(x, depth, offset);
+            }
+            return;
+        }
         for (i, (out, &x)) in out.iter_mut().zip(input).enumerate() {
             let depth = depth_mod.at_or(i, self.depth.tick());
             let offset = offset_mod.at_or(i, self.offset.tick());
-            // A finite input that overflows holds at the largest finite
-            // value (ADR-0037); a non-finite one follows IEEE rules.
-            *out = if x.is_finite() {
-                hold_finite(x * depth + offset)
-            } else {
-                x * depth + offset
-            };
+            *out = scaled(x, depth, offset);
         }
     }
 

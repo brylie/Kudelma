@@ -169,6 +169,7 @@ impl<'l, 'a> Builder<'l, 'a> {
         self.schedule.midi_maps = compile_midi_maps(layout.graph, midi_synced);
         compile_scenes(layout.graph, &mut self.schedule);
         self.finish_fades();
+        super::unread::mark(&mut self.schedule);
         (self.schedule, self.fresh)
     }
 
@@ -377,6 +378,7 @@ impl<'l, 'a> Builder<'l, 'a> {
             outputs: (out_start, s.output_ptrs.len() as u32),
             connected,
             defaulted,
+            unread: 0,
             fills: (fill_start, s.fills.len() as u32),
             params: (param_start, s.param_ptrs.len() as u32),
             downmixes: (downmix_start, s.downmixes.len() as u32),
