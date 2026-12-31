@@ -309,25 +309,33 @@ fn a_note_entered_at_its_gate_length_ends_when_the_phase_moves() {
     assert_eq!(notes, vec![(0, 1), (500, 1_000)]);
 }
 
-/// A note timed by the bar phase ends when `read` turns to Clock, as its
-/// phase no longer counts, even before a clock comes.
+/// A note timed by the bar phase ends when `read` turns to Clock with a cable
+/// in Clock, as its phase no longer counts, even before a clock comes. With
+/// no cable there the module follows the song, so the note plays on
+/// (cables-set-a-choice.md, rule 12).
 #[test]
 fn a_phase_note_ends_when_read_turns_to_clock() {
-    // A sixteenth at the default tempo is 6,000 frames, so the note would
-    // end at 3,000 at the default gate length.
-    let render = Harness::new(&ARPEGGIATOR)
-        .frames(8_000)
-        .transport(TransportSettings::default())
-        .param_at(
-            1_000.0 / f64::from(kudelma_test::DEFAULT_SAMPLE_RATE),
-            param!(ARPEGGIATOR, "read"),
-            1.0,
-        )
-        .input(input!(ARPEGGIATOR, "pitch"), pitch(0))
-        .input(input!(ARPEGGIATOR, "gate"), gate(0, 20_000))
-        .check_block_sizes();
-    let notes: Vec<(usize, usize)> = played(&render, 1, NOTES).iter().map(|n| (n.start, n.end)).collect();
-    assert_eq!(notes, vec![(0, 1_000)]);
+    // A sixteenth at the default tempo is 6,000 frames, so the note ends at
+    // 3,000 at the default gate length.
+    let notes = |cabled: bool| -> Vec<(usize, usize)> {
+        let mut harness = Harness::new(&ARPEGGIATOR)
+            .frames(8_000)
+            .transport(TransportSettings::default())
+            .param_at(
+                1_000.0 / f64::from(kudelma_test::DEFAULT_SAMPLE_RATE),
+                param!(ARPEGGIATOR, "read"),
+                1.0,
+            )
+            .input(input!(ARPEGGIATOR, "pitch"), pitch(0))
+            .input(input!(ARPEGGIATOR, "gate"), gate(0, 20_000));
+        if cabled {
+            harness = harness.input(input!(ARPEGGIATOR, "clock"), Signal::from_fn(|_| 0.0));
+        }
+        let render = harness.check_block_sizes();
+        played(&render, 1, NOTES).iter().map(|n| (n.start, n.end)).collect()
+    };
+    assert_eq!(notes(true), vec![(0, 1_000)]);
+    assert_eq!(notes(false), vec![(0, 3_000), (6_000, 8_000)]);
 }
 
 /// A key pressed between steps waits for the next step.
