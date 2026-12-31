@@ -30,6 +30,7 @@ Plugging a cable into an input that only one choice uses sets that choice, so a 
 | `trigger` | Scale and Tuning | Mode: Step | Step |
 | `in` | Shift Register | Source: Input | Input |
 | `trigger` | Pitch Quantiser | Mode: On trigger | On trigger |
+| `start` | Phase Span | Mode: Once | Once |
 
 *Why Trigger on the Selector, the Distributor, and Scale and Tuning:* those three work with Trigger as they are added. But once Mode is Select, a cable in Trigger does nothing, which is the same surprise the other way round.
 
@@ -42,7 +43,7 @@ Plugging a cable into an input that only one choice uses sets that choice, so a 
 5. **The cable and the choice are one undo step.** *Why:* the player did one thing.
 6. **Pulling a cable changes no choice.** (Brylie's decision, 2026-12-31.) *Why:* a player who pulls a cable to plug in another one does not want the module to go back and forth.
 7. **The player can change the choice back** with the cable still in, to compare the two. Only the next new cable sets it again.
-8. **Every way to make one cable by hand counts:** a drag, the keyboard, and [Join](join.md). A cable moved to one of these inputs, or one that replaces another there, is a new cable.
+8. **Every way to make one cable by hand counts:** a drag and the keyboard. [Join](join.md) fills sound and note inputs, and none of those is in the table. A cable moved to one of these inputs, or one that replaces another there, is a new cable.
 9. **Nothing else changes a choice.** Opening a patch, paste, duplicate, undo, redo, and an upgrade of an old patch keep the choices as they are saved or copied. *Why:* a saved patch must sound as it did.
 10. **In a sub-patch,** a cable from the sub-patch's own input to a module inside counts, because the player plugs it into the module. A cable plugged into the sub-patch from outside changes nothing inside. *Why:* it goes to the port of the sub-patch, and what is inside was decided when it was built.
 11. **The change is an ordinary edit of the parameter.** While the song plays, the module changes over by its own rules for a change of Source or Mode.
@@ -69,7 +70,7 @@ The descriptor says which input needs which choices, beside the parameter's othe
 - [ ] With a cable in `phase`, a new one in Clock or Select leaves Source, and the status bar says why (rule 4).
 - [ ] One undo takes back the cable and the choice, and one redo brings both back (rule 5).
 - [ ] Pulling the cable leaves the choice (rule 6).
-- [ ] A drag, the keyboard, and Join each set the choice (rule 8).
+- [ ] A drag and the keyboard each set the choice, and Join makes no cable into these inputs (rule 8).
 - [ ] Opening, pasting, and duplicating keep the choices (rule 9).
 - [ ] A cable into a sub-patch from outside leaves the choices inside (rule 10).
 - [ ] On Clock with no cable in Clock, each of the seven modules gives the same output as on its choice that follows the song, bit for bit (rule 12).
@@ -81,7 +82,8 @@ The descriptor says which input needs which choices, beside the parameter's othe
 ## Out of scope
 
 - **Level on MIDI Note and Voice Assigner.** It serves the Quietest choice only. That cable closes a feedback loop, and the choice is offered only with more than one voice, so it needs rules of its own.
-- **Inputs past a set count,** such as In 5 to In 8 on a Selector whose Count is 4. They are shown as past the count ([module faces](module-faces.md)).
+- **Inputs past a set count,** such as In 5 to In 8 on a Selector whose Count is 4, or Trigger on a Scale and Tuning with one scale. They are shown as past the count ([module faces](module-faces.md)).
+- **A Reset cable.** Reset sends a pattern or a random order back to its start, so with nothing to send back it does nothing. No one choice would make it useful.
 - **Hiding an input that the choice does not use.** The jack stays, so the cable can be plugged in to begin with.
 
 ## Open points
