@@ -204,7 +204,7 @@ Why: during M3, nearly every module pull request conflicted with every other one
 
 ### Test speed and health
 
-**No test may take ten seconds in CI.** CI stops a test at ten seconds, and the run fails (`slow-timeout` in `.config/nextest.toml`). Every pull request waits for every test, so one long test slows down everyone, on every push. Some of CI's runners take twice as long as others, so aim for four seconds there. A test of sound or numbers runs 10 to 25 times slower in the Coverage tests jobs than on your machine, because they count every line. One in the Heavy audio tests job, which counts none, takes about as long as here.
+**No test may take ten seconds in CI.** CI stops a test at ten seconds, and the run fails (`slow-timeout` in `.config/nextest.toml`). Every pull request waits for every test, so one long test slows down everyone, on every push. Some of CI's runners take up to four times as long as others, so each test job first times a small program, and gives every test more time on a slow machine (`scripts/test_time_limit.py`). That is a rough measure, so aim for four seconds there. A test of sound or numbers runs 10 to 25 times slower in the Coverage tests jobs than on your machine, because they count every line. One in the Heavy audio tests job, which counts none, takes about as long as here.
 
 - **Play as little as proves the claim.** Do not play a whole song or a whole patch when one bar, one part, or a faster tempo shows the same. Drop the modules the test does not listen to (`upstream_of` in the module tests' `common`).
 - **Do not play it once more for each setting.** For block sizes, two renders are enough: one in even buffers, and one in buffers of mixed sizes (`MIXED_BUFFERS`).
