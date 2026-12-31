@@ -179,6 +179,31 @@ fn a_technique_belongs_to_a_note() {
     assert!(air.pressure < 1e-5 && air.used.phase() > used);
 }
 
+/// Count the pressure pulses in a steady second after the attack.
+/// Turn off breath drift so only the tongue moves the pressure.
+#[test]
+fn flutter_pulses_22_times_a_second() {
+    for rate in [8_000, 44_100, 48_000, 96_000] {
+        let mut air = Breath::new(rate as f32).with_motion(6.5, 0.0);
+        let mut play = Play {
+            technique: Technique::Flutter,
+            supply: Supply::Endless,
+            strike: true,
+            ..held(1.0)
+        };
+        let mut pulses = 0;
+        for i in 0..2 * rate {
+            let before = air.pressure;
+            air.tick(&play, 1.0, 1.0);
+            play.strike = false;
+            if i >= rate && before < 0.9 && air.pressure >= 0.9 {
+                pulses += 1;
+            }
+        }
+        assert_eq!(pulses, 22, "{rate} Hz");
+    }
+}
+
 /// A fresh key starts at once, even part way through an automatic rest.
 /// The leading phase, on the other hand, keeps a whole section together.
 #[test]
@@ -333,6 +358,7 @@ fn the_last_note_keeps_its_level_during_an_inhale() {
 fn the_external_phase_does_not_spend_the_players_supply() {
     let mut air = Breath::new(48_000.0);
     let mut play = held(1.0);
+    air.tick(&play, 0.5, 1.0);
     air.used.set(0.94);
     for (phase, turn) in [(0.9_f32, true), (1.0, false), (0.25, false), (0.90, true)] {
         play.supply = Supply::Follow(f64::from(phase));

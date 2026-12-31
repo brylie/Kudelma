@@ -34,7 +34,7 @@ A low double reed with a curved bocal. Vent selected attacks to start in the upp
 |---|---|---|---|
 | **Pressure** (`pressure`) | 0 to 1.1 (shown as 0% to 110%) | 54% | How hard to blow. At 100% the resting reed closes. If the note stops, move back towards the middle. |
 | **Bocal** (`bocal`) | -15 to 15 mm | 0 mm | Millimetres added to the curved tube between the reed and bore. Pull it out to lower the note, especially on high keys. |
-| **Vent** (`vent`) | 0 to 1 (shown as 0% to 100%) | 75% | How far the vent opens on the next attack. It helps A3 through C4 and D4 start in the upper register. |
+| **Vent** (`vent`) | 0 to 1 (shown as 0% to 100%) | 100% | How far the vent opens on the next attack. On A3 through C4 and D4, open it further to hear less of the lower octave. Other notes ignore it. |
 | **Lip cushion** (`lip_cushion`) | 0 to 1 (shown as 0% to 100%) | 50% | How far the lips cushion the reed. A softer edge takes less air and the blades close sooner. |
 | **Vibrato** (`vibrato`) | 0 to 26 cents | 3.4 cents | How far the player rocks the pitch either way in cents. The movement grows after the attack. |
 | **Technique** (`technique`) | Tongued, Soft, Accent, Flutter, or Staccato | Tongued | How the next key speaks. Tongued starts clearly, Soft builds gradually, Accent adds pressure for 100 ms, Flutter rolls the tongue at 22 Hz and Staccato cuts the air after 150 ms. |
@@ -71,7 +71,7 @@ Play A3 on the on-screen keyboard. Move **Lip cushion** by hand or with the MIDI
 ```ron example
 Patch(
     version: 1,
-    metadata: Metadata(name: "Opening the vent"),
+    metadata: Metadata(name: "Cushioning the bassoon reed"),
     modules: [
         PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"octave": -1}),
         PatchModule(id: 2, kind: "core.io.midi-controller@1", params: {"controller": 1}),
@@ -93,7 +93,7 @@ Patch(
 
 ## Why it works this way
 
-The small vent helps a higher resonance start on A3 through C4 and on D4. It opens briefly at the attack. Pulling out the Bocal adds length to the tube and lowers the pitch. The same extra length has a larger effect on high notes.
+The vent opens briefly at the start of A3 through C4 and D4. Other notes ignore it. At 0% you hear the lower octave at first. Open **Vent** further to hear less of it, or set it to 100% to start in the upper register. Pulling out the Bocal adds length to the tube and lowers the pitch. The same extra length has a larger effect on high notes.
 
 The left gauge shows how much breath is left. The line below shows how much of the tube sounds. Choose **Endless** for a continuous note.
 

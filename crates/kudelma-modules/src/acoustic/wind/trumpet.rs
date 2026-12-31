@@ -19,24 +19,21 @@ const PARAMS: [ParamSpec; 11] = [
         "How far the first piston moves. At 50% the air path narrows. At 100% the pitch \
                 falls a whole tone.",
         0.0,
-    )
-    .reads_zero_as("Key pitch"),
+    ),
     share(
         "second_valve",
         "Second valve",
         "How far the second piston moves. Press it all the way to lower the open note \
                 one semitone.",
         0.0,
-    )
-    .reads_zero_as("Key pitch"),
+    ),
     share(
         "third_valve",
         "Third valve",
         "How far the third piston moves. Fully down, it lowers the open note three \
                 semitones.",
         0.0,
-    )
-    .reads_zero_as("Key pitch"),
+    ),
     control(
         "third_slide",
         "Third slide",
@@ -48,7 +45,7 @@ const PARAMS: [ParamSpec; 11] = [
         0.0,
     )
     .smooth(GLIDE)
-    .reads_zero_as("Key pitch"),
+    .reads_zero_as("0 mm"),
     control(
         "mute",
         "Mute",
@@ -121,9 +118,7 @@ pub static TRUMPET: ModuleDescriptor = ModuleDescriptor {
             Widget::number(20, 6, "seed"),
             Widget::knob(0, 9, "pressure").wide(5),
             Widget::knob(5, 9, "lip_slur").wide(5),
-            Widget::knob(10, 9, "first_valve")
-                .captioned("Half valve at 50%")
-                .wide(8),
+            Widget::knob(10, 9, "first_valve").wide(8),
             Widget::select(18, 9, "mute").wide(7),
         ],
     ),

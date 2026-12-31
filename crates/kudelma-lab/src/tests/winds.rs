@@ -265,11 +265,21 @@ fn the_bassoon_vents_the_start_of_a_middle_note() {
         levels[4] - levels[3]
     };
     let closed = play(220, 0);
-    let open = play(220, 75);
-    assert!(lower(&closed[1920..5760]) > -10.0);
-    assert!(lower(&open[1920..5760]) < -30.0);
+    let attack = |vent| lower(&play(220, vent)[1920..5760]);
+    let mut previous = lower(&closed[1920..5760]);
+    assert!(previous > -10.0);
+    for vent in [50, 75, 90, 100] {
+        let level = attack(vent);
+        assert!(level < previous, "Vent {vent}% gave {level} dB after {previous} dB");
+        previous = level;
+    }
+    assert!(previous < -30.0);
     assert!(lower(&closed[14400..]) < -30.0);
-    assert_eq!(play(196, 0), play(196, 75));
+    // G sharp 3 through E flat 4, including the gap at C sharp 4.
+    for hz in [208, 220, 233, 247, 262, 277, 294, 311] {
+        let vented = matches!(hz, 220 | 233 | 247 | 262 | 294);
+        assert_eq!(play(hz, 0) != play(hz, 100), vented, "{hz} Hz");
+    }
 }
 
 /// On a short air column the player can lower the pitch further

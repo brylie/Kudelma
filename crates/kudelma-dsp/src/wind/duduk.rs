@@ -7,7 +7,7 @@ use super::Play;
 use super::air::{Band, Mode, Motion};
 use super::breath::Breath;
 use super::{Kept, per_sample};
-use crate::{filter::flushed, noise::next_white, oscillator::sine, phase::Phasor};
+use crate::{exact, filter::flushed, noise::next_white, oscillator::sine, phase::Phasor};
 /// Controls of the duduk. Fractions use 1 for 100%.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
@@ -130,7 +130,7 @@ impl Duduk {
         let speed = if drive < 0.0 { 0.08 * self.speed } else { self.speed };
         let strength = self.first.tick(speed, drive);
         let cents = settings.bend_cents();
-        let ratio = self.bend.of(cents, |c| (c / 1200.0).exp2());
+        let ratio = self.bend.of(cents, |c| exact::exp2_wide(f64::from(c) / 1200.0));
         let vibrato = vibrato * sine(self.lip.tick(self.step)) * (self.breath.age() * 3.0 - 0.42).clamp(0.0, 1.0);
         let hz = self.breath.hz * ratio;
         let pitch = hz * (1.0 + 0.0005776 * vibrato + 0.0013 * drift);

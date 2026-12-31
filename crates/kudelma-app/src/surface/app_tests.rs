@@ -93,6 +93,58 @@ fn shown(app: &App, tile: u32, name: &str) -> kudelma_canvas::WidgetValue {
     app.session.values.get(tile, index).expect("a value").clone()
 }
 
+/// A choice on a sub-patch follows the inner player's Lungs cable. The
+/// stored choice can still change while the cable leads the breath.
+#[test]
+fn a_surface_shows_who_leads_the_breath() {
+    use kudelma_core::output;
+    use kudelma_modules::acoustic::{CLARINET, FLUTE};
+
+    let patch = r#"Patch(
+        version: 1,
+        subpatches: {
+            "duet": SubPatch(
+                metadata: Metadata(name: "Duet"),
+                modules: [
+                    PatchModule(id: 1, kind: "core.acoustic.flute@1"),
+                    PatchModule(id: 2, kind: "core.acoustic.clarinet@1"),
+                ],
+                exposed: [Exposed(name: "Breath length", module: 2, param: "breath_length")],
+            ),
+        },
+        modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("duet"))],
+    )"#;
+    let mut ui = Ui::with_app(app_of(patch));
+    let duet = at(ui.app(), &[1]);
+    let flute = ModuleId(at(ui.app(), &[1, 1]));
+    let reed = ModuleId(at(ui.app(), &[1, 2]));
+    let check = |ui: &mut Ui, text: &str, dimmed: bool| {
+        let _ = ui.redraw();
+        let value = shown(ui.app(), duet, "Breath length");
+        assert_eq!(value.text, text);
+        assert_eq!(value.dimmed, dimmed);
+    };
+    ui.centre_on(duet);
+    check(&mut ui, "Turns", false);
+    let c = &mut ui.app_mut().session.controller;
+    c.connect_ports(flute, output!(FLUTE, "breath"), reed, input!(CLARINET, "lungs"))
+        .unwrap();
+    ui.app_mut().commit();
+    check(&mut ui, "Led by Lungs", true);
+    let path = ["Duet, Sub-patch", "Breath length: Turns"];
+    assert_eq!(
+        ui.a11y_tree().path(&path).description(),
+        Some("Led by Lungs. Press for Endless.")
+    );
+    ui.a11y_action(&path[..], accesskit::Action::Click);
+    check(&mut ui, "Led by Lungs", true);
+    let c = &mut ui.app_mut().session.controller;
+    let lungs = c.input(reed, input!(CLARINET, "lungs")).unwrap();
+    c.disconnect(lungs).unwrap();
+    ui.app_mut().commit();
+    check(&mut ui, "Endless", false);
+}
+
 /// A light on a surface shows the inner display value, and the inner light
 /// shows the same. A trigger lights both: its value is read once for the two
 /// (panels.md, One reading, several widgets).

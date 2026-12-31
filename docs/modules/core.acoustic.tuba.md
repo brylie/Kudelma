@@ -34,9 +34,9 @@ A contrabass tuba in C. Slur down to the pedal or combine the fourth and long fi
 |---|---|---|---|
 | **Pressure** (`pressure`) | 0 to 1 (shown as 0% to 100%) | 60% | How hard to blow. Higher pressure brings out the upper harmonics and uses more air. |
 | **Lip slur** (`lip_slur`) | -1 to 1 (shown as −100% to 100%) | 0% | Ease the lips down or up. Pass 72% either way to reach the next resonance. Come back inside 68% to return to the keyed note. |
-| **First valve** (`first_valve`) | 0 to 1 (shown as Key pitch to 100%) | Key pitch | Press fully to lower the open note a whole tone. With the fourth down, use the long fifth instead for a full tone. |
-| **Fourth valve** (`fourth_valve`) | 0 to 1 (shown as Key pitch to 100%) | Key pitch | How far the fourth valve moves. Fully down it lowers C2 to G1. Add the long fifth to reach F1. |
-| **Long fifth valve** (`long_fifth_valve`) | 0 to 1 (shown as Key pitch to 100%) | Key pitch | How far the long fifth valve moves. It adds enough tubing to lower the note a whole tone with the fourth valve down. |
+| **First valve** (`first_valve`) | 0 to 1 (shown as 0% to 100%) | 0% | Press fully to lower the open note a whole tone. With the fourth down, use the long fifth instead for a full tone. |
+| **Fourth valve** (`fourth_valve`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the fourth valve moves. Fully down it lowers C2 to G1. Add the long fifth to reach F1. |
+| **Long fifth valve** (`long_fifth_valve`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the long fifth valve moves. It adds enough tubing to lower the note a whole tone with the fourth valve down. |
 | **Technique** (`technique`) | Tongued, Soft, Accent, Flutter, or Staccato | Tongued | How the next key speaks. Tongued starts clearly, Soft builds gradually, Accent adds pressure for 100 ms, Flutter rolls the tongue at 22 Hz and Staccato cuts the air after 150 ms. |
 | **Breath length** (`breath_length`) | Turns or Endless | Turns | Turns leaves a 180 ms pause to take a breath when the air runs out. Endless holds a drone. A cable on Lungs leads either way. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Chooses the small changes of pressure, tuning and air noise. Each voice has its own stream. A new seed takes effect on the next note. |

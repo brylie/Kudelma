@@ -88,6 +88,10 @@ const _: () = {
     is_send::<voice::Allocator>();
     is_send::<wind::reed::Clarinet>();
     is_send::<wind::reed::BassClarinet>();
+    is_send::<wind::saxophone::Soprano>();
+    is_send::<wind::saxophone::Alto>();
+    is_send::<wind::saxophone::Tenor>();
+    is_send::<wind::saxophone::Baritone>();
     is_send::<wind::flute::Flute>();
     is_send::<wind::piccolo::Piccolo>();
     is_send::<wind::recorder::Recorder>();
@@ -98,12 +102,15 @@ const _: () = {
     is_send::<wind::duduk::Duduk>();
     is_send::<wind::horn::Horn>();
     is_send::<wind::trombone::Trombone>();
+    is_send::<wind::trumpet::Trumpet>();
+    is_send::<wind::tuba::Tuba>();
     is_send::<wavetable::builtin::BuiltinBuilder>();
     is_send::<wavetable::levels::LevelBuilder>();
     is_send::<wavetable::reader::Reader>();
 
     is_copy::<wind::Play>();
     is_copy::<wind::reed::Settings>();
+    is_copy::<wind::saxophone::Settings>();
     is_copy::<wind::flute::Settings>();
     is_copy::<wind::piccolo::Settings>();
     is_copy::<wind::recorder::Settings>();
@@ -114,6 +121,8 @@ const _: () = {
     is_copy::<wind::duduk::Settings>();
     is_copy::<wind::horn::Settings>();
     is_copy::<wind::trombone::Settings>();
+    is_copy::<wind::trumpet::Settings>();
+    is_copy::<wind::tuba::Settings>();
     is_copy::<dynamics::Coefficients>();
     is_copy::<dynamics::follower::Coefficients>();
     is_copy::<echo::Reverser>();

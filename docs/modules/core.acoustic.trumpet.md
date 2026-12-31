@@ -34,10 +34,10 @@ A B flat trumpet. Stop the first valve halfway to hear air through the piston, o
 |---|---|---|---|
 | **Pressure** (`pressure`) | 0 to 1 (shown as 0% to 100%) | 60% | How hard to blow. Higher pressure brings out the upper harmonics and uses more air. |
 | **Lip slur** (`lip_slur`) | -1 to 1 (shown as −100% to 100%) | 0% | Ease the lips down or up. Pass 72% either way to reach the next resonance. Come back inside 68% to return to the keyed note. |
-| **First valve** (`first_valve`) | 0 to 1 (shown as Key pitch to 100%) | Key pitch | How far the first piston moves. At 50% the air path narrows. At 100% the pitch falls a whole tone. |
-| **Second valve** (`second_valve`) | 0 to 1 (shown as Key pitch to 100%) | Key pitch | How far the second piston moves. Press it all the way to lower the open note one semitone. |
-| **Third valve** (`third_valve`) | 0 to 1 (shown as Key pitch to 100%) | Key pitch | How far the third piston moves. Fully down, it lowers the open note three semitones. |
-| **Third slide** (`third_slide`) | 0 to 35 (shown as Key pitch to 35 mm) | Key pitch | Millimetres the third slide moves out. With the first and third valves down, pull it out about 17 mm to correct the pitch. It has no effect with the third valve up. |
+| **First valve** (`first_valve`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the first piston moves. At 50% the air path narrows. At 100% the pitch falls a whole tone. |
+| **Second valve** (`second_valve`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the second piston moves. Press it all the way to lower the open note one semitone. |
+| **Third valve** (`third_valve`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the third piston moves. Fully down, it lowers the open note three semitones. |
+| **Third slide** (`third_slide`) | 0 to 35 (shown as 0 mm to 35 mm) | 0 mm | Millimetres the third slide moves out. With the first and third valves down, pull it out about 17 mm to correct the pitch. It has no effect with the third valve up. |
 | **Mute** (`mute`) | Open, Straight, or Cup | Open | Change the bell while you play. Straight brings out a narrow, bright band. Cup softens the upper harmonics. |
 | **Technique** (`technique`) | Tongued, Soft, Accent, Flutter, or Staccato | Tongued | How the next key speaks. Tongued starts clearly, Soft builds gradually, Accent adds pressure for 100 ms, Flutter rolls the tongue at 22 Hz and Staccato cuts the air after 150 ms. |
 | **Breath length** (`breath_length`) | Turns or Endless | Turns | Turns leaves a 180 ms pause to take a breath when the air runs out. Endless holds a drone. A cable on Lungs leads either way. |
@@ -63,16 +63,16 @@ A B flat trumpet. Stop the first valve halfway to hear air through the piston, o
 
 Give a melody a clear attack, then change its colour without lifting the key. This B flat trumpet plays at sounding pitch from E3 to D6.
 
-**Try this.** Hold middle C. Turn **Half valve** to 50% and hear the air around the note. Go all the way down and the note clears at B flat 3. Return to zero. Switch **Mute** from Open to Straight, then Cup, on one breath.
+**Try this.** Hold middle C. Turn **First valve** to 50% and hear the air around the note. Go all the way down and the note clears at B flat 3. Return to zero. Switch **Mute** from Open to Straight, then Cup, on one breath.
 
 ## Example patch
 
-Play C4 on the on-screen keyboard. Move **Half valve** by hand or with the MIDI modulation wheel.
+Play C4 on the on-screen keyboard. Move **First valve** by hand or with the MIDI modulation wheel.
 
 ```ron example
 Patch(
     version: 1,
-    metadata: Metadata(name: "Through half valve"),
+    metadata: Metadata(name: "Halfway down the first valve"),
     modules: [
         PatchModule(id: 1, kind: "core.control.keyboard@1"),
         PatchModule(id: 2, kind: "core.io.midi-controller@1", params: {"controller": 1}),
@@ -94,7 +94,7 @@ Patch(
 
 ## Why it works this way
 
-Each valve adds a loop of pipe. Halfway down a piston partly blocks both routes. The panel and **First valve** in the inspector move the same piston. **Key pitch** means the piston is up.
+Each valve adds a loop of pipe. Halfway down a piston partly blocks both routes. At 0% the piston is up. At 100% the air takes the longer path through the loop.
 
 With C4 held, press the first and third valves fully. The note sounds a little sharp of G3. Pull **Third slide** out about 17 mm to bring it in tune. Add the second valve for F sharp 3 and try 32 mm. A lip slur crosses to a neighbouring resonance past 72% and returns inside 68%.
 

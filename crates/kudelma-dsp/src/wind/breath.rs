@@ -245,10 +245,10 @@ impl Breath {
         if let Supply::Follow(phase) = supply {
             // A cable carries f32. Its 0.9 is just below 0.9 in f64.
             let inhale = f64::from(0.9_f32);
-            // The phase keeps moving between notes. Only a held key can
-            // send a trigger, and a key struck mid-inhale gets no late one.
-            self.turn = held && phase >= inhale && (self.following.is_none() || !self.inhaling);
+            // Only interrupt a breath that was flowing on the last frame.
+            // This includes plugging the cable into a sounding note.
             self.inhaling = phase >= inhale;
+            self.turn = held && self.blowing && self.inhaling;
             self.following = Some((phase as f32).min(crate::phase::LAST));
             return held && !self.inhaling;
         }

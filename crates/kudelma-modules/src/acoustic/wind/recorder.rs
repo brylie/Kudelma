@@ -14,7 +14,8 @@ const PARAMS: [ParamSpec; 8] = [
     share(
         "thumb_leak",
         "Thumb leak",
-        "How far the thumb uncovers the back hole. Opening it helps the octave sound.",
+        "How far the thumb uncovers the back hole. At the starting Pressure a small \
+            leak can leave the sound unchanged. Blow harder to reach the octave with less leak.",
         0.0,
     ),
     share(

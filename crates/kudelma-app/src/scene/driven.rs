@@ -8,7 +8,7 @@ use kudelma_patch::Hierarchy;
 
 /// Name the cable leading a choice. Leave its setting editable so the
 /// player can choose what happens when the cable comes out.
-pub(super) fn show_leader(
+pub(crate) fn show_leader(
     graph: &Graph,
     id: ModuleId,
     d: &ModuleDescriptor,

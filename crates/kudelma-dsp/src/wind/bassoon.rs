@@ -13,7 +13,8 @@ pub struct Settings {
     pub pressure: f32,
     /// Bocal, -15 to 15 mm.
     pub bocal: f32,
-    /// Vent on the next attack, from 0 to 1.
+    /// Vent on the next attack of A3 through C4 or D4, from 0 to 1.
+    /// A fully open vent keeps the lower octave out. Other notes ignore it.
     pub vent: f32,
     /// Lip cushion, 0 to 1.
     pub cushion: f32,
@@ -27,7 +28,7 @@ impl Default for Settings {
         Self {
             pressure: 0.54,
             bocal: 0.0,
-            vent: 0.75,
+            vent: 1.0,
             cushion: 0.5,
             vibrato: 3.4,
         }
@@ -175,7 +176,7 @@ impl Bassoon {
         if play.strike {
             self.flick = if (214.0..270.0).contains(&play.hz) || (285.0..302.0).contains(&play.hz) {
                 self.vent = flick;
-                (1.0 - flick * 1.35).max(0.0)
+                1.0 - flick
             } else {
                 self.vent = 0.0;
                 0.0

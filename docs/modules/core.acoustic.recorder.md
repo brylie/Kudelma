@@ -33,7 +33,7 @@ A soprano recorder with a windway to aim the air. Let the thumb leak a little to
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Pressure** (`pressure`) | 0 to 1 (shown as 0% to 100%) | 51% | How hard to blow through the windway. Strong air helps the octave speak. |
-| **Thumb leak** (`thumb_leak`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the thumb uncovers the back hole. Opening it helps the octave sound. |
+| **Thumb leak** (`thumb_leak`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the thumb uncovers the back hole. At the starting Pressure a small leak can leave the sound unchanged. Blow harder to reach the octave with less leak. |
 | **Windway height** (`windway_height`) | 0 to 1 (shown as 0% to 100%) | 48% | Height of the channel guiding air towards the edge. A taller channel spends more of the breath. |
 | **Tongue hiss** (`tongue_hiss`) | 0 to 1 (shown as 0% to 100%) | 28% | How much air escapes in the first 40 ms of the stroke. |
 | **Technique** (`technique`) | Tongued, Soft, Accent, Flutter, or Staccato | Tongued | How the next key speaks. Tongued starts clearly, Soft builds gradually, Accent adds pressure for 100 ms, Flutter rolls the tongue at 22 Hz and Staccato cuts the air after 150 ms. |
@@ -91,7 +91,7 @@ Patch(
 
 ## Why it works this way
 
-A narrow channel guides the air to the edge. The back hole lets the first resonance lose energy so the next one can take over. Tongue hiss belongs to the start of the note. Lift the key and play again to hear a change to it.
+A narrow channel guides the air to the edge. The back hole lets the first resonance lose energy so the next one can take over. At the starting **Pressure**, a small **Thumb leak** can leave the sound unchanged. Blow harder and a smaller leak brings out the octave. Tongue hiss belongs to the start of the note. Lift the key and play again to hear a change to it.
 
 The left gauge shows how much breath is left. The line below shows how much of the tube sounds. Choose **Endless** for a continuous note.
 

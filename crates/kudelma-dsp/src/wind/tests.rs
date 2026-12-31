@@ -163,13 +163,13 @@ fn the_bassoon_vents_only_the_selected_attacks() {
         ..Play::default()
     };
     bassoon.tick(&settings, &note);
-    assert_eq!(bassoon.vent(), 0.75);
+    assert_eq!(bassoon.vent(), 1.0);
     note.strike = false;
     settings.vent = 0.2;
     for _ in 0..4800 {
         bassoon.tick(&settings, &note);
     }
-    assert!((0.6..0.7).contains(&bassoon.vent()));
+    assert!((0.89..0.91).contains(&bassoon.vent()));
     for _ in 0..4800 {
         bassoon.tick(&settings, &note);
     }

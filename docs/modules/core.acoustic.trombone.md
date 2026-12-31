@@ -33,9 +33,9 @@ A tenor trombone. Slide between pitches, add the F attachment and open or close 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Pressure** (`pressure`) | 0 to 1 (shown as 0% to 100%) | 60% | How hard to blow into the mouthpiece. A firm stroke fills the bell sooner and brings out the upper harmonics. |
-| **Slide travel** (`slide_travel`) | 0 to 620 (shown as Key pitch to 620 mm) | Key pitch | How far the slide travels from the keyed pitch, in millimetres. Each arm adds that length to the air column. |
+| **Slide travel** (`slide_travel`) | 0 to 620 (shown as 0 mm to 620 mm) | 0 mm | How far the slide travels from the keyed pitch, in millimetres. Each arm adds that length to the air column. |
 | **Lip slur** (`lip_slur`) | -1 to 1 (shown as −100% to 100%) | 0% | Ease the lips down or up. Pass 72% either way to reach the next resonance. Come back inside 68% to return to the keyed note. |
-| **F trigger** (`f_trigger`) | 0 to 1 (shown as Key pitch to 100%) | Key pitch | How far the trigger opens the F attachment. Fully down it lowers the keyed note by a fourth with the slide in. |
+| **F trigger** (`f_trigger`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the trigger opens the F attachment. Fully down it lowers the keyed note by a fourth with the slide in. |
 | **Plunger** (`plunger`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the plunger closes over the bell. Move it while playing to shape the upper harmonics. |
 | **Technique** (`technique`) | Tongued, Soft, Accent, Flutter, or Staccato | Tongued | How the next key speaks. Tongued starts clearly, Soft builds gradually, Accent adds pressure for 100 ms, Flutter rolls the tongue at 22 Hz and Staccato cuts the air after 150 ms. |
 | **Breath length** (`breath_length`) | Turns or Endless | Turns | Turns leaves a 180 ms pause to take a breath when the air runs out. Endless holds a drone. A cable on Lungs leads either way. |

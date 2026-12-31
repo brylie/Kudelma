@@ -29,7 +29,7 @@ pub const ENTRY: Entry = Entry {
     controls: &[
         Control::new("breath", "Pressure", "%", [0.0, 110.0], 54.0),
         Control::new("bocal", "Bocal length change", "mm", [-15.0, 15.0], 0.0),
-        Control::new("flick", "Vent on the next attack", "%", [0.0, 100.0], 75.0),
+        Control::new("flick", "Vent on the next attack", "%", [0.0, 100.0], 100.0),
         Control::new("cushion", "Lip cushion", "%", [0.0, 100.0], 50.0),
         Control::new("vibrato", "Vibrato", "cent", [0.0, 26.0], 3.4),
         TECHNIQUE,

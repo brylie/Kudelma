@@ -22,7 +22,7 @@ const PARAMS: [ParamSpec; 9] = [
         0.0,
     )
     .smooth(GLIDE)
-    .reads_zero_as("Key pitch"),
+    .reads_zero_as("0 mm"),
     LIP_SLUR_CONTROL,
     share(
         "f_trigger",
@@ -30,8 +30,7 @@ const PARAMS: [ParamSpec; 9] = [
         "How far the trigger opens the F attachment. Fully down it lowers the keyed \
             note by a fourth with the slide in.",
         0.0,
-    )
-    .reads_zero_as("Key pitch"),
+    ),
     share(
         "plunger",
         "Plunger",

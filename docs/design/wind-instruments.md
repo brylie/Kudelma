@@ -22,7 +22,7 @@ Each instrument has its own entry in the browser. The tables give the last part 
 
 **Endless** keeps Breath at zero and sends no Turn. A cable on Lungs takes over from either choice. Breath length dims and reads “Led by Lungs”. The picture shows the phase and the playing state. A phase alone cannot give a time in seconds. The player keeps the air already used until the cable comes out. The last tenth of the incoming phase is for breathing in. Holding that value gives one Turn, even with a slow or stepped source. A held key speaks again when the phase falls below 90%. The gate still has to be high. Endless and Lungs leave the long change of level to the player. Small changes of breath remain.
 
-With Gate low, Breath still follows Lungs but Turn stays low. A key pressed during an inhale waits for the next exhale. It sends no late trigger. This keeps a free-running LFO from firing another part after a [stop](clock.md#rules).
+With Gate low, Breath still follows Lungs but Turn stays low. A key pressed during an inhale waits for the next exhale. It sends no late trigger, even if the key is down on the first frame. Connecting Lungs during a sounding note still sends one Turn if the incoming phase is in its last tenth. This keeps a free-running LFO from firing another part after a [stop](clock.md#rules).
 
 **Technique** applies from the next stroke. Tongued is the starting choice. Soft builds pressure gradually. Accent adds pressure that falls away in 100 ms. Flutter pulses at 22 Hz. Staccato stops the air after 150 ms. On release a closed reed stays closed and an overblown pipe keeps its register through the fade.
 
@@ -62,7 +62,7 @@ Each starts with Pressure 54%, Reed opening 50% (15 to 85%), Jaw drop 0%, Subton
 |---|---|---|---|---|
 | Flute | `flute` | B3 to C7 | Pressure 60%, Jet angle 50%, Lip opening 50%, Breath noise 20%, Breath vibrato 0% | Jet angle changes the balance of even and odd harmonics. Soft takes longer to focus. Strong breath favours the octave. |
 | Piccolo | `piccolo` | D5 to C8 | Pressure 58%, Lip focus 55%, Bore Tapered or Straight (Tapered), Breath noise 16% | Narrow lips reach the octave sooner. Straight brings up the third harmonic and weakens the second. |
-| Soprano Recorder | `recorder` | C5 to D7 | Pressure 51%, Thumb leak 0%, Windway height 48%, Tongue hiss 28% | The leak favours the octave. Tongue hiss lasts up to 40 ms. |
+| Soprano Recorder | `recorder` | C5 to D7 | Pressure 51%, Thumb leak 0%, Windway height 48%, Tongue hiss 28% | Thumb leak works with Pressure. At higher pressure a smaller leak can bring out the octave. Tongue hiss lasts up to 40 ms. |
 | Pan Flute | `pan-flute` | F4 to C7 | Pressure 54%, Tilt away 0%, Lip opening 50%, Percussive air 12%, Breath vibrato 0% | Tilt lowers the pitch up to a semitone. Vibrato changes pressure and pitch at 4.7 Hz. Overblowing favours the third harmonic. |
 | Ocarina | `ocarina` | A4 to D flat 6 on Standard, B flat 5 to B6 on Small | Pressure 50%, Area covered 0% (0 to 25%), Finger vibrato 0% (0 to 6%), Vessel Standard or Small (Standard), Wind noise 18%, Breath movement 50% | Coverage lowers pitch. The finger dips it at 5.3 Hz. Strong breath raises pitch without a register jump. |
 
@@ -73,7 +73,7 @@ Fletcher (1999), sections 3 and 8, gives mode growth and jet motion. The flute u
 | Module | ID ending | Sounding range | Controls | Playing movement |
 |---|---|---|---|---|
 | Oboe | `oboe` | B flat 3 to A flat 6 | Pressure 52%, Blade gap 50% (10 to 90%), Reed roll 50%, Vibrato 1.3 cents (0 to 36) | Rolling the reed bends both ways. A soft note wavers more. |
-| Bassoon | `bassoon` | B flat 1 to D5 | Pressure 54%, Bocal 0 mm (−15 to 15), Vent 75%, Lip cushion 50%, Vibrato 3.4 cents (0 to 26) | Vent reads “Next attack”. A short vent helps A3 through C4 and D4 speak in the upper register. |
+| Bassoon | `bassoon` | B flat 1 to D5 | Pressure 54%, Bocal 0 mm (−15 to 15), Vent 100%, Lip cushion 50%, Vibrato 3.4 cents (0 to 26) | Vent acts on the next attack of A3 through C4 and D4. Other notes ignore it. The lower octave fades as the vent opens and disappears at 100%. |
 | Duduk | `duduk` | F sharp 3 to A4, up to B4 with lips | Pressure 54%, Bridle 50% (10 to 90%), Lip bend 0 cents (−120 to 200), Hole cover 0%, Lip vibrato 1.6 cents (0 to 38) | Duduk in A. Covering the hole lowers the pitch up to a whole tone. The middle of its travel lets more air through. Endless supports a second player's dam. |
 
 The reed closes and a mode grows after Fletcher (1997, 1999). The missing tip of a cone sets the pulse width after Dalmont, Gilbert and Kergomard (2000). On the duduk the two blades drive a cylinder. See [cones and reeds](../research/2026-12-28-cones-and-reeds.md).
@@ -89,7 +89,7 @@ Lip slur starts at 0% and goes from −100% to 100%. Passing 72% in either direc
 | Trombone | `trombone` | E2 to C5 | Pressure 60%, Slide travel 0 mm (0 to 620), Lip slur, F trigger 0%, Plunger 0% | Tenor trombone. Slide travel adds length to both arms. The trigger lowers the open note by a fourth. The plunger changes the upper harmonics. |
 | Tuba | `tuba` | C1 to C4 | Pressure 60%, Lip slur, First, Fourth and Long fifth valve 0% | CC tuba. Slur down from C2 to the pedal C1. Fourth and Long fifth together reach F1 from C2. |
 
-Zero valve or slide travel means “Key pitch”. Valves, slides and the trigger add pipe to the note chosen by Pitch. On Trumpet the Half valve control and First valve in the inspector move the same piston. Its halfway point is 50%. The inspector also has Second valve, Third valve and Third slide. The example wheel moves the first piston. On Tuba the wheel slurs down. The three valves on this instrument are the first, fourth and long fifth. Flow through the lips follows Fletcher (1999), equation 7.2. The hand follows Watts (2009), figure 14. Pressure changes the pulse and the strength of the reflected wave. See [lips and bells](../research/2026-12-28-lips-and-bells.md) and [moving harmonics](../research/2026-12-29-moving-wind-harmonics.md).
+Valves and the trigger start at 0% and slides at 0 mm. Moving them adds pipe to the note chosen by Pitch. On Trumpet, **First valve** moves the first piston. At 50% the piston partly blocks the air. The inspector also has Second valve, Third valve and Third slide. The example wheel moves the first piston. On Tuba the wheel slurs down. The three valves on this instrument are the first, fourth and long fifth. Flow through the lips follows Fletcher (1999), equation 7.2. The hand follows Watts (2009), figure 14. Pressure changes the pulse and the strength of the reflected wave. See [lips and bells](../research/2026-12-28-lips-and-bells.md) and [moving harmonics](../research/2026-12-29-moving-wind-harmonics.md).
 
 ## Faces
 

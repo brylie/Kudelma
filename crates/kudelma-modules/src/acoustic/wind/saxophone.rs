@@ -44,7 +44,8 @@ pub(super) const PARAMS: [ParamSpec; 10] = [
         [0.0, 35.0],
         0.0,
     )
-    .smooth(GLIDE),
+    .smooth(GLIDE)
+    .reads_zero_as("0 cents"),
     TECHNIQUE,
     LENGTH,
     SEED,

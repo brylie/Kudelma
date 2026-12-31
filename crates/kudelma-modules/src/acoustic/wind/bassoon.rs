@@ -20,11 +20,11 @@ const PARAMS: [ParamSpec; 9] = [
     control(
         "vent",
         "Vent",
-        "How far the vent opens on the next attack. It helps A3 through C4 and D4 start \
-            in the upper register.",
+        "How far the vent opens on the next attack. On A3 through C4 and D4, open it \
+            further to hear less of the lower octave. Other notes ignore it.",
         "",
         [0.0, 1.0],
-        0.75,
+        1.0,
     )
     .percent(),
     share(

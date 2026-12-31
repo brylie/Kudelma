@@ -86,6 +86,14 @@ pub fn surface_values(
                 origin: crate::scene::arc_origin(&target.spec),
                 ..WidgetValue::default()
             };
+            crate::scene::show_leader(
+                graph,
+                target.module,
+                node.descriptor,
+                target.kind,
+                &target.spec,
+                &mut widget_value,
+            );
             if hierarchy.exposed_item(instance, item).is_some_and(is_scene_part) {
                 crate::scene_lists::bar::name_end(graph, target.module, target.index, &mut widget_value);
             }

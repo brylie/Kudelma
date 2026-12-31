@@ -656,16 +656,14 @@ fn each_wind_player_spends_air_in_the_overlay() {
             assert!(line.contains(&reading), "{id}: {line}");
         }
         if id == BASSOON.id {
-            assert!(line.contains("Vent next attack 75%."), "{line}");
+            assert!(line.contains("Vent next attack 100%."), "{line}");
             assert!(
                 line.contains(&format!("Vent open {:.0}%.", wind.movement * 100.0)),
                 "{line}"
             );
         } else if id == TRUMPET.id {
-            assert!(
-                line.contains("Half valve") && line.contains("First valve Key pitch."),
-                "{line}"
-            );
+            assert!(line.contains("First valve 0%."), "{line}");
+            assert_eq!(line.matches("First valve").count(), 1, "{line}");
             assert!(line.contains("Mute Open."), "{line}");
             assert_eq!(line.matches("Tongued").count(), 1, "{line}");
         } else if id == PICCOLO.id {
@@ -681,11 +679,14 @@ fn each_wind_player_spends_air_in_the_overlay() {
 /// its precision after an arrow key moves the slide or changes a bend.
 #[test]
 fn wind_face_values_match_their_controls() {
-    use kudelma_modules::acoustic::{DUDUK, TROMBONE, TRUMPET};
+    use kudelma_modules::acoustic::{BARITONE_SAX, DUDUK, TROMBONE, TRUMPET, TUBA};
     for (d, key, setting, text) in [
+        (&BARITONE_SAX, param!(BARITONE_SAX, "jaw_vibrato"), 0.0, "0 cents"),
+        (&TRUMPET, param!(TRUMPET, "first_valve"), 0.0, "0%"),
         (&TRUMPET, param!(TRUMPET, "first_valve"), 0.5, "50%"),
+        (&TUBA, param!(TUBA, "first_valve"), 0.0, "0%"),
         (&TRUMPET, param!(TRUMPET, "mute"), 2.0, "Cup"),
-        (&TROMBONE, param!(TROMBONE, "slide_travel"), 0.0, "Key pitch"),
+        (&TROMBONE, param!(TROMBONE, "slide_travel"), 0.0, "0 mm"),
         (&TROMBONE, param!(TROMBONE, "slide_travel"), 6.2, "6.2 mm"),
         (&DUDUK, param!(DUDUK, "lip_bend"), 3.2, "+3.2 cents"),
     ] {
@@ -697,7 +698,7 @@ fn wind_face_values_match_their_controls() {
             "{}",
             shown.line
         );
-        if d.id == TROMBONE.id || spec.name == "first_valve" {
+        if d.id == TROMBONE.id || d.id == BARITONE_SAX.id || (d.id == TRUMPET.id && spec.name == "first_valve") {
             assert!(
                 shown
                     .readouts

@@ -44,13 +44,7 @@ pub(super) fn settings(node: &Node, mode: Option<&'static str>) -> impl Iterator
         }
         let label = widget.caption.unwrap_or(spec.label);
         let value = crate::faces::value_words(spec, node.params[index]);
-        if widget.caption.is_some() && !label.starts_with(spec.label) {
-            // The first piston has a playing name on the panel and a
-            // mechanical one in the inspector. Give the player both.
-            Some(format!("{label}. {} {value}.", spec.label))
-        } else {
-            Some(format!("{label} {value}."))
-        }
+        Some(format!("{label} {value}."))
     })
 }
 

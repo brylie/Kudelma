@@ -37,7 +37,7 @@ An E flat alto saxophone. Cushion the reed to let air through as the upper harmo
 | **Jaw drop** (`jaw_drop`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the lower jaw falls. Ease it down to lower the note and lift it to return to the key. |
 | **Subtone** (`subtone`) | 0 to 1 (shown as 0% to 100%) | 0% | How much the lip cushions the reed. Raise it for a softer sound with more air and fewer high harmonics. |
 | **Growl** (`growl`) | 0 to 1 (shown as 0% to 100%) | 0% | How strongly the player hums into the mouthpiece. Listen for a rough edge on the note. |
-| **Jaw vibrato** (`jaw_vibrato`) | 0 to 35 cents | 0 cents | How far the jaw rocks the pitch either way after the attack. At zero you still hear small changes in the breath. |
+| **Jaw vibrato** (`jaw_vibrato`) | 0 to 35 (shown as 0 cents to 35 cents) | 0 cents | How far the jaw rocks the pitch either way after the attack. At zero you still hear small changes in the breath. |
 | **Technique** (`technique`) | Tongued, Soft, Accent, Flutter, or Staccato | Tongued | How the next key speaks. Tongued starts clearly, Soft builds gradually, Accent adds pressure for 100 ms, Flutter rolls the tongue at 22 Hz and Staccato cuts the air after 150 ms. |
 | **Breath length** (`breath_length`) | Turns or Endless | Turns | Turns leaves a 180 ms pause to take a breath when the air runs out. Endless holds a drone. A cable on Lungs leads either way. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Chooses the small changes of pressure, tuning and air noise. Each voice has its own stream. A new seed takes effect on the next note. |

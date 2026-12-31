@@ -55,7 +55,6 @@ fn words_of(spec: &kudelma_core::ParamSpec, value: f32) -> String {
     match spec.unit {
         "" if spec.options.integer || spec.options.part_way => crate::param::format(spec, value),
         "Hz" => hz_words(value),
-        // The slide reads "Key pitch" at rest and "6.2 mm" one step out.
         "dB" | "s" | "mm" | "cents" => crate::param::format(spec, value),
         "" => format!("{value:.2}"),
         unit => format!("{value:.2} {unit}"),

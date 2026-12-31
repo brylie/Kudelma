@@ -30,6 +30,7 @@ macro_rules! player_at {
 }
 
 mod gestures;
+mod wiring;
 
 const PLAYERS: &[Player] = &[
     player_at!(CLARINET, 62.0),
@@ -233,6 +234,29 @@ fn a_cable_leads_a_chord_and_gives_back_the_breath() {
     }
 }
 
+/// A key that starts during an inhale has no breath to interrupt.
+/// Plugging the same cable into a sounding note still sends one Turn.
+#[test]
+fn an_inhale_on_the_first_frame_waits_for_a_breath() {
+    for p in PLAYERS {
+        let mut module = make(p.d, &[]);
+        for phase in [0.9, 0.95, 1.0] {
+            let inhale = Stroke {
+                lungs: Some(phase),
+                ..p.held()
+            };
+            module.reset();
+            let [_, _, turn] = inhale.play(&mut *module, 8, 1);
+            assert!(turn.iter().all(|&x| !output_high(x)), "{} {phase}", p.d.id);
+            assert_eq!(p.status(&*module), "Breathing in", "{}", p.d.id);
+            p.held().play(&mut *module, 512, 512);
+            let [_, _, turn] = inhale.play(&mut *module, 8, 8);
+            assert!(output_high(turn[0]), "{} {phase}", p.d.id);
+            assert!(turn[1..].iter().all(|&x| !output_high(x)), "{}", p.d.id);
+        }
+    }
+}
+
 /// An LFO can lead many voices. Idle voices pass its phase on
 /// without firing Turn. Joining mid-inhale must not replay the edge.
 #[test]
@@ -247,6 +271,7 @@ fn only_held_keys_mark_the_start_of_an_inhale() {
             (1.0, 0.25, false, "Playing"),
             (1.0, 0.90, true, "Breathing in"),
             (0.0, 0.25, false, "Ready"),
+            (1.0, 0.90, false, "Breathing in"),
             (0.0, 0.90, false, "Ready"),
         ] {
             let key = Stroke {

@@ -19,24 +19,21 @@ const PARAMS: [ParamSpec; 9] = [
         "Press fully to lower the open note a whole tone. With the fourth down, use the \
                 long fifth instead for a full tone.",
         0.0,
-    )
-    .reads_zero_as("Key pitch"),
+    ),
     share(
         "fourth_valve",
         "Fourth valve",
         "How far the fourth valve moves. Fully down it lowers C2 to G1. Add the long \
                 fifth to reach F1.",
         0.0,
-    )
-    .reads_zero_as("Key pitch"),
+    ),
     share(
         "long_fifth_valve",
         "Long fifth valve",
         "How far the long fifth valve moves. It adds enough tubing to lower the note a \
                 whole tone with the fourth valve down.",
         0.0,
-    )
-    .reads_zero_as("Key pitch"),
+    ),
     TECHNIQUE,
     LENGTH,
     SEED,
