@@ -451,49 +451,72 @@ impl Report {
     /// as timing is never the same twice.
     #[must_use]
     pub fn changes(&self, before: &Self) -> Vec<String> {
-        let mut out = Vec::new();
-        let mut say = |what: String, was: Option<f64>, now: Option<f64>, small: f64, digits: usize| {
-            let same = match (was, now) {
-                (Some(was), Some(now)) => (was - now).abs() <= small,
-                (None, None) => true,
-                _ => false,
-            };
-            if !same {
-                out.push(format!(
-                    "{}: {what} was {}, is {}",
-                    self.instrument,
-                    or_dash(was, digits),
-                    or_dash(now, digits)
-                ));
-            }
+        let mut changes = Changes {
+            instrument: &self.instrument,
+            lines: Vec::new(),
         };
-        for now in &self.tuning {
-            let Some(was) = before.tuning.iter().find(|was| was.hz == now.hz) else {
+        changes.of_tuning(&before.tuning, &self.tuning);
+        changes.of_rates(&before.rates, &self.rates);
+        changes.of_random(&before.random, &self.random);
+        changes.of_cost(&before.cost, &self.cost);
+        changes.lines
+    }
+}
+
+/// The lines of [`Report::changes`], one group of measurements at a time.
+struct Changes<'a> {
+    instrument: &'a str,
+    lines: Vec<String>,
+}
+
+impl Changes<'_> {
+    /// Adds a line for `what`, unless it changed by `small` or less.
+    fn say(&mut self, what: String, was: Option<f64>, now: Option<f64>, small: f64, digits: usize) {
+        let same = match (was, now) {
+            (Some(was), Some(now)) => (was - now).abs() <= small,
+            (None, None) => true,
+            _ => false,
+        };
+        if !same {
+            let (was, now) = (or_dash(was, digits), or_dash(now, digits));
+            self.lines
+                .push(format!("{}: {what} was {was}, is {now}", self.instrument));
+        }
+    }
+
+    /// The pitch, onset, and level of each note.
+    fn of_tuning(&mut self, before: &[Tuning], all: &[Tuning]) {
+        for now in all {
+            let Some(was) = before.iter().find(|was| was.hz == now.hz) else {
                 continue;
             };
             let hz = now.hz;
-            say(format!("cents off at {hz} Hz"), was.cents, now.cents, 0.5, 1);
+            self.say(format!("cents off at {hz} Hz"), was.cents, now.cents, 0.5, 1);
             let ms = |s: Option<f64>| s.map(|s| s * 1000.0);
-            say(format!("ms to speak at {hz} Hz"), ms(was.onset), ms(now.onset), 5.0, 0);
+            self.say(format!("ms to speak at {hz} Hz"), ms(was.onset), ms(now.onset), 5.0, 0);
             let level = |x: f32| Some(f64::from(x));
-            say(format!("peak at {hz} Hz"), level(was.peak), level(now.peak), 0.01, 2);
+            self.say(format!("peak at {hz} Hz"), level(was.peak), level(now.peak), 0.01, 2);
             // A report from before loudness was measured has nothing to compare.
             if was.loudness.is_some() {
-                say(format!("loudness at {hz} Hz"), was.loudness, now.loudness, 0.5, 1);
+                self.say(format!("loudness at {hz} Hz"), was.loudness, now.loudness, 0.5, 1);
             }
             if was.soft_loudness.is_some() {
                 let what = format!("loudness of a soft note at {hz} Hz");
-                say(what, was.soft_loudness, now.soft_loudness, 0.5, 1);
+                self.say(what, was.soft_loudness, now.soft_loudness, 0.5, 1);
                 let what = format!("cents off of a soft note at {hz} Hz");
-                say(what, was.soft_cents, now.soft_cents, 0.5, 1);
+                self.say(what, was.soft_cents, now.soft_cents, 0.5, 1);
             }
         }
-        for now in &self.rates {
-            let Some(was) = before.rates.iter().find(|was| was.rate == now.rate) else {
+    }
+
+    /// Each sample rate against the usual one.
+    fn of_rates(&mut self, before: &[AtRate], all: &[AtRate]) {
+        for now in all {
+            let Some(was) = before.iter().find(|was| was.rate == now.rate) else {
                 continue;
             };
             let rate = now.rate;
-            say(
+            self.say(
                 format!("most cents off at a rate of {rate}"),
                 was.cents,
                 now.cents,
@@ -501,42 +524,49 @@ impl Report {
                 1,
             );
             let what = format!("most dB an octave differs at a rate of {rate}");
-            say(what, Some(was.band), Some(now.band), 0.5, 1);
+            self.say(what, Some(was.band), Some(now.band), 0.5, 1);
             // Which octave it is says little while both differences are small.
             if was.band.abs().max(now.band.abs()) > 0.5 {
                 let what = format!("Hz of that octave at a rate of {rate}");
-                say(what, Some(was.band_hz), Some(now.band_hz), 0.5, 0);
+                self.say(what, Some(was.band_hz), Some(now.band_hz), 0.5, 0);
             }
         }
+    }
+
+    /// The run with random controls.
+    fn of_random(&mut self, was: &Random, now: &Random) {
         let count = |x: u32| Some(f64::from(x));
-        let (was, now) = (&before.random, &self.random);
-        say(
+        self.say(
             "samples at the limit with random controls".into(),
             count(was.limited),
             count(now.limited),
             0.0,
             0,
         );
-        say(
+        self.say(
             "samples not finite with random controls".into(),
             count(was.not_finite),
             count(now.not_finite),
             0.0,
             0,
         );
-        for now in &self.cost {
-            let Some(was) = before.cost.iter().find(|was| was.copies == now.copies) else {
+    }
+
+    /// The time and memory of each number of copies.
+    fn of_cost(&mut self, before: &[Cost], all: &[Cost]) {
+        for now in all {
+            let Some(was) = before.iter().find(|was| was.copies == now.copies) else {
                 continue;
             };
             let copies = now.copies;
-            say(
+            self.say(
                 format!("% of real time for {copies} copies"),
                 was.percent,
                 now.percent,
                 was.percent.unwrap_or(0.0) * 0.25,
                 2,
             );
-            say(
+            self.say(
                 format!("KB for {copies} copies"),
                 Some(was.bytes as f64 / 1024.0),
                 Some(now.bytes as f64 / 1024.0),
@@ -544,7 +574,6 @@ impl Report {
                 0,
             );
         }
-        out
     }
 }
 

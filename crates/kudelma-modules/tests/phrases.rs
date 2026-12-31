@@ -326,6 +326,25 @@ fn a_stop_is_the_same_with_the_bar_phase_in_the_cable() {
     }
 }
 
+/// Three tiles that play `phrases`: one with no cable in Bar phase, one on the
+/// Transport's, and one on an LFO that goes on by itself, a little slower than the bars.
+/// Gives the tiles and the Transport.
+fn own_cabled_and_led(c: &mut Controller, phrases: &[(Clip, f32)], change_at: f32) -> ([ModuleId; 3], ModuleId) {
+    let transport = short_bars(c, 240.0);
+    let tiles = [(); 3].map(|()| tile(c, phrases));
+    let [_, cabled, led] = tiles;
+    let phase = output!(transport::TRANSPORT, "bar_phase");
+    c.connect_ports(transport, phase, cabled, input!(TILE, "bar_phase"))
+        .unwrap();
+    let lfo = add(c, &LFO, &[(param!(LFO, "rate"), 3.7)]);
+    c.connect_ports(lfo, output!(LFO, "phase"), led, input!(TILE, "bar_phase"))
+        .unwrap();
+    for tile in tiles {
+        c.set(tile, param!(TILE, "change_at"), change_at).unwrap();
+    }
+    (tiles, transport)
+}
+
 /// What a player does while the transport is stopped sounds only when it runs again
 /// (rule 8). With the Transport's Bar phase in the cable the samples are those of no
 /// cable, and with an LFO that goes on nothing sounds either. A new graph on
@@ -370,19 +389,8 @@ fn an_edit_while_stopped_waits_for_the_music() {
     for ((change_at, name, edit), block) in cases.zip([1, 77, 512].into_iter().cycle()) {
         let tiles = std::cell::RefCell::new(Vec::new());
         let build = |c: &mut Controller, _: ModuleId| {
-            let transport = short_bars(c, 240.0);
             let phrases = [(HELD, 3.0), (OTHER, 3.0)];
-            let [own, cabled, led] = [(); 3].map(|()| tile(c, &phrases));
-            let phase = output!(transport::TRANSPORT, "bar_phase");
-            c.connect_ports(transport, phase, cabled, input!(TILE, "bar_phase"))
-                .unwrap();
-            // One that goes on by itself, a little slower than the bars.
-            let lfo = add(c, &LFO, &[(param!(LFO, "rate"), 3.7)]);
-            c.connect_ports(lfo, output!(LFO, "phase"), led, input!(TILE, "bar_phase"))
-                .unwrap();
-            for tile in [own, cabled, led] {
-                c.set(tile, param!(TILE, "change_at"), change_at).unwrap();
-            }
+            let ([own, cabled, led], transport) = own_cabled_and_led(c, &phrases, change_at);
             *tiles.borrow_mut() = vec![own, cabled, led, transport];
             let outputs = |tile| {
                 let more = [(tile, output!(TILE, "start")), (tile, output!(TILE, "done"))];

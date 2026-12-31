@@ -85,41 +85,39 @@ fn sections_are_about_as_loud() {
     }
 }
 
+/// The size of three seconds of a viola section's A3, after its first second, played by
+/// the people of `seed`.
+fn size_of_people(seed: u32, settings: &section::Settings) -> f32 {
+    let mut section = Section::new(RATE, &std::array::from_fn(|lane| 100 * seed + lane as u32));
+    let play = |at: usize| bowed::Play {
+        hz: 220.0,
+        gate: true,
+        strike: (at == 0).then_some(1.0),
+        arm: 0.0,
+    };
+    let sound: Vec<f32> = (0..192_000).map(|at| section.tick(settings, play(at))).collect();
+    size(&sound[48_000..])
+}
+
 /// The people who play do not set the level either: whoever they are, two players
 /// and twelve are within 6 dB, where they differ in nothing but their vibrato and
 /// at the usual setting.
 #[test]
 fn any_people_are_about_as_loud() {
-    for seed in 1..=4u32 {
-        for (difference, vibrato) in [(0.0, 12.0), (0.5, 12.0)] {
-            let sizes = PLAYERS.map(|players| {
-                let mut section = Section::new(RATE, &std::array::from_fn(|lane| 100 * seed + lane as u32));
-                let settings = section::Settings {
-                    players,
-                    vibrato,
-                    difference,
-                    ..section::Settings::usual(Which::Viola)
-                };
-                let sound: Vec<f32> = (0..192_000)
-                    .map(|at| {
-                        let play = bowed::Play {
-                            hz: 220.0,
-                            gate: true,
-                            strike: (at == 0).then_some(1.0),
-                            arm: 0.0,
-                        };
-                        section.tick(&settings, play)
-                    })
-                    .collect();
-                size(&sound[48_000..])
-            });
-            let most = sizes.iter().copied().fold(0.0, f32::max);
-            let least = sizes.iter().copied().fold(1.0, f32::min);
-            assert!(
-                most < 2.0 * least,
-                "{seed}, at {difference} and {vibrato} cents: {sizes:?}"
-            );
-        }
+    let vibrato = 12.0;
+    for (seed, difference) in (1..=4u32).flat_map(|seed| [(seed, 0.0), (seed, 0.5)]) {
+        let sizes = PLAYERS.map(|players| {
+            let settings = section::Settings {
+                players,
+                vibrato,
+                difference,
+                ..section::Settings::usual(Which::Viola)
+            };
+            size_of_people(seed, &settings)
+        });
+        let most = sizes.iter().copied().fold(0.0, f32::max);
+        let least = sizes.iter().copied().fold(1.0, f32::min);
+        assert!(most < 2.0 * least, "{seed}, at {difference}: {sizes:?}");
     }
 }
 

@@ -90,6 +90,25 @@ fn tile_of(d: &'static kudelma_core::ModuleDescriptor, values: &[f32]) -> Module
     }
 }
 
+/// The tile of each of `modules` at each set of values that `values_of` gives it.
+fn tiles(
+    modules: impl Iterator<Item = &'static ModuleDescriptor>,
+    values_of: fn(&ModuleDescriptor) -> Vec<Vec<f32>>,
+) -> impl Iterator<Item = (&'static ModuleDescriptor, Vec<f32>, ModuleView)> {
+    modules.flat_map(move |d| {
+        values_of(d).into_iter().map(move |values| {
+            let tile = tile_of(d, &values);
+            (d, values, tile)
+        })
+    })
+}
+
+/// Every module of the built-in registry.
+fn built_in() -> impl Iterator<Item = &'static ModuleDescriptor> {
+    let modules: Vec<_> = kudelma_modules::registry().iter().collect();
+    modules.into_iter()
+}
+
 /// Every built-in module's parameter values at their defaults, and again at
 /// eight voices where it has a voice count, which changes its choices.
 fn default_and_eight_voices(d: &kudelma_core::ModuleDescriptor) -> Vec<Vec<f32>> {
@@ -183,12 +202,6 @@ fn check_values(
 ) -> usize {
     let style = &kudelma_style::DARK;
     let mut whole = 0;
-    let mut ports = Vec::new();
-    kudelma_canvas::for_each_tile_text(tile, style, |item| {
-        if matches!(item.kind, kudelma_canvas::TextKind::Port(_)) {
-            ports.push((item.bounds(), ()));
-        }
-    });
     kudelma_canvas::for_each_tile_text(tile, style, |item| {
         if item.kind != kudelma_canvas::TextKind::Caption(index) {
             return;
@@ -210,58 +223,66 @@ fn check_values(
             let half = kudelma_canvas::text_width(&text, item.size) * 0.5;
             assert!(x - half >= 2.5 && x + half <= tile.width() - 2.5, "{}: {text}", d.id);
             assert!((x - item.anchor.x).abs() <= 4.0, "{}: {text} moves far", d.id);
-            // Its plate may cover the captions beside it, but stays inside
-            // the tile and meets no port label and no other control's focus
-            // ring (designer, 2026-12-21).
             let plate = item.value_plate(tile, style, &text);
-            let inside = tile.bounds().expand(-style.canvas.tile.edge);
-            assert!(
-                plate.x >= inside.x && plate.x + plate.width <= inside.x + inside.width,
-                "{} {}: {text}'s plate {plate:?} leaves the tile",
-                d.id,
-                spec.name
-            );
-            for (port, _) in ports.iter() {
-                assert!(
-                    !plate.intersects(*port),
-                    "{} {}: {text}'s plate covers a port label",
-                    d.id,
-                    spec.name
-                );
-            }
-            for (other, widget) in tile.panel.widgets.iter().enumerate() {
-                if other == index || widget.hidden || !widget.is_control() {
-                    continue;
-                }
-                let Some(cell) = tile.widget_bounds(other) else {
-                    continue;
-                };
-                // The plate's room past the text, that is: the text itself
-                // keeps at least its own cell, as before the plate.
-                let (ring, _) = kudelma_canvas::focus_ring(&widget.kind, cell, style);
-                let pads = [
-                    kudelma_ui_core::Rect {
-                        width: x - half - plate.x,
-                        ..plate
-                    },
-                    kudelma_ui_core::Rect {
-                        x: x + half,
-                        width: plate.x + plate.width - x - half,
-                        ..plate
-                    },
-                ];
-                assert!(
-                    pads.iter().all(|pad| pad.width <= 0.01 || !pad.intersects(ring)),
-                    "{} {}: {text}'s plate meets {}'s focus ring",
-                    d.id,
-                    spec.name,
-                    widget.label
-                );
-            }
+            check_plate(d, tile, (index, spec.name), &text, (plate, x - half, x + half));
             whole += 1;
         }
     });
     whole
+}
+
+/// Checks the plate behind `text`, the value of control `index`, whose letters run from
+/// `left` to `right`. It may cover the captions beside it, but stays inside the tile and
+/// meets no port label and no other control's focus ring (designer, 2026-12-21).
+fn check_plate(
+    d: &ModuleDescriptor,
+    tile: &ModuleView,
+    (index, name): (usize, &str),
+    text: &str,
+    (plate, left, right): (kudelma_ui_core::Rect, f32, f32),
+) {
+    let style = &kudelma_style::DARK;
+    let inside = tile.bounds().expand(-style.canvas.tile.edge);
+    assert!(
+        plate.x >= inside.x && plate.x + plate.width <= inside.x + inside.width,
+        "{} {name}: {text}'s plate {plate:?} leaves the tile",
+        d.id
+    );
+    kudelma_canvas::for_each_tile_text(tile, style, |item| {
+        assert!(
+            !matches!(item.kind, kudelma_canvas::TextKind::Port(_)) || !plate.intersects(item.bounds()),
+            "{} {name}: {text}'s plate covers a port label",
+            d.id
+        );
+    });
+    // The plate's room past the text, that is: the text itself keeps at least its own
+    // cell, as before the plate.
+    let pads = [
+        kudelma_ui_core::Rect {
+            width: left - plate.x,
+            ..plate
+        },
+        kudelma_ui_core::Rect {
+            x: right,
+            width: plate.x + plate.width - right,
+            ..plate
+        },
+    ];
+    for (other, widget) in tile.panel.widgets.iter().enumerate() {
+        if other == index || widget.hidden || !widget.is_control() {
+            continue;
+        }
+        let Some(cell) = tile.widget_bounds(other) else {
+            continue;
+        };
+        let (ring, _) = kudelma_canvas::focus_ring(&widget.kind, cell, style);
+        assert!(
+            pads.iter().all(|pad| pad.width <= 0.01 || !pad.intersects(ring)),
+            "{} {name}: {text}'s plate meets {}'s focus ring",
+            d.id,
+            widget.label
+        );
+    }
 }
 
 /// The row a widget belongs to: its own grid row, except that a number one

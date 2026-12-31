@@ -148,156 +148,180 @@ fn the_library_uses_nothing_held_back() {
     }
 }
 
+/// The patches that need more than [`NOTE`] for [`DEFAULT_FRAMES`]: their names, the render
+/// length in frames, and the MIDI notes to send.
+const PERFORMANCES: &[(&[&str], usize, &[Note])] = &[
+    (
+        &[
+            "glass-chords",
+            "polysynth",
+            "polysynth-large",
+            "string-section-in-a-room",
+        ],
+        DEFAULT_FRAMES,
+        &CHORD,
+    ),
+    // 0.8 s includes several chances to fire the envelope.
+    (&["broken-pulse"], 38_400, &[]),
+    // 1 s is half a bar at 120 BPM: a kick on beat 1, a snare on beat 2, and
+    // four hats.
+    (&["drum-voice"], 48_000, &[]),
+    // 0.5 s holds the chord as the tremolo turns a quarter of a cycle.
+    (&["lfo-phase-spread"], 24_000, &SLOW_CHORD),
+    // 0.7 s includes the dry pluck and two returns from the 278 ms delay.
+    (&["tidal-echo"], 33_600, &[]),
+    // 1 s includes the first pluck and its first two echoes, a dotted
+    // eighth (0.47 s at 96 BPM) apart. The next pluck, a half note
+    // later, comes at 1.25 s.
+    (&["tape-echo"], 48_000, &[]),
+    // 1 s includes the first pluck, its three taps across a quarter
+    // note (0.55 s at 110 BPM), and the first two taps of its repeat.
+    (&["analog-taps"], 48_000, &[]),
+    // 1.5 s holds the first pluck, its first echo on the left a dotted
+    // eighth later (0.47 s at 96 BPM), and its second on the right. The
+    // next pluck, a half note later, comes at 1.25 s.
+    (&["ping-pong-tape"], 72_000, &[]),
+    // 1.2 s holds the chord for half a second and three echoes 0.3 s
+    // apart, each an octave above the last.
+    (&["shimmer-pad"], 57_600, &SLOW_CHORD),
+    // 0.8 s holds the first note only. The walk steps at 0 s and 0.625 s;
+    // the key change, in bar 2, is checked by the engine tests in
+    // `tests/quantise.rs`, not by this render.
+    (&["wandering-in-key"], 38_400, &[]),
+    // 2 s holds the drone and the start of the pad's 4 s swell. The
+    // hour-long run of this patch was checked once by hand, in the
+    // practitioner review of 2026-12-12, not by this render.
+    (&["drifting-bed"], 96_000, &[]),
+    // 2.6 s holds the first heartbeat, which ends at 2 s, and the lead's
+    // first note. The voices that listen to the lead, and the hour-long
+    // run, were checked once by hand, in the practitioner review of
+    // 2026-12-13, not by this render.
+    (&["listening-voices"], 124_800, &[]),
+    // 0.8 s holds the first chord as its envelopes rise. The chord
+    // changes, one a bar, are checked by the library item's test in
+    // `tests/chord.rs`, not by this render.
+    (&["chord-sequencer"], 38_400, &[]),
+    // 1.2 s holds the first pluck and the hall ringing under the walk's
+    // second step, a beat (0.6 s at 100 BPM) later.
+    (&["hall-pluck"], 57_600, &[]),
+    // 2 s holds the first note's swell, 0.6 s, and the start of the
+    // second, a beat (1.5 s at 40 BPM) later, over the cloud.
+    (&["cloud-wash"], 96_000, &[]),
+    // 2 s holds the chord for half a second, then lets the hall ring as
+    // its tail climbs in octaves.
+    (&["shimmer-hall"], 96_000, &SLOW_CHORD),
+    // 1.2 s holds the first pluck, on the second beat (0.5 s at 120
+    // BPM), its echoes from the spring about 80 ms apart, and the next
+    // pluck a beat later.
+    (&["spring-twang"], 57_600, &[]),
+    // 0.5 s holds the bell's strike and the start of its long fall.
+    (&["harmonic-bell"], 24_000, &[NOTE]),
+    // 1 s holds two beats at 120 BPM: the kick on each, the snare on the
+    // second, and the hat between.
+    (&["crushed-drums"], 48_000, &[]),
+    // 1 s holds two beats of the same loop, each drum at its place in
+    // the stereo field.
+    (&["panned-drums"], 48_000, &[]),
+    // 1 s holds two beats at 120 BPM: all four rings, each on its own
+    // drum. The rings against four Euclidean Rhythms are checked in
+    // `tests/euclidean_rings.rs`.
+    (&["euclidean-rings"], 48_000, &[]),
+    // 2 s holds a bar at 120 BPM: the kick on each beat, the 5-step
+    // bass line coming round three times, and the hat at x2. The rows
+    // drifting against each other are checked in `tests/seq_lanes.rs`.
+    (&["polymeter"], 96_000, &[]),
+    // 2 s holds a bar at 120 BPM: three beats of the groove, then the
+    // last beat, where Stutter stutters a sixteenth.
+    (&["broken-beat"], 96_000, &[]),
+    // 2 s holds the pendulum's first four strikes, from 0.5 s, and the
+    // hall under them. The swing's timing is checked by its own module
+    // reference.
+    (&["pendulum-bells"], 96_000, &[]),
+    // 1 s holds the first notes and five turns of the motor.
+    (&["vibraphone-motor"], 48_000, &[]),
+    // 1 s holds the first plucks.
+    (&["moving-hand"], 48_000, &[]),
+    // 2 s holds a bar, with every drum in it.
+    (&["wandering-stick"], 96_000, &[]),
+    // 2 s holds eight throws and two scrapes there and back.
+    (&["hand-on-an-lfo"], 96_000, &[]),
+    // 2.4 s holds one bar, with every accent in it.
+    (&["shaken-groove"], 115_200, &[]),
+    // 2 s holds one swing of the arm, there and back, under the section's first note.
+    (&["arm-on-an-lfo"], 96_000, &[]),
+    // 1 s holds the first strikes of the garden's four players.
+    (&["mallet-garden"], 48_000, &[]),
+    // 1 s holds the first three notes of each tour. The order of the
+    // instruments is checked in `tests/tours.rs`.
+    (
+        &[
+            "six-bars-one-tune",
+            "six-plucked-strings-one-tune",
+            "six-bowed-strings-one-tune",
+        ],
+        48_000,
+        &[],
+    ),
+    // 1.5 s holds the first strum at 84 BPM, and the start of the second.
+    (&["harp-lute-and-guitar"], 72_000, &[]),
+    // 2 s holds two of the cellos' plucks under the bows, at 76 BPM.
+    (&["pizzicato-and-bow"], 96_000, &[]),
+    // 2 s holds the first chord at 80 BPM, up to the tambourine.
+    (&["pocket-orchestra"], 96_000, &[]),
+    // 1.5 s holds four strokes of the drum at 90 BPM, and the cello that
+    // follows it. The bow first turns at 6 s.
+    (&["drum-draws-the-bow"], 72_000, &[]),
+    // 2 s holds the plates as the first bow stroke wakes them.
+    (&["bowed-plates"], 96_000, &[]),
+    // 1.2 s holds two beats at 102 BPM.
+    (&["kalimba-machine"], 57_600, &[]),
+    // 2 s holds the first half of the beat at 112 BPM, with every drum.
+    (&["six-drums-and-sleigh-bells"], 96_000, &[]),
+    // 1 s holds two beats: four of Melody Chain's eighth notes on the string.
+    (&["markov-strings"], 48_000, &[]),
+    // 2 s holds the first chord's 1.5 s swell. The slow moves of the
+    // attractor and the Matrix's turns are checked by their modules'
+    // tests, not by this render.
+    (&["lorenz-pad"], 96_000, &[]),
+    // 1 s holds the first notes of the phrase as the curve opens the
+    // table.
+    (&["drawn-lead"], 48_000, &[]),
+    // 1 s holds two beats of the riff on both voices.
+    (&["chaos-groove"], 48_000, &[]),
+    // 1.2 s holds the first two beats of the verse at 104 BPM. The way to
+    // the chorus is checked in `tests/tours.rs`.
+    (&["verse-and-chorus"], 57_600, &[]),
+    // 2 s holds the first notes of the dark scene: the harp over the bass at
+    // 78 BPM, and the riff and the kick at 122. How a scene changes is checked
+    // in `tests/scene.rs`.
+    (&["slow-shutters", "rolling-dunes"], 96_000, &[]),
+    // 2 s holds one bar in three-four time at 96 BPM, under the clouds.
+    (&["changing-weather"], 96_000, &[]),
+    // 1 s holds the glissando and the drone as they start.
+    (&["shepard-drift"], 48_000, &[]),
+    // 1 s holds two beats of the two drums and the start of the riser.
+    (&["mandelbrot-kit"], 48_000, &[]),
+    // 2 s holds the first bar of the phrase: four notes over a long bass.
+    (&["nine-notes-round"], 96_000, &[]),
+    // 2 s holds nearly the first bar of part A. The way to part B is checked
+    // in `tests/tours.rs`.
+    (&["two-parts-that-take-turns"], 96_000, &[]),
+    // 2 s holds most of the first loop, at 108 BPM. Which loop plays in each
+    // bar is checked in `tests/arrangement.rs`.
+    (&["marimba-relay"], 96_000, &[]),
+    // 2 s holds the first chord as it fades in, a third of the way up its
+    // 6 s attack. The slides, one every 19 s, are checked by Glide's own
+    // tests, not by this render.
+    (&["slow-glass-tide"], 96_000, &[]),
+];
+
 /// Render length in frames and the MIDI notes to send.
 fn performance(patch: &Path) -> (usize, &'static [Note]) {
-    match patch.file_stem().and_then(|name| name.to_str()) {
-        Some("glass-chords" | "polysynth" | "polysynth-large" | "string-section-in-a-room") => (DEFAULT_FRAMES, &CHORD),
-        // 0.8 s includes several chances to fire the envelope.
-        Some("broken-pulse") => (38_400, &[]),
-        // 1 s is half a bar at 120 BPM: a kick on beat 1, a snare on beat 2, and
-        // four hats.
-        Some("drum-voice") => (48_000, &[]),
-        // 0.5 s holds the chord as the tremolo turns a quarter of a cycle.
-        Some("lfo-phase-spread") => (24_000, &SLOW_CHORD),
-        // 0.7 s includes the dry pluck and two returns from the 278 ms delay.
-        Some("tidal-echo") => (33_600, &[]),
-        // 1 s includes the first pluck and its first two echoes, a dotted
-        // eighth (0.47 s at 96 BPM) apart. The next pluck, a half note
-        // later, comes at 1.25 s.
-        Some("tape-echo") => (48_000, &[]),
-        // 1 s includes the first pluck, its three taps across a quarter
-        // note (0.55 s at 110 BPM), and the first two taps of its repeat.
-        Some("analog-taps") => (48_000, &[]),
-        // 1.5 s holds the first pluck, its first echo on the left a dotted
-        // eighth later (0.47 s at 96 BPM), and its second on the right. The
-        // next pluck, a half note later, comes at 1.25 s.
-        Some("ping-pong-tape") => (72_000, &[]),
-        // 1.2 s holds the chord for half a second and three echoes 0.3 s
-        // apart, each an octave above the last.
-        Some("shimmer-pad") => (57_600, &SLOW_CHORD),
-        // 0.8 s holds the first note only. The walk steps at 0 s and 0.625 s;
-        // the key change, in bar 2, is checked by the engine tests in
-        // `tests/quantise.rs`, not by this render.
-        Some("wandering-in-key") => (38_400, &[]),
-        // 2 s holds the drone and the start of the pad's 4 s swell. The
-        // hour-long run of this patch was checked once by hand, in the
-        // practitioner review of 2026-12-12, not by this render.
-        Some("drifting-bed") => (96_000, &[]),
-        // 2.6 s holds the first heartbeat, which ends at 2 s, and the lead's
-        // first note. The voices that listen to the lead, and the hour-long
-        // run, were checked once by hand, in the practitioner review of
-        // 2026-12-13, not by this render.
-        Some("listening-voices") => (124_800, &[]),
-        // 0.8 s holds the first chord as its envelopes rise. The chord
-        // changes, one a bar, are checked by the library item's test in
-        // `tests/chord.rs`, not by this render.
-        Some("chord-sequencer") => (38_400, &[]),
-        // 1.2 s holds the first pluck and the hall ringing under the walk's
-        // second step, a beat (0.6 s at 100 BPM) later.
-        Some("hall-pluck") => (57_600, &[]),
-        // 2 s holds the first note's swell, 0.6 s, and the start of the
-        // second, a beat (1.5 s at 40 BPM) later, over the cloud.
-        Some("cloud-wash") => (96_000, &[]),
-        // 2 s holds the chord for half a second, then lets the hall ring as
-        // its tail climbs in octaves.
-        Some("shimmer-hall") => (96_000, &SLOW_CHORD),
-        // 1.2 s holds the first pluck, on the second beat (0.5 s at 120
-        // BPM), its echoes from the spring about 80 ms apart, and the next
-        // pluck a beat later.
-        Some("spring-twang") => (57_600, &[]),
-        // 0.5 s holds the bell's strike and the start of its long fall.
-        Some("harmonic-bell") => (24_000, &[NOTE]),
-        // 1 s holds two beats at 120 BPM: the kick on each, the snare on the
-        // second, and the hat between.
-        Some("crushed-drums") => (48_000, &[]),
-        // 1 s holds two beats of the same loop, each drum at its place in
-        // the stereo field.
-        Some("panned-drums") => (48_000, &[]),
-        // 1 s holds two beats at 120 BPM: all four rings, each on its own
-        // drum. The rings against four Euclidean Rhythms are checked in
-        // `tests/euclidean_rings.rs`.
-        Some("euclidean-rings") => (48_000, &[]),
-        // 2 s holds a bar at 120 BPM: the kick on each beat, the 5-step
-        // bass line coming round three times, and the hat at x2. The rows
-        // drifting against each other are checked in `tests/seq_lanes.rs`.
-        Some("polymeter") => (96_000, &[]),
-        // 2 s holds a bar at 120 BPM: three beats of the groove, then the
-        // last beat, where Stutter stutters a sixteenth.
-        Some("broken-beat") => (96_000, &[]),
-        // 2 s holds the pendulum's first four strikes, from 0.5 s, and the
-        // hall under them. The swing's timing is checked by its own module
-        // reference.
-        Some("pendulum-bells") => (96_000, &[]),
-        // 1 s holds the first notes and five turns of the motor.
-        Some("vibraphone-motor") => (48_000, &[]),
-        // 1 s holds the first plucks.
-        Some("moving-hand") => (48_000, &[]),
-        // 2 s holds a bar, with every drum in it.
-        Some("wandering-stick") => (96_000, &[]),
-        // 2 s holds eight throws and two scrapes there and back.
-        Some("hand-on-an-lfo") => (96_000, &[]),
-        // 2.4 s holds one bar, with every accent in it.
-        Some("shaken-groove") => (115_200, &[]),
-        // 2 s holds one swing of the arm, there and back, under the section's first note.
-        Some("arm-on-an-lfo") => (96_000, &[]),
-        // 1 s holds the first strikes of the garden's four players.
-        Some("mallet-garden") => (48_000, &[]),
-        // 1 s holds the first three notes of each tour. The order of the
-        // instruments is checked in `tests/tours.rs`.
-        Some("six-bars-one-tune" | "six-plucked-strings-one-tune" | "six-bowed-strings-one-tune") => (48_000, &[]),
-        // 1.5 s holds the first strum at 84 BPM, and the start of the second.
-        Some("harp-lute-and-guitar") => (72_000, &[]),
-        // 2 s holds two of the cellos' plucks under the bows, at 76 BPM.
-        Some("pizzicato-and-bow") => (96_000, &[]),
-        // 2 s holds the first chord at 80 BPM, up to the tambourine.
-        Some("pocket-orchestra") => (96_000, &[]),
-        // 1.5 s holds four strokes of the drum at 90 BPM, and the cello that
-        // follows it. The bow first turns at 6 s.
-        Some("drum-draws-the-bow") => (72_000, &[]),
-        // 2 s holds the plates as the first bow stroke wakes them.
-        Some("bowed-plates") => (96_000, &[]),
-        // 1.2 s holds two beats at 102 BPM.
-        Some("kalimba-machine") => (57_600, &[]),
-        // 2 s holds the first half of the beat at 112 BPM, with every drum.
-        Some("six-drums-and-sleigh-bells") => (96_000, &[]),
-        // 1 s holds two beats: four of Melody Chain's eighth notes on the string.
-        Some("markov-strings") => (48_000, &[]),
-        // 2 s holds the first chord's 1.5 s swell. The slow moves of the
-        // attractor and the Matrix's turns are checked by their modules'
-        // tests, not by this render.
-        Some("lorenz-pad") => (96_000, &[]),
-        // 1 s holds the first notes of the phrase as the curve opens the
-        // table.
-        Some("drawn-lead") => (48_000, &[]),
-        // 1 s holds two beats of the riff on both voices.
-        Some("chaos-groove") => (48_000, &[]),
-        // 1.2 s holds the first two beats of the verse at 104 BPM. The way to
-        // the chorus is checked in `tests/tours.rs`.
-        Some("verse-and-chorus") => (57_600, &[]),
-        // 2 s holds the first notes of the dark scene: the harp over the bass at
-        // 78 BPM, and the riff and the kick at 122. How a scene changes is checked
-        // in `tests/scene.rs`.
-        Some("slow-shutters" | "rolling-dunes") => (96_000, &[]),
-        // 2 s holds one bar in three-four time at 96 BPM, under the clouds.
-        Some("changing-weather") => (96_000, &[]),
-        // 1 s holds the glissando and the drone as they start.
-        Some("shepard-drift") => (48_000, &[]),
-        // 1 s holds two beats of the two drums and the start of the riser.
-        Some("mandelbrot-kit") => (48_000, &[]),
-        // 2 s holds the first bar of the phrase: four notes over a long bass.
-        Some("nine-notes-round") => (96_000, &[]),
-        // 2 s holds nearly the first bar of part A. The way to part B is checked
-        // in `tests/tours.rs`.
-        Some("two-parts-that-take-turns") => (96_000, &[]),
-        // 2 s holds most of the first loop, at 108 BPM. Which loop plays in each
-        // bar is checked in `tests/arrangement.rs`.
-        Some("marimba-relay") => (96_000, &[]),
-        // 2 s holds the first chord as it fades in, a third of the way up its
-        // 6 s attack. The slides, one every 19 s, are checked by Glide's own
-        // tests, not by this render.
-        Some("slow-glass-tide") => (96_000, &[]),
-        _ => (DEFAULT_FRAMES, &[NOTE]),
-    }
+    let name = patch.file_stem().and_then(|name| name.to_str()).unwrap_or_default();
+    PERFORMANCES
+        .iter()
+        .find(|(names, ..)| names.contains(&name))
+        .map_or((DEFAULT_FRAMES, &[NOTE]), |&(_, frames, notes)| (frames, notes))
 }
 
 /// Plays `patch` in host buffers of the sizes `buffers`, round and round. The
