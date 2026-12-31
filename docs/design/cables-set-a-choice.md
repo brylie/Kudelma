@@ -44,7 +44,7 @@ Plugging a cable into an input that only one choice uses sets that choice, so a 
 6. **Pulling a cable changes no choice.** (Brylie's decision, 2026-12-31.) *Why:* a player who pulls a cable to plug in another one does not want the module to go back and forth.
 7. **The player can change the choice back** with the cable still in, to compare the two. Only the next new cable sets it again.
 8. **Every way to make one cable by hand counts:** a drag and the keyboard. [Join](join.md) fills sound and note inputs, and none of those is in the table. A cable moved to one of these inputs, or one that replaces another there, is a new cable.
-9. **Nothing else changes a choice.** Opening a patch, paste, duplicate, undo, redo, and an upgrade of an old patch keep the choices as they are saved or copied. *Why:* a saved patch must sound as it did.
+9. **Nothing else changes a choice.** Opening a patch, paste, duplicate, and an upgrade of an old patch keep the choices as they are saved or copied. Undo and redo put back what the undone step changed: for a cable that set a choice, that is both (rule 5). *Why:* a saved patch must sound as it did.
 10. **In a sub-patch,** a cable from the sub-patch's own input to a module inside counts, because the player plugs it into the module. A cable plugged into the sub-patch from outside changes nothing inside. *Why:* it goes to the port of the sub-patch, and what is inside was decided when it was built.
 11. **The change is an ordinary edit of the parameter.** While the song plays, the module changes over by its own rules for a change of Source or Mode.
 
@@ -74,6 +74,7 @@ The descriptor says which input needs which choices, beside the parameter's othe
 - [ ] Opening, pasting, and duplicating keep the choices (rule 9).
 - [ ] A cable into a sub-patch from outside leaves the choices inside (rule 10).
 - [ ] On Clock with no cable in Clock or in `phase`, each of the seven modules gives the same output as on its choice that follows the song, bit for bit (rule 12).
+- [ ] On Clock with a cable in `phase` and none in Clock, the voices that the cable reaches follow it, and the others follow the song (rules 12 and 15).
 - [ ] With a silent cable in Clock, no step moves (rule 13).
 - [ ] The empty Clock input says "Not connected, follows the song" on Clock, and what it said before on the other choices (rule 16).
 - [ ] The status bar's words are announced to a screen reader.
