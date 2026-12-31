@@ -9,6 +9,8 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Additive](core.osc.additive.md) | `core.osc.additive` | A tone made of up to 64 sine partials. Draw how loud each one is, and shape them all with Slope, Balance, Stretch, and Drift. |
+| [Alto Saxophone](core.acoustic.alto-sax.md) | `core.acoustic.alto-sax` | An E flat alto saxophone. Cushion the reed to let air through as the upper harmonics soften. |
+| [Baritone Saxophone](core.acoustic.baritone-sax.md) | `core.acoustic.baritone-sax` | An E flat baritone saxophone with a low A key. Open the reed for a broader low note and bring in vibrato with the jaw. |
 | [Bars](core.acoustic.bars.md) | `core.acoustic.bars` | Struck bars and plucked tines, calculated as you play: marimba, xylophone, vibraphone, glockenspiel, celesta, and kalimba. |
 | [Bass Clarinet](core.acoustic.bass-clarinet.md) | `core.acoustic.bass-clarinet` | A bass clarinet with a long tube that takes time to fill. Low notes settle from slightly sharp and the third harmonic can lead. |
 | [Bassoon](core.acoustic.bassoon.md) | `core.acoustic.bassoon` | A low double reed with a curved bocal. Vent selected attacks to start in the upper register or cushion the reed with the lips as the note grows. |
@@ -30,9 +32,13 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Resonant Body](core.acoustic.resonant-body.md) | `core.acoustic.resonant-body` | A modal resonator: a bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound. |
 | [Shaker](core.acoustic.shaker.md) | `core.acoustic.shaker` | Many small hits, calculated as you play: maracas, shaker, and sleigh bells. A moving hand plays them. |
 | [Soprano Recorder](core.acoustic.recorder.md) | `core.acoustic.recorder` | A soprano recorder with a windway to aim the air. Let the thumb leak a little to move to the octave without another tongue stroke. |
+| [Soprano Saxophone](core.acoustic.soprano-sax.md) | `core.acoustic.soprano-sax` | A straight B flat soprano saxophone. Let the jaw fall on a high note and lift it to bring the pitch back. |
 | [String Section](core.acoustic.string-section.md) | `core.acoustic.string-section` | Two to twelve bowed strings that play one part, each a whole instrument with a player of its own. Each player costs as much as the first. |
 | [Swept Sine](core.osc.sweep.md) | `core.osc.sweep` | A sine whose frequency moves from Start to End over a set time, for test signals, risers, and effects. |
+| [Tenor Saxophone](core.acoustic.tenor-sax.md) | `core.acoustic.tenor-sax` | A B flat tenor saxophone. Hum into the mouthpiece on a held note, then drop the jaw to bend it down. |
 | [Trombone](core.acoustic.trombone.md) | `core.acoustic.trombone` | A tenor trombone. Slide between pitches, add the F attachment and open or close a plunger over the bell. |
+| [Trumpet](core.acoustic.trumpet.md) | `core.acoustic.trumpet` | A B flat trumpet. Stop the first valve halfway to hear air through the piston, or change the mute on a held note. |
+| [Tuba](core.acoustic.tuba.md) | `core.acoustic.tuba` | A contrabass tuba in C. Slur down to the pedal or combine the fourth and long fifth valves in the low register. |
 | [Wavetable](core.osc.wavetable.md) | `core.osc.wavetable` | Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase Generator in front of it restarts it. |
 
 ## Filters and effects

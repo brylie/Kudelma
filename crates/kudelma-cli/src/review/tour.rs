@@ -115,6 +115,12 @@ const WINDS: &[(&kudelma_core::ModuleDescriptor, u16)] = &[
     (&kudelma_modules::acoustic::DUDUK, 57),
     (&kudelma_modules::acoustic::HORN, 53),
     (&kudelma_modules::acoustic::TROMBONE, 58),
+    (&kudelma_modules::acoustic::TRUMPET, 60),
+    (&kudelma_modules::acoustic::TUBA, 36),
+    (&kudelma_modules::acoustic::SOPRANO_SAX, 69),
+    (&kudelma_modules::acoustic::ALTO_SAX, 60),
+    (&kudelma_modules::acoustic::TENOR_SAX, 55),
+    (&kudelma_modules::acoustic::BARITONE_SAX, 41),
 ];
 
 /// Whether this module has a breath clock and a single player.
@@ -787,8 +793,8 @@ impl<'a> Tour<'a> {
         Ok(())
     }
 
-    /// Every patch in `folder` that holds an acoustic instrument, as it plays
-    /// by itself.
+    /// Play each acoustic patch in `folder`. The two wind ensembles
+    /// wait for a key. The other arrangements start on their own.
     fn library(&mut self, folder: &Path) -> Result<()> {
         let mut patches: Vec<PathBuf> = std::fs::read_dir(folder)
             .map_err(|e| format!("{}: {e}. Run from the repository, or give --library", folder.display()))?
@@ -806,26 +812,30 @@ impl<'a> Tour<'a> {
                 .file_stem()
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            let seconds: u16 = if key.starts_with("six-") || key.starts_with("eight-") {
-                22
-            } else if key == "pocket-orchestra" {
-                13
-            } else {
-                9
+            let (seconds, events) = match key.as_str() {
+                "brass-quintet" | "saxophone-quartet" => (6, vec![vec![0, 60, 100, 4500]]),
+                "pocket-orchestra" => (13, vec![]),
+                name if name.starts_with("six-") || name.starts_with("eight-") => (22, vec![]),
+                _ => (9, vec![]),
             };
-            let (sound, hash, patch) = shortcuts::mix(&self.report.out, &patch_file, seconds)?;
-            let meta = json!({
+            let (sound, hash, patch) = shortcuts::mix(&self.report.out, &patch_file, seconds, &schedule(&events)?)?;
+            let mut meta = json!({
                 "patch": patch,
                 "render_sha256": hash,
                 "seconds": seconds,
                 "channels": sound.count(),
             });
+            let mut note = "Library render. Stereo playback, left-channel measurements.".to_owned();
+            if !events.is_empty() {
+                meta["events"] = json!(events);
+                note.push_str(" Middle C held for 4.5 seconds.");
+            }
             shortcuts::alternative(self.report, &patch_file, &sound, &meta)?;
             let case = Case {
                 title: heading(&key),
                 group: "Library".into(),
                 cues: vec![("Opening".into(), 0.0, 4.8)],
-                note: "Library render. Stereo playback, left-channel measurements.".into(),
+                note,
                 ..Case::default()
             };
             self.add(&format!("mix-{key}"), sound, meta, case)?;

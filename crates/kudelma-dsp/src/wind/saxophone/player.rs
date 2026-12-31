@@ -396,7 +396,7 @@ impl Note<'_> {
     /// The moving reed drives the body, bell and mouth. Set their
     /// weights once per gesture and interpolate until the next one.
     #[inline]
-    pub fn shape(&self, g: Gesture, vibrato: f32, response: Option<&mut LowRegister>) -> [f32; 16] {
+    pub fn shape(&self, g: Gesture, vibrato: f32, response: Option<&mut LowRegister>) -> [f32; 17] {
         let age = self.breath.age();
         let fresh = settling(age, 0.015, 0.145);
         let push = ((self.velocity - 0.66) * 2.94).clamp(0.0, 1.0);
@@ -404,8 +404,11 @@ impl Note<'_> {
         let playing = self.travel(g);
         let v = self.voicing(&mut c, fresh, push, playing);
         let drift = self.drift;
+        // Interpolate the bell peak with the reed. Both move at
+        // the same rate and keep moving during a rest.
+        let mut peak = 0.0;
         let (pitch, flare, base) = if let Some(low) = response {
-            low.target = prewarp(LowRegister::PEAK * (1.0 + self.bell_shift()), self.rate);
+            peak = prewarp(LowRegister::PEAK * (1.0 + self.bell_shift()), self.rate);
             low.tick(drift, self.breath.support(0.30), &mut c)
         } else {
             (0.0, 1.0, 0.0)
@@ -472,6 +475,7 @@ impl Note<'_> {
             resonance,
             slope,
             warp(first),
+            peak,
         ]
     }
 }

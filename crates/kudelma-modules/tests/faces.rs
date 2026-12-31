@@ -312,6 +312,12 @@ const BODIES: &[&ModuleDescriptor] = &[
     &acoustic::PICCOLO,
     &acoustic::SOPRANO_RECORDER,
     &acoustic::TROMBONE,
+    &acoustic::TRUMPET,
+    &acoustic::TUBA,
+    &acoustic::SOPRANO_SAX,
+    &acoustic::ALTO_SAX,
+    &acoustic::TENOR_SAX,
+    &acoustic::BARITONE_SAX,
     &acoustic::PLUCKED_STRING,
 ];
 

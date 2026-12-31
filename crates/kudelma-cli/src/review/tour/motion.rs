@@ -135,13 +135,25 @@ pub(super) fn verdict(apart: f64, level: (f64, f64), brightness: Option<(f64, f6
     }
 }
 
+/// Hold the other controls where this one can be heard. The third slide
+/// corrects the pitch with valves one and three down. With three up the
+/// air bypasses its loop.
+fn control_settings(family: &str, control: &str, value: f64) -> Value {
+    let mut params = json!({ (control): value });
+    if (family, control) == ("trumpet", "third_slide") {
+        params["first_valve"] = json!(1.0);
+        params["third_valve"] = json!(1.0);
+    }
+    params
+}
+
 impl Tour<'_> {
     /// One note of `name` with `control` at `value`, with the safety stage
     /// off so that the engine's own numbers are compared.
     fn set(&mut self, family: &str, name: &str, key: u16, control: &str, value: f64) -> Result<(Vec<f64>, Value)> {
         let held = if super::sustained(family) { 600 } else { 190 };
         let play = Play {
-            params: json!({ control: value }),
+            params: control_settings(family, control, value),
             off: true,
             ..Play::default()
         };
@@ -269,7 +281,7 @@ impl Tour<'_> {
     }
 
     /// The moved test of one control of a sustained voice: a note held for
-    /// three seconds with an endless bow, while the wheel takes the control
+    /// three seconds with an endless bow or breath, while the wheel takes the control
     /// from its lowest to its highest setting in two seconds, against the
     /// same note with the wheel at rest. `acts` says that the stepped test
     /// found a difference.
@@ -288,8 +300,10 @@ impl Tour<'_> {
         } else {
             "bow_length"
         };
+        let mut params = control_settings(family, spec.name, f64::from(spec.min));
+        params[length] = json!("Endless");
         let play = Play {
-            params: json!({ (length): "Endless", spec.name: spec.min }),
+            params,
             wheel: vec![(spec.name, 1.0)],
             off: true,
             ..Play::default()

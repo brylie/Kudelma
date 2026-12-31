@@ -1,13 +1,13 @@
 //! The first things to hear in a tour: short reels of several instruments,
 //! and library patches with one control changed.
 
-use super::super::render::render_to;
+use super::super::render::render_events_to;
 use super::super::{PatchArgs, Result};
 use super::tour::{Event, Play, STRINGS, Tour, heading, slug};
 use kudelma_analysis::review::notebook::{Case, Cue, Report, Track};
 use kudelma_analysis::review::read::{Sound, digest_bytes, read_audio};
 use kudelma_analysis::review::signals::{RATE, largest, round_to};
-use kudelma_core::{EngineConfig, OutputSafety};
+use kudelma_core::{EngineConfig, MidiEvent, OutputSafety};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -158,15 +158,15 @@ pub fn journeys(tour: &mut Tour) -> Result<()> {
     )
 }
 
-/// Plays a patch by itself for `seconds` at 48 kHz in stereo, and gives the
-/// sound, the hash of the rendered file, and the hash of the patch.
+/// Plays a patch with its scheduled events at 48 kHz in stereo, and
+/// gives the sound, the hash of the rendered file and the hash of the patch.
 ///
 /// The patch is read once. Those bytes are hashed, and a private copy of
 /// them in the run's folder is what plays, so the hash is of the text that
 /// played even when the file is saved meanwhile. A library patch holds its
 /// own sub-patches and names no file next to it, so the copy plays the
 /// same. Neither the copy nor the rendered file is kept.
-pub fn mix(out: &Path, patch: &Path, seconds: u16) -> Result<(Sound, String, String)> {
+pub fn mix(out: &Path, patch: &Path, seconds: u16, events: &[(usize, MidiEvent)]) -> Result<(Sound, String, String)> {
     let bytes = std::fs::read(patch).map_err(|e| format!("{}: {e}", patch.display()))?;
     let played = out.join("playing.ron");
     std::fs::write(&played, &bytes)?;
@@ -179,7 +179,7 @@ pub fn mix(out: &Path, patch: &Path, seconds: u16) -> Result<(Sound, String, Str
         output_safety: OutputSafety::Off,
         ..EngineConfig::with_sample_rate(RATE as f32)
     };
-    let rendered = render_to(&source, &path, f32::from(seconds), config, 128, &[], 1.0);
+    let rendered = render_events_to(&source, &path, f32::from(seconds), config, 128, events);
     std::fs::remove_file(&played)?;
     rendered?;
     let (sound, info) = read_audio(&path, false, true)?;
@@ -219,7 +219,7 @@ pub fn alternative(report: &mut Report, source: &Path, original: &Sound, meta: &
         .as_u64()
         .and_then(|s| u16::try_from(s).ok())
         .unwrap_or(9);
-    let (sound, hash, patch) = mix(&report.out, &trial, seconds)?;
+    let (sound, hash, patch) = mix(&report.out, &trial, seconds, &[])?;
     let info = json!({ "sha256": hash, "change": new, "patch": patch });
     let cues: Vec<Cue> = if title == "Endless" {
         vec![("Bowed changes".into(), 3.0, 10.0)]

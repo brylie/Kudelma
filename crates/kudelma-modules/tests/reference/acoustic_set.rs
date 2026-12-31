@@ -25,6 +25,12 @@ pub(super) static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &acoustic::PICCOLO,
     &acoustic::SOPRANO_RECORDER,
     &acoustic::TROMBONE,
+    &acoustic::TRUMPET,
+    &acoustic::TUBA,
+    &acoustic::SOPRANO_SAX,
+    &acoustic::ALTO_SAX,
+    &acoustic::TENOR_SAX,
+    &acoustic::BARITONE_SAX,
 ];
 
 /// Reference render for `core.acoustic.bars`: a vibraphone struck
@@ -545,4 +551,76 @@ fn wind_trombone() {
         46.0,
     )
     .check(reference!("wind_trombone"));
+}
+
+/// Trumpet from MIDI key 60.
+#[test]
+fn wind_trumpet() {
+    wind_note(
+        &acoustic::TRUMPET,
+        input!(acoustic::TRUMPET, "gate"),
+        input!(acoustic::TRUMPET, "pitch"),
+        60.0,
+    )
+    .check(reference!("wind_trumpet"));
+}
+
+/// Tuba from MIDI key 36.
+#[test]
+fn wind_tuba() {
+    wind_note(
+        &acoustic::TUBA,
+        input!(acoustic::TUBA, "gate"),
+        input!(acoustic::TUBA, "pitch"),
+        36.0,
+    )
+    .check(reference!("wind_tuba"));
+}
+
+/// Soprano Saxophone from MIDI key 69.
+#[test]
+fn wind_soprano_sax() {
+    wind_note(
+        &acoustic::SOPRANO_SAX,
+        input!(acoustic::SOPRANO_SAX, "gate"),
+        input!(acoustic::SOPRANO_SAX, "pitch"),
+        69.0,
+    )
+    .check(reference!("wind_soprano_sax"));
+}
+
+/// Alto Saxophone from MIDI key 60.
+#[test]
+fn wind_alto_sax() {
+    wind_note(
+        &acoustic::ALTO_SAX,
+        input!(acoustic::ALTO_SAX, "gate"),
+        input!(acoustic::ALTO_SAX, "pitch"),
+        60.0,
+    )
+    .check(reference!("wind_alto_sax"));
+}
+
+/// Tenor Saxophone from MIDI key 55.
+#[test]
+fn wind_tenor_sax() {
+    wind_note(
+        &acoustic::TENOR_SAX,
+        input!(acoustic::TENOR_SAX, "gate"),
+        input!(acoustic::TENOR_SAX, "pitch"),
+        55.0,
+    )
+    .check(reference!("wind_tenor_sax"));
+}
+
+/// Baritone Saxophone from MIDI key 41.
+#[test]
+fn wind_baritone_sax() {
+    wind_note(
+        &acoustic::BARITONE_SAX,
+        input!(acoustic::BARITONE_SAX, "gate"),
+        input!(acoustic::BARITONE_SAX, "pitch"),
+        41.0,
+    )
+    .check(reference!("wind_baritone_sax"));
 }

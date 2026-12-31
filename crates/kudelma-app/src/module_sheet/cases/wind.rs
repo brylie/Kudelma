@@ -124,3 +124,73 @@ pub(super) const TROMBONE: &[Case] = &[
     LED,
     INHALE,
 ];
+
+/// Trumpet with its own playing controls.
+pub(super) const TRUMPET: &[Case] = &[
+    note("First halfway", 60.0, &[("first_valve", Number(0.5))]),
+    note(
+        "Straight mute",
+        64.0,
+        &[("mute", Choice("Straight")), ("first_valve", Number(1.0))],
+    ),
+    note("Cup mute", 60.0, &[("mute", Choice("Cup"))]),
+    LED,
+    INHALE,
+];
+
+/// Tuba with its own playing controls.
+pub(super) const TUBA: &[Case] = &[
+    note("Down to pedal C", 36.0, &[("lip_slur", Number(-1.0))]),
+    note("Fourth to G1", 36.0, &[("fourth_valve", Number(1.0))]),
+    note(
+        "Long fifth to F1",
+        36.0,
+        &[("fourth_valve", Number(1.0)), ("long_fifth_valve", Number(1.0))],
+    ),
+    LED,
+    INHALE,
+];
+
+/// Soprano Saxophone with its own playing controls.
+pub(super) const SOPRANO_SAX: &[Case] = &[
+    note("Fall from A5", 81.0, &[("jaw_drop", Number(0.8))]),
+    note("Jaw vibrato", 69.0, &[("jaw_vibrato", Number(12.0))]),
+    LED,
+    INHALE,
+];
+
+/// Alto Saxophone with its own playing controls.
+pub(super) const ALTO_SAX: &[Case] = &[
+    note(
+        "Soft subtone",
+        58.0,
+        &[("technique", Choice("Soft")), ("subtone", Number(0.78))],
+    ),
+    note("Reed open", 65.0, &[("reed_opening", Number(0.78))]),
+    LED,
+    INHALE,
+];
+
+/// Tenor Saxophone with its own playing controls.
+pub(super) const TENOR_SAX: &[Case] = &[
+    note(
+        "Growl at C4",
+        60.0,
+        &[("technique", Choice("Accent")), ("growl", Number(0.65))],
+    ),
+    note("Bend down", 55.0, &[("jaw_drop", Number(0.85))]),
+    LED,
+    INHALE,
+];
+
+/// Baritone Saxophone with its own playing controls.
+pub(super) const BARITONE_SAX: &[Case] = &[
+    note("Vibrato on low F", 41.0, &[("jaw_vibrato", Number(12.0))]),
+    note(
+        "Reed shut",
+        48.0,
+        &[("pressure", Number(1.1)), ("reed_opening", Number(0.26))],
+    ),
+    LED,
+    INHALE,
+];

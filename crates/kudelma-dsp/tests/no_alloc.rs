@@ -1039,7 +1039,7 @@ fn unison_never_allocates() {
 }
 
 /// Every wind can attack, take a breath, resume, change copy and reset
-/// on the audio thread, including the two brass reflection lines.
+/// on the audio thread, including the brass reflection lines.
 #[test]
 fn the_winds_never_allocate() {
     use kudelma_dsp::wind::{self, Play, Supply, Technique};
@@ -1071,6 +1071,10 @@ fn the_winds_never_allocate() {
     }
     play!(reed, Clarinet, 220.0);
     play!(reed, BassClarinet, 110.0);
+    play!(saxophone, Soprano, 440.0);
+    play!(saxophone, Alto, 330.0);
+    play!(saxophone, Tenor, 220.0);
+    play!(saxophone, Baritone, 110.0);
     play!(flute, Flute, 440.0);
     play!(piccolo, Piccolo, 1175.0);
     play!(recorder, Recorder, 880.0);
@@ -1079,6 +1083,8 @@ fn the_winds_never_allocate() {
     play!(oboe, Oboe, 440.0);
     play!(bassoon, Bassoon, 196.0);
     play!(duduk, Duduk, 330.0);
+    play!(trumpet, Trumpet, 330.0);
     play!(horn, Horn, 196.0);
     play!(trombone, Trombone, 146.0);
+    play!(tuba, Tuba, 65.4);
 }

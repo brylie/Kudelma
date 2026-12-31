@@ -112,6 +112,30 @@ fn a_control_changes_one_note_and_a_held_one() {
     assert_eq!(tour.report.cases.len(), 1);
 }
 
+/// The air must pass through the third valve loop in both slide tests.
+#[test]
+fn the_tour_plays_the_combination_that_needs_the_third_slide() {
+    let temp = TempDir::new("cli-review-slide");
+    let folder = temp.path().join("run");
+    std::fs::create_dir(&folder).unwrap();
+    let mut report = Report::new(folder, "tour", json!({ "commit": "test" }));
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    let slide = continuous("trumpet", "Trumpet")
+        .unwrap()
+        .into_iter()
+        .find(|p| p.name == "third_slide")
+        .unwrap();
+    let (inward, _) = tour
+        .set("trumpet", "Trumpet", 60, slide.name, f64::from(slide.min))
+        .unwrap();
+    let (outward, _) = tour
+        .set("trumpet", "Trumpet", 60, slide.name, f64::from(slide.max))
+        .unwrap();
+    assert!(apart(&inward, &outward) > SAME);
+    let moved = tour.moved("trumpet", "Trumpet", 60, slide, true).unwrap();
+    assert!(moved[0].as_f64().unwrap() > SAME && moved[4] == "");
+}
+
 /// A held note that follows the wheel has no flag. One that does not is
 /// read only at the start of a note when a new note does differ, and
 /// changes nothing when it does not.

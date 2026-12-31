@@ -205,11 +205,15 @@ const PERCENT_PAST_ONE: &[ParamKey] = &[
     // A bow may press harder than the string bears, and then growls (bowed-string.md, Controls).
     param!(crate::acoustic::BOWED_STRING, "weight"),
     // A closing reed can be overblown and shut (wind-instruments.md, Instruments).
+    param!(crate::acoustic::ALTO_SAX, "pressure"),
+    param!(crate::acoustic::BARITONE_SAX, "pressure"),
     param!(crate::acoustic::BASSOON, "pressure"),
     param!(crate::acoustic::BASS_CLARINET, "pressure"),
     param!(crate::acoustic::CLARINET, "pressure"),
     param!(crate::acoustic::DUDUK, "pressure"),
     param!(crate::acoustic::OBOE, "pressure"),
+    param!(crate::acoustic::SOPRANO_SAX, "pressure"),
+    param!(crate::acoustic::TENOR_SAX, "pressure"),
     param!(crate::acoustic::STRING_SECTION, "weight"),
 ];
 
@@ -312,6 +316,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "hold",
     "hole",
     "in",
+    "jaw",
     "jet",
     "jump",
     "keep",
@@ -325,6 +330,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "let",
     "lift",
     "lip",
+    "long",
     "loop",
     "low",
     "make",

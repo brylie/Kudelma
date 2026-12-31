@@ -100,8 +100,14 @@ fn the_wind_players_glide_without_a_click() {
         &acoustic::PICCOLO,
         &acoustic::SOPRANO_RECORDER,
         &acoustic::TROMBONE,
+        &acoustic::TRUMPET,
+        &acoustic::TUBA,
+        &acoustic::SOPRANO_SAX,
+        &acoustic::ALTO_SAX,
+        &acoustic::TENOR_SAX,
+        &acoustic::BARITONE_SAX,
     ]);
-    assert_eq!(seen, 52);
+    assert_eq!(seen, 87);
 }
 
 /// Compare each turn against the curvature of the note at rest.

@@ -2,6 +2,9 @@
 //! move in the picture. The bright line at the foot of the instrument
 //! shows the sounding length. Only the moving parts are in the overlay.
 
+mod saxophones;
+mod valves;
+
 use super::BodyLive;
 use crate::face::chain::{dot, segment};
 use kudelma_style::{SignalRole, Style};
@@ -35,6 +38,18 @@ pub enum WindKind {
     Recorder,
     /// Trombone.
     Trombone,
+    /// Trumpet.
+    Trumpet,
+    /// Tuba.
+    Tuba,
+    /// Soprano Saxophone.
+    SopranoSax,
+    /// Alto Saxophone.
+    AltoSax,
+    /// Tenor Saxophone.
+    TenorSax,
+    /// Baritone Saxophone.
+    BaritoneSax,
 }
 
 /// What the model reports, as shares from 0 to 1.
@@ -62,6 +77,13 @@ impl Drawing<'_> {
     /// The fine outline of the body.
     fn edge(&mut self, from: [f32; 2], to: [f32; 2]) {
         self.line(from, to, self.style.faces.body.edge, self.style.surfaces.text_dim);
+    }
+
+    /// A connected outline. Neighbouring strokes share their round ends.
+    fn path(&mut self, points: &[[f32; 2]]) {
+        for pair in points.windows(2) {
+            self.edge(pair[0], pair[1]);
+        }
     }
 
     /// A round-ended length of tube.
@@ -194,6 +216,9 @@ pub(super) fn build(plot: Rect, kind: WindKind, full: bool, style: &Style, shape
         }
     }
     match kind {
+        Trumpet => pen.trumpet(full),
+        Tuba => pen.tuba(full),
+        SopranoSax | AltoSax | TenorSax | BaritoneSax => pen.saxophone(kind, full),
         Horn => {
             for r in [0.17, 0.26, 0.35] {
                 pen.ring(0.43, 0.49, r * plot.height.min(plot.width * 0.47));
@@ -271,6 +296,9 @@ pub(super) fn marks(plot: Rect, kind: WindKind, place: f32, live: &BodyLive, sty
     let action = voice.movement.clamp(0.0, 1.0);
     pen.air(live, voice.length);
     match kind {
+        Trumpet => pen.piston(action),
+        Tuba => pen.slur(action),
+        SopranoSax | AltoSax | TenorSax | BaritoneSax => pen.mouthpiece(kind, action),
         Horn => {
             // Leave room for the wrist even with the bell fully open.
             let x = 0.92 - 0.15 * action;

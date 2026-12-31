@@ -19,6 +19,8 @@ pub(super) const MULTIPLES: &[ParamKey] = &[
 
 /// The acoustic set's part of [`super::INSPECTOR_ONLY`]: Octave is set once
 /// for a part, as a cello line under a violin's, and rarely played.
+/// The trumpet has the other two pistons and the third slide here.
+/// Each saxophone has its own pair of gestures on the panel.
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
     param!(acoustic::BARS, "octave"),
     param!(acoustic::BELLS, "octave"),
@@ -38,6 +40,27 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
     param!(acoustic::PICCOLO, "octave"),
     param!(acoustic::SOPRANO_RECORDER, "octave"),
     param!(acoustic::TROMBONE, "octave"),
+    param!(acoustic::TRUMPET, "octave"),
+    param!(acoustic::TUBA, "octave"),
+    param!(acoustic::SOPRANO_SAX, "octave"),
+    param!(acoustic::ALTO_SAX, "octave"),
+    param!(acoustic::TENOR_SAX, "octave"),
+    param!(acoustic::BARITONE_SAX, "octave"),
+    param!(acoustic::TRUMPET, "second_valve"),
+    param!(acoustic::TRUMPET, "third_valve"),
+    param!(acoustic::TRUMPET, "third_slide"),
+    param!(acoustic::SOPRANO_SAX, "reed_opening"),
+    param!(acoustic::SOPRANO_SAX, "subtone"),
+    param!(acoustic::SOPRANO_SAX, "growl"),
+    param!(acoustic::ALTO_SAX, "jaw_drop"),
+    param!(acoustic::ALTO_SAX, "growl"),
+    param!(acoustic::ALTO_SAX, "jaw_vibrato"),
+    param!(acoustic::TENOR_SAX, "reed_opening"),
+    param!(acoustic::TENOR_SAX, "subtone"),
+    param!(acoustic::TENOR_SAX, "jaw_vibrato"),
+    param!(acoustic::BARITONE_SAX, "jaw_drop"),
+    param!(acoustic::BARITONE_SAX, "subtone"),
+    param!(acoustic::BARITONE_SAX, "growl"),
 ];
 
 /// The acoustic set's part of [`super::NON_KNOB`].
@@ -85,6 +108,19 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(acoustic::SOPRANO_RECORDER, "breath_length"),
     param!(acoustic::TROMBONE, "technique"),
     param!(acoustic::TROMBONE, "breath_length"),
+    param!(acoustic::TRUMPET, "technique"),
+    param!(acoustic::TRUMPET, "breath_length"),
+    param!(acoustic::TRUMPET, "mute"),
+    param!(acoustic::TUBA, "technique"),
+    param!(acoustic::TUBA, "breath_length"),
+    param!(acoustic::SOPRANO_SAX, "technique"),
+    param!(acoustic::SOPRANO_SAX, "breath_length"),
+    param!(acoustic::ALTO_SAX, "technique"),
+    param!(acoustic::ALTO_SAX, "breath_length"),
+    param!(acoustic::TENOR_SAX, "technique"),
+    param!(acoustic::TENOR_SAX, "breath_length"),
+    param!(acoustic::BARITONE_SAX, "technique"),
+    param!(acoustic::BARITONE_SAX, "breath_length"),
 ];
 
 /// The acoustic set's part of [`super::STREAMS`].
@@ -107,4 +143,10 @@ pub(super) const STREAMS: &[&crate::rand::Streams] = &[
     &acoustic::PICCOLO_STREAMS,
     &acoustic::SOPRANO_RECORDER_STREAMS,
     &acoustic::TROMBONE_STREAMS,
+    &acoustic::TRUMPET_STREAMS,
+    &acoustic::TUBA_STREAMS,
+    &acoustic::SOPRANO_SAX_STREAMS,
+    &acoustic::ALTO_SAX_STREAMS,
+    &acoustic::TENOR_SAX_STREAMS,
+    &acoustic::BARITONE_SAX_STREAMS,
 ];

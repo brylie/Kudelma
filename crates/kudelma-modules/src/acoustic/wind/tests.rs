@@ -29,6 +29,8 @@ macro_rules! player_at {
     };
 }
 
+mod gestures;
+
 const PLAYERS: &[Player] = &[
     player_at!(CLARINET, 62.0),
     player_at!(BASS_CLARINET, 40.0),
@@ -42,6 +44,12 @@ const PLAYERS: &[Player] = &[
     player_at!(DUDUK, 57.0),
     player_at!(HORN, 53.0),
     player_at!(TROMBONE, 46.0),
+    player_at!(TRUMPET, 60.0),
+    player_at!(TUBA, 36.0),
+    player_at!(SOPRANO_SAX, 69.0),
+    player_at!(ALTO_SAX, 60.0),
+    player_at!(TENOR_SAX, 55.0),
+    player_at!(BARITONE_SAX, 41.0),
 ];
 
 /// One stretch of playing with a steady key, or a gap.

@@ -607,6 +607,12 @@ fn each_wind_player_spends_air_in_the_overlay() {
         (&DUDUK, 57.0),
         (&HORN, 53.0),
         (&TROMBONE, 58.0),
+        (&TRUMPET, 60.0),
+        (&TUBA, 36.0),
+        (&SOPRANO_SAX, 69.0),
+        (&ALTO_SAX, 60.0),
+        (&TENOR_SAX, 55.0),
+        (&BARITONE_SAX, 41.0),
     ] {
         let mut app = blowing(d, key, crate::preferences::ReducedMotion::Off);
         let mut tracker = crate::lights::Tracker::default();
@@ -655,6 +661,13 @@ fn each_wind_player_spends_air_in_the_overlay() {
                 line.contains(&format!("Vent open {:.0}%.", wind.movement * 100.0)),
                 "{line}"
             );
+        } else if id == TRUMPET.id {
+            assert!(
+                line.contains("Half valve") && line.contains("First valve Key pitch."),
+                "{line}"
+            );
+            assert!(line.contains("Mute Open."), "{line}");
+            assert_eq!(line.matches("Tongued").count(), 1, "{line}");
         } else if id == PICCOLO.id {
             assert!(line.contains("Bore Tapered."), "{line}");
         } else if id == OCARINA.id {
@@ -668,8 +681,10 @@ fn each_wind_player_spends_air_in_the_overlay() {
 /// its precision after an arrow key moves the slide or changes a bend.
 #[test]
 fn wind_face_values_match_their_controls() {
-    use kudelma_modules::acoustic::{DUDUK, TROMBONE};
+    use kudelma_modules::acoustic::{DUDUK, TROMBONE, TRUMPET};
     for (d, key, setting, text) in [
+        (&TRUMPET, param!(TRUMPET, "first_valve"), 0.5, "50%"),
+        (&TRUMPET, param!(TRUMPET, "mute"), 2.0, "Cup"),
         (&TROMBONE, param!(TROMBONE, "slide_travel"), 0.0, "Key pitch"),
         (&TROMBONE, param!(TROMBONE, "slide_travel"), 6.2, "6.2 mm"),
         (&DUDUK, param!(DUDUK, "lip_bend"), 3.2, "+3.2 cents"),
@@ -682,7 +697,7 @@ fn wind_face_values_match_their_controls() {
             "{}",
             shown.line
         );
-        if d.id == TROMBONE.id {
+        if d.id == TROMBONE.id || spec.name == "first_valve" {
             assert!(
                 shown
                     .readouts

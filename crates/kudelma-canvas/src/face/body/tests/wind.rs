@@ -1,4 +1,4 @@
-//! A breath gauge and twelve distinct gestures (wind-instruments.md, Faces).
+//! A breath gauge and the different playing gestures (wind-instruments.md, Faces).
 
 use super::*;
 use kudelma_style::DARK;
@@ -38,6 +38,12 @@ fn the_part_moves_on_each_instrument() {
         Duduk,
         Horn,
         Trombone,
+        Trumpet,
+        Tuba,
+        SopranoSax,
+        AltoSax,
+        TenorSax,
+        BaritoneSax,
     ] {
         let picture = BodyPicture {
             shape: BodyShape::Wind(kind),
@@ -61,12 +67,13 @@ fn the_part_moves_on_each_instrument() {
                 marks(&layout, &value, &live, full, &DARK)
             };
             let first = shown(0.0);
+            let middle = shown(0.5);
             let last = shown(1.0);
             assert!(
                 first.iter().map(Shape::rect).ne(last.iter().map(Shape::rect)),
                 "{kind:?}"
             );
-            for shape in shapes.iter().chain(&first).chain(&last) {
+            for shape in shapes.iter().chain(&first).chain(&middle).chain(&last) {
                 assert!(inside(&layout, shape), "{kind:?} {:?}", shape.rect());
             }
         }

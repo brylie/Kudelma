@@ -19,26 +19,38 @@ pub(super) fn picture(kind: WindKind) -> kudelma_canvas::WindKind {
         WindKind::Piccolo => Picture::Piccolo,
         WindKind::Recorder => Picture::Recorder,
         WindKind::Trombone => Picture::Trombone,
+        WindKind::Trumpet => Picture::Trumpet,
+        WindKind::Tuba => Picture::Tuba,
+        WindKind::SopranoSax => Picture::SopranoSax,
+        WindKind::AltoSax => Picture::AltoSax,
+        WindKind::TenorSax => Picture::TenorSax,
+        WindKind::BaritoneSax => Picture::BaritoneSax,
     }
 }
 
 /// Read the player's controls in panel order, including a vent that acts
 /// on the next attack. The name gives the technique. The corner reports
 /// the breath that is actually in force, even when a cable leads it.
-pub(super) fn settings(node: &Node) -> impl Iterator<Item = String> + '_ {
+pub(super) fn settings(node: &Node, mode: Option<&'static str>) -> impl Iterator<Item = String> {
     let d = node.descriptor;
-    d.panel.widgets.iter().filter_map(|widget| {
-        if !widget.kind.has_range() && !matches!(widget.kind, WidgetKind::TwoWay) {
+    d.panel.widgets.iter().filter_map(move |widget| {
+        if !widget.kind.has_range() && !matches!(widget.kind, WidgetKind::TwoWay | WidgetKind::Select) {
             return None;
         }
         let index = d.param_index(widget.params().next()?)?;
         let spec = &d.params[index];
-        if spec.options.unplugged.is_some() {
+        if spec.options.unplugged.is_some() || Some(spec.name) == mode {
             return None;
         }
         let label = widget.caption.unwrap_or(spec.label);
         let value = crate::faces::value_words(spec, node.params[index]);
-        Some(format!("{label} {value}."))
+        if widget.caption.is_some() && !label.starts_with(spec.label) {
+            // The first piston has a playing name on the panel and a
+            // mechanical one in the inspector. Give the player both.
+            Some(format!("{label}. {} {value}.", spec.label))
+        } else {
+            Some(format!("{label} {value}."))
+        }
     })
 }
 
@@ -61,6 +73,12 @@ pub(crate) fn at_press(face: &FaceSpec, node: &Node, now: BodyNow) -> Option<Str
         WindKind::Oboe => "Space between blades",
         WindKind::Recorder => "Thumb lift",
         WindKind::Trombone => "Slide extended",
+        WindKind::Trumpet => "First piston down",
+        WindKind::Tuba => "Lip position from low to high",
+        WindKind::SopranoSax => "Jaw lowered",
+        WindKind::AltoSax => "Reed cushioned",
+        WindKind::TenorSax => "Hum level",
+        WindKind::BaritoneSax => "Share of jaw range",
     };
     Some(format!(
         "Air used {:.0}%. Mouth pressure {:.0}%. {part} {:.0}%. Length shown {:.0}%.",

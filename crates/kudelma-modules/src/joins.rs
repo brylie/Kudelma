@@ -22,6 +22,8 @@ macro_rules! marks {
 /// Every module with marks, in name order. A new module adds its own line.
 pub static JOINS: &[JoinMarks] = &[
     // keep-sorted start
+    marks!(acoustic::ALTO_SAX, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
+    marks!(acoustic::BARITONE_SAX, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::BARS, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::BASSOON, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::BASS_CLARINET, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
@@ -40,8 +42,12 @@ pub static JOINS: &[JoinMarks] = &[
     marks!(acoustic::PLUCKED_STRING, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::SHAKER, in: ["gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::SOPRANO_RECORDER, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
+    marks!(acoustic::SOPRANO_SAX, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::STRING_SECTION, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
+    marks!(acoustic::TENOR_SAX, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::TROMBONE, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
+    marks!(acoustic::TRUMPET, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
+    marks!(acoustic::TUBA, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(chaos::CHAOTIC_SOURCE, in: ["pitch" => NotePitch], out: ["out" => MainSound]),
     marks!(dynamics::DYNAMICS, in: ["in" => MainSound], out: []),
     marks!(env::ENVELOPE, in: ["gate" => NoteGate], out: []),

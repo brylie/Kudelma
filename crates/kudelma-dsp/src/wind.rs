@@ -89,6 +89,8 @@ macro_rules! brass_state {
     };
 }
 
+use crate::share::at_rate;
+
 pub mod air;
 pub mod bassoon;
 pub mod breath;
@@ -201,23 +203,12 @@ impl Play {
 
 /// The share of the way to its target a one-pole filter moves at each sample,
 /// for a positive time constant in seconds and a positive rate in Hz.
-// Keep the measured filter coefficients. A constant sample rate in new
-// can fold exp differently from a rate read from the voice on reset.
-// Always evaluate it at run time, once per filter, never per sample.
-#[inline(never)]
+#[inline]
 pub fn per_sample(seconds: f32, rate: f32) -> f32 {
     debug_assert!(seconds.is_finite() && seconds > 0.0 && rate.is_finite() && rate > 0.0);
-    1.0 - (-1.0 / (seconds * rate)).exp()
-}
-
-/// The share of a one-pole filter that does at `rate` what `share` does at
-/// 48 kHz. Keep powf at run time for the same reason as per_sample.
-#[inline(never)]
-fn at_rate(share: f32, rate: f32) -> f32 {
-    if rate == 48_000.0 {
-        return share;
-    }
-    1.0 - (1.0 - share).powf(48_000.0 / rate)
+    // A one-bit difference in exp between platforms changes the release
+    // of a held note. Use the same pole as the other acoustic players.
+    crate::share::per_sample(seconds, rate)
 }
 
 /// A value worked out from a setting, kept until the setting changes.

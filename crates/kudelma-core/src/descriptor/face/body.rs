@@ -135,6 +135,18 @@ pub enum WindKind {
     Recorder,
     /// Trombone.
     Trombone,
+    /// Trumpet.
+    Trumpet,
+    /// Tuba.
+    Tuba,
+    /// Soprano Saxophone.
+    SopranoSax,
+    /// Alto Saxophone.
+    AltoSax,
+    /// Tenor Saxophone.
+    TenorSax,
+    /// Baritone Saxophone.
+    BaritoneSax,
 }
 
 /// The extra readings on a wind body. The common readings show pressure,

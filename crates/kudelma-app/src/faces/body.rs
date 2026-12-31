@@ -193,7 +193,7 @@ pub(crate) fn value_fed(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, fed:
     // in panel order. Only pressure and the pictured movement get readouts.
     let wind = matches!(shape, kudelma_canvas::BodyShape::Wind(_));
     if wind {
-        parts.extend(wind::settings(node));
+        parts.extend(wind::settings(node, face.mode));
     }
     let mut readouts = Vec::new();
     for param in face.said_params() {

@@ -1,4 +1,4 @@
-//! Only the controls and connections shared by the twelve wind players.
+//! Only the controls and connections shared by the wind players.
 
 use super::*;
 

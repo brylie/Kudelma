@@ -69,6 +69,8 @@ macro_rules! player {
     };
 }
 
+mod alto_sax;
+mod baritone_sax;
 mod bass_clarinet;
 mod bassoon;
 mod clarinet;
@@ -80,8 +82,15 @@ mod ocarina;
 mod pan_flute;
 mod piccolo;
 mod recorder;
+mod saxophone;
+mod soprano_sax;
+mod tenor_sax;
 mod trombone;
+mod trumpet;
+mod tuba;
 
+pub use alto_sax::ALTO_SAX;
+pub use baritone_sax::BARITONE_SAX;
 pub use bass_clarinet::BASS_CLARINET;
 pub use bassoon::BASSOON;
 pub use clarinet::CLARINET;
@@ -93,8 +102,16 @@ pub use ocarina::OCARINA;
 pub use pan_flute::PAN_FLUTE;
 pub use piccolo::PICCOLO;
 pub use recorder::SOPRANO_RECORDER;
+pub use soprano_sax::SOPRANO_SAX;
+pub use tenor_sax::TENOR_SAX;
 pub use trombone::TROMBONE;
+pub use trumpet::TRUMPET;
+pub use tuba::TUBA;
 
+#[cfg(test)]
+pub(crate) use alto_sax::ALTO_SAX_STREAMS;
+#[cfg(test)]
+pub(crate) use baritone_sax::BARITONE_SAX_STREAMS;
 #[cfg(test)]
 pub(crate) use bass_clarinet::BASS_CLARINET_STREAMS;
 #[cfg(test)]
@@ -118,7 +135,15 @@ pub(crate) use piccolo::PICCOLO_STREAMS;
 #[cfg(test)]
 pub(crate) use recorder::SOPRANO_RECORDER_STREAMS;
 #[cfg(test)]
+pub(crate) use soprano_sax::SOPRANO_SAX_STREAMS;
+#[cfg(test)]
+pub(crate) use tenor_sax::TENOR_SAX_STREAMS;
+#[cfg(test)]
 pub(crate) use trombone::TROMBONE_STREAMS;
+#[cfg(test)]
+pub(crate) use trumpet::TRUMPET_STREAMS;
+#[cfg(test)]
+pub(crate) use tuba::TUBA_STREAMS;
 
 /// What the player does between the start of one note and the next.
 #[derive(Clone, Copy)]
@@ -228,11 +253,18 @@ impl<V: Instrument<K>, const P: usize, const K: usize> Module for Source<V, P, K
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let channel = stream_channel(ctx);
         let params = core::array::from_fn(|index| io.param(index));
+        // A knob at rest returns its exact target. With no assignments we
+        // can read those targets for the whole block, even in a long chord.
+        let settled = !self.knobs.moves && params.iter().all(|p| !p.is_modulated());
         let own = io.uses_default(V::LUNGS_IN);
         let ([pitch, gate, velocity, lungs], [out, breath, turn]) = io.split::<{ INPUTS.len() }, { OUTPUTS.len() }>();
         let leader = PhaseCable::new(own, lungs);
         for i in 0..out.len() {
-            let p = self.controls(&params, i);
+            let p = if settled {
+                self.targets
+            } else {
+                self.controls(&params, i)
+            };
             let velocity = strength(velocity[i]);
             self.key.move_to(shifted(pitch[i], p[V::OCTAVE].round()), velocity);
             let strike = self.key.gate.rising(gate[i]);

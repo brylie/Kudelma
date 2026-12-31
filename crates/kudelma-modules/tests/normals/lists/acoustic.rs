@@ -28,4 +28,10 @@ pub(super) const SWITCHED: &[(InputKey, &str)] = &[
     (input!(acoustic::PICCOLO, "lungs"), LUNGS),
     (input!(acoustic::SOPRANO_RECORDER, "lungs"), LUNGS),
     (input!(acoustic::TROMBONE, "lungs"), LUNGS),
+    (input!(acoustic::TRUMPET, "lungs"), LUNGS),
+    (input!(acoustic::TUBA, "lungs"), LUNGS),
+    (input!(acoustic::SOPRANO_SAX, "lungs"), LUNGS),
+    (input!(acoustic::ALTO_SAX, "lungs"), LUNGS),
+    (input!(acoustic::TENOR_SAX, "lungs"), LUNGS),
+    (input!(acoustic::BARITONE_SAX, "lungs"), LUNGS),
 ];

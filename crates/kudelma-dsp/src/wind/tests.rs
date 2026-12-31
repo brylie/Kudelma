@@ -28,6 +28,14 @@ fn a_gesture_follows_the_note() {
     assert!(hand.pressure < 0.01);
 }
 
+/// The soprano sax releases over 80 ms. A one-bit change in its pole
+/// grows into a different pressure curve after the player lets go.
+#[test]
+fn the_soprano_release_uses_the_nearest_pole() {
+    let pole = (-1.0 / (0.080 * f64::from(RATE))).exp() as f32;
+    assert_eq!(per_sample(0.080, RATE), 1.0 - pole);
+}
+
 /// A filter set for 48 kHz does the same at another rate.
 #[test]
 fn a_filter_keeps_its_tone_at_another_rate() {

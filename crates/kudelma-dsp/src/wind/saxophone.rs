@@ -6,7 +6,7 @@
 mod player;
 
 use super::Play;
-use super::breath::{Breath, Ramp, gesture_rate};
+use super::breath::{Breath, gesture_rate};
 use super::embouchure::Embouchure;
 use super::{
     air::{Band, Vibration, ease},
@@ -233,8 +233,6 @@ impl Jaw {
 struct LowRegister {
     radiation: Band,
     cushion: f32,
-    bell: Ramp<1>,
-    target: f32,
     lag: f32,
 }
 
@@ -245,22 +243,11 @@ impl LowRegister {
 
     /// Let the player's lower lip follow a change of pressure in 100 ms.
     fn new(rate: f32) -> Self {
-        let target = prewarp(Self::PEAK, rate);
         Self {
-            bell: Ramp::new([target]),
-            target,
             radiation: Band::new(rate, 2560.0, 0.88),
             cushion: 0.0,
             lag: per_sample(0.1, gesture_rate(rate)),
         }
-    }
-
-    /// Follow the mouth at each sample. Both ramps start with
-    /// the first sample and advance through the rests as well.
-    #[inline]
-    fn bell_setting(&mut self) -> Coefficients {
-        let [gain] = self.bell.tick(|| [self.target]);
-        Coefficients::from_gain(gain, 1.0 / Self::Q)
     }
 
     /// Change the direct path and return the change in pitch,
@@ -293,7 +280,7 @@ struct Excitation {
     headroom: f32,
     growl: f32,
     drift: f32,
-    shape: [f32; 16],
+    shape: [f32; 17],
 }
 
 /// A player can hum a second pitch into the mouthpiece. This changes
@@ -304,7 +291,7 @@ struct Sax {
     breath: Breath,
     cone: Cone,
     ringing: Vibration,
-    mouth: Embouchure<16>,
+    mouth: Embouchure<17>,
     rate: f32,
     tract: Svf,
     body: Svf,
@@ -375,6 +362,13 @@ impl Sax {
                     0.,
                     0.,
                     0.05,
+                    // Only the baritone moves the bell peak. The other
+                    // three keep their fixed coefficients.
+                    if matches!(size, Size::Baritone) {
+                        prewarp(LowRegister::PEAK, rate)
+                    } else {
+                        0.0
+                    },
                 ],
             ),
             rate,
@@ -397,7 +391,9 @@ impl Sax {
 
     /// Read the player's controls, update the air supply and let
     /// the moving embouchure shape the next pulse.
-    #[inline]
+    // Keep the 17 interpolated values in the caller. Copying them
+    // through a separate call costs time on a full chord.
+    #[inline(always)]
     fn excite(&mut self, settings: &Settings, play: &Play, response: Option<&mut LowRegister>) -> Excitation {
         settings.check();
         let Settings {
@@ -498,6 +494,7 @@ impl Sax {
             tract_gain,
             slope,
             centre,
+            bell_peak,
         ] = shape;
         let wave = self
             .cone
@@ -518,9 +515,10 @@ impl Sax {
         let bore = self.body.tick(sound, Coefficients::from_gain(centre, self.damping));
         self.body.flush();
         let body = bore.band + base * bore.low;
-        let setting = match response.as_deref_mut() {
-            Some(low) => low.bell_setting(),
-            None => self.bell_setting,
+        let setting = if response.is_some() {
+            Coefficients::from_gain(bell_peak, 1.0 / LowRegister::Q)
+        } else {
+            self.bell_setting
         };
         let bell = self.bell.tick(reed + 1.82 * wind, setting).band;
         self.bell.flush();

@@ -71,13 +71,20 @@ impl Cone {
         let phase = self.phase.tick(Phasor::step_for(hz, self.rate));
         let width = (hz * tip).min(0.45);
         let turn = (hz * edge).min(width);
-        let x = (0.5 + (0.5 * width - (phase - 0.5).abs()) / turn).clamp(0.0, 1.0);
-        let rake = if slope == 0.0 {
-            0.0
+        let distance = 0.5 * width - (phase - 0.5).abs();
+        // The cubic is zero outside the pulse. Most of a low note
+        // lies there, so leave the two divisions for the open part.
+        let pulse = if distance <= -0.5 * turn {
+            -width
         } else {
-            slope * (1.0 - 2.0 * phase) / (width + turn)
+            let x = (0.5 + distance / turn).min(1.0);
+            let rake = if slope == 0.0 {
+                0.0
+            } else {
+                slope * (1.0 - 2.0 * phase) / (width + turn)
+            };
+            x * x * (3.0 - 2.0 * x) * (1.0 + lower * self.polarity + rake) - width
         };
-        let pulse = x * x * (3.0 - 2.0 * x) * (1.0 + lower * self.polarity + rake) - width;
         if self.phase.phase() < f64::from(phase) {
             self.polarity = -self.polarity;
         }

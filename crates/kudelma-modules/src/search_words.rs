@@ -26,6 +26,8 @@ type Row = (&'static ModuleDescriptor, &'static [&'static str]);
 #[rustfmt::skip] // One row a line, so the table reads as one.
 pub(crate) static WORDS: &[Row] = &[
     // keep-sorted start
+    (&crate::acoustic::ALTO_SAX, &["woodwind", "single reed", "subtone", "wind instrument", "physical model"]),
+    (&crate::acoustic::BARITONE_SAX, &["woodwind", "single reed", "bari sax", "wind instrument", "physical model"]),
     (&crate::acoustic::BARS, &["xylophone", "glockenspiel", "mallet", "percussion", "physical model"]),
     (&crate::acoustic::BASSOON, &["woodwind", "fagotto", "wind instrument", "physical model"]),
     (&crate::acoustic::BASS_CLARINET, &["woodwind", "single reed", "low clarinet", "chalumeau", "wind instrument", "physical model"]),
@@ -44,8 +46,12 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::acoustic::PLUCKED_STRING, &["physical model"]),
     (&crate::acoustic::SHAKER, &["percussion", "rattle", "physical model"]),
     (&crate::acoustic::SOPRANO_RECORDER, &["woodwind", "descant", "fipple", "duct flute", "wind instrument", "physical model"]),
+    (&crate::acoustic::SOPRANO_SAX, &["woodwind", "single reed", "straight sax", "wind instrument", "physical model"]),
     (&crate::acoustic::STRING_SECTION, &["strings", "orchestra", "ensemble", "physical model"]),
+    (&crate::acoustic::TENOR_SAX, &["woodwind", "single reed", "growl", "wind instrument", "physical model"]),
     (&crate::acoustic::TROMBONE, &["brass", "wind instrument", "physical model"]),
+    (&crate::acoustic::TRUMPET, &["brass", "half valve", "straight mute", "cup mute", "wind instrument", "physical model"]),
+    (&crate::acoustic::TUBA, &["brass", "contrabass", "pedal tone", "wind instrument", "physical model"]),
     (&crate::chaos::ATTRACTOR, &["lorenz", "chaotic", "random"]),
     (&crate::chaos::CHAOTIC_SOURCE, &["vco", "noise oscillator"]),
     (&crate::chaos::ITERATED_MAP, &[]),

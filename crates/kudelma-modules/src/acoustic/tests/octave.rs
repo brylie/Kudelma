@@ -4,8 +4,9 @@
 
 use super::super::playing::{RATE, make};
 use super::super::{
-    BARS, BASS_CLARINET, BASSOON, BELLS, BOWED_STRING, CLARINET, DRUM, DUDUK, FLUTE, HORN, OBOE, OCARINA, PAN_FLUTE,
-    PICCOLO, PLUCKED_STRING, SOPRANO_RECORDER, STRING_SECTION, TROMBONE,
+    ALTO_SAX, BARITONE_SAX, BARS, BASS_CLARINET, BASSOON, BELLS, BOWED_STRING, CLARINET, DRUM, DUDUK, FLUTE, HORN,
+    OBOE, OCARINA, PAN_FLUTE, PICCOLO, PLUCKED_STRING, SOPRANO_RECORDER, SOPRANO_SAX, STRING_SECTION, TENOR_SAX,
+    TROMBONE, TRUMPET, TUBA,
 };
 use kudelma_analysis::tone;
 use kudelma_core::signal::pitch;
@@ -13,7 +14,7 @@ use kudelma_core::testing::run;
 use kudelma_core::{Module, ModuleDescriptor, PortDefault, param_index};
 
 /// Every module with Octave.
-const PITCHED: [&ModuleDescriptor; 18] = [
+const PITCHED: [&ModuleDescriptor; 24] = [
     &BARS,
     &BELLS,
     &PLUCKED_STRING,
@@ -32,6 +33,12 @@ const PITCHED: [&ModuleDescriptor; 18] = [
     &PICCOLO,
     &SOPRANO_RECORDER,
     &TROMBONE,
+    &TRUMPET,
+    &TUBA,
+    &SOPRANO_SAX,
+    &ALTO_SAX,
+    &TENOR_SAX,
+    &BARITONE_SAX,
 ];
 
 /// Each module's Octave, in the order of [`PITCHED`].
@@ -54,6 +61,12 @@ const OCTAVES: [usize; PITCHED.len()] = [
     param_index!(PICCOLO, "octave"),
     param_index!(SOPRANO_RECORDER, "octave"),
     param_index!(TROMBONE, "octave"),
+    param_index!(TRUMPET, "octave"),
+    param_index!(TUBA, "octave"),
+    param_index!(SOPRANO_SAX, "octave"),
+    param_index!(ALTO_SAX, "octave"),
+    param_index!(TENOR_SAX, "octave"),
+    param_index!(BARITONE_SAX, "octave"),
 ];
 
 /// How long each test plays: half a second.
