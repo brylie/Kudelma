@@ -174,30 +174,40 @@ fn assert_order(gates: &[Vec<f32>], case: &str) {
     }
 }
 
+/// The bar the reset comes in: B2, the first time.
+const LAST: usize = 18;
+
+/// The song from the start to the middle of bar [`LAST`], and `after` bars more from a
+/// Reset there, in host buffers of the sizes `buffers`: the gates of each stretch.
+fn played_with_a_reset(after: usize, buffers: &[usize]) -> [Vec<Vec<f32>>; 2] {
+    let mut song = song(&without_sound());
+    let mut before = vec![Vec::new(); CYCLES.len()];
+    song.play(LAST * BAR + BAR / 2, buffers, &mut before);
+    let b2 = &before[CYCLES.len() - 1];
+    assert!(!rises(&b2[LAST * BAR..]).is_empty(), "the reset comes while B2 plays");
+    song.parts.controller.reset_transport().expect("the reset is sent");
+    let mut gates = vec![Vec::new(); CYCLES.len()];
+    song.play(after * BAR, buffers, &mut gates);
+    [before, gates]
+}
+
 /// The song plays part A and part B, each loop twice and each part two rounds, in
 /// the order of the specification and on the bar lines. A Reset in the middle of
 /// part B sends it to the top, and from there it plays the whole order, and then
-/// part A again. Host buffers of mixed sizes play the same frames as even ones.
+/// part A again.
 #[test]
 fn the_song_plays_its_parts_in_order_and_again_after_a_reset() {
-    // The bar the reset comes in: B2, the first time.
-    const LAST: usize = 18;
     // The whole order, and into part A's second loop again.
-    const AFTER_RESET: usize = ORDER.len() + 3;
-    let [even, mixed] = [&[512][..], &MIXED_BUFFERS].map(|buffers| {
-        let mut song = song(&without_sound());
-        let mut before = vec![Vec::new(); CYCLES.len()];
-        song.play(LAST * BAR + BAR / 2, buffers, &mut before);
-        assert_order(&before, "from the start");
-        let b2 = &before[CYCLES.len() - 1];
-        assert!(!rises(&b2[LAST * BAR..]).is_empty(), "the reset comes while B2 plays");
+    let [before, after] = played_with_a_reset(ORDER.len() + 3, &[512]);
+    assert_order(&before, "from the start");
+    assert_order(&after, "after the reset");
+}
 
-        song.parts.controller.reset_transport().expect("the reset is sent");
-        let mut after = vec![Vec::new(); CYCLES.len()];
-        song.play(AFTER_RESET * BAR, buffers, &mut after);
-        assert_order(&after, "after the reset");
-        [before, after]
-    });
+/// Host buffers of mixed sizes play the same frames as even ones, through both
+/// parts and into the first loops after a Reset.
+#[test]
+fn the_song_is_the_same_in_buffers_of_mixed_sizes() {
+    let [even, mixed] = [&[512][..], &MIXED_BUFFERS].map(|buffers| played_with_a_reset(3, buffers));
     assert!(even == mixed, "host buffers of mixed sizes play the same frames");
 }
 

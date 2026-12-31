@@ -232,22 +232,36 @@ fn copies_add_no_aliasing() {
 /// alias no more than one does. How much one does depends on where in its cycle
 /// it is cut, so the worst of four places stands for it. With no detune the
 /// copies stand still, and every partial is one of the 3521 Hz master's.
-#[test]
-fn synced_copies_add_no_aliasing() {
-    for (name, shape) in [("Sine", 0.0), ("Saw", 2.0)] {
-        let share = |copies: f32, place: f32| {
-            let synced = oscillator(shape, 5_000.0, copies)
-                .param(param!(OSCILLATOR, "detune"), 0.0)
-                .param(param!(OSCILLATOR, "drift"), 0.0)
-                .input(input!(OSCILLATOR, "sync"), Signal::phase(3_521.0))
-                .input(input!(OSCILLATOR, "phase_mod"), Signal::constant(place))
-                .seconds(1.0);
-            share_below(&out(&synced), 3_000)
-        };
-        let places: Vec<f64> = (0..4).map(|k| share(1.0, k as f32 / 8.0)).collect();
-        let (one, eight) = (places.iter().fold(0.0, |a: f64, &b| a.max(b)), share(8.0, 0.0));
-        println!("{name}: one {places:?}, eight {eight:.1e}");
-        assert!(eight < one * 1.5, "{name}: {eight:e} against {one:e}");
+fn synced_copies_are_clean(name: &str, shape: f32) {
+    let share = |copies: f32, place: f32| {
+        let synced = oscillator(shape, 5_000.0, copies)
+            .param(param!(OSCILLATOR, "detune"), 0.0)
+            .param(param!(OSCILLATOR, "drift"), 0.0)
+            .input(input!(OSCILLATOR, "sync"), Signal::phase(3_521.0))
+            .input(input!(OSCILLATOR, "phase_mod"), Signal::constant(place))
+            .seconds(1.0);
+        share_below(&out(&synced), 3_000)
+    };
+    let places: Vec<f64> = (0..4).map(|k| share(1.0, k as f32 / 8.0)).collect();
+    let (one, eight) = (places.iter().fold(0.0, |a: f64, &b| a.max(b)), share(8.0, 0.0));
+    println!("{name}: one {places:?}, eight {eight:.1e}");
+    assert!(eight < one * 1.5, "{name}: {eight:e} against {one:e}");
+}
+
+/// [`synced_copies_are_clean`] for each shape, one test each.
+mod synced_copies_add_no_aliasing {
+    use super::synced_copies_are_clean;
+
+    /// A sine.
+    #[test]
+    fn sine() {
+        synced_copies_are_clean("Sine", 0.0);
+    }
+
+    /// A saw.
+    #[test]
+    fn saw() {
+        synced_copies_are_clean("Saw", 2.0);
     }
 }
 

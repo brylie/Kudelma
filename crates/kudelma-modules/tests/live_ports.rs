@@ -178,14 +178,14 @@ fn messages() -> Vec<MidiEvent> {
         .collect()
 }
 
-/// Every case of `descriptor`. Each choice comes early, since a port that waits for
-/// one shows its work there, and the walk ends when every port has.
+/// Every case of `descriptor`. Each choice and each kind of number come early, since a
+/// port that waits for one shows its work there, and the walk ends when every port has.
 fn cases(descriptor: &'static ModuleDescriptor) -> Vec<Case> {
     let mut cases = Vec::new();
-    for numbers in [Numbers::Moved, Numbers::Default, Numbers::Most] {
-        for feed in [Feed::Slow, Feed::Ramp, Feed::Fast] {
-            for cabled in [Cabled::All, Cabled::ButTransport, Cabled::None] {
-                for option in settings(descriptor, |spec| spec.default) {
+    for feed in [Feed::Slow, Feed::Ramp, Feed::Fast] {
+        for cabled in [Cabled::All, Cabled::ButTransport, Cabled::None] {
+            for option in settings(descriptor, |spec| spec.default) {
+                for numbers in [Numbers::Moved, Numbers::Default, Numbers::Most] {
                     cases.push(Case {
                         feed,
                         cabled,
