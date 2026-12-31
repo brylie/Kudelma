@@ -78,21 +78,31 @@ fn inspector_select(module: u32) -> UiId {
 }
 
 /// From every place the drum can be at, the tile's list shows what is
-/// offered and the current one, and each row stores the choice it names: by a
-/// screen reader's click, and by the keys.
+/// offered and the current one, and each row stores the choice it names by a
+/// screen reader's click.
 #[test]
-fn every_row_of_a_tiles_list_stores_the_choice_it_names() {
+fn every_row_of_a_tiles_list_stores_the_choice_it_names_by_a_click() {
     let (mut ui, drum) = with_module(&acoustic::DRUM);
     let id = control(drum, "instrument");
     for (now, name) in DRUMS.into_iter().enumerate() {
         let shown = rows(now);
-        for (row, &place) in shown.iter().enumerate() {
+        for &place in &shown {
             move_to(&mut ui, drum, now);
             ui.a11y_action(&id, Action::Expand);
             assert_eq!(names(&mut ui, &id), named(&shown), "at {}", name);
             ui.a11y_action(&list_id(&id).with(place as u64), Action::Click);
             assert_eq!(drum_at(&ui, drum), place, "a click, from {}", name);
+        }
+    }
+}
 
+/// The same by the keys: Home, Down to the row, and Enter.
+#[test]
+fn every_row_of_a_tiles_list_stores_the_choice_it_names_by_the_keys() {
+    let (mut ui, drum) = with_module(&acoustic::DRUM);
+    let id = control(drum, "instrument");
+    for (now, name) in DRUMS.into_iter().enumerate() {
+        for (row, &place) in rows(now).iter().enumerate() {
             move_to(&mut ui, drum, now);
             ui.a11y_action(&id, Action::Expand);
             ui.tap(Key::Home, Modifiers::NONE);

@@ -1,5 +1,5 @@
 use super::*;
-use kudelma_core::{input, output, param};
+use kudelma_core::{Registry, input, output, param};
 use kudelma_modules::{filter, io, midi};
 use kudelma_test::TempDir;
 
@@ -392,10 +392,10 @@ fn a_run_says_what_is_silent() {
     let text = format!("Patch(version: 1, modules: [{}])", modules.join(", "));
     std::fs::write(&path, text).unwrap();
     let registry = || {
-        let mut registry = kudelma_modules::registry();
-        let modules = Arc::get_mut(&mut registry).unwrap();
-        kudelma_modules::test_modules::register(modules).unwrap();
-        registry
+        let mut registry = Registry::new();
+        kudelma_modules::register_all(&mut registry).unwrap();
+        kudelma_modules::test_modules::register(&mut registry).unwrap();
+        Arc::new(registry)
     };
     let config = || EngineConfig::with_sample_rate(192_000.0);
     let source = source(&path);
@@ -413,10 +413,10 @@ fn a_loaded_patch_has_its_wavetables_built() {
     let path = temp.path().join("table.ron");
     let module = r#"(id: 1, kind: "test.wavetable@1", data: {"wavetable": Buffer(builtin: "pulse_width")})"#;
     std::fs::write(&path, format!("Patch(version: 1, modules: [{module}])")).unwrap();
-    let mut registry = kudelma_modules::registry();
-    let modules = Arc::get_mut(&mut registry).unwrap();
-    kudelma_modules::test_modules::register(modules).unwrap();
-    let (loaded, _) = load_with(registry, &source(&path), EngineConfig::default()).unwrap();
+    let mut registry = Registry::new();
+    kudelma_modules::register_all(&mut registry).unwrap();
+    kudelma_modules::test_modules::register(&mut registry).unwrap();
+    let (loaded, _) = load_with(Arc::new(registry), &source(&path), EngineConfig::default()).unwrap();
     assert!(loaded.parts.controller.levels_to_build().is_empty());
 }
 

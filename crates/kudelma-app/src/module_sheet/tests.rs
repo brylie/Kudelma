@@ -7,6 +7,7 @@ use kudelma_modules::{
     clock, display, distort, env, eq, filter, fx, gate, level, math, mix, note, pattern, phase, rand, test_modules,
     time, transport,
 };
+use kudelma_test::{in_part, in_parts};
 use kudelma_ui::paint::testing::{Painted, Recorder};
 use kudelma_ui_core::TextStyle;
 use std::time::Duration;
@@ -47,77 +48,30 @@ fn params(sheet: &Sheet, cell: &Cell) -> Vec<f32> {
     graph.node(kudelma_core::ModuleId(MODULE)).unwrap().params.clone()
 }
 
-/// The test parts [`every_module_has_a_sheet`] spreads the modules over.
-const SHEET_PARTS: usize = 6;
-
-/// Every module of part `part` has a sheet: each of its patches opens and
-/// runs, and each cell has a picture that holds the tile. The modules of
-/// part `part` are those whose place in [`every_module`] leaves `part` over
-/// when divided by [`SHEET_PARTS`].
-fn modules_have_sheets(part: usize) {
-    for (_, module) in every_module()
-        .into_iter()
-        .enumerate()
-        .filter(|(index, _)| index % SHEET_PARTS == part)
-    {
-        let mut sheet = sheet(module.id, SHORT);
-        for cell in sheet.cells.clone() {
-            let (frame, _) = record(&mut sheet, &cell);
-            let shapes: usize = frame.lists.iter().map(|list| list.items.len()).sum();
-            assert!(shapes > 0, "{}: {}", module.id, cell.label);
-            let (size, tile) = (sheet.size(&cell), sheet.tile(&cell));
-            assert!(
-                size.width > tile.width * cell.zoom && size.height > tile.height * cell.zoom,
-                "{}: {}",
-                module.id,
-                cell.label
-            );
+in_parts!(
+    /// Every module has a sheet: each of its patches opens and runs, it has the
+    /// cells that [`check_cell_count`] wants, and each cell has a picture that
+    /// holds the tile.
+    every_module_has_a_sheet,
+    |part| {
+        for module in in_part(every_module().into_iter(), part) {
+            let mut sheet = sheet(module.id, SHORT);
+            check_cell_count(module, &sheet);
+            for cell in sheet.cells.clone() {
+                let (frame, _) = record(&mut sheet, &cell);
+                let shapes: usize = frame.lists.iter().map(|list| list.items.len()).sum();
+                assert!(shapes > 0, "{}: {}", module.id, cell.label);
+                let (size, tile) = (sheet.size(&cell), sheet.tile(&cell));
+                assert!(
+                    size.width > tile.width * cell.zoom && size.height > tile.height * cell.zoom,
+                    "{}: {}",
+                    module.id,
+                    cell.label
+                );
+            }
         }
     }
-}
-
-/// [`modules_have_sheets`] in parts.
-mod every_module_has_a_sheet {
-    use super::*;
-
-    const _: () = assert!(SHEET_PARTS == 6, "one test per part");
-
-    /// The first part of the modules.
-    #[test]
-    fn part_1() {
-        modules_have_sheets(0);
-    }
-
-    /// The second part of the modules.
-    #[test]
-    fn part_2() {
-        modules_have_sheets(1);
-    }
-
-    /// The third part of the modules.
-    #[test]
-    fn part_3() {
-        modules_have_sheets(2);
-    }
-
-    /// The fourth part of the modules.
-    #[test]
-    fn part_4() {
-        modules_have_sheets(3);
-    }
-
-    /// The fifth part of the modules.
-    #[test]
-    fn part_5() {
-        modules_have_sheets(4);
-    }
-
-    /// The sixth part of the modules.
-    #[test]
-    fn part_6() {
-        modules_have_sheets(5);
-    }
-}
+);
 
 /// A measured face, a number line, and a ring run their whole second, and
 /// their driven cell differs from the plain one.
@@ -542,121 +496,117 @@ fn the_widest_text_is_found_with_few_measures() {
 
 /// The number of cells follows the table in visual-system.md, and never
 /// grows with the number of controls.
-#[test]
-fn the_number_of_cells_follows_the_modes() {
-    for module in every_module() {
-        let sheet = sheet(module.id, 1);
-        let has = |label: &str| sheet.cells.iter().any(|cell| cell.label == label);
-        let chosen: usize = modes(module).iter().map(|&m| choices(&module.params[m]).count()).sum();
-        let controls = sheet.controls().count() > 0;
-        let found = modes(module);
-        let free = module
-            .params
-            .iter()
-            .enumerate()
-            .any(|(index, spec)| !found.contains(&index) && !spec.is_transient());
-        assert_eq!(has("Every control at minimum"), free, "{}", module.id);
-        // Only a number box and a choice box show their text without the keys.
-        let shows_text = sheet.controls().any(|widget| {
-            let widget = &module.panel.widgets[widget];
-            let index = module.param_index(widget.bind()).expect("a control has a parameter");
-            matches!(
-                widget.kind,
-                WidgetKind::Number { .. } | WidgetKind::Select | WidgetKind::TwoWay
-            ) && !found.contains(&index)
-                && !module.params[index].is_transient()
-        });
-        let starts = |words: &str| sheet.cells.iter().filter(|cell| cell.label.starts_with(words)).count();
-        assert_eq!(
-            starts("Every control at its widest text: "),
-            usize::from(shows_text),
-            "{}",
-            module.id
-        );
-        // Each handle shown has a focused cell, one with the pointer on it,
-        // and a dragged cell.
-        let handles = sheet.face_handles().map_or(0, |(_, shown)| shown.len());
-        let grid = module
+fn check_cell_count(module: &'static ModuleDescriptor, sheet: &Sheet) {
+    let has = |label: &str| sheet.cells.iter().any(|cell| cell.label == label);
+    let chosen: usize = modes(module).iter().map(|&m| choices(&module.params[m]).count()).sum();
+    let controls = sheet.controls().count() > 0;
+    let found = modes(module);
+    let free = module
+        .params
+        .iter()
+        .enumerate()
+        .any(|(index, spec)| !found.contains(&index) && !spec.is_transient());
+    assert_eq!(has("Every control at minimum"), free, "{}", module.id);
+    // Only a number box and a choice box show their text without the keys.
+    let shows_text = sheet.controls().any(|widget| {
+        let widget = &module.panel.widgets[widget];
+        let index = module.param_index(widget.bind()).expect("a control has a parameter");
+        matches!(
+            widget.kind,
+            WidgetKind::Number { .. } | WidgetKind::Select | WidgetKind::TwoWay
+        ) && !found.contains(&index)
+            && !module.params[index].is_transient()
+    });
+    let starts = |words: &str| sheet.cells.iter().filter(|cell| cell.label.starts_with(words)).count();
+    assert_eq!(
+        starts("Every control at its widest text: "),
+        usize::from(shows_text),
+        "{}",
+        module.id
+    );
+    // Each handle shown has a focused cell, one with the pointer on it,
+    // and a dragged cell.
+    let handles = sheet.face_handles().map_or(0, |(_, shown)| shown.len());
+    let grid = module
+        .panel
+        .widgets
+        .iter()
+        .any(|w| matches!(w.kind, WidgetKind::Grid { .. }));
+    let port = sheet.first_port().is_some();
+    let left_out = 2 * usize::from(!controls)
+        + usize::from(!grid)
+        + 2 * usize::from(!free)
+        + usize::from(!shows_text)
+        + usize::from(!port)
+        + usize::from(modulated(module).is_none())
+        + usize::from(!moves(module));
+    let pickers = module.panel.widgets.iter().filter(|w| w.shows_grid().is_some()).count();
+    // A curve's hover text, off its line and on it, its focused point,
+    // its focused section, its smooth points, and a focused smooth point
+    // have a cell each.
+    let curve = 6 * usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Curve { .. })));
+    // A curve whose slot declares markers has a cell of its markers, and
+    // one whose slot pins its ends has a cell of a selected end.
+    let marks: usize = (module.panel.widgets.iter())
+        .filter(|w| matches!(w.kind, WidgetKind::Curve { .. }))
+        .filter_map(|w| w.data_slot().and_then(|name| module.data_index(name)))
+        .map(|slot| match module.data[slot].kind {
+            kudelma_core::DataKind::Curve(spec) => {
+                usize::from(!spec.markers.is_empty()) + usize::from(spec.pins.is_some())
+            }
+            _ => 0,
+        })
+        .sum();
+    let cases = cases::of(module).len();
+    // A taps face also shows at two small sizes, with and without its readouts.
+    let small = 2 * usize::from(
+        module
             .panel
             .widgets
             .iter()
-            .any(|w| matches!(w.kind, WidgetKind::Grid { .. }));
-        let port = sheet.first_port().is_some();
-        let left_out = 2 * usize::from(!controls)
-            + usize::from(!grid)
-            + 2 * usize::from(!free)
-            + usize::from(!shows_text)
-            + usize::from(!port)
-            + usize::from(modulated(module).is_none())
-            + usize::from(!moves(module));
-        let pickers = module.panel.widgets.iter().filter(|w| w.shows_grid().is_some()).count();
-        // A curve's hover text, off its line and on it, its focused point,
-        // its focused section, its smooth points, and a focused smooth point
-        // have a cell each.
-        let curve = 6 * usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Curve { .. })));
-        // A curve whose slot declares markers has a cell of its markers, and
-        // one whose slot pins its ends has a cell of a selected end.
-        let marks: usize = (module.panel.widgets.iter())
-            .filter(|w| matches!(w.kind, WidgetKind::Curve { .. }))
-            .filter_map(|w| w.data_slot().and_then(|name| module.data_index(name)))
-            .map(|slot| match module.data[slot].kind {
-                kudelma_core::DataKind::Curve(spec) => {
-                    usize::from(!spec.markers.is_empty()) + usize::from(spec.pins.is_some())
-                }
-                _ => 0,
-            })
-            .sum();
-        let cases = cases::of(module).len();
-        // A taps face also shows at two small sizes, with and without its readouts.
-        let small = 2 * usize::from(
-            module
-                .panel
-                .widgets
-                .iter()
-                .filter_map(|widget| widget.face_spec())
-                .any(|face| face.kind == kudelma_core::FaceKind::Taps),
-        );
-        // A choice that shows a display the default hides has a driven cell.
-        let shown = shown_choices(module).len();
-        // A Keys widget has a cell with keys held and latched.
-        let keys = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Keys { .. })));
-        // The letters of phrases have two with a phrase that is next.
-        let letters = 2 * usize::from(module.phrases().is_some());
-        // A picture with handles has one cell with the pointer on none of them.
-        let in_picture = usize::from(handles > 0);
-        // A part of a line with no length has no cell under the pointer or in a
-        // drag.
-        let unpressed = sheet.face_handles().map_or(0, |(widget, shown)| {
-            let app = &sheet.patches[cell(&sheet, "100%").patch];
-            let free = |&&handle: &&usize| patches::handle_point(app, widget, handle).is_none();
-            shown.iter().filter(free).count()
-        });
-        // A fork focuses each input after the first, as every row ends at its path.
-        let fork = module
-            .face()
-            .filter(|(_, face)| face.kind == kudelma_core::FaceKind::Fork)
-            .map_or(0, |_| module.inputs.len().saturating_sub(1));
-        assert_eq!(
-            sheet.cells.len(),
-            21 + 3 * handles
-                + in_picture
-                + chosen
-                + cases
-                + small
-                + 4 * pickers
-                + curve
-                + marks
-                + shown
-                + keys
-                + letters
-                + fork
-                - left_out
-                - 2 * unpressed,
-            "{}",
-            module.id
-        );
-        assert_eq!(has("Every control at maximum"), free, "{}", module.id);
-    }
+            .filter_map(|widget| widget.face_spec())
+            .any(|face| face.kind == kudelma_core::FaceKind::Taps),
+    );
+    // A choice that shows a display the default hides has a driven cell.
+    let shown = shown_choices(module).len();
+    // A Keys widget has a cell with keys held and latched.
+    let keys = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Keys { .. })));
+    // The letters of phrases have two with a phrase that is next.
+    let letters = 2 * usize::from(module.phrases().is_some());
+    // A picture with handles has one cell with the pointer on none of them.
+    let in_picture = usize::from(handles > 0);
+    // A part of a line with no length has no cell under the pointer or in a
+    // drag.
+    let unpressed = sheet.face_handles().map_or(0, |(widget, shown)| {
+        let app = &sheet.patches[cell(sheet, "100%").patch];
+        let free = |&&handle: &&usize| patches::handle_point(app, widget, handle).is_none();
+        shown.iter().filter(free).count()
+    });
+    // A fork focuses each input after the first, as every row ends at its path.
+    let fork = module
+        .face()
+        .filter(|(_, face)| face.kind == kudelma_core::FaceKind::Fork)
+        .map_or(0, |_| module.inputs.len().saturating_sub(1));
+    assert_eq!(
+        sheet.cells.len(),
+        21 + 3 * handles
+            + in_picture
+            + chosen
+            + cases
+            + small
+            + 4 * pickers
+            + curve
+            + marks
+            + shown
+            + keys
+            + letters
+            + fork
+            - left_out
+            - 2 * unpressed,
+        "{}",
+        module.id
+    );
+    assert_eq!(has("Every control at maximum"), free, "{}", module.id);
 }
 
 /// A step grid's attribute picker adds a driven cell for each view past

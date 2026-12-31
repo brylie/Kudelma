@@ -172,12 +172,12 @@ fn captions_of(tile: &ModuleView) -> Vec<Caption> {
     captions
 }
 
-/// Checks each value the control can have in its caption's place, and gives
-/// how many show whole. A value that is cut goes in `cut`.
+/// Checks values from one end of the control to the other, in `steps` steps, in its
+/// caption's place, and gives how many show whole. A value that is cut goes in `cut`.
 fn check_values(
     d: &'static kudelma_core::ModuleDescriptor,
     tile: &ModuleView,
-    index: usize,
+    (index, steps): (usize, u8),
     spec: &kudelma_core::ParamSpec,
     cut: &mut std::collections::BTreeSet<(&'static str, &'static str)>,
 ) -> usize {
@@ -193,8 +193,8 @@ fn check_values(
         if item.kind != kudelma_canvas::TextKind::Caption(index) {
             return;
         }
-        for step in 0..=200u8 {
-            let value = spec.clamp(spec.denormalize(f32::from(step) / 200.0));
+        for step in 0..=steps {
+            let value = spec.clamp(spec.denormalize(f32::from(step) / f32::from(steps)));
             let ranged = spec
                 .load_range(None, value)
                 .map_or(*spec, |(range, _)| spec.in_range(range));

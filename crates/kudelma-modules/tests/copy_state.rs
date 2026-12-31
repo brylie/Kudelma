@@ -138,46 +138,47 @@ fn check_busy_copies(part: Option<usize>, reset_busy: bool, repeatable: bool) {
     );
 }
 
-/// All default-input playing scenarios, at one copy frame, for the modules
-/// of part `part` ([`in_part`]) that `takes`. Separate tests let the runner
+/// All default-input playing scenarios, at one copy frame, for part `part`
+/// ([`in_part`]) of the modules that `takes`, each at its defaults and turned. Separate tests let the runner
 /// spread the longer per-option renders across workers.
 fn check_playing_copies(part: usize, at: usize, takes: fn(&ModuleDescriptor) -> bool) {
     let mut failed = Vec::new();
-    for descriptor in in_part(walked_modules(), part).filter(|descriptor| takes(descriptor)) {
-        for turned in [false, true] {
-            let baseline = |spec: &kudelma_core::ParamSpec| {
-                if turned {
-                    walk_value(descriptor, spec)
+    let cases = walked_modules()
+        .filter(|descriptor| takes(descriptor))
+        .flat_map(|descriptor| [(descriptor, false), (descriptor, true)]);
+    for (descriptor, turned) in in_part(cases, part) {
+        let baseline = |spec: &kudelma_core::ParamSpec| {
+            if turned {
+                walk_value(descriptor, spec)
+            } else {
+                spec.default
+            }
+        };
+        let build = || {
+            descriptor.param_keys().fold(
+                fed(
+                    Harness::new(descriptor)
+                        .frames(PLAYING_FRAMES)
+                        .transport(playing_short_bar())
+                        .midi(notes()),
+                    descriptor,
+                    2,
+                ),
+                |h, key| h.param(key, baseline(key.spec())),
+            )
+        };
+        assert_plays(&build(), descriptor);
+        failed.extend(
+            choice_failures(descriptor, baseline, build, |h| {
+                if seeded(descriptor) {
+                    h.check_copy_state_repeatable(at);
                 } else {
-                    spec.default
+                    h.check_copy_state(at);
                 }
-            };
-            let build = || {
-                descriptor.param_keys().fold(
-                    fed(
-                        Harness::new(descriptor)
-                            .frames(PLAYING_FRAMES)
-                            .transport(playing_short_bar())
-                            .midi(notes()),
-                        descriptor,
-                        2,
-                    ),
-                    |h, key| h.param(key, baseline(key.spec())),
-                )
-            };
-            assert_plays(&build(), descriptor);
-            failed.extend(
-                choice_failures(descriptor, baseline, build, |h| {
-                    if seeded(descriptor) {
-                        h.check_copy_state_repeatable(at);
-                    } else {
-                        h.check_copy_state(at);
-                    }
-                })
-                .into_iter()
-                .map(|message| format!("turned = {turned}: {message}")),
-            );
-        }
+            })
+            .into_iter()
+            .map(|message| format!("turned = {turned}: {message}")),
+        );
     }
     assert!(failed.is_empty(), "playing copy at {at}:\n{}", failed.join("\n"));
 }

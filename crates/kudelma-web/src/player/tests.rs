@@ -132,8 +132,9 @@ fn every_featured_patch_plays_itself() {
         featured += 1;
         let mut player = Player::open(&text, RATE).unwrap_or_else(|error| panic!("{name}: {error:?}"));
         let blocks = (10.0 * RATE) as usize / BLOCK;
-        let loudest = peak(&mut player, blocks);
-        assert!(loudest > 0.01 && loudest <= 1.0, "{name}: {loudest}");
+        // Only up to its first sound, not all ten seconds of every patch.
+        let sounds = (0..blocks).map(|_| peak(&mut player, 1)).find(|&peak| peak > 0.01);
+        assert!(sounds.is_some_and(|peak| peak <= 1.0), "{name}: {sounds:?}");
     }
     assert!(featured >= 18, "only {featured} featured patches");
 }

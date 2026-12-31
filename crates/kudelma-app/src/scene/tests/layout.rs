@@ -382,12 +382,15 @@ fn a_focused_value_shows_whole() {
                 let Some(param) = d.control_param(&d.panel.widgets[caption.widget], &values) else {
                     continue;
                 };
-                shown.insert((d.id, d.params[param].name));
+                // Each text once. Another mode moves the control or its neighbours,
+                // and there the ends, which are the widest, and a few between do.
+                let is_new = shown.insert((d.id, d.params[param].name));
+                let steps = if is_new { 200 } else { 20 };
                 // A value that reads in dB by a choice is tried in every
                 // choice's span, as the widest text is measured.
                 let spec = d.spec_at(param, &values).expect("a control's parameter");
                 for spec in spec.each_db_span() {
-                    checked += check_values(d, &tile, caption.widget, &spec, &mut cut);
+                    checked += check_values(d, &tile, (caption.widget, steps), &spec, &mut cut);
                 }
             }
         }

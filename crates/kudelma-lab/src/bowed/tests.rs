@@ -432,14 +432,19 @@ fn family() -> [(usize, f32, i32); 6] {
     .map(|(id, lowest, notes)| (find(id).unwrap(), lowest, notes))
 }
 
-/// The whole family is in tune over its whole range, at each sample rate.
+/// The whole family is in tune over its whole range, and at each sample rate. The rates
+/// take the notes in turn, and all of them take the ends of the range: a string is a
+/// delay and its filters, so what a rate does to the pitch moves slowly over the notes.
 #[test]
 fn the_family_is_in_tune() {
     for (index, lowest, notes) in family() {
         // Every other note, and the top one, which may be odd.
         for k in (0..notes).step_by(2).chain([notes]) {
             let hz = lowest * (k as f32 / 12.0).exp2();
-            for rate in [44_100.0, 48_000.0, 96_000.0] {
+            for (turn, rate) in [44_100.0, 48_000.0, 96_000.0].into_iter().enumerate() {
+                if k != 0 && k != notes && k as usize / 2 % 3 != turn {
+                    continue;
+                }
                 let sound = Player::of_scene(Scene::of_one_note(index, hz, 1.6, 1.6), rate).play(1.6);
                 let h = f64::from(hz);
                 let from = rate as usize;

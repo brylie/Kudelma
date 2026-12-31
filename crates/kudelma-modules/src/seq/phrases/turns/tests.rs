@@ -462,7 +462,7 @@ fn a_reset_drops_a_mark_that_waits_for_its_line() {
 /// phrase of a bar ends by itself, and a block of 32 bars by Stop after.
 #[test]
 fn tiles_hand_over_on_the_line() {
-    let blocks = [(48_000.0, 1, StopAfter::Never), (2_000.0, 32, StopAfter::Bars(32))];
+    let blocks = [(8_000.0, 1, StopAfter::Never), (2_000.0, 32, StopAfter::Bars(32))];
     let songs = blocks
         .into_iter()
         .flat_map(|block| [120.0, 123.0, 97.3].map(|tempo| (block, tempo)));

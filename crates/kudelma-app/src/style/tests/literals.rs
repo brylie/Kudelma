@@ -183,8 +183,12 @@ fn line_of(code: &[char], at: usize) -> usize {
 /// `ArcShape::new(`.
 fn find_all(code: &[char], pattern: &str) -> Vec<usize> {
     let pattern: Vec<char> = pattern.chars().collect();
-    let first_is_ident = pattern.first().is_some_and(|&c| is_ident(c));
-    (0..code.len().saturating_sub(pattern.len() - 1))
+    let first_is_ident = is_ident(pattern[0]);
+    // The first character alone rules out nearly every place, and the scan reads
+    // three crates once for each pattern.
+    let starts = code.iter().enumerate().filter(|&(_, &c)| c == pattern[0]);
+    starts
+        .map(|(i, _)| i)
         .filter(|&i| code[i..].starts_with(&pattern))
         .filter(|&i| !first_is_ident || i == 0 || !is_ident(code[i - 1]))
         .collect()

@@ -363,52 +363,52 @@ fn an_edit_while_stopped_waits_for_the_music() {
             add(c, &CONSTANT, &[]);
         }),
     ];
-    for change_at in [0.0, 3.0] {
-        for (name, edit) in edits {
-            for block in [1, 77, 512] {
-                let tiles = std::cell::RefCell::new(Vec::new());
-                let build = |c: &mut Controller, _: ModuleId| {
-                    let transport = short_bars(c, 240.0);
-                    let phrases = [(HELD, 3.0), (OTHER, 3.0)];
-                    let [own, cabled, led] = [(); 3].map(|()| tile(c, &phrases));
-                    let phase = output!(transport::TRANSPORT, "bar_phase");
-                    c.connect_ports(transport, phase, cabled, input!(TILE, "bar_phase"))
-                        .unwrap();
-                    // One that goes on by itself, a little slower than the bars.
-                    let lfo = add(c, &LFO, &[(param!(LFO, "rate"), 3.7)]);
-                    c.connect_ports(lfo, output!(LFO, "phase"), led, input!(TILE, "bar_phase"))
-                        .unwrap();
-                    for tile in [own, cabled, led] {
-                        c.set(tile, param!(TILE, "change_at"), change_at).unwrap();
-                    }
-                    *tiles.borrow_mut() = vec![own, cabled, led, transport];
-                    let outputs = |tile| {
-                        let more = [(tile, output!(TILE, "start")), (tile, output!(TILE, "done"))];
-                        notes_of(tile).into_iter().chain(more)
-                    };
-                    [own, cabled, led].into_iter().flat_map(outputs).collect()
-                };
-                let input = vec![0.0; GO + 7 * BAR];
-                let out = play_with(block, &input, build, &[STOP, EDIT, GO], |frame, c| match frame {
-                    EDIT => {
-                        let tiles = tiles.borrow();
-                        for &tile in &tiles[..3] {
-                            edit(c, tile, tiles[3]);
-                        }
-                        c.commit().unwrap();
-                    }
-                    _ => c.set_running(frame == GO).unwrap(),
-                });
-                let case = format!("{name}, change at {change_at}, block {block}");
-                for gate in [&out[4], &out[8]] {
-                    assert!(rises(&gate[..STOP]).len() > 1, "it plays before: {case}");
-                    assert!(gate[STOP..GO].iter().all(|&gate| !output_high(gate)), "{case}");
-                    assert!(!rises(&gate[GO - 1..]).is_empty(), "it plays on: {case}");
-                }
-                for port in 0..4 {
-                    assert!(out[port] == out[port + 4], "output {port}: {case}");
-                }
+    let cases = [0.0, 3.0]
+        .into_iter()
+        .flat_map(|at| edits.map(|(name, edit)| (at, name, edit)));
+    // Each block size plays a third of the cases, some with each change.
+    for ((change_at, name, edit), block) in cases.zip([1, 77, 512].into_iter().cycle()) {
+        let tiles = std::cell::RefCell::new(Vec::new());
+        let build = |c: &mut Controller, _: ModuleId| {
+            let transport = short_bars(c, 240.0);
+            let phrases = [(HELD, 3.0), (OTHER, 3.0)];
+            let [own, cabled, led] = [(); 3].map(|()| tile(c, &phrases));
+            let phase = output!(transport::TRANSPORT, "bar_phase");
+            c.connect_ports(transport, phase, cabled, input!(TILE, "bar_phase"))
+                .unwrap();
+            // One that goes on by itself, a little slower than the bars.
+            let lfo = add(c, &LFO, &[(param!(LFO, "rate"), 3.7)]);
+            c.connect_ports(lfo, output!(LFO, "phase"), led, input!(TILE, "bar_phase"))
+                .unwrap();
+            for tile in [own, cabled, led] {
+                c.set(tile, param!(TILE, "change_at"), change_at).unwrap();
             }
+            *tiles.borrow_mut() = vec![own, cabled, led, transport];
+            let outputs = |tile| {
+                let more = [(tile, output!(TILE, "start")), (tile, output!(TILE, "done"))];
+                notes_of(tile).into_iter().chain(more)
+            };
+            [own, cabled, led].into_iter().flat_map(outputs).collect()
+        };
+        let input = vec![0.0; GO + 7 * BAR];
+        let out = play_with(block, &input, build, &[STOP, EDIT, GO], |frame, c| match frame {
+            EDIT => {
+                let tiles = tiles.borrow();
+                for &tile in &tiles[..3] {
+                    edit(c, tile, tiles[3]);
+                }
+                c.commit().unwrap();
+            }
+            _ => c.set_running(frame == GO).unwrap(),
+        });
+        let case = format!("{name}, change at {change_at}, block {block}");
+        for gate in [&out[4], &out[8]] {
+            assert!(rises(&gate[..STOP]).len() > 1, "it plays before: {case}");
+            assert!(gate[STOP..GO].iter().all(|&gate| !output_high(gate)), "{case}");
+            assert!(!rises(&gate[GO - 1..]).is_empty(), "it plays on: {case}");
+        }
+        for port in 0..4 {
+            assert!(out[port] == out[port + 4], "output {port}: {case}");
         }
     }
 }

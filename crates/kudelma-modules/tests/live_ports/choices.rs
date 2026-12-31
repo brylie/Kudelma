@@ -4,6 +4,8 @@
 use super::lists::ASLEEP;
 use super::*;
 use kudelma_core::InputChoices;
+use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hasher as _};
 
 /// The inputs with a cable, by index.
 type Plugged = Vec<usize>;
@@ -43,18 +45,52 @@ fn wired(
     })
 }
 
-/// Whether a cable in `input` changes an output, however the module is wired.
-fn is_heard(descriptor: &'static ModuleDescriptor, setting: Setting, input: usize) -> bool {
-    wirings(input, descriptor.inputs.len()).iter().any(|way| {
-        [Feed::Ramp, Feed::Slow, Feed::Fast].into_iter().any(|feed| {
-            let play = |with: bool| {
-                let plugged = way.iter().copied().filter(|&index| with || index != input);
-                wired(descriptor, setting, feed, plugged).render()
-            };
-            differ(&play(true), &play(false))
-        })
-    })
+/// What a module plays in one setting, by the signal and the inputs with a cable.
+/// Many wirings of one input are wirings of another too, so each is played once.
+struct Played {
+    descriptor: &'static ModuleDescriptor,
+    setting: Setting,
+    /// A hash of the bits of every output.
+    prints: HashMap<(usize, Plugged), u64>,
 }
+
+impl Played {
+    fn new(descriptor: &'static ModuleDescriptor, setting: Setting) -> Self {
+        Self {
+            descriptor,
+            setting,
+            prints: HashMap::new(),
+        }
+    }
+
+    /// The hash of what the module plays on signal `feed` of [`FEEDS`] with a cable
+    /// in each input of `plugged`.
+    fn print(&mut self, feed: usize, mut plugged: Plugged) -> u64 {
+        plugged.sort_unstable();
+        let (descriptor, setting) = (self.descriptor, self.setting);
+        *self.prints.entry((feed, plugged)).or_insert_with_key(|(_, plugged)| {
+            let render = wired(descriptor, setting, FEEDS[feed], plugged.iter().copied()).render();
+            let mut hasher = DefaultHasher::new();
+            for sample in render.outputs().iter().flatten() {
+                hasher.write_u32(sample.to_bits());
+            }
+            hasher.finish()
+        })
+    }
+
+    /// Whether a cable in `input` changes an output, however the module is wired.
+    fn is_heard(&mut self, input: usize) -> bool {
+        wirings(input, self.descriptor.inputs.len()).into_iter().any(|way| {
+            (0..FEEDS.len()).any(|feed| {
+                let without = way.iter().copied().filter(|&index| index != input).collect();
+                self.print(feed, way.clone()) != self.print(feed, without)
+            })
+        })
+    }
+}
+
+/// The signals that a cable is tried with.
+const FEEDS: [Feed; 3] = [Feed::Ramp, Feed::Slow, Feed::Fast];
 
 /// The inputs of `descriptor` that not every choice uses, with the parameter.
 fn chosen(descriptor: &'static ModuleDescriptor) -> impl Iterator<Item = (ParamKey, InputChoices)> {
@@ -87,12 +123,13 @@ in_parts!(
         let of_the_engine = |d: &ModuleDescriptor| OF_THE_ENGINE.iter().any(|(module, _)| module.id == d.id);
         let mut wrong = Vec::new();
         for descriptor in in_part(registry.browsable().filter(|d| !of_the_engine(d)), part) {
+            let mut played = Played::new(descriptor, (None, Numbers::Default));
             for (index, key) in descriptor.input_keys().enumerate() {
                 let is_listed = IDLE_INPUTS.iter().chain(ASLEEP).any(|(listed, _)| *listed == key);
                 let wakes = descriptor
                     .choices_for_input(index)
                     .is_some_and(|(param, choices)| !choices.contains(&(descriptor.params[param].default as u32)));
-                if is_heard(descriptor, (None, Numbers::Default), index) == (is_listed || wakes) {
+                if played.is_heard(index) == (is_listed || wakes) {
                     let name = key.name();
                     wrong.push(format!("{} {name}: listed {is_listed}, wakes {wakes}", descriptor.id));
                 }
@@ -102,27 +139,29 @@ in_parts!(
     }
 );
 
-/// Each choice that an input names uses it, and no other choice does.
-#[test]
-fn an_input_is_heard_under_its_choices_only() {
-    let modules = choosers();
-    assert_eq!(modules.len(), 13);
-    let mut wrong = Vec::new();
-    for descriptor in modules {
-        for (key, needs) in chosen(descriptor) {
-            for choice in 0..key.spec().options.choices.len() as u32 {
-                let heard = [Numbers::Default, Numbers::Moved].into_iter().any(|numbers| {
-                    let setting = (Some((key, choice as f32)), numbers);
-                    is_heard(descriptor, setting, place(descriptor, needs))
-                });
-                if heard != needs.choices.contains(&choice) {
-                    wrong.push(format!("{} {} at {choice}: heard {heard}", descriptor.id, needs.input));
+in_parts!(
+    /// Each choice that an input names uses it, and no other choice does.
+    an_input_is_heard_under_its_choices_only,
+    |part| {
+        let modules = choosers();
+        assert_eq!(modules.len(), 13);
+        let mut wrong = Vec::new();
+        for descriptor in in_part(modules.into_iter(), part) {
+            for (key, needs) in chosen(descriptor) {
+                for choice in 0..key.spec().options.choices.len() as u32 {
+                    let heard = [Numbers::Default, Numbers::Moved].into_iter().any(|numbers| {
+                        let setting = (Some((key, choice as f32)), numbers);
+                        Played::new(descriptor, setting).is_heard(place(descriptor, needs))
+                    });
+                    if heard != needs.choices.contains(&choice) {
+                        wrong.push(format!("{} {} at {choice}: heard {heard}", descriptor.id, needs.input));
+                    }
                 }
             }
         }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
-    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-}
+);
 
 /// `descriptor` at `choice` of `key` and at `tempo`, with a cable in all but
 /// the phase, the reset, and `empty`. With `silent`, a cable with no clock is

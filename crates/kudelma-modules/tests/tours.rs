@@ -75,6 +75,7 @@ fn the_row_moves_on_by_one_instrument_each_bar() {
             from: source,
             to: (out, "in".to_string()),
         });
+        let patch = common::upstream_of(patch, &[out]);
         let bar = 4.0 * 60.0 / tour.tempo * SAMPLE_RATE;
         let count = tour.instruments.len();
         let row = play(&patch, ((count as f32 + 1.0) * bar) as usize);
@@ -156,6 +157,7 @@ fn a_reset_takes_the_once_a_bar_lanes_back_to_the_start() {
             from: (lane, "value1".to_string()),
             to: (out, "in".to_string()),
         });
+        let patch = common::upstream_of(patch, &[out]);
         let config = EngineConfig {
             output_safety: OutputSafety::Off,
             ..EngineConfig::with_sample_rate(SAMPLE_RATE)
@@ -261,18 +263,21 @@ fn the_two_parts_take_turns() {
     use kudelma_modules::logic::STATE_MACHINE;
     use kudelma_modules::seq::PHRASE_SEQUENCER;
     let patch = common::load_patch(&patch_path("two-parts-that-take-turns.ron"));
-    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
-    patch.load_into(&mut parts.controller).expect("the patch loads");
     let tiles = [
         ("Which part plays", output!(STATE_MACHINE, "state1")),
         ("Part A, tune", output!(PHRASE_SEQUENCER, "gate")),
         ("Which part plays", output!(STATE_MACHINE, "state2")),
         ("Part B, harp", output!(PHRASE_SEQUENCER, "gate")),
     ];
-    let probes = tiles.map(|(label, gate)| {
+    let ids = tiles.map(|(label, _)| {
         let named = |module: &&PatchModule| module.label.as_deref() == Some(label);
-        let tile = patch.modules.iter().find(named).expect(label);
-        let port = parts.controller.output(ModuleId(tile.id), gate).unwrap();
+        patch.modules.iter().find(named).expect(label).id
+    });
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    let patch = common::upstream_of(patch, &ids);
+    patch.load_into(&mut parts.controller).expect("the patch loads");
+    let probes: [_; 4] = std::array::from_fn(|tile| {
+        let port = parts.controller.output(ModuleId(ids[tile]), tiles[tile].1).unwrap();
         parts.controller.add_probe(port, ProbeKind::Scope).unwrap()
     });
     parts.controller.commit().unwrap();

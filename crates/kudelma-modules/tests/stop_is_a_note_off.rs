@@ -5,7 +5,7 @@
 
 use crate::common;
 
-use common::{settings, slot_data, walked_modules};
+use common::{in_part, in_parts, settings, slot_data, walked_modules};
 use kudelma_core::{
     Chord, ChordEntry, ChordRoot, ChordShape, Lane, ModuleDescriptor, NoteName, ParamKey, Pattern, PortDefault,
     SignalType, SlotData, Step, TimeSignature, TransportSettings, input, output, param,
@@ -301,16 +301,23 @@ impl Case {
     }
 }
 
-/// Every gate output of the registry, at each choice of its module, led by the
-/// song, by the song's phase in a cable, and by an LFO: from the first stopped
-/// frame it is low, and stays low. At the defaults the same holds at block
-/// sizes 1, 77, and 512.
-#[test]
-fn every_note_maker_ends_its_notes_at_a_stop() {
+in_parts!(
+    /// Every gate output of the registry, at each choice of its module, led by the
+    /// song, by the song's phase in a cable, and by an LFO: from the first stopped
+    /// frame it is low, and stays low. At the defaults the same holds at block
+    /// sizes 1, 77, and 512.
+    every_note_maker_ends_its_notes_at_a_stop,
+    check_stops
+);
+
+/// Walks part `part` of the modules with a gate output, and holds the lists to what
+/// it finds of them.
+fn check_stops(part: usize) {
     let mut walk = Walk::default();
     let has_a_gate =
         |descriptor: &&ModuleDescriptor| (descriptor.outputs.iter()).any(|port| port.signal == SignalType::Gate);
-    for descriptor in walked_modules().filter(has_a_gate) {
+    let modules: Vec<_> = in_part(walked_modules().filter(has_a_gate), part).collect();
+    for &descriptor in &modules {
         // One that is listed at any setting says nothing new at the others.
         let any = (NOT_NOTE_MAKERS.iter()).any(|&(module, at, _)| module.id == descriptor.id && at.is_none());
         let count = if any { 1 } else { usize::MAX };
@@ -330,12 +337,13 @@ fn every_note_maker_ends_its_notes_at_a_stop() {
         outputs,
         high,
     } = walk;
+    let is_here = |module: &ModuleDescriptor| modules.iter().any(|here| here.id == module.id);
     for id in outputs.difference(&high) {
         if !NEVER_HIGH.iter().any(|(module, _)| is_of(id, module.id)) {
             wrong.push(format!("{id} is never high here, so the walk says nothing about it"));
         }
     }
-    for (module, _) in NEVER_HIGH {
+    for (module, _) in NEVER_HIGH.iter().filter(|(module, _)| is_here(module)) {
         if !outputs.difference(&high).any(|id| is_of(id, module.id)) {
             wrong.push(format!(
                 "{} is listed as never high, and each of its gates is high somewhere",
@@ -344,7 +352,7 @@ fn every_note_maker_ends_its_notes_at_a_stop() {
         }
     }
     for (at, (module, setting, _)) in NOT_NOTE_MAKERS.iter().enumerate() {
-        if !excused.contains(&at) {
+        if is_here(module) && !excused.contains(&at) {
             wrong.push(format!(
                 "{} at \"{}\" is listed, and a stop ends its gates",
                 module.id,
@@ -357,6 +365,21 @@ fn every_note_maker_ends_its_notes_at_a_stop() {
         "a stop is a note-off (clock.md, rule 12). End the notes, or list a module that makes none:\n{}",
         wrong.join("\n")
     );
+}
+
+/// Each listed module is one the walk visits, so no entry is left unchecked.
+#[test]
+fn every_listed_module_is_walked() {
+    let listed = NOT_NOTE_MAKERS.iter().map(|&(module, ..)| module);
+    for module in listed.chain(NEVER_HIGH.iter().map(|&(module, _)| module)) {
+        let is_walked = walked_modules().any(|walked| walked.id == module.id);
+        assert!(is_walked, "{}", module.id);
+        assert!(
+            module.outputs.iter().any(|port| port.signal == SignalType::Gate),
+            "{}",
+            module.id
+        );
+    }
 }
 
 /// The frame of the stop in the start tests: inside the third step of a bar in

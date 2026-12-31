@@ -1298,7 +1298,7 @@ Three words are used here. A **hollow** module has no cables. A **driven** modul
 - [x] A scale that is too large is an error, with no GPU (`a_huge_scale_is_an_error`).
 - [x] The reduced-motion cell is the same each time (`reduced_motion_draws_the_same_each_time`).
 - [x] Each pose shows (`each_pose_shows`), and no cell shows the map (`no_cell_shows_the_map`).
-- [x] The cell count follows rule 8 (`the_number_of_cells_follows_the_modes`).
+- [x] The cell count follows rule 8 (`every_module_has_a_sheet`).
 - [x] With a GPU, each cell of one sheet has more colours than an empty cell, and the tile's own area differs from the background (`a_sheet_draws`).
 
 ### One reference

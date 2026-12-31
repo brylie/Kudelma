@@ -35,12 +35,14 @@
 #![warn(missing_docs)]
 
 pub mod lists;
+mod parts;
 mod quiet;
 mod reference;
 mod render;
 mod signal;
 mod temp_dir;
 
+pub use parts::{PARTS, in_part};
 pub use quiet::{assert_no_blocking, can_check_blocking};
 pub use reference::{UPDATE_VAR, check_channels};
 pub use render::Render;

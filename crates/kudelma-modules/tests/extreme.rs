@@ -297,20 +297,20 @@ fn finite_only(descriptor: &ModuleDescriptor) -> bool {
     FINITE_ONLY.iter().any(|(input, _)| input.is_of(descriptor))
 }
 
-/// The DSP modules of part `part` ([`in_part`]). On a playing transport,
-/// only those that follow it: any other renders as it does stopped, which
-/// the stopped sweep checks (module-test-harness.md, "Playing runs").
-fn playing_part(part: usize, running: bool) -> impl Iterator<Item = &'static ModuleDescriptor> {
-    in_part(dsp_modules(), part).filter(move |descriptor| !running || follows_transport(descriptor))
+/// The DSP modules. On a playing transport, only those that follow it: any
+/// other renders as it does stopped, which the stopped sweep checks
+/// (module-test-harness.md, "Playing runs").
+fn playing_modules(running: bool) -> impl Iterator<Item = &'static ModuleDescriptor> {
+    dsp_modules().filter(move |descriptor| !running || follows_transport(descriptor))
 }
 
 /// Every input of every DSP module in part `part` ([`in_part`]), on
 /// `running` and `busy`, where a playing run takes only the modules that
-/// follow the transport ([`playing_part`]): one in [`FINITE_INPUTS`] stays finite, one with an
+/// follow the transport ([`playing_modules`]): one in [`FINITE_INPUTS`] stays finite, one with an
 /// exception stays bounded, and any other recovers. Panics with all that fail, not only the first.
 fn check_all(part: usize, running: bool, busy: bool) {
     let mut failed = Vec::new();
-    for descriptor in playing_part(part, running) {
+    for descriptor in in_part(playing_modules(running), part) {
         let harness = harness(descriptor, running, busy);
         if finite_only(descriptor) {
             failed.extend(failure(descriptor.id, || harness.check_extreme_finite()));
@@ -359,25 +359,27 @@ in_parts!(
     |part| check_all(part, true, true)
 );
 
-/// Every input of every DSP module in part `part` ([`playing_part`]) takes
-/// the huge value together, on `running` and `busy`, at the defaults and in each
-/// option of each choice parameter. An excused run stays bounded, and any
+/// Every input of a DSP module ([`playing_modules`]) takes the huge value
+/// together, on `running` and `busy`, at the defaults and in each option of each
+/// choice parameter, for the runs of part `part` ([`in_part`]). An excused run stays bounded, and any
 /// other recovers. Panics with all that fail.
 fn check_all_at_once(part: usize, running: bool, busy: bool) {
     let mut failed = Vec::new();
-    for descriptor in playing_part(part, running) {
-        for run in Run::each(descriptor, running, busy) {
-            let message = failure(descriptor.id, || {
-                if run.holds() || finite_only(descriptor) {
-                    run.harness().check_extreme_finite_all();
-                } else if all_input_excused(&run) || run.busy && NOTE_SOURCES_BOUNDED_ON_BUSY.contains(&descriptor.id) {
-                    run.harness().check_extreme_stays_bounded_all();
-                } else {
-                    run.harness().check_extreme_recovery_all();
-                }
-            });
-            failed.extend(message.map(|message| format!("{}: {message}", run.what())));
-        }
+    let runs = playing_modules(running).flat_map(|descriptor| {
+        let runs = Run::each(descriptor, running, busy).into_iter();
+        runs.map(move |run| (descriptor, run))
+    });
+    for (descriptor, run) in in_part(runs, part) {
+        let message = failure(descriptor.id, || {
+            if run.holds() || finite_only(descriptor) {
+                run.harness().check_extreme_finite_all();
+            } else if all_input_excused(&run) || run.busy && NOTE_SOURCES_BOUNDED_ON_BUSY.contains(&descriptor.id) {
+                run.harness().check_extreme_stays_bounded_all();
+            } else {
+                run.harness().check_extreme_recovery_all();
+            }
+        });
+        failed.extend(message.map(|message| format!("{}: {message}", run.what())));
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
@@ -439,7 +441,8 @@ const RUNS: [(bool, bool); 4] = [(false, false), (false, true), (true, false), (
 /// every run each excuses fails the full check.
 fn check_exceptions_needed(part: usize) {
     let mut unneeded = Vec::new();
-    for entry in in_part(ALL_INPUT_EXCEPTIONS.iter(), part) {
+    let mut runs = Vec::new();
+    for entry in ALL_INPUT_EXCEPTIONS {
         let descriptor = ALL
             .iter()
             .find(|descriptor| descriptor.id == entry.module)
@@ -450,15 +453,16 @@ fn check_exceptions_needed(part: usize) {
             .filter(|run| !run.holds() && entry.excuses(run))
             .collect();
         assert!(!excused.is_empty(), "{} excuses no run: {}", entry.module, entry.reason);
-        for run in excused {
-            if failure(entry.module, || run.harness().check_extreme_recovery_all()).is_none() {
-                unneeded.push(format!(
-                    "{}: {} passes the full check with every input huge, so it needs no exception ({})",
-                    entry.module,
-                    run.what(),
-                    entry.reason
-                ));
-            }
+        runs.extend(excused.into_iter().map(|run| (entry, run)));
+    }
+    for (entry, run) in in_part(runs.into_iter(), part) {
+        if failure(entry.module, || run.harness().check_extreme_recovery_all()).is_none() {
+            unneeded.push(format!(
+                "{}: {} passes the full check with every input huge, so it needs no exception ({})",
+                entry.module,
+                run.what(),
+                entry.reason
+            ));
         }
     }
     assert!(unneeded.is_empty(), "{}", unneeded.join("\n"));

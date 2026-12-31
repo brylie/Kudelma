@@ -25,7 +25,7 @@
 
 use kudelma_core::{KudelmaError, ModuleDescriptor, Registry};
 pub use search_words::search_words;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 pub mod acoustic;
 mod cached;
@@ -187,15 +187,20 @@ pub fn register_all(registry: &mut Registry) -> Result<(), KudelmaError> {
     Ok(())
 }
 
-/// A registry with every built-in module.
+/// A registry with every built-in module. It is built and checked once: the built-in
+/// modules never change while the program runs.
 #[expect(
     clippy::expect_used,
     reason = "the built-in modules are fixed; every test that loads the registry checks them"
 )]
 pub fn registry() -> Arc<Registry> {
-    let mut registry = Registry::new();
-    register_all(&mut registry).expect("built-in modules are valid and unique");
-    Arc::new(registry)
+    static BUILT_IN: OnceLock<Arc<Registry>> = OnceLock::new();
+    let built_in = BUILT_IN.get_or_init(|| {
+        let mut registry = Registry::new();
+        register_all(&mut registry).expect("built-in modules are valid and unique");
+        Arc::new(registry)
+    });
+    Arc::clone(built_in)
 }
 
 #[cfg(test)]

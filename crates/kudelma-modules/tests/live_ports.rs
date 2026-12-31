@@ -178,13 +178,14 @@ fn messages() -> Vec<MidiEvent> {
         .collect()
 }
 
-/// Every case of `descriptor`.
+/// Every case of `descriptor`. Each choice comes early, since a port that waits for
+/// one shows its work there, and the walk ends when every port has.
 fn cases(descriptor: &'static ModuleDescriptor) -> Vec<Case> {
     let mut cases = Vec::new();
-    for option in settings(descriptor, |spec| spec.default) {
-        for numbers in [Numbers::Moved, Numbers::Default, Numbers::Most] {
-            for feed in [Feed::Slow, Feed::Ramp, Feed::Fast] {
-                for cabled in [Cabled::All, Cabled::ButTransport, Cabled::None] {
+    for numbers in [Numbers::Moved, Numbers::Default, Numbers::Most] {
+        for feed in [Feed::Slow, Feed::Ramp, Feed::Fast] {
+            for cabled in [Cabled::All, Cabled::ButTransport, Cabled::None] {
+                for option in settings(descriptor, |spec| spec.default) {
                     cases.push(Case {
                         feed,
                         cabled,
@@ -223,8 +224,10 @@ fn idle(descriptor: &'static ModuleDescriptor) -> Idle {
     let mut idle = Idle {
         still: (0..ports).collect(),
         inputs: (0..inputs.len()).collect(),
+        // A stereo input is not asked: its left side is no signal of its own.
         repeats: (0..ports)
             .flat_map(|output| (0..inputs.len()).map(move |input| (output, input)))
+            .filter(|&(_, input)| inputs[input].spec().channels != Channels::Stereo)
             .collect(),
     };
     let mut first = vec![None; ports];
@@ -273,7 +276,7 @@ fn idle(descriptor: &'static ModuleDescriptor) -> Idle {
                 idle.still.remove(&index);
             }
             idle.repeats.retain(|&(output, input)| {
-                output != index || !has_cable(input) || inputs[input].spec().channels == Channels::Stereo || {
+                output != index || !has_cable(input) || {
                     let sent = through(case.feed, input);
                     sent.iter().zip(samples).all(|(sent, sample)| sent == sample)
                 }
@@ -284,9 +287,6 @@ fn idle(descriptor: &'static ModuleDescriptor) -> Idle {
             !(changes(Some(index + inputs.len())) || has_cable(index) && changes(None))
         });
     }
-    // A stereo input is not asked: its left side is no signal of its own.
-    idle.repeats
-        .retain(|&(_, input)| inputs[input].spec().channels != Channels::Stereo);
     idle
 }
 

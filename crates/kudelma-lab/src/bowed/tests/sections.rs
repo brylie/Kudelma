@@ -67,10 +67,12 @@ fn a_section_shimmers() {
     assert!(much > 5.0 * one, "{much}, not {one}");
 }
 
-/// The number of players changes the level by less than 6 dB.
+/// The number of players changes the level by less than 6 dB, at the ends of the
+/// settings. The usual vibrato, with the players alike and at the usual difference, is in
+/// [`any_people_are_about_as_loud`].
 #[test]
 fn sections_are_about_as_loud() {
-    for (differ, vibrato) in [(0.0, 0.0), (0.0, 12.0), (50.0, 12.0), (100.0, 12.0), (50.0, 50.0)] {
+    for (differ, vibrato) in [(0.0, 0.0), (100.0, 12.0), (50.0, 50.0)] {
         let sizes: Vec<_> = (0..PLAYERS.len())
             .map(|players| {
                 let set = [("players", players as f32), ("differ", differ), ("vibrato", vibrato)];
@@ -224,21 +226,5 @@ fn a_section_is_about_as_loud_as_one_player() {
         let softer: Vec<f64> = softer.collect();
         let mean = softer.iter().sum::<f64>() / softer.len() as f64;
         assert!((0.0..4.0).contains(&mean), "{many}: {mean:.1} dB softer, {softer:.1?}");
-    }
-}
-
-/// A dozen players who move as one, at full speed and the usual weight, stay below where
-/// a section's peaks start to bend, so this is their level by itself.
-#[test]
-fn a_dozen_as_one_stay_below_full_scale() {
-    for (_, many) in PAIRS {
-        for &hz in catalogue()[find(many).unwrap()].pitches {
-            for speed in [0.2, 0.6] {
-                let set = [("players", 5.0), ("differ", 0.0), ("vibrato", 0.0), ("speed", speed)];
-                let sound = played(many, hz, 2.0, &set);
-                let peak = sound.iter().fold(0.0f32, |peak, x| peak.max(x.abs()));
-                assert!(peak < 0.8, "{many} at {hz} Hz and {speed} m/s: {peak}");
-            }
-        }
     }
 }

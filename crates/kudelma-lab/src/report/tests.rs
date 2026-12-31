@@ -5,19 +5,46 @@ use crate::instrument::find;
 
 /// Every instrument with a pitch plays within 15 cents of each of its tuning
 /// notes, with its default settings, and stays under the limit. The individual
-/// studies also check each semitone across the normal playing range.
-#[test]
-fn every_instrument_is_near_its_notes() {
-    for (i, entry) in catalogue().iter().enumerate() {
+/// studies also check each semitone across the normal playing range. It checks the
+/// instruments whose place in the catalogue leaves `part` over when divided by 4.
+fn near_its_notes(part: usize) {
+    for (i, entry) in catalogue().iter().enumerate().filter(|(i, _)| i % 4 == part) {
         for &hz in entry.pitches {
-            let note = tuning(i, hz);
-            let off = note
-                .cents
-                .unwrap_or_else(|| panic!("{} has no pitch at {hz}", entry.id));
+            let (sound, limited, cents) = tuned_note(i, hz, 1.0);
+            let off = cents.unwrap_or_else(|| panic!("{} has no pitch at {hz}", entry.id));
             assert!(off.abs() < 15.0, "{} is {off} cents off at {hz}", entry.id);
-            assert_eq!(note.limited, 0, "{} at {hz}", entry.id);
-            assert!(note.onset.is_some());
+            assert_eq!(limited, 0, "{} at {hz}", entry.id);
+            assert!(tone::onset_seconds(&sound, f64::from(RATE)).is_some());
         }
+    }
+}
+
+/// [`near_its_notes`] for the whole catalogue, a quarter in each test.
+mod every_instrument_is_near_its_notes {
+    use super::near_its_notes;
+
+    /// The first quarter of the instruments.
+    #[test]
+    fn part_1() {
+        near_its_notes(0);
+    }
+
+    /// The second quarter.
+    #[test]
+    fn part_2() {
+        near_its_notes(1);
+    }
+
+    /// The third quarter.
+    #[test]
+    fn part_3() {
+        near_its_notes(2);
+    }
+
+    /// The last quarter.
+    #[test]
+    fn part_4() {
+        near_its_notes(3);
     }
 }
 

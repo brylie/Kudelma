@@ -197,9 +197,8 @@ fn edges(points: &[[f32; 2]]) -> Vec<[f32; 2]> {
 /// inside a column. The two end columns are left out: with one neighbour,
 /// they may draw their whole height, which adds half a pixel to the line's
 /// end.
-#[test]
-fn a_slow_sine_has_no_step_at_any_size() {
-    for phase in 0..20 {
+fn slow_sine_has_no_step(phases: std::ops::Range<usize>) {
+    for phase in phases {
         let mut traces = TimeTraces::default();
         // More than the window, so its oldest column is full.
         feed(&mut traces, ProbeId(1), 1.25 * TRACE_SECONDS, |frame| {
@@ -210,6 +209,35 @@ fn a_slow_sine_has_no_step_at_any_size() {
             steps.retain(|[at, _]| *at > 0.0 && *at < 1.0);
             assert_eq!(steps, [[0.0; 2]; 0], "{size:?}, phase {phase}");
         }
+    }
+}
+
+/// [`slow_sine_has_no_step`] at twenty phases, five in each test.
+mod a_slow_sine_has_no_step_at_any_size {
+    use super::slow_sine_has_no_step;
+
+    /// The first quarter of the phases.
+    #[test]
+    fn part_1() {
+        slow_sine_has_no_step(0..5);
+    }
+
+    /// The second quarter.
+    #[test]
+    fn part_2() {
+        slow_sine_has_no_step(5..10);
+    }
+
+    /// The third quarter.
+    #[test]
+    fn part_3() {
+        slow_sine_has_no_step(10..15);
+    }
+
+    /// The last quarter.
+    #[test]
+    fn part_4() {
+        slow_sine_has_no_step(15..20);
     }
 }
 

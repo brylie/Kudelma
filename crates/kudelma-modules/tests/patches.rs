@@ -6,7 +6,7 @@
 //! correct can still change how a patch sounds, for example through the
 //! compiler's feedback-loop handling; these tests catch it.
 //!
-//! The render is also played in several host buffer sizes, which must give
+//! The render is also played in host buffers of mixed sizes, which must give
 //! bit-identical output (AGENTS.md hard rule 2). After an intended change,
 //! update the files with `KUDELMA_UPDATE_REFERENCES=1 cargo test -p
 //! kudelma-modules --test integration patches::`, listen to them, and commit
@@ -14,7 +14,10 @@
 
 use crate::common;
 
-use common::{Note, SAMPLE_RATE, assert_parts_hold_each_case_once, held_folder, in_part, in_parts, patch_path, render};
+use common::{
+    MIXED_BUFFERS, Note, SAMPLE_RATE, assert_parts_hold_each_case_once, held_folder, in_part, in_parts, patch_path,
+    render, render_in,
+};
 use kudelma_core::{EngineConfig, OutputSafety, create_engine, param_index};
 use kudelma_modules::{display, level};
 use kudelma_test::check_channels;
@@ -83,10 +86,8 @@ const SLOW_CHORD: [Note; 4] = [
     },
 ];
 
-/// Host buffer sizes the render is played in. 1 is the smallest a host
-/// can ask for, 77 does not divide the engine's block, and 1,000 is larger
-/// than it, so the engine splits each buffer.
-const BUFFER_SIZES: [usize; 4] = [1, 77, 256, 1_000];
+/// The even host buffers that the reference render is played in.
+const EVEN: [usize; 1] = [256];
 
 /// Largest allowed difference from a reference, per sample. Ten times the
 /// module harness default: a patch runs several modules in a row, some in
@@ -299,10 +300,10 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
     }
 }
 
-/// Plays `patch` in host buffers of `buffer` frames. The
+/// Plays `patch` in host buffers of the sizes `buffers`, round and round. The
 /// output safety stage is off, so the reference holds what the patch makes,
 /// not what the limiter does to it (ADR-0019).
-fn play(patch: &Path, buffer: usize) -> Vec<Vec<f32>> {
+fn play(patch: &Path, buffers: &[usize]) -> Vec<Vec<f32>> {
     let config = EngineConfig {
         output_safety: OutputSafety::Off,
         ..EngineConfig::with_sample_rate(SAMPLE_RATE)
@@ -320,7 +321,7 @@ fn play(patch: &Path, buffer: usize) -> Vec<Vec<f32>> {
         .build_levels_now()
         .unwrap_or_else(|e| panic!("{}: its wavetables build: {e}", patch.display()));
     let (frames, notes) = performance(patch);
-    let (left, right) = render(&mut parts, frames, buffer, notes);
+    let (left, right) = render_in(&mut parts, frames, buffers, notes, |_, _| {});
     vec![left, right]
 }
 
@@ -333,8 +334,8 @@ fn reference_path(patch: &Path) -> PathBuf {
 }
 
 in_parts!(
-    /// Every example patch sounds as its reference does, and the same at
-    /// every host buffer size. A patch without a reference fails, with how
+    /// Every example patch sounds as its reference does, and the same in
+    /// host buffers of mixed sizes. A patch without a reference fails, with how
     /// to make one.
     every_example_patch_matches_its_reference,
     check_references
@@ -348,21 +349,18 @@ fn the_reference_parts_hold_every_example_patch() {
 }
 
 /// Compares the patches of part `part` ([`in_part`]) with their references,
-/// and their renders at each of [`BUFFER_SIZES`] with each other.
+/// and their renders in even buffers with those in [`MIXED_BUFFERS`].
 fn check_references(part: usize) {
     for patch in &in_part(example_patches().into_iter(), part).collect::<Vec<_>>() {
         let name = patch.file_name().expect("a file name").to_string_lossy();
-        let first = play(patch, BUFFER_SIZES[0]);
-        for &buffer in &BUFFER_SIZES[1..] {
-            let other = play(patch, buffer);
-            for (side, (a, b)) in ["left", "right"].iter().zip(first.iter().zip(&other)) {
-                let frame = a.iter().zip(b).position(|(x, y)| x.to_bits() != y.to_bits());
-                assert_eq!(
-                    frame, None,
-                    "{name}: the {side} output in buffers of {buffer} differs from buffers of {} at that frame",
-                    BUFFER_SIZES[0]
-                );
-            }
+        let first = play(patch, &EVEN);
+        let other = play(patch, &MIXED_BUFFERS);
+        for (side, (a, b)) in ["left", "right"].iter().zip(first.iter().zip(&other)) {
+            let frame = a.iter().zip(b).position(|(x, y)| x.to_bits() != y.to_bits());
+            assert_eq!(
+                frame, None,
+                "{name}: the {side} output in buffers of mixed sizes differs from even ones at that frame"
+            );
         }
         assert!(
             first.iter().flatten().all(|s| s.is_finite()),
@@ -384,7 +382,7 @@ fn check_references(part: usize) {
 /// (delay-effect.md, the example patch).
 #[test]
 fn shimmer_pad_peaks_below_minus_1_dbfs() {
-    let output = play(&patch_path("shimmer-pad.ron"), 256);
+    let output = play(&patch_path("shimmer-pad.ron"), &EVEN);
     let peak = output.iter().flatten().fold(0.0f32, |top, s| top.max(s.abs()));
     assert!(peak < 10f32.powf(-1.0 / 20.0), "peak {peak}");
     assert!(peak > 0.1, "the pad sounds: peak {peak}");
@@ -395,7 +393,7 @@ fn shimmer_pad_peaks_below_minus_1_dbfs() {
 /// (oscillators.md, Phase modulation).
 #[test]
 fn phase_mod_peaks_below_minus_1_dbfs() {
-    let output = play(&patch_path("phase-mod.ron"), 256);
+    let output = play(&patch_path("phase-mod.ron"), &EVEN);
     let peak = output.iter().flatten().fold(0.0f32, |top, s| top.max(s.abs()));
     assert!(peak < 10f32.powf(-1.0 / 20.0), "peak {peak}");
     assert!(peak > 0.1, "the pair sounds: peak {peak}");

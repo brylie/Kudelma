@@ -124,25 +124,33 @@ pub type Clock<'a> = &'a dyn Fn(&mut dyn FnMut()) -> f64;
 /// Measures one tuning note of instrument `index`.
 #[must_use]
 pub fn tuning(index: usize, hz: f32) -> Tuning {
-    let entry = &catalogue()[index];
-    let (sound, limited) = one_note(index, hz, 1.0, RATE);
-    let (soft, _) = one_note(index, hz, SOFT, RATE);
+    let (sound, limited, cents) = tuned_note(index, hz, 1.0);
+    let (soft, _, soft_cents) = tuned_note(index, hz, SOFT);
     let rate = f64::from(RATE);
-    // The pitch is read with a blurring part taken off, if the entry names one.
-    let pitched = |velocity: f32, sound: &[f32]| match entry.tuned {
-        Tuned::Muted(_, part) => off(entry, &muted_note(index, hz, velocity, part, RATE), rate, hz),
-        _ => off(entry, sound, rate, hz),
-    };
     Tuning {
         hz,
-        cents: pitched(1.0, &sound),
+        cents,
         onset: tone::onset_seconds(&sound, rate),
         peak: peak(&sound),
         limited,
         loudness: Some(tone::loudest(&sound, rate)),
         soft_loudness: Some(tone::loudest(&soft, rate)),
-        soft_cents: pitched(SOFT, &soft),
+        soft_cents,
     }
+}
+
+/// One note of instrument `index` at `velocity`: its sound, how many samples the limit
+/// held, and how many cents off it is.
+fn tuned_note(index: usize, hz: f32, velocity: f32) -> (Vec<f32>, u32, Option<f64>) {
+    let entry = &catalogue()[index];
+    let (sound, limited) = one_note(index, hz, velocity, RATE);
+    let rate = f64::from(RATE);
+    // The pitch is read with a blurring part taken off, if the entry names one.
+    let cents = match entry.tuned {
+        Tuned::Muted(_, part) => off(entry, &muted_note(index, hz, velocity, part, RATE), rate, hz),
+        _ => off(entry, &sound, rate, hz),
+    };
+    (sound, limited, cents)
 }
 
 /// How long a measured note is, in seconds: longer for a drum that takes longer

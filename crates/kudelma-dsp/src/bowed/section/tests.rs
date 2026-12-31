@@ -252,8 +252,7 @@ fn a_peak_bends_and_never_arrives() {
 /// is bent. At full speed and the usual weight they stay far below where the bend
 /// starts, and with the heaviest bow, at any place and on any body, below 1. This
 /// holds from the lowest note of each instrument up. The lowest notes are the loudest.
-#[test]
-fn a_dozen_as_one_stay_below_full_scale_before_the_bend() {
+fn stay_below_full_scale(instrument: Instrument, lowest: f32) {
     let loudest = |settings: &Settings, hz: f32| {
         let mut section = Section::new(RATE, &seeds(1));
         let start = Play {
@@ -268,39 +267,72 @@ fn a_dozen_as_one_stay_below_full_scale_before_the_bend() {
             peak.max(section.straight(settings, held, |_, _| ()).abs())
         })
     };
-    for (instrument, lowest) in [
-        (Instrument::Violin, 196.0),
-        (Instrument::Viola, 130.81),
-        (Instrument::Cello, 65.41),
-        (Instrument::DoubleBass, 41.2),
-        (Instrument::ViolaDaGamba, 73.42),
-        (Instrument::Erhu, 293.66),
-    ] {
-        for up in [0.0, 3.0, 7.0, 12.0, 24.0] {
-            let hz = lowest * exp2(up / 12.0);
-            let mut settings = Settings {
-                players: MOST,
-                difference: 0.0,
-                vibrato: 0.0,
-                // Players who move as one: no drift takes them apart.
-                wander: 0.0,
-                ..Settings::usual(instrument)
-            };
-            settings.each.speed = 0.6;
-            let usual = loudest(&settings, hz);
-            assert!(usual < 0.6, "{instrument:?} at {hz} Hz: {usual}");
-            for technique in [Technique::Detache, Technique::Martele, Technique::Spiccato] {
-                for (weight, place, body) in [(1.5, 0.1, 0.8), (1.5, 0.1, 1.0), (1.0, 0.04, 0.8), (1.5, 0.25, 0.0)] {
-                    settings.each.technique = technique;
-                    (settings.each.weight, settings.each.place, settings.each.body) = (weight, place, body);
-                    let peak = loudest(&settings, hz);
-                    assert!(
-                        peak < 0.95,
-                        "{instrument:?} at {hz} Hz, {technique:?}, {weight}, {place}, {body}: {peak}"
-                    );
-                }
+    for up in [0.0, 3.0, 7.0, 12.0, 24.0] {
+        let hz = lowest * exp2(up / 12.0);
+        let mut settings = Settings {
+            players: MOST,
+            difference: 0.0,
+            vibrato: 0.0,
+            // Players who move as one: no drift takes them apart.
+            wander: 0.0,
+            ..Settings::usual(instrument)
+        };
+        settings.each.speed = 0.6;
+        let usual = loudest(&settings, hz);
+        assert!(usual < 0.6, "{instrument:?} at {hz} Hz: {usual}");
+        for technique in [Technique::Detache, Technique::Martele, Technique::Spiccato] {
+            for (weight, place, body) in [(1.5, 0.1, 0.8), (1.5, 0.1, 1.0), (1.0, 0.04, 0.8), (1.5, 0.25, 0.0)] {
+                settings.each.technique = technique;
+                (settings.each.weight, settings.each.place, settings.each.body) = (weight, place, body);
+                let peak = loudest(&settings, hz);
+                assert!(
+                    peak < 0.95,
+                    "{instrument:?} at {hz} Hz, {technique:?}, {weight}, {place}, {body}: {peak}"
+                );
             }
         }
+    }
+}
+
+/// [`stay_below_full_scale`] for each instrument, one test each, so the test runner
+/// plays them side by side.
+mod a_dozen_as_one_stay_below_full_scale_before_the_bend {
+    use super::{Instrument, stay_below_full_scale};
+
+    /// Violin.
+    #[test]
+    fn violin() {
+        stay_below_full_scale(Instrument::Violin, 196.0);
+    }
+
+    /// Viola.
+    #[test]
+    fn viola() {
+        stay_below_full_scale(Instrument::Viola, 130.81);
+    }
+
+    /// Cello.
+    #[test]
+    fn cello() {
+        stay_below_full_scale(Instrument::Cello, 65.41);
+    }
+
+    /// Double bass.
+    #[test]
+    fn double_bass() {
+        stay_below_full_scale(Instrument::DoubleBass, 41.2);
+    }
+
+    /// Viola da gamba.
+    #[test]
+    fn viola_da_gamba() {
+        stay_below_full_scale(Instrument::ViolaDaGamba, 73.42);
+    }
+
+    /// Erhu.
+    #[test]
+    fn erhu() {
+        stay_below_full_scale(Instrument::Erhu, 293.66);
     }
 }
 
