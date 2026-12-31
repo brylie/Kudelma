@@ -9,11 +9,11 @@ fn report(out: &Path) -> Report {
     Report::new(out.to_path_buf(), "tour", json!({ "commit": "test" }))
 }
 
-/// The tour plays 36 instruments, and the second note of the phrase is the
+/// The tour plays 54 instruments, and the second note of the phrase is the
 /// loud repeat of the home key.
 #[test]
 fn the_tour_plays_every_instrument_one_phrase() {
-    assert_eq!(families().iter().map(|(_, voices)| voices.len()).sum::<usize>(), 36);
+    assert_eq!(families().iter().map(|(_, voices)| voices.len()).sum::<usize>(), 54);
     assert_eq!(phrase(60, true)[1], vec![700, 60, 115, 190]);
     assert_eq!(phrase(60, true)[4][3], 4000);
     assert_eq!(phrase(60, false)[4][3], 420);
@@ -121,6 +121,36 @@ fn a_voice_that_rings_on_is_louder_in_sequence() {
     assert!(furthest_from_rest(&[]) == 0.0);
 }
 
+/// The two wind ensembles wait for a key. The tour plays one chord
+/// in stereo, keeps the event for a comparison and lets the note go.
+#[test]
+fn the_library_tour_plays_and_releases_both_wind_ensembles() {
+    let temp = TempDir::new("cli-review-wind-ensembles");
+    let library = temp.path().join("patches");
+    std::fs::create_dir(&library).unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let ensembles = ["brass-quintet", "saxophone-quartet"];
+    for name in ensembles {
+        let file = format!("{name}.ron");
+        std::fs::copy(source.join(&file), library.join(&file)).unwrap();
+    }
+
+    let mut page = report(temp.path());
+    let mut tour = Tour::new(&mut page, None).unwrap();
+    tour.library(&library).unwrap();
+    for name in ensembles {
+        let key = format!("mix-{name}");
+        let path = tour.folder.join(format!("{key}.wav"));
+        let (sound, _) = read_audio(&path, false, true).unwrap();
+        assert_eq!(sound.count(), 2);
+        for channel in sound.channels() {
+            assert!(largest(&channel[4 * RATE..4 * RATE + RATE / 4]) > 0.01, "{name}");
+            assert!(largest(&channel[channel.len() - RATE / 4..]) < 0.0001, "{name}");
+        }
+        assert_eq!(tour.index[&key]["events"], json!([[0, 60, 100, 4500]]));
+    }
+}
+
 /// A kept sound is written with its hash, and a later tour refuses an
 /// earlier sound whose file no longer matches its index.
 #[test]
@@ -172,4 +202,45 @@ fn an_earlier_tour_is_checked_by_hash() {
     );
     assert_eq!(second.cases[0]["note"], " Inputs changed between runs.");
     assert_eq!(second.cases[1]["tracks"].as_array().unwrap().len(), 1);
+}
+
+/// Each wind in the tour appears by name in Add module. Check the list
+/// itself because a patch can also load a player held back from the list.
+#[test]
+fn every_wind_in_the_tour_can_be_added_by_name() {
+    let registry = kudelma_modules::registry();
+    for &(player, _) in WINDS {
+        let matches: Vec<_> = registry
+            .offered()
+            .filter(|entry| entry.name == player.name)
+            .map(|entry| entry.id)
+            .collect();
+        assert_eq!(matches, [player.id], "{}", player.name);
+        assert!(
+            player.params.iter().all(|param| param.name != "instrument"),
+            "{}",
+            player.id
+        );
+    }
+}
+
+/// Every wind name has one patch. Its note sustains like a bow, but
+/// the patch has no instrument selector.
+#[test]
+fn the_winds_hold_their_own_keys() {
+    for &(d, key) in WINDS {
+        let family = d.id.strip_prefix("core.acoustic.").unwrap();
+        assert!(sustained(family));
+        let example = patch(family, d.name, &Play::default());
+        assert!(example.contains(d.id) && !example.contains("instrument"), "{}", d.id);
+        let events = phrase(key, true);
+        assert_eq!(events.last().unwrap().last(), Some(&4000));
+        assert!(
+            motion::continuous(family, d.name)
+                .unwrap()
+                .iter()
+                .any(|p| p.name == "pressure")
+        );
+        assert!(motion::continuous(family, "Violin").is_err());
+    }
 }

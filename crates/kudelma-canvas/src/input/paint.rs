@@ -1247,6 +1247,12 @@ impl CanvasModel<'_> {
                     options.get(chosen).map_or("", String::as_str)
                 }),
             Some(WidgetViewKind::TwoWay { options, .. }) => {
+                if let Some(label) = values
+                    .get(module.id, widget)
+                    .and_then(|value| module.panel.widgets[widget].cabled_label(value))
+                {
+                    return label;
+                }
                 let chosen = values.position(module.id, widget).round().max(0.0) as usize;
                 options.get(chosen).map_or("", String::as_str)
             }

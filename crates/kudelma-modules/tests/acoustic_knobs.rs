@@ -72,22 +72,62 @@ fn turned(descriptor: &'static ModuleDescriptor, index: usize, from: f32, to: f3
 /// that has a tone to hear it in. The shaker and the snare's wires are noise.
 #[test]
 fn a_modulated_knob_makes_no_click() {
-    let mut seen = 0;
-    for descriptor in [
+    let seen = check_turns(&[
         &acoustic::BARS,
         &acoustic::BELLS,
         &acoustic::PLUCKED_STRING,
         &acoustic::DRUM,
         &acoustic::BOWED_STRING,
         &acoustic::STRING_SECTION,
-    ] {
+    ]);
+    assert!(seen > 15, "only {seen} knobs glide");
+}
+
+/// Exercise every continuous wind control. This includes the slide and
+/// the pressure that can close a reed, but not the next attack's vent.
+#[test]
+fn the_wind_players_glide_without_a_click() {
+    let seen = check_turns(&[
+        &acoustic::BASSOON,
+        &acoustic::BASS_CLARINET,
+        &acoustic::CLARINET,
+        &acoustic::DUDUK,
+        &acoustic::FLUTE,
+        &acoustic::HORN,
+        &acoustic::OBOE,
+        &acoustic::OCARINA,
+        &acoustic::PAN_FLUTE,
+        &acoustic::PICCOLO,
+        &acoustic::SOPRANO_RECORDER,
+        &acoustic::TROMBONE,
+        &acoustic::TRUMPET,
+        &acoustic::TUBA,
+        &acoustic::SOPRANO_SAX,
+        &acoustic::ALTO_SAX,
+        &acoustic::TENOR_SAX,
+        &acoustic::BARITONE_SAX,
+    ]);
+    assert_eq!(seen, 87);
+}
+
+/// Compare each turn against the curvature of the note at rest.
+fn check_turns(descriptors: &[&'static ModuleDescriptor]) -> usize {
+    let mut seen = 0;
+    for &descriptor in descriptors {
         for (index, spec) in descriptor.params.iter().enumerate() {
             if spec.options.smooth_seconds == 0.0 {
                 continue;
             }
             seen += 1;
             for (from, to) in [(spec.default, spec.min), (spec.default, spec.max)] {
-                let still = turned(descriptor, index, from, from).max(turned(descriptor, index, to, to));
+                let mut still = turned(descriptor, index, from, from).max(turned(descriptor, index, to, to));
+                if spec.name == "pressure" && to > 1.0 {
+                    // A reed shuts at the high end. On the way there
+                    // the wave has sharper bends than at either end.
+                    // Include the same note held halfway to closure.
+                    let middle = (from + to) * 0.5;
+                    still = still.max(turned(descriptor, index, middle, middle));
+                }
                 let moved = turned(descriptor, index, from, to);
                 assert!(
                     moved < 1.5 * still + 1e-3,
@@ -98,7 +138,7 @@ fn a_modulated_knob_makes_no_click() {
             }
         }
     }
-    assert!(seen > 15, "only {seen} knobs glide");
+    seen
 }
 
 /// A second of a bowed module from `gate`, `arm` in hertz (0 for a still one), and an LFO

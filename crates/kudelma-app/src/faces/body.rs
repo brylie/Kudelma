@@ -5,9 +5,17 @@ use super::FaceReadings;
 use kudelma_canvas::{BodyPicture, FacePicture, FaceValue};
 use kudelma_core::{FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node};
 
+pub(super) mod wind;
+
 /// What a body face reads now.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub(crate) struct BodyNow {
+    /// The part that moves and the length at the sounding pitch.
+    pub wind: Option<kudelma_canvas::WindLive>,
+    /// Words for the current stroke, also read aloud.
+    state: Option<&'static str>,
+    /// How far the duduk's note bends, in cents.
+    bend: Option<f32>,
     /// How far it swings, from 0 to 1.
     pub swing: f32,
     /// How long its note rings, in seconds; 0 before the module has run.
@@ -20,14 +28,10 @@ pub(crate) struct BodyNow {
 }
 
 /// What module `id`'s body face, its widget `widget`, reads now.
-pub(crate) fn now(
-    id: ModuleId,
-    widget: usize,
-    d: &ModuleDescriptor,
-    face: &FaceSpec,
-    readings: &FaceReadings,
-) -> BodyNow {
+pub(crate) fn now(id: ModuleId, widget: usize, node: &Node, face: &FaceSpec, readings: &FaceReadings) -> BodyNow {
+    let d = node.descriptor;
     let FaceDraw::Body {
+        shape,
         swing,
         rings,
         rattle,
@@ -45,17 +49,31 @@ pub(crate) fn now(
         let value = readings.reads.get(&(id.0, widget, index)).copied()?;
         value.is_finite().then_some(value)
     };
-    BodyNow {
+    let mut now = BodyNow {
         swing: read(swing).map_or(0.0, moving),
         rings: read(rings).unwrap_or(0.0),
         rattle: rattle.and_then(read).map_or(0.0, moving),
         moves: moves.and_then(read),
+        ..BodyNow::default()
+    };
+    if let kudelma_core::BodyShape::Wind(draw) = shape(&node.params) {
+        now.wind = read(draw.movement)
+            .zip(read(draw.length))
+            .map(|(movement, length)| kudelma_canvas::WindLive { movement, length });
+        now.bend = draw.bend.and_then(read);
+        if let Some((index, value)) = d.display_index(draw.state).zip(read(draw.state))
+            && let kudelma_core::DisplayFormat::Choices(labels) = d.displays[index].range.format
+        {
+            now.state = labels.get(value.round() as usize).copied();
+        }
     }
+    now
 }
 
 /// The shape the canvas draws for `shape`.
 fn shape(shape: kudelma_core::BodyShape) -> kudelma_canvas::BodyShape {
     match shape {
+        kudelma_core::BodyShape::Wind(draw) => kudelma_canvas::BodyShape::Wind(wind::picture(draw.kind)),
         kudelma_core::BodyShape::Bar => kudelma_canvas::BodyShape::Bar,
         kudelma_core::BodyShape::Struck(look) => kudelma_canvas::BodyShape::Struck(struck_bar(look)),
         kudelma_core::BodyShape::Tube => kudelma_canvas::BodyShape::Tube,
@@ -106,7 +124,7 @@ pub(crate) fn corner(face: &FaceSpec, node: &Node, now: BodyNow) -> String {
     let FaceDraw::Body { words, .. } = face.draws else {
         return String::new();
     };
-    match words(&node.params) {
+    let mut text = match words(&node.params) {
         kudelma_core::BodyWords::Time(word) if now.rings > 0.0 => {
             let time = kudelma_core::seconds_text(f64::from(now.rings), None);
             format!("{word} {time}")
@@ -114,7 +132,18 @@ pub(crate) fn corner(face: &FaceSpec, node: &Node, now: BodyNow) -> String {
         kudelma_core::BodyWords::Time(_) | kudelma_core::BodyWords::Nothing => String::new(),
         kudelma_core::BodyWords::Says(word) => word.to_string(),
         kudelma_core::BodyWords::Counts(count, what) => format!("{count} {what}"),
+    };
+    if text.is_empty()
+        && let Some(state) = now.state
+    {
+        text.push_str(state);
     }
+    if let Some(cents) = now.bend {
+        let bend = cents.round() as i32;
+        let sign = if bend < 0 { "−" } else { "+" };
+        text.push_str(&format!("  {sign}{} cents", bend.abs()));
+    }
+    text
 }
 
 /// What the spoken line adds to the face's value: its `corner` words, and which voice
@@ -160,6 +189,12 @@ pub(crate) fn value_fed(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, fed:
     let params = &node.params;
     let mut parts = vec![format!("{}.", super::name(d, face, params))];
     let shape = shape(of(params));
+    // A wind player's spoken line also gives the other playing controls,
+    // in panel order. Only pressure and the pictured movement get readouts.
+    let wind = matches!(shape, kudelma_canvas::BodyShape::Wind(_));
+    if wind {
+        parts.extend(wind::settings(node, face.mode));
+    }
     let mut readouts = Vec::new();
     for param in face.said_params() {
         let Some(index) = d.param_index(param) else {
@@ -173,7 +208,7 @@ pub(crate) fn value_fed(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, fed:
         if plates {
             words.push_str(plates_end(spec, params[index]));
         }
-        if shown {
+        if shown && !wind {
             parts.push(format!("{} {words}.", spec.label));
         }
         if replaced {

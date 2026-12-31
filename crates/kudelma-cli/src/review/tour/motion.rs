@@ -4,7 +4,7 @@
 //! each of five settings of a control, in equal steps of its travel and
 //! each from a render of its own, so
 //! every instrument can be asked, also one that reads a control only when it
-//! is struck. **Moved**: a bowed voice holds one note while the modulation
+//! is struck. **Moved**: a wind or bowed voice holds one note while the modulation
 //! wheel takes the control over its whole range, against the same note with
 //! the control left alone.
 //!
@@ -46,26 +46,17 @@ const JUMP: f64 = 0.75;
 /// control that the module hides for that instrument is left out, since
 /// the module says itself that it does nothing there.
 pub(super) fn continuous(family: &str, name: &str) -> Result<Vec<&'static ParamSpec>> {
-    use kudelma_modules::acoustic;
-    let descriptor = [
-        &acoustic::BARS,
-        &acoustic::BELLS,
-        &acoustic::PLUCKED_STRING,
-        &acoustic::DRUM,
-        &acoustic::CYMBAL,
-        &acoustic::SHAKER,
-        &acoustic::BOWED_STRING,
-        &acoustic::STRING_SECTION,
-    ]
-    .into_iter()
-    .find(|descriptor| descriptor.id.strip_prefix("core.acoustic.") == Some(family))
-    .ok_or_else(|| format!("no acoustic module {family}"))?;
-    let chosen = descriptor
-        .params
+    let descriptor = kudelma_modules::ALL
         .iter()
-        .find(|spec| spec.name == "instrument")
-        .and_then(|spec| spec.options.choices.iter().position(|choice| *choice == name))
-        .ok_or_else(|| format!("no instrument {name} in {family}"))?;
+        .copied()
+        .find(|descriptor| descriptor.id.strip_prefix("core.acoustic.") == Some(family))
+        .ok_or_else(|| format!("no acoustic module {family}"))?;
+    let chosen = match descriptor.params.iter().find(|spec| spec.name == "instrument") {
+        Some(spec) => spec.options.choices.iter().position(|choice| *choice == name),
+        None if descriptor.name == name => Some(0),
+        None => None,
+    }
+    .ok_or_else(|| format!("no instrument {name} in {family}"))?;
     let shown = |spec: &ParamSpec| {
         spec.options.shown_when.is_none_or(|when| {
             when.param != "instrument" || u32::try_from(chosen).is_ok_and(|index| when.choices.contains(&index))
@@ -144,13 +135,25 @@ pub(super) fn verdict(apart: f64, level: (f64, f64), brightness: Option<(f64, f6
     }
 }
 
+/// Hold the other controls where this one can be heard. The third slide
+/// corrects the pitch with valves one and three down. With three up the
+/// air bypasses its loop.
+fn control_settings(family: &str, control: &str, value: f64) -> Value {
+    let mut params = json!({ (control): value });
+    if (family, control) == ("trumpet", "third_slide") {
+        params["first_valve"] = json!(1.0);
+        params["third_valve"] = json!(1.0);
+    }
+    params
+}
+
 impl Tour<'_> {
     /// One note of `name` with `control` at `value`, with the safety stage
     /// off so that the engine's own numbers are compared.
     fn set(&mut self, family: &str, name: &str, key: u16, control: &str, value: f64) -> Result<(Vec<f64>, Value)> {
-        let held = if family == BOW || family == SECTION { 600 } else { 190 };
+        let held = if super::sustained(family) { 600 } else { 190 };
         let play = Play {
-            params: json!({ control: value }),
+            params: control_settings(family, control, value),
             off: true,
             ..Play::default()
         };
@@ -158,7 +161,7 @@ impl Tour<'_> {
     }
 
     /// The stepped test of every control of every instrument, and for the
-    /// bowed voices the moved test. Writes `controls.csv`, a row for each
+    /// bowed and wind voices the moved test. Writes `controls.csv`, a row for each
     /// setting, and `control-changes.csv`, a row for each control.
     pub(super) fn settings(&mut self) -> Result<()> {
         let names = [
@@ -216,8 +219,7 @@ impl Tour<'_> {
                     let octaves: Option<Vec<f64>> = steps.iter().map(|s| s.brightness.map(f64::log2)).collect();
                     let (loud, bright) = (change(&levels), octaves.as_deref().map(change));
                     let flag = verdict(ends, loud, bright);
-                    let bowed = family == BOW || family == SECTION;
-                    let moved = if bowed && spec.takes_modulation() {
+                    let moved = if super::sustained(family) && spec.takes_modulation() {
                         Some(self.moved(family, name, key, spec, ends >= SAME)?)
                     } else {
                         None
@@ -278,8 +280,8 @@ impl Tour<'_> {
         Ok(())
     }
 
-    /// The moved test of one control of a bowed voice: a note held for
-    /// three seconds with an endless bow, while the wheel takes the control
+    /// The moved test of one control of a sustained voice: a note held for
+    /// three seconds with an endless bow or breath, while the wheel takes the control
     /// from its lowest to its highest setting in two seconds, against the
     /// same note with the wheel at rest. `acts` says that the stepped test
     /// found a difference.
@@ -293,8 +295,15 @@ impl Tour<'_> {
         spec: &'static ParamSpec,
         acts: bool,
     ) -> Result<Vec<Value>> {
+        let length = if super::wind(family) {
+            "breath_length"
+        } else {
+            "bow_length"
+        };
+        let mut params = control_settings(family, spec.name, f64::from(spec.min));
+        params[length] = json!("Endless");
         let play = Play {
-            params: json!({ "bow_length": "Endless", spec.name: spec.min }),
+            params,
             wheel: vec![(spec.name, 1.0)],
             off: true,
             ..Play::default()

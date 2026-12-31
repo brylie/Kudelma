@@ -11,6 +11,35 @@ use kudelma_modules::logic::SHIFT_REGISTER;
 use kudelma_modules::test_modules::TWO_WAY;
 use kudelma_ui_core::{Key, Modifiers, UiId};
 
+/// The button names the stored setting. Its description says when the
+/// setting applies, even after an edit with the phase cable in place.
+#[test]
+fn a_wind_players_breath_button_says_what_leads_it() {
+    use kudelma_core::{input, output};
+    use kudelma_modules::acoustic::{CLARINET, FLUTE};
+
+    let mut ui = Ui::open("sine.ron");
+    let c = &mut ui.app_mut().session.controller;
+    let lead = c.add_module(&FLUTE).unwrap();
+    let reed = c.add_module(&CLARINET).unwrap();
+    c.connect_ports(lead, output!(FLUTE, "breath"), reed, input!(CLARINET, "lungs"))
+        .unwrap();
+    ui.app_mut().commit();
+    ui.send(Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![reed.0])));
+    let _ = ui.redraw();
+    ui.centre_on(reed.0);
+    let id = tile_id(reed.0).with("param").with("breath_length");
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&id);
+    assert_eq!(node.name(), Some("Breath length: Turns"));
+    assert_eq!(node.description(), Some("Led by Lungs. Press for Endless."));
+    ui.a11y_action(&id, Action::Click);
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&id);
+    assert_eq!(node.name(), Some("Breath length: Endless"));
+    assert_eq!(node.description(), Some("Led by Lungs. Press for Turns."));
+}
+
 /// A window on `sine.ron` with a `test.two-way` module, selected and in
 /// view.
 fn with_two_way() -> (Ui, u32) {

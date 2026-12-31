@@ -755,7 +755,10 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // "Time mode: Seconds", "Press for Notes.", and no pressed state.
         WidgetViewKind::TwoWay { .. } => {
             let (now, other) = detail.kind.two_way_names(widget.position).unwrap_or_default();
-            description = Some(format!("Press for {other}."));
+            description = Some(match &widget.unused {
+                Some(why) => format!("{why}. Press for {other}."),
+                None => format!("Press for {other}."),
+            });
             Access::new(role, format!("{}: {now}", detail.name)).action(Action::Click)
         }
         // It says its chosen option, steps one option at a time, and opens

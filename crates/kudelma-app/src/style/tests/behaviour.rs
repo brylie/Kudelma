@@ -1064,4 +1064,10 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "PAD_ZOOM",
         "how much a pixel of a touch pad zooms: a gesture",
     ),
+    // The trumpet valve (#1474).
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/wind/valves.rs",
+        "FIRST",
+        "the first valve's position as a share of the plot width keeps the moving piston centred in its casing",
+    ),
 ];

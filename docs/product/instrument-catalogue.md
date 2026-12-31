@@ -60,6 +60,8 @@ Hit or pluck them and let go. The player's movement is short, so these are the s
 
 ### Stage C. Breath
 
+The [wind modules](../design/wind-instruments.md) each play one instrument. See [Blown instruments](instrument-progress.md#blown-instruments) for the voices in the browser and the ones in the lab. Shakuhachi awaits consultation.
+
 | Step | Instruments, the first one first | New foundation | Builds on | Used again in |
 |---|---|---|---|---|
 | C1 | **Clarinet**, bass clarinet | Breath, with its [cycle](../design/physical-instruments.md#breath-and-bow-are-cycles), and tongue as gestures, a reed, a tube, and tuning that is corrected for each note | B2 | C2, C3, C4, E1 |

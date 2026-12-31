@@ -453,6 +453,7 @@ fn unplugged_says_what_an_input_plays_and_what_a_cable_leaves_unused() {
             input: "phase",
             plays: &["runs at its own rate", ""],
             cabled: "drives the module in every mode",
+            cabled_label: None,
             unused: &["rate"],
         })
     );
@@ -473,11 +474,33 @@ fn sets_unplugged_says_what_a_source_parameter_plays_and_what_a_cable_does() {
             input: "mod",
             plays: &["plays its own sine"],
             cabled: "replaces the own sine",
+            cabled_label: None,
             unused: &[],
         })
     );
     assert_eq!(base.options.unplugged, None);
     assert_eq!(spec.options.choices, base.options.choices);
+}
+
+/// A short caption is separate from the input's explanation. It
+/// cannot make a parameter with no input depend on a cable.
+#[test]
+fn the_choice_can_name_a_leader() {
+    let base = std::hint::black_box(
+        param("length", 0.0, 1.0, 0.0, "")
+            .integer()
+            .choices(&["Turns", "Endless"]),
+    );
+    let caption = "Led by Lungs";
+    assert_eq!(base.cabled_label(caption).options.unplugged, None);
+    let setting = base
+        .unplugged("lungs", &["takes turns", "never runs out"], &[])
+        .cable_does("leads the breath")
+        .cabled_label(caption);
+    let held = setting.options.unplugged.unwrap();
+    assert_eq!(held.cabled_label, Some(caption));
+    assert_eq!(held.cabled, "leads the breath");
+    assert_eq!(setting.options.choices, base.options.choices);
 }
 
 /// Tone's words for a test: a range from -1 to 1 with a centre.

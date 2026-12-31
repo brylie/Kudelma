@@ -579,3 +579,157 @@ fn a_cable_in_pedal_hides_the_hi_hats_words() {
     app.commit();
     assert_eq!(face(&mut app).readouts, free.readouts, "out again, the words are back");
 }
+
+/// One held note through the same patch, engine and display path as the
+/// module sheet. No synthetic display readings.
+fn blowing(d: &'static ModuleDescriptor, key: f32, motion: crate::preferences::ReducedMotion) -> crate::App {
+    let mut patch = crate::module_view::hollow(d);
+    crate::module_view::sources::hold(&mut patch, "gate", 1.0);
+    crate::module_view::sources::hold(&mut patch, "pitch", kudelma_core::signal::pitch::from_midi_note(key));
+    opened_with(patch, motion)
+}
+
+/// A held key makes the air gauge move and the corner speak. The tile
+/// stays still and all movement goes through the overlay.
+#[test]
+fn each_wind_player_spends_air_in_the_overlay() {
+    use kudelma_modules::acoustic::*;
+    for (d, key) in [
+        (&CLARINET, 62.0),
+        (&BASS_CLARINET, 40.0),
+        (&FLUTE, 69.0),
+        (&PICCOLO, 80.0),
+        (&SOPRANO_RECORDER, 74.0),
+        (&PAN_FLUTE, 69.0),
+        (&OCARINA, 76.0),
+        (&OBOE, 70.0),
+        (&BASSOON, 57.0),
+        (&DUDUK, 57.0),
+        (&HORN, 53.0),
+        (&TROMBONE, 58.0),
+        (&TRUMPET, 60.0),
+        (&TUBA, 36.0),
+        (&SOPRANO_SAX, 69.0),
+        (&ALTO_SAX, 60.0),
+        (&TENOR_SAX, 55.0),
+        (&BARITONE_SAX, 41.0),
+    ] {
+        let mut app = blowing(d, key, crate::preferences::ReducedMotion::Off);
+        let mut tracker = crate::lights::Tracker::default();
+        for _ in 0..4 {
+            frame(&mut app, &mut tracker);
+        }
+        let before = app.session.values.generation();
+        let first = frame(&mut app, &mut tracker);
+        for _ in 0..14 {
+            frame(&mut app, &mut tracker);
+        }
+        let last = frame(&mut app, &mut tracker);
+        let id = d.id;
+        let wind = last.wind.expect("a wind player's reading");
+        assert!(
+            last.swing > 0.0 && last.moves > first.moves,
+            "{id}: {first:?} to {last:?}"
+        );
+        assert!(
+            (0.0..=1.0).contains(&wind.movement) && (0.0..1.0).contains(&wind.length),
+            "{id}: {wind:?}"
+        );
+        assert!(last.corner.starts_with("Air "), "{id}: {}", last.corner);
+        assert_eq!(last.corner.ends_with(" cents"), id == DUDUK.id);
+        let line = app.face_line(SHOWN.0, SHOWN.1).unwrap();
+        assert_eq!(line.matches("Pressure").count(), 1, "{id}: {line}");
+        assert!(line.contains(&last.corner), "{id}: {line}");
+        let face = d.face().unwrap().1;
+        let node = app.session.controller.graph().node(ModuleId(SHOWN.0)).unwrap();
+        let shown = value(d, face, node);
+        assert!(face.handles.is_empty(), "{id}");
+        assert_eq!(shown.readouts.len(), 2, "{id}");
+        for (label, setting) in &shown.readouts {
+            assert!(line.contains(label) && !setting.is_empty(), "{id}: {line}");
+        }
+        for reading in [
+            format!("Air used {:.0}%.", last.moves.unwrap() * 100.0),
+            format!("Mouth pressure {:.0}%.", last.swing * 100.0),
+            format!("Length shown {:.0}%.", wind.length * 100.0),
+        ] {
+            assert!(line.contains(&reading), "{id}: {line}");
+        }
+        if id == BASSOON.id {
+            assert!(line.contains("Vent next attack 100%."), "{line}");
+            assert!(
+                line.contains(&format!("Vent open {:.0}%.", wind.movement * 100.0)),
+                "{line}"
+            );
+        } else if id == TRUMPET.id {
+            assert!(line.contains("First valve 0%."), "{line}");
+            assert_eq!(line.matches("First valve").count(), 1, "{line}");
+            assert!(line.contains("Mute Open."), "{line}");
+            assert_eq!(line.matches("Tongued").count(), 1, "{line}");
+        } else if id == PICCOLO.id {
+            assert!(line.contains("Bore Tapered."), "{line}");
+        } else if id == OCARINA.id {
+            assert!(line.contains("Vessel Standard."), "{line}");
+        }
+        assert_eq!(app.session.values.generation(), before, "{id}");
+    }
+}
+
+/// The readout and spoken line keep the control's name for zero and
+/// its precision after an arrow key moves the slide or changes a bend.
+#[test]
+fn wind_face_values_match_their_controls() {
+    use kudelma_modules::acoustic::{BARITONE_SAX, DUDUK, TROMBONE, TRUMPET, TUBA};
+    for (d, key, setting, text) in [
+        (&BARITONE_SAX, param!(BARITONE_SAX, "jaw_vibrato"), 0.0, "0 cents"),
+        (&TRUMPET, param!(TRUMPET, "first_valve"), 0.0, "0%"),
+        (&TRUMPET, param!(TRUMPET, "first_valve"), 0.5, "50%"),
+        (&TUBA, param!(TUBA, "first_valve"), 0.0, "0%"),
+        (&TRUMPET, param!(TRUMPET, "mute"), 2.0, "Cup"),
+        (&TROMBONE, param!(TROMBONE, "slide_travel"), 0.0, "0 mm"),
+        (&TROMBONE, param!(TROMBONE, "slide_travel"), 6.2, "6.2 mm"),
+        (&DUDUK, param!(DUDUK, "lip_bend"), 3.2, "+3.2 cents"),
+    ] {
+        let spec = &d.params[key.index()];
+        let shown = shown_on(d, key, setting, BodyNow::default(), 1);
+        assert_eq!(crate::param::format(spec, setting), text);
+        assert!(
+            shown.line.contains(&format!("{} {text}.", spec.label)),
+            "{}",
+            shown.line
+        );
+        if d.id == TROMBONE.id || d.id == BARITONE_SAX.id || (d.id == TRUMPET.id && spec.name == "first_valve") {
+            assert!(
+                shown
+                    .readouts
+                    .iter()
+                    .any(|(label, words)| label == spec.label && words == text)
+            );
+        }
+    }
+}
+
+/// All readings of a sustained key stay together on the quarter-second
+/// grid when motion is reduced.
+#[test]
+fn a_wind_face_steps_with_reduced_motion() {
+    let mut app = blowing(
+        &kudelma_modules::acoustic::CLARINET,
+        62.0,
+        crate::preferences::ReducedMotion::On,
+    );
+    let mut tracker = crate::lights::Tracker::default();
+    let mut changes = Vec::new();
+    let mut last = None;
+    for n in 0..48_u64 {
+        let live = frame(&mut app, &mut tracker);
+        if last.as_ref() != Some(&live) {
+            changes.push(n * 33);
+            last = Some(live);
+        }
+    }
+    assert!(
+        changes.len() > 2 && changes.windows(2).all(|pair| pair[0] / 250 < pair[1] / 250),
+        "{changes:?}"
+    );
+}

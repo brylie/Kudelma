@@ -43,7 +43,7 @@ use header::kind_icon;
 pub use header::{SUB_PATCH_ICON, family_word};
 use port_view::{output_indexes, port_view};
 
-pub(crate) use driven::{driven_ports, driven_toggle};
+pub(crate) use driven::{driven_ports, driven_toggle, show_leader};
 pub(crate) use live_curves::update_live_curves;
 pub(crate) use live_positions::{HeldPositions, LiveSource};
 pub(crate) use sounding::update_sounding;
@@ -1757,6 +1757,7 @@ pub fn update_panel_values_dragging(
                             origin: arc_origin(spec),
                             ..WidgetValue::default()
                         };
+                        show_leader(controller.graph(), id, d, w.kind, spec, &mut shown);
                         crate::scene_lists::bar::dress(controller.graph(), id, p, &mut shown);
                         if reduced.is_some() && crate::scene_lists::bar::moves_by_itself(controller, id, p) {
                             crate::scene_lists::bar::keep(values.get(id.0, index), &mut shown);

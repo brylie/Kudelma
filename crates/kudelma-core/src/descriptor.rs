@@ -50,7 +50,7 @@ pub use face::{
     StruckBar, SweepDraw, TRACE_SECONDS, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone, TraceDraw,
     TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TraceScale, TransferDraw, TransferForm,
     UnderBar, ValueBarsDraw, VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack,
-    WaveformDraw, lane_window, no_marks, slice_scale,
+    WaveformDraw, WindDraw, WindKind, lane_window, no_marks, slice_scale,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
@@ -695,7 +695,7 @@ impl ModuleDescriptor {
             .map(|u| u.cabled)
     }
 
-    /// "Not used while a phase cable is connected" for the input or
+    /// A short caption or "Not used while a phase cable is connected" for the input or
     /// parameter `name` that a cable leaves unused: a parameter that says
     /// what an input plays unplugged, and each name it lists as unused,
     /// while `cabled` says that input has a cable (ADR-0066, ADR-0078).
@@ -707,8 +707,13 @@ impl ModuleDescriptor {
                 return None;
             }
             let input = self.input_index(unplugged.input)?;
-            let label = self.inputs[input].label.to_lowercase();
-            cabled(input).then(|| format!("Not used while a {label} cable is connected"))
+            cabled(input).then(|| {
+                if let Some(words) = unplugged.cabled_label {
+                    return words.to_owned();
+                }
+                let label = self.inputs[input].label.to_lowercase();
+                format!("Not used while a {label} cable is connected")
+            })
         })
     }
 

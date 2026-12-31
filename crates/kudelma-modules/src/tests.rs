@@ -204,6 +204,16 @@ const PERCENT_PAST_ONE: &[ParamKey] = &[
     param!(mix::WIDTH, "width"),
     // A bow may press harder than the string bears, and then growls (bowed-string.md, Controls).
     param!(crate::acoustic::BOWED_STRING, "weight"),
+    // A closing reed can be overblown and shut (wind-instruments.md, Instruments).
+    param!(crate::acoustic::ALTO_SAX, "pressure"),
+    param!(crate::acoustic::BARITONE_SAX, "pressure"),
+    param!(crate::acoustic::BASSOON, "pressure"),
+    param!(crate::acoustic::BASS_CLARINET, "pressure"),
+    param!(crate::acoustic::CLARINET, "pressure"),
+    param!(crate::acoustic::DUDUK, "pressure"),
+    param!(crate::acoustic::OBOE, "pressure"),
+    param!(crate::acoustic::SOPRANO_SAX, "pressure"),
+    param!(crate::acoustic::TENOR_SAX, "pressure"),
     param!(crate::acoustic::STRING_SECTION, "weight"),
 ];
 
@@ -247,11 +257,14 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     // keep-sorted start
     "a",
     "add",
+    "air",
     "any",
+    "area",
     "arm",
     "as",
     "at",
     "auto",
+    "away",
     "b",
     "back",
     "band",
@@ -264,6 +277,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "bit",
     "bits",
     "body",
+    "bore",
     "bow",
     "bump",
     "by",
@@ -300,17 +314,23 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "hiss",
     "hits",
     "hold",
+    "hole",
     "in",
+    "jaw",
+    "jet",
     "jump",
     "keep",
     "key",
     "knee",
     "last",
     "law",
+    "leak",
     "lean",
     "left",
     "let",
     "lift",
+    "lip",
+    "long",
     "loop",
     "low",
     "make",
@@ -341,9 +361,11 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "rate",
     "read",
     "real",
+    "reed",
     "rest",
     "ring",
     "rise",
+    "roll",
     "root",
     "row",
     "rule",
@@ -354,6 +376,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "side",
     "size",
     "skew",
+    "slur",
     "solo",
     "span",
     "step",
@@ -366,13 +389,16 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "to",
     "tone",
     "top",
+    "tube",
     "tune",
     "turn",
     "type",
     "unit",
     "up",
     "used",
+    "vent",
     "walk",
+    "wind",
     "wow",
     "wrap",
     "x",
@@ -422,7 +448,11 @@ fn keys_follow_the_name_rule() {
             }
             let label_words: Vec<String> = label
                 .split([' ', '-', '+'])
-                .map(|w| w.trim_end_matches(|c: char| !c.is_alphanumeric()).to_lowercase())
+                .map(|w| {
+                    w.trim_end_matches(|c: char| !c.is_alphanumeric())
+                        .to_lowercase()
+                        .replace('é', "e")
+                })
                 .collect();
             for word in key.split('_') {
                 let letters = word.trim_end_matches(|c: char| c.is_ascii_digit());

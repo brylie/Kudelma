@@ -600,8 +600,8 @@ pub struct Widget {
     /// other widget (sub-patches.md, Empty slots).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inert: Option<String>,
-    /// For a control on a designed sub-patch panel that the inner mode does
-    /// not use, why: `Not used in Jump`. It still takes edits. Left out
+    /// Why the mode or a leading cable leaves a control unused now,
+    /// such as `Not used in Jump` or `Led by Lungs`. It still takes edits. Left out
     /// for every other widget (panels.md, Designed panels).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unused: Option<String>,
@@ -1045,6 +1045,7 @@ impl App {
         shown: Option<String>,
     ) -> Widget {
         let value = self.session.values.get(m.id, index).cloned().unwrap_or_default();
+        let unused = w.cabled_label(&value).map(str::to_owned).or_else(|| w.unused.clone());
         Widget {
             // A letter or a symbol draws no caption: its name
             // stands here, as it leads its hover text.
@@ -1120,7 +1121,7 @@ impl App {
                 .map(|face| face.readouts.clone())
                 .unwrap_or_default(),
             inert: w.inert.then(|| w.hover.description.clone()),
-            unused: w.unused.clone(),
+            unused,
         }
     }
 

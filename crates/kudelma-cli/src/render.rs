@@ -36,7 +36,7 @@ pub(super) fn run(
 
 /// Renders `source` to the WAV file `output`, prints nothing, and gives the
 /// largest sample. Fails before it creates the file when notes would be lost.
-pub(super) fn render_to(
+fn render_to(
     source: &PatchArgs,
     output: &Path,
     seconds: f32,
@@ -45,10 +45,7 @@ pub(super) fn render_to(
     notes: &[u8],
     note_length: f32,
 ) -> Result<f32> {
-    let mut parts = load_engine(source, config)?.parts;
-    let sample_rate = config.sample_rate;
-    let frames = (seconds * sample_rate) as usize;
-    let note_frames = ((note_length * sample_rate) as usize).max(2);
+    let note_frames = ((note_length * config.sample_rate) as usize).max(2);
     // Each note plays for 90% of its slot, so notes retrigger cleanly.
     let events: Vec<(usize, MidiEvent)> = notes
         .iter()
@@ -62,7 +59,23 @@ pub(super) fn render_to(
             ]
         })
         .collect();
-    check_queue(&events, frames, block, config.midi_capacity)?;
+    render_events_to(source, output, seconds, config, block, &events)
+}
+
+/// Render sorted, frame-timed MIDI in stereo. The review tour keeps
+/// the same events with the sound so that two runs can be compared.
+pub(super) fn render_events_to(
+    source: &PatchArgs,
+    output: &Path,
+    seconds: f32,
+    config: EngineConfig,
+    block: usize,
+    events: &[(usize, MidiEvent)],
+) -> Result<f32> {
+    let mut parts = load_engine(source, config)?.parts;
+    let sample_rate = config.sample_rate;
+    let frames = (seconds * sample_rate) as usize;
+    check_queue(events, frames, block, config.midi_capacity)?;
 
     let mut writer = kudelma_analysis::WavFile::create(output, sample_rate as u32, 2)?;
     let mut left = vec![0.0; block.max(1)];
@@ -71,7 +84,7 @@ pub(super) fn render_to(
     for (start, n) in offline::blocks(frames, block) {
         let (left, right) = (&mut left[..n], &mut right[..n]);
         // `check_queue` found room for every event, so none is refused.
-        let refused = offline::play_block(&mut parts, &events, start, left, right);
+        let refused = offline::play_block(&mut parts, events, start, left, right);
         if refused > 0 {
             return Err(format!(
                 "{refused} MIDI events were lost, so {} is not complete",

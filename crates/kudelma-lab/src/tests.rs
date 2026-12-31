@@ -1,0 +1,101 @@
+//! Tests of the players in the lab, using the same algorithms as a patch.
+
+mod cone;
+use crate::instrument::{Play, catalogue, find};
+use crate::player::Player;
+use crate::scene::Scene;
+
+/// The rate of every test.
+const RATE: f32 = 48_000.0;
+
+/// The sound of `id` at 220 Hz with control `index` at `value`, after it has
+/// settled.
+fn settled(id: &str, index: usize, value: f32) -> Vec<f32> {
+    let mut scene = Scene::of_one_note(find(id).unwrap(), 220.0, 1.5, 1.5);
+    scene.controls[index] = value;
+    Player::of_scene(scene, RATE).play(1.5)[57_600..].to_vec()
+}
+
+/// The size of a sound.
+fn rms(sound: &[f32]) -> f32 {
+    (sound.iter().map(|x| x * x).sum::<f32>() / sound.len() as f32).sqrt()
+}
+
+/// A still bow is silent, and a bow drawn either way plays the same note as
+/// loudly.
+#[test]
+fn the_bow_works_both_ways() {
+    assert!(rms(&settled("viola", 0, 0.0)) < 1e-3);
+    let (there, back) = (settled("viola", 0, 0.2), settled("viola", 0, -0.2));
+    assert!(rms(&there) > 0.05);
+    assert!((rms(&there) / rms(&back) - 1.0).abs() < 0.02);
+}
+
+/// The reed is silent below a third of the pressure that shuts it and speaks
+/// above, as the theory says (Fletcher, section 6).
+#[test]
+fn the_reed_needs_a_third_of_the_closing_pressure() {
+    assert!(rms(&settled("reed", 0, 25.0)) < 0.02);
+    assert!(rms(&settled("reed", 0, 45.0)) > 0.1);
+}
+
+/// A still player makes no sound on a flute or a brass instrument.
+#[test]
+fn no_breath_is_silence() {
+    for id in ["flute", "horn", "trumpet", "trombone", "tuba"] {
+        let pressure = catalogue()[find(id).unwrap()]
+            .controls
+            .iter()
+            .position(|c| c.id == "breath")
+            .unwrap();
+        assert!(rms(&settled(id, pressure, 0.0)) < 1e-3, "{id}");
+    }
+}
+
+/// Count the buffers in the limit of 64 KB per voice. A section counts as
+/// the voices of its players.
+#[test]
+fn a_copy_knows_its_size() {
+    for entry in catalogue() {
+        let copy = (entry.make)(RATE);
+        let bytes = copy.bytes() / copy.voices();
+        assert!((64..64 * 1024).contains(&bytes), "{}: {bytes}", entry.id);
+    }
+    assert!((find("viola").map(|i| (catalogue()[i].make)(RATE).bytes())) > Some(16_000));
+}
+
+/// Every instrument plays the lowest and the highest notes that the lab takes,
+/// and some between, also where a string has few partials.
+#[test]
+fn the_whole_range_can_be_played() {
+    use crate::player::{HIGHEST, LOWEST};
+    for (index, entry) in catalogue().iter().enumerate() {
+        for hz in [LOWEST, 1000.0, 3999.0, 4000.0, 4001.0, HIGHEST] {
+            let mut player = Player::of_scene(Scene::of_one_note(index, hz, 0.05, 0.1), RATE);
+            let sound = player.play(0.1);
+            assert_eq!(player.faults().not_finite, 0, "{} at {hz} Hz", entry.id);
+            assert!(sound.iter().all(|x| x.is_finite()));
+        }
+    }
+}
+
+/// The ear's curve is the K-weighting of ITU-R BS.1770 within 1 dB.
+#[test]
+fn the_ear_is_the_k_weighting() {
+    use kudelma_analysis::tone;
+    use kudelma_dsp::ring::heard;
+    let loud = |hz: f32| {
+        let turn = std::f32::consts::TAU * hz / RATE;
+        let sound: Vec<f32> = (0..48_000).map(|i| (turn * i as f32).sin()).collect();
+        tone::loudest(&sound, f64::from(RATE))
+    };
+    let middle = loud(500.0);
+    for hz in [60.0, 125.0, 250.0, 1000.0, 2000.0, 4000.0, 8000.0] {
+        let said = 20.0 * f64::from((heard(hz) / heard(500.0)).log10());
+        let real = loud(hz) - middle;
+        assert!((said - real).abs() < 1.0, "{hz} Hz: {said}, not {real}");
+    }
+}
+
+mod motion;
+mod winds;

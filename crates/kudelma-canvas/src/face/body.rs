@@ -26,6 +26,8 @@ const HELD: [f32; 2] = [1.875_104, 0.734_095_5];
 /// What rings: its outline, and how it swings. Mirrors `kudelma_core::BodyShape`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum BodyShape {
+    /// A breath gauge and the moving part of a wind instrument.
+    Wind(WindKind),
     /// A bar free at both ends, over two cords.
     #[default]
     Bar,
@@ -115,6 +117,8 @@ pub struct BodyPicture {
 /// (module-faces.md, The body form, Drawing).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BodyLive {
+    /// Movement and sounding length on a wind instrument.
+    pub wind: Option<WindLive>,
     /// How far it swings, from 0 at rest to 1 for the widest swing.
     pub swing: f32,
     /// How far the wires under a skin are thrown, from 0 at rest to 1.
@@ -259,6 +263,7 @@ fn stations(plot: Rect, shape: BodyShape, place: f32) -> Vec<Station> {
                 BodyShape::Struck(_)
                 | BodyShape::Shell { .. }
                 | BodyShape::Plates { .. }
+                | BodyShape::Wind(_)
                 | BodyShape::Section { .. } => Station {
                     at: Point::new(plot.x + t * plot.width, plot.y + plot.height * 0.5),
                     out: Vector::new(0.0, 0.0),
@@ -301,7 +306,7 @@ fn widest(plot: Rect, shape: BodyShape) -> f32 {
         BodyShape::Shell { .. } => 0.0,
         BodyShape::Plates { .. } => plot.height * plates::REACH,
         // Their own drawings scale their swing.
-        BodyShape::Section { .. } | BodyShape::Struck(_) => 0.0,
+        BodyShape::Wind(_) | BodyShape::Section { .. } | BodyShape::Struck(_) => 0.0,
     }
 }
 
@@ -332,6 +337,10 @@ fn behind(plot: Rect, picture: &BodyPicture, style: &Style) -> Shape {
 pub(crate) fn build(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
     if let Some(bells) = &picture.bells {
         super::bells::build(layout, bells, full, style, shapes);
+        return;
+    }
+    if let BodyShape::Wind(kind) = picture.shape {
+        wind::build(layout.plot, kind, full, style, shapes);
         return;
     }
     if let BodyShape::Section { .. } = picture.shape {
@@ -447,7 +456,11 @@ fn rings(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, 
             }
         }
         // Drawn above, or by their own files.
-        BodyShape::Struck(_) | BodyShape::Shell { .. } | BodyShape::Plates { .. } | BodyShape::Section { .. } => {}
+        BodyShape::Struck(_)
+        | BodyShape::Shell { .. }
+        | BodyShape::Plates { .. }
+        | BodyShape::Section { .. }
+        | BodyShape::Wind(_) => {}
     }
     // Over the holds and the wires.
     shapes.extend(mallet(layout, picture, style));
@@ -581,6 +594,9 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
             shapes.extend(super::bells::played_line(layout, played, style));
         }
         return shapes;
+    }
+    if let BodyShape::Wind(kind) = picture.shape {
+        return wind::marks(layout.plot, kind, picture.place, live, style);
     }
     if picture.shape.is_moved() {
         return match picture.shape {
@@ -743,8 +759,8 @@ fn struck_at(layout: &FaceLayout, shape: BodyShape, share: f32) -> Point {
     let (x, y) = match shape {
         BodyShape::Bar | BodyShape::Tube | BodyShape::Bowl | BodyShape::Tine | BodyShape::String => (share, 0.5),
         BodyShape::Struck(look) => (bar::across(look, share), 1.0 - bar::LINE),
-        // Nothing strikes a shaken or a pedalled body.
-        BodyShape::Shell { .. } | BodyShape::Plates { .. } => (0.5, 0.5),
+        // Nothing strikes a shaken, pedalled or blown body.
+        BodyShape::Shell { .. } | BodyShape::Plates { .. } | BodyShape::Wind(_) => (0.5, 0.5),
         BodyShape::Section { chosen, .. } => section::struck_at(chosen, share),
         BodyShape::Bowed { .. } => ((share / BOWING[0]).min(1.0), 0.5),
         BodyShape::Skin { .. } => return skin::struck_at(layout, share),
@@ -761,6 +777,8 @@ mod bar;
 mod plates;
 pub(crate) mod section;
 mod skin;
+mod wind;
+pub use wind::{WindKind, WindLive};
 
 pub use bar::{StruckBar, UnderBar};
 

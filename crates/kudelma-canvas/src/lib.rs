@@ -89,7 +89,7 @@ pub use draft::{DraftSubmit, TypedDraft};
 pub use face::bar::{self, BarLive, BarPicture};
 pub use face::bells::{BellTone, BellsPicture};
 pub use face::blend::BlendPicture;
-pub use face::body::{BodyLive, BodyPicture, BodyShape, StruckBar, UnderBar};
+pub use face::body::{BodyLive, BodyPicture, BodyShape, StruckBar, UnderBar, WindKind, WindLive};
 pub use face::chain::{ChainArc, ChainDot, ChainPicture, ChainStrip, STRIP_KEYS};
 pub use face::chord_keys::{
     ChordKeysPicture, RootMark as ChordRootMark, c_names as chord_keys_c_names, key_count as chord_keys_count,

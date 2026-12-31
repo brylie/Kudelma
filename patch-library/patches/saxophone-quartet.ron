@@ -1,0 +1,56 @@
+// The soprano and baritone double the root three octaves apart.
+// The alto takes the third and the tenor the fifth below it.
+// The mixer runs from the highest player to the lowest.
+// Each player has a separate breath and a different seed.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Saxophone quartet",
+        description: "One key plays four saxophones. Hold middle C, then mute and solo the players on the mixer. Lift the modulation wheel to give each player more air.",
+        authors: ["Kudelma contributors"],
+        tags: ["saxophone", "woodwind", "ensemble", "chord", "physical-model"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.pitch.chord@1", params: {"shape": "Major"}, position: Some((0.0, 420.0))),
+        PatchModule(id: 3, kind: "core.voice.split@1", label: Some("Root, third, fifth"), position: Some((0.0, 800.0))),
+        PatchModule(id: 4, kind: "core.io.midi-controller@1", label: Some("Breath swell"), params: {"controller": 1}, position: Some((520.0, 1020.0))),
+        PatchModule(id: 5, kind: "core.acoustic.soprano-sax@1", label: Some("Soprano"), params: {"octave": 1, "seed": 4}, position: Some((540.0, 20.0))),
+        PatchModule(id: 6, kind: "core.acoustic.alto-sax@1", label: Some("Alto"), params: {"seed": 25}, position: Some((540.0, 540.0))),
+        PatchModule(id: 7, kind: "core.acoustic.tenor-sax@1", label: Some("Tenor"), params: {"octave": -1, "seed": 59}, position: Some((1080.0, 500.0))),
+        PatchModule(id: 8, kind: "core.acoustic.baritone-sax@1", label: Some("Baritone"), params: {"octave": -2, "seed": 42}, position: Some((1080.0, 980.0))),
+        PatchModule(id: 11, kind: "core.mix.stereo@1", label: Some("Quartet"), params: {"level1": 0.49, "pan1": -0.45, "level2": 0.72, "pan2": 0.48, "level3": 0.51, "pan3": -0.15, "level4": 1.24, "pan4": 0.09}, position: Some((1620.0, 460.0))),
+        PatchModule(id: 12, kind: "core.io.audio-out@1", position: Some((2040.0, 460.0))),
+        PatchModule(id: 13, kind: "core.clock.transport@1", position: Some((0.0, 1120.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "root")),
+        PatchCable(from: (1, "gate"), to: (2, "gate")),
+        PatchCable(from: (2, "pitch"), to: (3, "in")),
+        PatchCable(from: (3, "out1"), to: (5, "pitch")),
+        PatchCable(from: (1, "gate"), to: (5, "gate")),
+        PatchCable(from: (1, "velocity"), to: (5, "velocity")),
+        PatchCable(from: (3, "out2"), to: (6, "pitch")),
+        PatchCable(from: (1, "gate"), to: (6, "gate")),
+        PatchCable(from: (1, "velocity"), to: (6, "velocity")),
+        PatchCable(from: (3, "out3"), to: (7, "pitch")),
+        PatchCable(from: (1, "gate"), to: (7, "gate")),
+        PatchCable(from: (1, "velocity"), to: (7, "velocity")),
+        PatchCable(from: (3, "out1"), to: (8, "pitch")),
+        PatchCable(from: (1, "gate"), to: (8, "gate")),
+        PatchCable(from: (1, "velocity"), to: (8, "velocity")),
+        PatchCable(from: (5, "out"), to: (11, "in1")),
+        PatchCable(from: (6, "out"), to: (11, "in2")),
+        PatchCable(from: (7, "out"), to: (11, "in3")),
+        PatchCable(from: (8, "out"), to: (11, "in4")),
+        PatchCable(from: (11, "out"), to: (12, "in")),
+    ],
+    // CC1 raises each pressure by a different amount.
+    modulation: [
+        PatchModulation(source: (4, "out"), target: (5, "pressure"), depth: 0.105),
+        PatchModulation(source: (4, "out"), target: (6, "pressure"), depth: 0.12),
+        PatchModulation(source: (4, "out"), target: (7, "pressure"), depth: 0.12),
+        PatchModulation(source: (4, "out"), target: (8, "pressure"), depth: 0.115),
+    ],
+)

@@ -64,6 +64,7 @@ pub mod tape;
 pub mod unison;
 pub mod voice;
 pub mod wavetable;
+pub mod wind;
 
 mod static_checks;
 /// The most a signal can be when it enters filters in series: 300 dB, far above

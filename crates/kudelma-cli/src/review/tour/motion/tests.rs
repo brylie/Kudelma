@@ -97,11 +97,43 @@ fn a_control_changes_one_note_and_a_held_one() {
         .unwrap();
     let moved = tour.moved(BOW, "Violin", 76, weight, true).unwrap();
     assert_eq!(moved.len(), 5);
+    let hand = continuous("horn", "Horn")
+        .unwrap()
+        .into_iter()
+        .find(|p| p.name == "hand")
+        .unwrap();
+    let wind = tour.moved("horn", "Horn", 53, hand, true).unwrap();
+    assert_eq!(wind.len(), 5);
+    assert_eq!(wind.last().unwrap(), "");
     assert!(moved[0].as_f64().unwrap() > SAME && moved[4] == "");
     // The violin's moved controls are kept on the page, flagged or not.
     assert_eq!(tour.report.cases[0]["group"], "Controls · moved");
     tour.moved(BOW, "Viola", 60, weight, true).unwrap();
     assert_eq!(tour.report.cases.len(), 1);
+}
+
+/// The air must pass through the third valve loop in both slide tests.
+#[test]
+fn the_tour_plays_the_combination_that_needs_the_third_slide() {
+    let temp = TempDir::new("cli-review-slide");
+    let folder = temp.path().join("run");
+    std::fs::create_dir(&folder).unwrap();
+    let mut report = Report::new(folder, "tour", json!({ "commit": "test" }));
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    let slide = continuous("trumpet", "Trumpet")
+        .unwrap()
+        .into_iter()
+        .find(|p| p.name == "third_slide")
+        .unwrap();
+    let (inward, _) = tour
+        .set("trumpet", "Trumpet", 60, slide.name, f64::from(slide.min))
+        .unwrap();
+    let (outward, _) = tour
+        .set("trumpet", "Trumpet", 60, slide.name, f64::from(slide.max))
+        .unwrap();
+    assert!(apart(&inward, &outward) > SAME);
+    let moved = tour.moved("trumpet", "Trumpet", 60, slide, true).unwrap();
+    assert!(moved[0].as_f64().unwrap() > SAME && moved[4] == "");
 }
 
 /// A held note that follows the wheel has no flag. One that does not is

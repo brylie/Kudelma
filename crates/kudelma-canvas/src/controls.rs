@@ -129,10 +129,10 @@ pub struct WidgetValue {
     /// The same shape at the live modulated values, drawn dashed over it
     /// (panel-widgets.md, Read-only shape preview). Empty draws none.
     pub live_shape: Vec<f32>,
-    /// True for a control with nothing behind it, such as a surface
-    /// control bound to an empty slot's role parameter: it is drawn under
-    /// a veil of the tile's colour, and its hover text says why
-    /// (sub-patches.md, Empty slots).
+    /// True for a control drawn under a veil because it has no effect
+    /// now. An empty slot's control is inert. A two-way box under a cable
+    /// still sets the choice for when the cable comes out. Its text says
+    /// what leads it (panel-widgets.md, Two-way box).
     pub dimmed: bool,
     /// Knob: the position the value arc starts from, from 0 to 1: the
     /// place of 0 when the span holds 0 inside it, such as an offset, a

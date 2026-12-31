@@ -342,6 +342,7 @@ mod stereo;
 mod struck;
 mod systems;
 mod value_queue;
+mod wind;
 
 use Set::{Choice, Number};
 use clocks::{FROM_CLOCK, SPAN, WARP};
@@ -885,6 +886,24 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&acoustic::BELLS, BELLS),
     (&acoustic::BOWED_STRING, BOWED_STRING),
     (&acoustic::STRING_SECTION, STRING_SECTION),
+    (&acoustic::BASSOON, wind::BASSOON),
+    (&acoustic::BASS_CLARINET, wind::BASS_CLARINET),
+    (&acoustic::CLARINET, wind::CLARINET),
+    (&acoustic::DUDUK, wind::DUDUK),
+    (&acoustic::FLUTE, wind::FLUTE),
+    (&acoustic::HORN, wind::HORN),
+    (&acoustic::OBOE, wind::OBOE),
+    (&acoustic::OCARINA, wind::OCARINA),
+    (&acoustic::PAN_FLUTE, wind::PAN_FLUTE),
+    (&acoustic::PICCOLO, wind::PICCOLO),
+    (&acoustic::SOPRANO_RECORDER, wind::SOPRANO_RECORDER),
+    (&acoustic::TROMBONE, wind::TROMBONE),
+    (&acoustic::TRUMPET, wind::TRUMPET),
+    (&acoustic::TUBA, wind::TUBA),
+    (&acoustic::SOPRANO_SAX, wind::SOPRANO_SAX),
+    (&acoustic::ALTO_SAX, wind::ALTO_SAX),
+    (&acoustic::TENOR_SAX, wind::TENOR_SAX),
+    (&acoustic::BARITONE_SAX, wind::BARITONE_SAX),
     (&acoustic::DRUM, DRUM),
     (&acoustic::CYMBAL, CYMBAL),
     (&acoustic::SHAKER, SHAKER),

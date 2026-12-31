@@ -28,6 +28,10 @@ Put a second wave in the tube coming the other way. When two crests meet, the pr
 
 The tube sets the pitch. The tongue shapes the start of each note. The lungs set the length of the phrase. You can play several notes on one breath. You can also keep one key down long enough to need a second breath.
 
+In a patch, add [Clarinet](../design/wind-instruments.md#clarinet-and-bass-clarinet). Give it Pitch, Gate and Velocity from the keyboard. Send Out to the speakers and Breath to a Scope. Hold a low note and watch the line climb. Play it harder and the line climbs faster. Each time the player takes a breath, Turn sends a trigger. To let two players breathe together, send one slow rising ramp to both Lungs inputs. Keep their gates high and listen for the pause in the last tenth of the ramp.
+
+Try a different timing. Leave the clarinet on Turns and connect its Breath output to a second player's Lungs. The second player breathes in while the clarinet spends the last tenth of its air. When the clarinet runs out, its Breath returns to zero. The second player can now sound while the clarinet takes a breath.
+
 In the [instrument lab](../dev/commands.md#the-instrument-lab), choose Clarinet and hold a key. Try Pressure at 25%, 50% and 110%, then go back to 50%. The reed can start and stop even though the key stays down. Now try the [tongue scene](../../crates/kudelma-lab/scenes/clarinet-tongue.scene). Compare the short dips between the first four notes with the longer gap in the last note.
 
 Try the [four players](../../crates/kudelma-lab/scenes/clarinet-players.scene). Two start together on one pitch. Each has a slightly different stream of air. Let the same scene play twice. You get the same two players back. Change the seed to hear a different pair. Near the end of the scene four players hold a chord. The louder one runs out of air first.
@@ -104,7 +108,7 @@ The bassoon has a curved tube called the **bocal** between its two blades and th
 
 The Armenian duduk also has two blades. Its bore is a cylinder. On a soft low note, nearly all the energy goes into the first harmonic. Cover a hole slowly and you can hear pitches between two keys. In a pair of duduks one player often holds a continuous note, the *dam*, while the other moves around it. Try the [two players](../../crates/kudelma-lab/scenes/duduk.scene) from nine seconds in.
 
-Try a steady note on the [tenor saxophone](../../crates/kudelma-lab/scenes/tenor-sax.scene). Leave Jaw vibrato at zero. Listen for changes in the bright edge of the note as the lower sound carries on. A reed can open quickly and close more slowly. Changing the shape of one pulse changes the mix of harmonics, even if the next pulse arrives right on time. The air in the player's mouth also has resonances. The tongue moves them across the [higher harmonics](../research/2026-12-29-moving-wind-harmonics.md#saxophones).
+Hold a note on [Tenor Saxophone](../modules/core.acoustic.tenor-sax.md) or play the [tenor scene](../../crates/kudelma-lab/scenes/tenor-sax.scene). Leave Jaw vibrato at zero. Listen for changes in the bright edge of the note as the lower sound carries on. A reed can open quickly and close more slowly. Changing the shape of one pulse changes the mix of harmonics, even if the next pulse arrives right on time. The air in the player's mouth also has resonances. The tongue moves them across the [higher harmonics](../research/2026-12-29-moving-wind-harmonics.md#saxophones).
 
 The [reed study](../research/2026-12-28-cones-and-reeds.md) compares their sounds with recordings and gives the sources.
 
@@ -116,7 +120,7 @@ A low C on the [tuba](../../crates/kudelma-lab/scenes/tuba.scene) repeats about 
 
 ### How the edge catches up
 
-Try the [slow swell](../../crates/kudelma-lab/scenes/trumpet-swell.scene). Then hold middle C on the trumpet. Set Air supply to Endless. Lower Pressure to 40%, then bring it back to 60% with the key still down. Listen for the upper ring as the note grows.
+Try the [slow swell](../../crates/kudelma-lab/scenes/trumpet-swell.scene). Then hold middle C on [Trumpet](../modules/core.acoustic.trumpet.md). Set Breath length to Endless. Lower Pressure to 40%, then bring it back to 60% with the key still down. Listen for the upper ring as the note grows.
 
 The lip takes a little time to build up a vibration. As the opening widens, the air can flow freely for more of each cycle. The short interruption as the lips meet becomes sharper. A sharper pulse can set higher harmonics ringing. The wave also changes as it travels towards the bell. The crest gains a little on the part ahead of it. Both changes can happen again in the middle of a note.
 
@@ -136,7 +140,7 @@ At twenty seconds try the bass clarinet. The third harmonic gives the note much 
 
 A valve sends air through an extra loop. The first valve on a [trumpet](../../crates/kudelma-lab/scenes/trumpet.scene) adds enough pipe to lower a note by a whole tone. Try it when the third valve is already down. The extra pipe is now a smaller share of the total. The note comes out sharp. The player pulls out a slide on the third valve to make up the difference. Compare the notes at 16.7 and 18.6 seconds.
 
-A tuba player has another way to do it. From C, the fourth valve gives G below. Add the first valve to get close to F. Take the first valve out and press a longer fifth valve in its place to bring the F into tune. Listen from ten seconds into the tuba scene.
+A tuba player has another way to do it. From C, the fourth valve gives G below. Add the first valve to get close to F. Take the first valve out and press a longer fifth valve in its place to bring the F into tune. Try it on [Tuba](../modules/core.acoustic.tuba.md) or listen from ten seconds into the [tuba scene](../../crates/kudelma-lab/scenes/tuba.scene).
 
 On the [trombone](../../crates/kudelma-lab/scenes/trombone.scene) the player can reach every pitch along the slide. Pull out a centimetre and both sides of the U get a centimetre longer. Press the trigger for a longer tube. Each centimetre now changes the pitch by less.
 

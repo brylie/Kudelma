@@ -397,14 +397,31 @@ impl OwnPhasePorts {
     }
 }
 
+/// One voice's phase input. Both pitched waves and wind players pause
+/// their own clock while a cable leads. An unpatched voice in a polyphonic
+/// cable still uses its own clock (ADR-0042, ADR-0043).
+pub(crate) struct PhaseCable<'a>(Option<&'a [f32]>);
+
+impl<'a> PhaseCable<'a> {
+    /// Choose once per block using the port's default flag for this voice.
+    #[inline]
+    pub(crate) fn new(own: bool, cable: &'a [f32]) -> Self {
+        Self((!own).then_some(cable))
+    }
+
+    /// The external phase, or None while this player leads.
+    #[inline]
+    pub(crate) fn at(&self, i: usize) -> Option<f32> {
+        self.0.map(|cable| cable[i])
+    }
+}
+
 /// Where a module reads its phase for one call: its own, run from the
 /// pitch and the knobs, or the cable's (oscillators.md, rules 1 and 2),
 /// moved by `phase_mod` (rule 10).
 pub(crate) struct PhaseIn<'a> {
-    /// True while this voice reads the phase input's default.
-    own: bool,
     pitch: &'a [f32],
-    cable: &'a [f32],
+    cable: PhaseCable<'a>,
     /// The `phase_mod` input, in cycles. Unplugged, it reads 0 and adds nothing.
     pm: &'a [f32],
     /// The `sync` input: a phase whose wraps restart the own phase.
@@ -425,7 +442,7 @@ impl PhaseIn<'_> {
     /// while the own phase plays.
     #[inline]
     pub(crate) fn cable_at(&self, i: usize) -> Option<f32> {
-        (!self.own).then(|| self.cable[i])
+        self.cable.at(i)
     }
 
     /// The own phase's step for frame `i`, from the pitch and the knobs, as
@@ -467,11 +484,11 @@ impl PhaseIn<'_> {
     /// cable is connected (rule 3).
     #[inline]
     pub(crate) fn at(&self, i: usize, own: &mut PitchedPhase) -> f32 {
-        let phase = if self.own {
-            own.tick(i, self.pitch[i], self.tune, self.octave)
-        } else {
+        let phase = if let Some(value) = self.cable_at(i) {
             own.cabled = true;
-            self.cable[i]
+            value
+        } else {
+            own.tick(i, self.pitch[i], self.tune, self.octave)
         };
         if !self.still {
             shift(phase, 0.0, self.pm[i])
@@ -514,9 +531,8 @@ pub(crate) fn split_wide<'a, 'b>(
     let [pitch, cable, pm] = [ports.pitch_in, ports.phase_in, ports.pm_in].map(left);
     let sync = ports.sync_in.map_or(&[][..], left);
     let phase_in = PhaseIn {
-        own,
         pitch,
-        cable,
+        cable: PhaseCable::new(own, cable),
         pm,
         sync,
         syncing,
@@ -547,9 +563,8 @@ pub(crate) fn split_outputs<'a, const N: usize>(
     let still = pm.iter().all(|&v| v == 0.0);
     (
         PhaseIn {
-            own,
             pitch,
-            cable,
+            cable: PhaseCable::new(own, cable),
             pm,
             sync,
             syncing,
@@ -680,7 +695,7 @@ impl HardSync {
                 let last = core::mem::replace(&mut self.read, f64::from(phase));
                 *out = plain(&wave, phase);
                 if self.fade > 0 {
-                    let step = if input.own {
+                    let step = if input.cable.0.is_none() {
                         read_step
                     } else {
                         // A phase cable came in: its step, the shorter way

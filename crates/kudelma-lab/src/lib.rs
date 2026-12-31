@@ -6,7 +6,7 @@
 //! play through it, so they make the same sound. The measurements are
 //! `kudelma-analysis`'s.
 //!
-//! An instrument that no algorithm crate holds yet is a sketch, in [`sketch`].
+//! The players in [`catalogue`] use the same algorithms as the modules.
 
 pub mod bowed;
 pub mod cymbals;
@@ -19,10 +19,13 @@ pub mod plucks;
 pub mod report;
 pub mod scene;
 pub mod shaken;
-pub mod sketch;
 pub mod skins;
 pub mod solids;
 pub mod sound;
+mod wind;
+
+#[cfg(test)]
+mod tests;
 
 pub use instrument::{Control, Entry, Instrument, Play, catalogue, find};
 pub use player::{LIMIT, Player};

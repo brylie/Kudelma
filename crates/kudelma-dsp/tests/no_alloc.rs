@@ -1037,3 +1037,54 @@ fn unison_never_allocates() {
         copy.rest();
     });
 }
+
+/// Every wind can attack, take a breath, resume, change copy and reset
+/// on the audio thread, including the brass reflection lines.
+#[test]
+fn the_winds_never_allocate() {
+    use kudelma_dsp::wind::{self, Play, Supply, Technique};
+
+    macro_rules! play {
+        ($name:ident, $instrument:ident, $hz:literal) => {{
+            let mut voice = wind::$name::$instrument::new(RATE);
+            let mut next = wind::$name::$instrument::new(RATE);
+            let settings = wind::$name::Settings::default();
+            assert_no_alloc(|| {
+                for technique in Technique::ALL {
+                    for i in 0..FRAMES {
+                        let note = Play {
+                            hz: $hz,
+                            gate: i < FRAMES - 50,
+                            strike: i == 0,
+                            technique,
+                            seed: 725,
+                            supply: Supply::Follow((i % 512) as f64 / 512.0),
+                            ..Play::default()
+                        };
+                        std::hint::black_box(voice.tick(&settings, &note));
+                    }
+                }
+                std::hint::black_box(next.copy_from(&voice));
+                voice.reset();
+            });
+        }};
+    }
+    play!(reed, Clarinet, 220.0);
+    play!(reed, BassClarinet, 110.0);
+    play!(saxophone, Soprano, 440.0);
+    play!(saxophone, Alto, 330.0);
+    play!(saxophone, Tenor, 220.0);
+    play!(saxophone, Baritone, 110.0);
+    play!(flute, Flute, 440.0);
+    play!(piccolo, Piccolo, 1175.0);
+    play!(recorder, Recorder, 880.0);
+    play!(pan_flute, PanFlute, 698.0);
+    play!(ocarina, Ocarina, 698.0);
+    play!(oboe, Oboe, 440.0);
+    play!(bassoon, Bassoon, 196.0);
+    play!(duduk, Duduk, 330.0);
+    play!(trumpet, Trumpet, 330.0);
+    play!(horn, Horn, 196.0);
+    play!(trombone, Trombone, 146.0);
+    play!(tuba, Tuba, 65.4);
+}

@@ -82,11 +82,11 @@ fn the_library_patches_hold_the_text_to_edit() {
 fn a_patch_plays_from_the_bytes_that_are_hashed() {
     let temp = kudelma_test::TempDir::new("cli-review-mix");
     let patch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/fm-feedback.ron");
-    let (sound, audio, hash) = mix(temp.path(), &patch, 1).unwrap();
+    let (sound, audio, hash) = mix(temp.path(), &patch, 1, &[]).unwrap();
     assert_eq!(hash, digest_bytes(&std::fs::read(&patch).unwrap()));
     assert_eq!(sound.left.len(), 48_000);
     assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 0);
-    let (_, again, _) = mix(temp.path(), &patch, 1).unwrap();
+    let (_, again, _) = mix(temp.path(), &patch, 1, &[]).unwrap();
     assert_eq!(audio, again);
-    assert!(mix(temp.path(), &temp.path().join("none.ron"), 1).is_err());
+    assert!(mix(temp.path(), &temp.path().join("none.ron"), 1, &[]).is_err());
 }

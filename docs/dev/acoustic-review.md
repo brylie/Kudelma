@@ -177,11 +177,11 @@ no moving controls. Compare the attack separately. During the hold,
 listen for the balance between strong harmonics as the note swells
 and eases off. A match in overall level can hide a difference here.
 
-Run the [wind checks](../../crates/kudelma-lab/src/sketch/tests/motion.rs)
+Run the [wind checks](../../crates/kudelma-lab/src/tests/motion.rs)
 on the same keys before and after a change. They need no recordings.
 
 ```sh
-cargo test -p kudelma-lab --lib sketch::tests::motion -- --nocapture
+cargo test -p kudelma-lab --lib tests::motion -- --nocapture
 ```
 
 - **Balance span** tells how far the top harmonic moves against the
@@ -226,7 +226,7 @@ the fourth and sixth harmonics around 1.32 kHz. Compare the quick
 change in their balance in dB with the quick change in level. Change
 the pair with the key to keep the same resonance in view.
 
-The [tests](../../crates/kudelma-lab/src/sketch/tests/motion/trumpet.rs)
+The [tests](../../crates/kudelma-lab/src/tests/motion/trumpet.rs)
 use the direction and size of the response on middle C. The
 [pressure study](../research/2026-12-29-trumpet-pressure.md)
 also compares notes at other pitches. Choose the gesture, bands
@@ -259,7 +259,7 @@ Keep three questions apart.
    with other seeds, and at different strengths. A weak peak lost
    in hiss can give a misleadingly low correlation.
 
-The [tests](../../crates/kudelma-lab/src/sketch/tests/motion/pressure.rs)
+The [tests](../../crates/kudelma-lab/src/tests/motion/pressure.rs)
 check the direction on a few keys. The [nine players](../research/2026-12-29-breath-and-harmonics.md)
 show how to compare many notes and seeds. A recording alone does
 not tell us the pressure at the player's lips.
@@ -267,9 +267,9 @@ not tell us the pressure at the player's lips.
 On the [six clarinet holds](../../crates/kudelma-lab/scenes/clarinet-holds.scene)
 try the fifth and seventh harmonics of the first two notes. The
 [study](../research/2026-12-30-held-clarinets.md) compares them with
-recordings. The [test](../../crates/kudelma-lab/src/sketch/tests/motion/clarinets.rs)
+recordings. The [test](../../crates/kudelma-lab/src/tests/motion/clarinets.rs)
 also checks a pair that mirrors a single change. Run it with
-`cargo test -p kudelma-lab --lib sketch::tests::motion::clarinets -- --nocapture`.
+`cargo test -p kudelma-lab --lib tests::motion::clarinets -- --nocapture`.
 
 ### Compare with several real instruments
 
@@ -299,16 +299,24 @@ review`, in the same shell. Keep the earlier directory intact.
 review tour --against "$scratch/before" -o "$scratch/after"
 ```
 
-The [tour](../../crates/kudelma-cli/src/review/tour.rs) renders the 36 choices in
+The [tour](../../crates/kudelma-cli/src/review/tour.rs) renders the 54 choices in
 the review and the current library patches that name acoustic modules.
 Choose **Dry** or **Library** to hear Current and Previous at linked gain.
 Each matching prior WAV is checked against its hash in `tour.json`.
 Compare the recorded patch and events if the inputs changed. A change to
 library music may obscure a model improvement. Other sets are fresh
 diagnostics of the current build. On a revision without `kudelma review`, use
-`compare` with separately rendered WAVs. The tour reads the library from
+`compare` with separately rendered WAVs. The eighteen [wind instruments](../design/wind-instruments.md) each have a
+dry phrase with a four-second last note. In Controls, the moved test
+uses Endless air to hear one gesture without an automatic pause. A
+bassoon Vent or recorder Tongue hiss can change only the start. Compare
+the stepped settings too before calling a control unresponsive.
+The tour reads the library from
 `patch-library/patches`, and the patches with an instrument that is held back
 from `examples/held`; give `--library DIR` to read another folder.
+The brass quintet and saxophone quartet need a key. The tour holds
+middle C at velocity 100 for 4.5 seconds, then lets the chord fade for
+1.5 seconds. It keeps the MIDI event with the patch hash in `tour.json`.
 It reads the recordings of [the shared folder](#the-shared-folder-of-recordings)
 when `KUDELMA_REFERENCES` or `--references DIR` names it, and runs the same
 without one.
@@ -319,8 +327,8 @@ without one.
 | Dry and Second stroke | Soft, loud, repeated, up a fifth, back home. The second gate runs from 700 to 890 ms. Compare with Endless. | `second_minimum` is the quietest complete 10 ms in 760 to 890 ms. Check `turn_frames` separately. A dip can begin before a turn. |
 | Performance | A long viola bow, CC1 against a flat stroke, or two overlapping keys in Legato and Retrigger modes | Loop each turn. Inspect the 200 ms around it for the minimum and largest adjacent sample step. CC1 moves speed, weight and position together. |
 | Ringing | Repeat the same bar, then test jumps of 7 and 12 semitones with Let ring On. | Compare one voice with the sum of two independent strikes. Compare the first alone against the pair minus the second alone at 720 to 920 ms. Retrigger state can change the second attack too. |
-| Dynamics | One note of each of the 36 choices at velocities 20, 40, 60, 80, 100 and 127, a second apart. Does a harder hand change the colour, or only the volume? | `dynamics.csv` has one row for each note: its peak, the level, brightness and noise share of its first 300 ms from the onset, and the brightness of its first 30 ms, where a harder blow shows first. Each note is measured on a render of its own, from rest. `in_sequence_change_db` is how much louder the same 300 ms are inside the take, where the note follows the softer ones: more than 3 dB from 0 either way, the voice carries something from one note to the next, and the case says so. The header of each case gives the change from the softest to the hardest. A level that does not rise, or a brightness that falls, is worth a look. |
-| Controls | **Jump**: one note at five settings of a control, in equal steps of its travel. Is the change spread over the travel, or all in one step? **Moved**: a violin note held while the wheel takes one control over its whole range, against the same note at rest. **Only at the start of a note**: any bowed voice whose held note does not follow the wheel. | `controls.csv` has one row for each setting of each continuous control that the module shows for each choice, and `control-changes.csv` one row for each control. `most_apart_db` is the largest difference of any setting from the lowest, against the sound itself: below −60 the control changes nothing on one note, and the flag is `no change`. A control that the module hides for an instrument, such as the snares of a tom, is not tested, so a `no change` is a control that is shown and does nothing. The flag is `jump` when the level changes by 3 dB or the brightness by a quarter octave, and one step holds three quarters of all the change. The `moved_` columns are the bowed voices' held note against the same note with the wheel at rest: the difference, the change of level and brightness at the end of the move, and the largest sample step while it moves against the largest of the note at rest, in decibels (empty when either has no step). The page's header counts the controls that change nothing. |
+| Dynamics | One note of each of the 54 choices at velocities 20, 40, 60, 80, 100 and 127, a second apart. Does a harder hand change the colour, or only the volume? | `dynamics.csv` has one row for each note: its peak, the level, brightness and noise share of its first 300 ms from the onset, and the brightness of its first 30 ms, where a harder blow shows first. Each note is measured on a render of its own, from rest. `in_sequence_change_db` is how much louder the same 300 ms are inside the take, where the note follows the softer ones: more than 3 dB from 0 either way, the voice carries something from one note to the next, and the case says so. The header of each case gives the change from the softest to the hardest. A level that does not rise, or a brightness that falls, is worth a look. |
+| Controls | **Jump**: one note at five settings of a control, in equal steps of its travel. Is the change spread over the travel, or all in one step? The trumpet holds valves one and three down for both tests of its third slide so air passes through that loop. **Moved**: a violin note held while the wheel takes one control over its whole range, against the same note at rest. **Only at the start of a note**: any bowed or wind voice whose held note does not follow the wheel. | `controls.csv` has one row for each setting of each continuous control that the module shows for each choice, and `control-changes.csv` one row for each control. `most_apart_db` is the largest difference of any setting from the lowest, against the sound itself: below −60 the control changes nothing on one note, and the flag is `no change`. A control that the module hides for an instrument, such as the snares of a tom, is not tested, so a `no change` is a control that is shown and does nothing. The flag is `jump` when the level changes by 3 dB or the brightness by a quarter octave, and one step holds three quarters of all the change. The `moved_` columns are the bowed and wind voices' held note against the same note with the wheel at rest: the difference, the change of level and brightness at the end of the move, and the largest sample step while it moves against the largest of the note at rest, in decibels (empty when either has no step). The page's header counts the controls that change nothing. |
 | Against a recording | A recording of the shared folder, then its voice at velocities 40, 80 and 127, matched in level. Bars and plucks get a short gate. Other voices get a gate based on the recording duration. | `references.csv` has the rise time, and the brightness and noise share of the attack and the body, of the recording and of the voice at all six velocities. Only measures that do not depend on level, and that are read before the shortest note ends, are there: a recording's level is not calibrated to ours. A recording is one player and one instrument, so it places one point. The Iowa recordings are fortissimo. VCSL adds selected single takes and named articulations. Their effort, room and microphone are not matched to the model. The note under each case says whether the recording lies inside the voice's own range. |
 | At the recorded pitch | The same recording against a [string played at its measured pitch](#compare-at-the-recorded-pitch). | `pitch.csv` keeps the measured pitches, the bend and the remaining difference in cents. |
 | Library | Start with a whole phrase of Pocket orchestra. Listen again after the dry choices. | Separate enjoyment of the arrangement from instrument identity. Check the mix in stereo. |

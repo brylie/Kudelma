@@ -13,6 +13,7 @@ mod playing;
 mod plucked;
 mod section;
 mod shaker;
+mod wind;
 
 pub use bars::{BARS, BELLS};
 #[cfg(test)]
@@ -33,6 +34,16 @@ pub use section::STRING_SECTION;
 #[cfg(test)]
 pub(crate) use shaker::SHAKEN_STREAMS;
 pub use shaker::SHAKER;
+pub use wind::{
+    ALTO_SAX, BARITONE_SAX, BASS_CLARINET, BASSOON, CLARINET, DUDUK, FLUTE, HORN, OBOE, OCARINA, PAN_FLUTE, PICCOLO,
+    SOPRANO_RECORDER, SOPRANO_SAX, TENOR_SAX, TROMBONE, TRUMPET, TUBA,
+};
+#[cfg(test)]
+pub(crate) use wind::{
+    ALTO_SAX_STREAMS, BARITONE_SAX_STREAMS, BASS_CLARINET_STREAMS, BASSOON_STREAMS, CLARINET_STREAMS, DUDUK_STREAMS,
+    FLUTE_STREAMS, HORN_STREAMS, OBOE_STREAMS, OCARINA_STREAMS, PAN_FLUTE_STREAMS, PICCOLO_STREAMS,
+    SOPRANO_RECORDER_STREAMS, SOPRANO_SAX_STREAMS, TENOR_SAX_STREAMS, TROMBONE_STREAMS, TRUMPET_STREAMS, TUBA_STREAMS,
+};
 
 use crate::time::MappedKnob;
 
@@ -46,6 +57,24 @@ pub(crate) const MODULES: &[&ModuleDescriptor] = &[
     &PLUCKED_STRING,
     &SHAKER,
     &STRING_SECTION,
+    &BASSOON,
+    &BASS_CLARINET,
+    &CLARINET,
+    &DUDUK,
+    &FLUTE,
+    &HORN,
+    &OBOE,
+    &OCARINA,
+    &PAN_FLUTE,
+    &PICCOLO,
+    &SOPRANO_RECORDER,
+    &TROMBONE,
+    &TRUMPET,
+    &TUBA,
+    &SOPRANO_SAX,
+    &ALTO_SAX,
+    &TENOR_SAX,
+    &BARITONE_SAX,
 ];
 
 /// The lowest and highest note, in hertz: a pitch beyond them plays at them.
