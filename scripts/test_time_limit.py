@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Sets CI's time limit for a test by the speed of the machine.
+"""Sets CI's time limits for a test by the speed of the machine.
 
     test_time_limit.py [--counted]
 
-Times a small program with a loop like an audio filter, and writes the limit in
-.config/nextest.toml: ten seconds on an ordinary runner, and more on one that is
-measured to be slower, up to MOST. `--counted` builds the program with line counts, for
+Times a small program with a loop like an audio filter, and writes the period in
+.config/nextest.toml. A test is marked SLOW after one period and stopped after two: five
+and ten seconds on an ordinary runner, and more on one that is measured to be slower, up
+to MOST for each period. `--counted` builds the program with line counts, for
 the jobs that measure coverage.
 
 Why: GitHub gives a job one of several processors. Without line counts the slowest takes
@@ -26,9 +27,9 @@ from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parent.parent / ".config" / "nextest.toml"
 
-# The limit on an ordinary runner, and the longest one, in seconds.
-LIMIT = 10
-MOST = 35
+# The period on an ordinary runner, and the longest one, in seconds. A test may take two.
+PERIOD = 5
+MOST = 18
 
 # How long the program takes on an ordinary runner (AMD EPYC 7763), without and with line
 # counts, in seconds. Measured on 31 December 2026.
@@ -75,13 +76,13 @@ def measured(counted):
         return min(times)
 
 
-def limit(seconds, counted):
-    """The limit for a machine that takes `seconds` for the program, in whole seconds."""
-    return min(max(round(LIMIT * seconds / ORDINARY[counted]), LIMIT), MOST)
+def period(seconds, counted):
+    """The period for a machine that takes `seconds` for the program, in whole seconds."""
+    return min(max(round(PERIOD * seconds / ORDINARY[counted]), PERIOD), MOST)
 
 
-def with_limit(config, seconds):
-    """`config` with its one time limit set to `seconds`."""
+def with_period(config, seconds):
+    """`config` with its one period set to `seconds`."""
     text, changed = re.subn(r'(?m)^(slow-timeout = \{ period = )"\d+s"', rf'\g<1>"{seconds}s"', config)
     if changed != 1:
         raise SystemExit(f"{CONFIG}: found {changed} time limits, not 1")
@@ -94,10 +95,10 @@ def main():
         raise SystemExit("This changes .config/nextest.toml, so it runs in CI only.")
     counted = "--counted" in sys.argv[1:]
     seconds = measured(counted)
-    now = limit(seconds, counted)
-    CONFIG.write_text(with_limit(CONFIG.read_text(), now))
+    now = period(seconds, counted)
+    CONFIG.write_text(with_period(CONFIG.read_text(), now))
     print(f"This machine took {seconds:.2f} s where an ordinary one takes {ORDINARY[counted]} s.")
-    print(f"A test may take {now} s here.")
+    print(f"Here a test is slow after {now} s, and may take {2 * now} s.")
 
 
 if __name__ == "__main__":

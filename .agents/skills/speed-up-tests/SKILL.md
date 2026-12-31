@@ -16,7 +16,7 @@ $ARGUMENTS
 - **A crate:** its tests over the budget.
 - **Nothing:** every test over the budget in the latest green CI run on `main`.
 
-**The budget:** about 4 s in CI, where a test that takes ten seconds is stopped and fails the run (`slow-timeout` in `.config/nextest.toml`; a slow runner gets a longer limit, `scripts/test_time_limit.py`). Some runners take up to four times as long as others, so compare times only between runners with the same processor, which each job's log names. The Coverage tests shards run a sound test 10 to 25 times slower than a local run, and a UI test about 3 times. The Heavy audio tests job, which counts no lines, takes about 1.3 times as long as a local run. So a UI test should take about 1.3 s locally, a sound test in the shards about 0.3 s, and one in `KUDELMA_SWEEPS` (`mise.toml`) about 3 s.
+**The budget:** about 3 s in CI, where a test that takes five seconds is marked SLOW, and one that takes ten is stopped and fails the run (`slow-timeout` in `.config/nextest.toml`; a slow runner gets a longer limit, `scripts/test_time_limit.py`). Some runners take up to four times as long as others, so compare times only between runners with the same processor, which each job's log names. The Coverage tests shards run a sound test 10 to 25 times slower than a local run, and a UI test about 3 times. The Heavy audio tests job, which counts no lines, takes 1.3 to 2.5 times as long as a local run. So a UI test should take about 1 s locally, a sound test in the shards about 0.2 s, and one in `KUDELMA_SWEEPS` (`mise.toml`) about 1.2 s.
 
 ## Ground rules
 
