@@ -337,8 +337,9 @@ type Run = (f32, f64);
 const START: Run = (RATE, 20.0);
 
 /// The whole tail. *Why 66 s:* Shimmer may take twice the decay, 120 s, and still falls
-/// 32 dB in that time, and a tail that stalls late still shows. *Why 24 kHz:* the decay
-/// is set in seconds, so it is the same at every rate, for half the work.
+/// 32 dB in that time. In the other modes a tail that stalls 42 s after the stop fails. In
+/// Shimmer the same stall passes, as its limit is twice as long. *Why 24 kHz:* the decay is
+/// set in seconds, so it is the same at every rate, for half the work.
 const WHOLE: Run = (24_000.0, 66.0);
 
 /// The time a tail falls 60 dB, from the slope of a straight line fitted to

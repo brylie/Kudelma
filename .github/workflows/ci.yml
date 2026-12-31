@@ -298,7 +298,8 @@ jobs:
       # test does not pass in one run and fail in the next (the script says
       # why).
       - name: Time limit of a test
-        run: python3 scripts/test_time_limit.py --counted
+        # A `plain` group does most of its work in crates without counts.
+        run: python3 scripts/test_time_limit.py ${{ !matrix.plain && '--counted' || '' }}
       # Runs this shard's tests with nextest (its `ci` profile writes a JUnit
       # report for Codecov). Doc tests are not measured; the Doc tests job
       # runs them.
