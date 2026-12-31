@@ -47,10 +47,11 @@ pub use quiet::{assert_no_blocking, can_check_blocking};
 pub use reference::{UPDATE_VAR, check_channels};
 pub use render::Render;
 pub use signal::Signal;
+use signal::default_signal;
 pub use temp_dir::TempDir;
 
 use kudelma_core::{
-    DataKey, InputKey, MidiEvent, Module, ModuleConfig, ModuleDescriptor, OutputKey, ParamKey, PortDefault, SignalType,
+    DataKey, InputKey, MidiEvent, Module, ModuleConfig, ModuleDescriptor, OutputKey, ParamKey, SignalType,
     TransportInfo, TransportSettings, testing,
 };
 use std::path::Path;
@@ -1476,25 +1477,6 @@ fn played_now(value: kudelma_core::SlotData, spec: &kudelma_core::DataSlotSpec) 
         TableKey::Audio { .. } => value,
     };
     SlotData::Wavetable(std::sync::Arc::new(Wavetable::new(table, levels)))
-}
-
-/// What an unconnected input reads, for the whole render. Computed from the
-/// same anchor as the engine's shared buffers, so it is the same value, bit
-/// for bit.
-fn default_signal(default: PortDefault, transport: &[TransportSpan], frames: usize) -> Vec<f32> {
-    let at = |frame: usize| transport_at_frame(transport, frame);
-    match default {
-        PortDefault::Value(value) => vec![value; frames],
-        PortDefault::OwnPhase => vec![0.0; frames],
-        PortDefault::BarPhase => (0..frames).map(|frame| at(frame).bar_phase_at(0)).collect(),
-        PortDefault::BeatPhase => (0..frames).map(|frame| at(frame).beat_phase_at(0)).collect(),
-        PortDefault::Playing => (0..frames)
-            .map(|frame| if at(frame).playing() { 1.0 } else { 0.0 })
-            .collect(),
-        PortDefault::TransportReset => (0..frames)
-            .map(|frame| if at(frame).was_reset() { 1.0 } else { 0.0 })
-            .collect(),
-    }
 }
 
 #[cfg(test)]

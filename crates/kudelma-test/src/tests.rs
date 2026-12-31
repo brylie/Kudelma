@@ -1,4 +1,5 @@
 use super::*;
+use kudelma_core::PortDefault;
 use kudelma_core::{
     Channels, Module, ModuleRole, ParamOptions, ParamSpec, PortIo, PortSpec, ProcessContext, SignalType,
     TransportSettings, input, input_index, output, output_index, param, param_index,
