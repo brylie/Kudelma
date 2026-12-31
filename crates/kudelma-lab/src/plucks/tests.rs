@@ -181,7 +181,7 @@ fn ends_are_in_tune(instruments: &[(&str, Plucker)]) {
             let seconds = if asked < 100.0 { 1.0 } else { 0.4 };
             let sound = played(id, asked, [seconds, seconds], &[]);
             let wide = f64::from(wanted);
-            let found = tone::partial_near(&sound[960..], f64::from(RATE), wide, 0.1 * wide).unwrap();
+            let found = tone::partial_near(&sound[960..], f64::from(RATE), wide, 50.0).unwrap();
             let cents = tone::cents(found, wide);
             assert!(cents.abs() < 5.0, "{id}, {asked} Hz: {cents} cents");
         }

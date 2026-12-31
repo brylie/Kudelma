@@ -175,11 +175,6 @@ fn led(harness: Harness, descriptor: &'static ModuleDescriptor, lead: Lead, stop
     })
 }
 
-/// True when `id`, a module and a port, is a port of `module`.
-fn is_of(id: &str, module: &str) -> bool {
-    id.rsplit_once('.').is_some_and(|(of, _)| of == module)
-}
-
 /// The channels of a render's gate outputs, each with the output's name.
 fn gates(descriptor: &'static ModuleDescriptor, render: &Render) -> Vec<(&'static str, Vec<bool>)> {
     descriptor
@@ -301,58 +296,84 @@ impl Case {
     }
 }
 
+/// The modules with a gate output.
+fn note_makers() -> impl Iterator<Item = &'static ModuleDescriptor> {
+    walked_modules().filter(|descriptor| (descriptor.outputs.iter()).any(|port| port.signal == SignalType::Gate))
+}
+
+/// What leads a module in the walk.
+const LEADS: [Lead; 3] = [Lead::Song, Lead::SongInACable, Lead::Lfo];
+
+/// Every case of `descriptor` with `lead`. A module that is listed at any setting says
+/// nothing new at the others, so it has one.
+fn cases(descriptor: &'static ModuleDescriptor, lead: Lead) -> impl Iterator<Item = Case> {
+    let any = (NOT_NOTE_MAKERS.iter()).any(|&(module, at, _)| module.id == descriptor.id && at.is_none());
+    let count = if any { 1 } else { usize::MAX };
+    let settings = settings(descriptor, |spec| spec.default).take(count);
+    settings.map(move |setting| Case {
+        descriptor,
+        lead,
+        setting,
+    })
+}
+
 in_parts!(
     /// Every gate output of the registry, at each choice of its module, led by the
     /// song, by the song's phase in a cable, and by an LFO: from the first stopped
     /// frame it is low, and stays low. At the defaults the same holds at block
     /// sizes 1, 77, and 512.
     every_note_maker_ends_its_notes_at_a_stop,
-    check_stops
+    |part| {
+        let mut walk = Walk::default();
+        let led = note_makers().flat_map(|descriptor| LEADS.map(|lead| (descriptor, lead)));
+        for (descriptor, lead) in in_part(led, part) {
+            cases(descriptor, lead).for_each(|case| walk.visit(&case));
+        }
+        assert!(
+            walk.wrong.is_empty(),
+            "a stop is a note-off (clock.md, rule 12). End the notes, or list a module that makes none:\n{}",
+            walk.wrong.join("\n")
+        );
+    }
 );
 
-/// Walks part `part` of the modules with a gate output, and holds the lists to what
-/// it finds of them.
-fn check_stops(part: usize) {
+in_parts!(
+    /// The walk above says something about every gate output: each is high in at least
+    /// one case, or its module is on a list. A listed module that needs no entry comes
+    /// off its list.
+    the_walk_hears_every_note_maker,
+    |part| {
+        let wrong: Vec<_> = in_part(note_makers(), part).flat_map(wrong_on_the_lists).collect();
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+);
+
+/// What the lists get wrong about `descriptor`. It visits cases until each gate was high
+/// and each entry was needed.
+fn wrong_on_the_lists(descriptor: &'static ModuleDescriptor) -> Vec<String> {
+    let entries = NOT_NOTE_MAKERS.iter().enumerate();
+    let entries: Vec<_> = entries.filter(|(_, (module, ..))| module.id == descriptor.id).collect();
+    let never_high = NEVER_HIGH.iter().any(|(module, _)| module.id == descriptor.id);
     let mut walk = Walk::default();
-    let has_a_gate =
-        |descriptor: &&ModuleDescriptor| (descriptor.outputs.iter()).any(|port| port.signal == SignalType::Gate);
-    let modules: Vec<_> = in_part(walked_modules().filter(has_a_gate), part).collect();
-    for &descriptor in &modules {
-        // One that is listed at any setting says nothing new at the others.
-        let any = (NOT_NOTE_MAKERS.iter()).any(|&(module, at, _)| module.id == descriptor.id && at.is_none());
-        let count = if any { 1 } else { usize::MAX };
-        for lead in [Lead::Song, Lead::SongInACable, Lead::Lfo] {
-            for setting in settings(descriptor, |spec| spec.default).take(count) {
-                walk.visit(&Case {
-                    descriptor,
-                    lead,
-                    setting,
-                });
-            }
+    for case in LEADS.into_iter().flat_map(|lead| cases(descriptor, lead)) {
+        walk.visit(&case);
+        if walk.outputs == walk.high && entries.iter().all(|(at, _)| walk.excused.contains(at)) {
+            break;
         }
     }
-    let Walk {
-        mut wrong,
-        excused,
-        outputs,
-        high,
-    } = walk;
-    let is_here = |module: &ModuleDescriptor| modules.iter().any(|here| here.id == module.id);
-    for id in outputs.difference(&high) {
-        if !NEVER_HIGH.iter().any(|(module, _)| is_of(id, module.id)) {
-            wrong.push(format!("{id} is never high here, so the walk says nothing about it"));
-        }
+    let mut wrong = Vec::new();
+    let mut low = walk.outputs.difference(&walk.high).peekable();
+    if never_high && low.peek().is_none() {
+        wrong.push(format!(
+            "{} is listed as never high, and each of its gates is high somewhere",
+            descriptor.id
+        ));
     }
-    for (module, _) in NEVER_HIGH.iter().filter(|(module, _)| is_here(module)) {
-        if !outputs.difference(&high).any(|id| is_of(id, module.id)) {
-            wrong.push(format!(
-                "{} is listed as never high, and each of its gates is high somewhere",
-                module.id
-            ));
-        }
+    if !never_high {
+        wrong.extend(low.map(|id| format!("{id} is never high here, so the walk says nothing about it")));
     }
-    for (at, (module, setting, _)) in NOT_NOTE_MAKERS.iter().enumerate() {
-        if is_here(module) && !excused.contains(&at) {
+    for (at, (module, setting, _)) in entries {
+        if !walk.excused.contains(&at) {
             wrong.push(format!(
                 "{} at \"{}\" is listed, and a stop ends its gates",
                 module.id,
@@ -360,11 +381,7 @@ fn check_stops(part: usize) {
             ));
         }
     }
-    assert!(
-        wrong.is_empty(),
-        "a stop is a note-off (clock.md, rule 12). End the notes, or list a module that makes none:\n{}",
-        wrong.join("\n")
-    );
+    wrong
 }
 
 /// Each listed module is one the walk visits, so no entry is left unchecked.

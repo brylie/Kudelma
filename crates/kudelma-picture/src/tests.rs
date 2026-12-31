@@ -130,7 +130,7 @@ fn a_loop_is_said_from_where_it_starts() {
 fn no_loop_goes_through_its_own_ends() {
     let mut loops = 0;
     for (stem, patch) in every_library_patch() {
-        let words = picture(&patch).1;
+        let words = describe(&Level::new(&patch));
         for sentence in words.split(". ").filter(|s| s.contains(" feeds back to ")) {
             loops += 1;
             let (start, rest) = sentence.split_once(" feeds back to ").unwrap();
@@ -331,9 +331,8 @@ fn check(what: &str, drawing: &Drawing) -> usize {
 /// point cannot clear them all. Each picture is no wider than
 /// the site's column unless it is at the least gap, has Audio Out at the
 /// right, and cuts no name.
-#[test]
-fn every_library_picture_is_clear() {
-    for (stem, patch) in every_library_patch() {
+fn library_pictures_are_clear(part: usize) {
+    for (stem, patch) in every_library_patch().into_iter().skip(part).step_by(4) {
         let level = Level::new(&patch);
         let drawing = Drawing::new(&level, &DARK, SITE_WIDTH);
         let behind = check(&stem, &drawing);
@@ -391,10 +390,16 @@ fn every_library_picture_is_clear() {
     }
 }
 
+kudelma_test::in_cases!(
+    /// [`library_pictures_are_clear`] for every patch, a quarter in each part.
+    every_library_picture_is_clear,
+    library_pictures_are_clear,
+    { part_1 = 0, part_2 = 1, part_3 = 2, part_4 = 3 }
+);
+
 /// Levels with cables and modulation at random, loops and lines of a module
-/// to itself among them, keep the same rules.
-#[test]
-fn a_tangled_level_is_clear() {
+/// to itself among them, keep the same rules: every fourth of them, from `part`.
+fn tangled_levels_are_clear(part: u32) {
     let mut state = 1_u32;
     let mut below = |limit: u32| {
         state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
@@ -421,6 +426,9 @@ fn a_tangled_level_is_clear() {
                 link.kind = LinkKind::Modulation { enabled: true };
             }
         }
+        if round % 4 != part {
+            continue;
+        }
         let drawing = Drawing::new(&level, &DARK, SITE_WIDTH);
         behind += check(&format!("round {round}"), &drawing);
         all += pairs.len();
@@ -428,6 +436,13 @@ fn a_tangled_level_is_clear() {
     }
     assert!(behind * 10 <= all, "{behind} of {all} lines behind a square");
 }
+
+kudelma_test::in_cases!(
+    /// [`tangled_levels_are_clear`] for all of them.
+    a_tangled_level_is_clear,
+    tangled_levels_are_clear,
+    { part_1 = 0, part_2 = 1, part_3 = 2, part_4 = 3 }
+);
 
 /// The steps of a line that turn it, as the directions it leaves and enters
 /// each in.
@@ -458,12 +473,11 @@ fn swing(line: &DrawnLine) -> f32 {
     points.iter().map(|p| (top - p.y).max(p.y - bottom)).fold(0.0, f32::max)
 }
 
-/// Lines are calm in every library picture: nearly all need no middle
+/// Lines are calm in the library pictures of a part: nearly all need no middle
 /// point, none goes far above or below its two ends, and none turns abruptly.
-#[test]
-fn lines_are_calm() {
+fn library_lines_are_calm(part: usize) {
     let (mut single, mut all) = (0, 0);
-    for (stem, patch) in every_library_patch() {
+    for (stem, patch) in every_library_patch().into_iter().skip(part).step_by(4) {
         let drawing = Drawing::new(&Level::new(&patch), &DARK, SITE_WIDTH);
         for line in &drawing.lines {
             let points = along(line);
@@ -480,6 +494,13 @@ fn lines_are_calm() {
     }
     assert!(single * 10 >= all * 9, "{single} of {all} lines have no middle point");
 }
+
+kudelma_test::in_cases!(
+    /// [`library_lines_are_calm`] for every patch, a quarter in each part.
+    lines_are_calm,
+    library_lines_are_calm,
+    { part_1 = 0, part_2 = 1, part_3 = 2, part_4 = 3 }
+);
 
 /// The tightest bend of a line within 12 px on each side of its middle
 /// point, in radians. A corner would turn there all at once.

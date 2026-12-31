@@ -422,15 +422,34 @@ fn a_loaded_patch_has_its_wavetables_built() {
 
 /// `kudelma library build` checks every library patch against this build's
 /// modules and writes the index, the detail files, and the patches
-/// (patch-library.md, rule 1).
-#[test]
-fn library_build_writes_the_real_library() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+/// (patch-library.md, rule 1). It builds every fourth patch, from `part`.
+fn library_builds(part: usize) {
+    let real = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let files = std::fs::read_dir(real).unwrap().map(|file| file.unwrap().path());
+    let mut files: Vec<_> = files.collect();
+    files.sort();
+    let folder = TempDir::new("cli-library-patches");
+    let quarter: Vec<_> = files.iter().skip(part).step_by(4).collect();
+    for file in &quarter {
+        std::fs::copy(file, folder.path().join(file.file_name().unwrap())).unwrap();
+    }
     let out = TempDir::new("cli-library");
-    let code = library_build(&folder, out.path(), Some("2026-12-14T10:00:00Z".into())).expect("the library builds");
+    let code =
+        library_build(folder.path(), out.path(), Some("2026-12-14T10:00:00Z".into())).expect("the library builds");
     assert_eq!(code, ExitCode::SUCCESS);
     let index = std::fs::read_to_string(out.path().join("index.json")).unwrap();
     assert!(index.contains(r#""built":"2026-12-14T10:00:00Z""#), "{index}");
-    assert!(out.path().join("details/subtractive.json").is_file());
-    assert!(out.path().join("patches/subtractive.ron").is_file());
+    for file in quarter {
+        let stem = file.file_stem().unwrap().to_string_lossy();
+        assert!(out.path().join(format!("details/{stem}.json")).is_file(), "{stem}");
+        assert!(out.path().join(format!("patches/{stem}.ron")).is_file(), "{stem}");
+    }
 }
+
+kudelma_test::in_cases!(
+    /// [`library_builds`] for every patch, a quarter in each part. The Pages workflow
+    /// builds them all at once.
+    library_build_writes_the_real_library,
+    library_builds,
+    { part_1 = 0, part_2 = 1, part_3 = 2, part_4 = 3 }
+);

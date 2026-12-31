@@ -246,15 +246,11 @@ fn the_defaults_keep_the_level_and_add_a_third_harmonic() {
 /// names. Each runs at a frequency whose period is not a whole number of
 /// samples and at one whose period is. The closest case uses 0.96 of its
 /// bound, when this test was written.
-#[test]
-fn match_keeps_a_minus_6_db_sine_at_its_level() {
-    let low = [99.6, 100.0];
-    let high = [999.0, 1_000.0];
+fn match_keeps_the_level(frequencies: [f64; 2]) {
     for (curve, harmonic) in every_curve() {
         let bound = if curve == 6.0 { 2.6 } else { 0.5 };
         let high_too = [0.0, 1.0, 2.0, 5.0].contains(&curve);
-        let frequencies = low.iter().chain(if high_too { &high[..] } else { &[] });
-        for &hz in frequencies {
+        for hz in frequencies.into_iter().filter(|&hz| hz < 500.0 || high_too) {
             let tone = sine(hz, 0.5, 1.2);
             let want = rms(&tone[48_000..]);
             for step in 0..=16 {
@@ -274,6 +270,13 @@ fn match_keeps_a_minus_6_db_sine_at_its_level() {
         }
     }
 }
+
+kudelma_test::in_cases!(
+    /// [`match_keeps_the_level`] low and high.
+    match_keeps_a_minus_6_db_sine_at_its_level,
+    match_keeps_the_level,
+    { near_100_hz = [99.6, 100.0], near_1_khz = [999.0, 1_000.0] }
+);
 
 /// Full-scale noise at drive 1 and +24 dB out, and 1e15 held while the
 /// drive sweeps, stay finite and within the bound of rule 15 for every

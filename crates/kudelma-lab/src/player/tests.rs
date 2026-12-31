@@ -3,6 +3,7 @@
 use super::*;
 use crate::instrument::{Control, Tuned, find};
 use crate::scene::Note;
+use kudelma_test::{in_part, in_parts};
 
 /// The rate of every test.
 const RATE: f32 = 48_000.0;
@@ -12,11 +13,10 @@ fn peak(samples: &[f32]) -> f32 {
     samples.iter().fold(0.0, |most, x| most.max(x.abs()))
 }
 
-/// Every instrument is silent before a note, sounds with one, and falls silent
-/// after it.
-#[test]
-fn every_instrument_starts_sounds_and_ends() {
-    for (i, entry) in catalogue().iter().enumerate() {
+/// Each instrument of part `part` is silent before a note, sounds with one, and falls
+/// silent after it.
+fn starts_sounds_and_ends(part: usize) {
+    for (i, entry) in in_part(catalogue().iter().enumerate(), part) {
         let mut player = Player::new(i, RATE);
         assert!(peak(&player.play(0.1)) < 1e-3, "{} sounds before a note", entry.id);
         player.note(0, 220.0);
@@ -27,6 +27,12 @@ fn every_instrument_starts_sounds_and_ends() {
         assert_eq!(player.faults(), Faults::default(), "{}", entry.id);
     }
 }
+
+in_parts!(
+    /// [`starts_sounds_and_ends`] on every instrument.
+    every_instrument_starts_sounds_and_ends,
+    starts_sounds_and_ends
+);
 
 /// The same scene gives the same samples, bit for bit, and block sizes do not
 /// matter.

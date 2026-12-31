@@ -505,11 +505,9 @@ fn every_held_value_exception_is_needed() {
     }
 }
 
-/// Each exception is still needed for its own input, so the table cannot go
-/// stale and hide a later bug.
-#[test]
-fn every_exception_is_needed() {
-    for (input, _) in EXCEPTIONS {
+/// Each exception of part `part` is still needed for its own input.
+fn check_input_exceptions(part: usize) {
+    for (input, _) in in_part(EXCEPTIONS.iter(), part) {
         let (descriptor, input) = (input.descriptor(), *input);
         let id = descriptor.id;
         let needed = [(false, false), (false, true), (true, false), (true, true)]
@@ -527,6 +525,13 @@ fn every_exception_is_needed() {
         );
     }
 }
+
+in_parts!(
+    /// Each exception is still needed, so the table cannot go stale and hide a later
+    /// bug.
+    every_exception_is_needed,
+    check_input_exceptions
+);
 
 /// The last frame of output `out` of `harness`, past any start-up.
 fn last(harness: Harness, out: kudelma_core::OutputKey) -> f32 {

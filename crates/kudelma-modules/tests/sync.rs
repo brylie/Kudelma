@@ -403,40 +403,44 @@ fn fine(shape: &impl Wave, steps: &[f64]) -> Vec<f32> {
 /// false. The pitch moves one octave each way. The limit is 5 dB over the same
 /// wave made at 32 times the rate, as a pitch that holds for a sample makes
 /// some such tones itself.
-#[test]
-fn a_moving_pitch_adds_no_false_tones_under_sync() {
+fn a_moving_pitch_adds_no_false_tones(modulator: f64) {
     const SKIP: usize = 4_800;
     const BASE: f64 = 110.0;
     let frames = SKIP + RATE as usize;
-    for modulator in [2_970.0, 6_050.0] {
-        let moving = move |n: usize| {
-            let wave = (TAU * modulator * n as f64 / RATE).sin() as f32;
-            pitch::from_hz((MASTER * RATIO) as f32) + pitch::PER_OCTAVE * wave
-        };
-        let steps: Vec<f64> = (0..frames + 64)
-            .map(|n| f64::from(pitch::to_hz(moving(n))) / RATE)
-            .collect();
-        for (module, shape) in sync_modules() {
-            // The Additive's partials fade as its pitch moves, so no one
-            // wave is a reference for it.
-            if matches!(shape, Played::Additive) {
-                continue;
-            }
-            let synced = harness(module, MASTER * RATIO, frames as f64 / RATE)
-                .input(key(module, "pitch"), Signal::from_fn(moving))
-                .input(key(module, "sync"), Signal::phase(MASTER));
-            let played = render(module, &synced);
-            let reference = fine(&shape.at(steps[0]), &steps);
-            let over = share_off(&played[SKIP..], BASE) / share_off(&reference[SKIP..frames], BASE);
-            let over = 10.0 * over.log10();
-            assert!(
-                over < 5.0,
-                "{} at {modulator} Hz: {over:.1} dB over the reference",
-                module.name
-            );
+    let moving = move |n: usize| {
+        let wave = (TAU * modulator * n as f64 / RATE).sin() as f32;
+        pitch::from_hz((MASTER * RATIO) as f32) + pitch::PER_OCTAVE * wave
+    };
+    let steps: Vec<f64> = (0..frames + 64)
+        .map(|n| f64::from(pitch::to_hz(moving(n))) / RATE)
+        .collect();
+    for (module, shape) in sync_modules() {
+        // The Additive's partials fade as its pitch moves, so no one
+        // wave is a reference for it.
+        if matches!(shape, Played::Additive) {
+            continue;
         }
+        let synced = harness(module, MASTER * RATIO, frames as f64 / RATE)
+            .input(key(module, "pitch"), Signal::from_fn(moving))
+            .input(key(module, "sync"), Signal::phase(MASTER));
+        let played = render(module, &synced);
+        let reference = fine(&shape.at(steps[0]), &steps);
+        let over = share_off(&played[SKIP..], BASE) / share_off(&reference[SKIP..frames], BASE);
+        let over = 10.0 * over.log10();
+        assert!(
+            over < 5.0,
+            "{} at {modulator} Hz: {over:.1} dB over the reference",
+            module.name
+        );
     }
 }
+
+kudelma_test::in_cases!(
+    /// [`a_moving_pitch_adds_no_false_tones`] at two speeds.
+    a_moving_pitch_adds_no_false_tones_under_sync,
+    a_moving_pitch_adds_no_false_tones,
+    { slower = 2_970.0, faster = 6_050.0 }
+);
 
 /// The peak of the Additive's free wave with `partials` of its default
 /// drawing at `balance`, far below the top of the band.

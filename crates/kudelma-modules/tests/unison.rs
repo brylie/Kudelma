@@ -9,7 +9,7 @@
 use kudelma_core::signal::pitch;
 use kudelma_core::{EngineConfig, OutputSafety, create_engine, input, output, param};
 use kudelma_modules::{io, level::AMP, lfo::LFO, midi::NOTE_IN, osc::OSCILLATOR, register_all, voice::MERGE};
-use kudelma_test::{Harness, Signal};
+use kudelma_test::{Harness, Signal, in_cases};
 use std::f64::consts::TAU;
 use std::sync::Arc;
 
@@ -192,7 +192,7 @@ fn a_note_does_not_start_with_every_copy_together() {
 }
 
 /// The power of `samples` below `hz`, over all of their power, from a Hann
-/// window and a direct transform at every whole hertz.
+/// window and a direct transform at every bin of its length.
 fn share_below(samples: &[f32], hz: usize) -> f64 {
     let n = samples.len() as f64;
     let windowed: Vec<f64> = samples
@@ -201,10 +201,12 @@ fn share_below(samples: &[f32], hz: usize) -> f64 {
         .map(|(i, &x)| f64::from(x) * (0.5 - 0.5 * (TAU * i as f64 / n).cos()))
         .collect();
     let total: f64 = windowed.iter().map(|x| x * x).sum::<f64>() * n / 2.0;
-    let below: f64 = (20..hz)
+    // The bins from 20 Hz to `hz`.
+    let bin = |hz: usize| (hz as f64 * n / RATE).round() as usize;
+    let below: f64 = (bin(20)..bin(hz))
         .map(|bin| {
             // Goertzel's recurrence for one bin.
-            let k = 2.0 * (TAU * bin as f64 / RATE).cos();
+            let k = 2.0 * (TAU * bin as f64 / n).cos();
             let (mut a, mut b) = (0.0, 0.0);
             for &x in &windowed {
                 (a, b) = (x + k * a - b, a);
@@ -239,7 +241,7 @@ fn synced_copies_are_clean(name: &str, shape: f32) {
             .param(param!(OSCILLATOR, "drift"), 0.0)
             .input(input!(OSCILLATOR, "sync"), Signal::phase(3_521.0))
             .input(input!(OSCILLATOR, "phase_mod"), Signal::constant(place))
-            .seconds(1.0);
+            .seconds(0.5);
         share_below(&out(&synced), 3_000)
     };
     let places: Vec<f64> = (0..4).map(|k| share(1.0, k as f32 / 8.0)).collect();
@@ -286,33 +288,37 @@ fn lows(samples: &[f32], rate: f64) -> Vec<f64> {
 /// The same with a detune, whose copies move against the master. The sum
 /// then holds slow tones of its own below the master, which are no aliasing, so
 /// this takes what stands there beside a render at four times the rate.
-#[test]
-fn synced_and_detuned_copies_add_no_aliasing() {
-    for (name, shape) in [("Sine", 0.0), ("Saw", 2.0)] {
-        let folded = |copies: f32, place: f32| {
-            let at = |rate: f64| {
-                let synced = oscillator(shape, 5_000.0, copies)
-                    .sample_rate(rate as f32)
-                    .param(param!(OSCILLATOR, "detune"), 50.0)
-                    .param(param!(OSCILLATOR, "drift"), 0.0)
-                    .input(input!(OSCILLATOR, "sync"), Signal::phase(3_521.0))
-                    .input(input!(OSCILLATOR, "phase_mod"), Signal::constant(place))
-                    .seconds(0.25);
-                lows(&out(&synced), rate)
-            };
-            let (here, above) = (at(RATE), at(4.0 * RATE));
-            here.iter()
-                .zip(&above)
-                .map(|(a, b)| (a - b).powi(2))
-                .sum::<f64>()
-                .sqrt()
+fn detuned_adds_no_aliasing((name, shape): (&str, f32)) {
+    let folded = |copies: f32, place: f32| {
+        let at = |rate: f64| {
+            let synced = oscillator(shape, 5_000.0, copies)
+                .sample_rate(rate as f32)
+                .param(param!(OSCILLATOR, "detune"), 50.0)
+                .param(param!(OSCILLATOR, "drift"), 0.0)
+                .input(input!(OSCILLATOR, "sync"), Signal::phase(3_521.0))
+                .input(input!(OSCILLATOR, "phase_mod"), Signal::constant(place))
+                .seconds(0.25);
+            lows(&out(&synced), rate)
         };
-        let places: Vec<f64> = (0..4).map(|k| folded(1.0, k as f32 / 8.0)).collect();
-        let (one, eight) = (places.iter().fold(0.0, |a: f64, &b| a.max(b)), folded(8.0, 0.0));
-        println!("{name}: one {places:?}, eight {eight:.1e}");
-        assert!(eight < one * 1.5, "{name}: {eight:e} against {one:e}");
-    }
+        let (here, above) = (at(RATE), at(4.0 * RATE));
+        here.iter()
+            .zip(&above)
+            .map(|(a, b)| (a - b).powi(2))
+            .sum::<f64>()
+            .sqrt()
+    };
+    let places: Vec<f64> = (0..4).map(|k| folded(1.0, k as f32 / 8.0)).collect();
+    let (one, eight) = (places.iter().fold(0.0, |a: f64, &b| a.max(b)), folded(8.0, 0.0));
+    println!("{name}: one {places:?}, eight {eight:.1e}");
+    assert!(eight < one * 1.5, "{name}: {eight:e} against {one:e}");
 }
+
+in_cases!(
+    /// [`detuned_adds_no_aliasing`] on the smoothest shape and the sharpest.
+    synced_and_detuned_copies_add_no_aliasing,
+    detuned_adds_no_aliasing,
+    { sine = ("Sine", 0.0), saw = ("Saw", 2.0) }
+);
 
 /// No change of a unison setting on a sine steps farther than the sine and
 /// its copies do by themselves.
@@ -521,10 +527,14 @@ fn lean_of_eight_voices(seed: f32) -> f64 {
 
 /// Voices on one note share a copy that starts in step. As every second voice
 /// is mirrored, it does not pull the sound to one side.
-#[test]
-fn voices_on_one_note_stay_in_the_middle() {
-    for seed in [1.0, 2.0, 3.0] {
-        let lean = lean_of_eight_voices(seed);
-        assert!(lean.abs() < 1.5, "seed {seed}: {lean} dB");
-    }
+fn stays_in_the_middle(seed: f32) {
+    let lean = lean_of_eight_voices(seed);
+    assert!(lean.abs() < 1.5, "seed {seed}: {lean} dB");
 }
+
+in_cases!(
+    /// [`stays_in_the_middle`] with three seeds.
+    voices_on_one_note_stay_in_the_middle,
+    stays_in_the_middle,
+    { first = 1.0, second = 2.0, third = 3.0 }
+);

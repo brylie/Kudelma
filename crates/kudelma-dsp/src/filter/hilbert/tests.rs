@@ -26,21 +26,47 @@ fn responses(hz: f64, rate: f32) -> [(f64, f64); 2] {
 /// Rule 42 and its criterion: from 20 Hz to `0.45 f_s` at 44.1, 48, 96,
 /// and 192 kHz, Imaginary is 90 degrees behind Real within the fit's error,
 /// and both outputs are flat within 0.01 dB.
-#[test]
-fn the_outputs_are_ninety_degrees_apart_and_flat() {
-    for rate in [44_100.0, 48_000.0, 96_000.0, 192_000.0] {
-        for hz in band(rate) {
-            let [(real_gain, real_phase), (imaginary_gain, imaginary_phase)] = responses(hz, rate);
-            let difference = (real_phase - imaginary_phase).to_degrees().rem_euclid(360.0);
-            assert!(
-                (difference - 90.0).abs() <= PHASE_ERROR_DEGREES,
-                "{hz} Hz at {rate}: {difference} degrees"
-            );
-            for gain in [real_gain, imaginary_gain] {
-                let db = 20.0 * gain.log10();
-                assert!(db.abs() < 0.01, "{hz} Hz at {rate}: {db} dB");
-            }
+fn ninety_degrees_apart_and_flat(rate: f32) {
+    for hz in band(rate) {
+        let [(real_gain, real_phase), (imaginary_gain, imaginary_phase)] = responses(hz, rate);
+        let difference = (real_phase - imaginary_phase).to_degrees().rem_euclid(360.0);
+        assert!(
+            (difference - 90.0).abs() <= PHASE_ERROR_DEGREES,
+            "{hz} Hz at {rate}: {difference} degrees"
+        );
+        for gain in [real_gain, imaginary_gain] {
+            let db = 20.0 * gain.log10();
+            assert!(db.abs() < 0.01, "{hz} Hz at {rate}: {db} dB");
         }
+    }
+}
+
+/// [`ninety_degrees_apart_and_flat`] at four sample rates, a test each.
+mod the_outputs_are_ninety_degrees_apart_and_flat {
+    use super::ninety_degrees_apart_and_flat;
+
+    /// At 44100 Hz.
+    #[test]
+    fn at_44100() {
+        ninety_degrees_apart_and_flat(44_100.0);
+    }
+
+    /// At 48000 Hz.
+    #[test]
+    fn at_48000() {
+        ninety_degrees_apart_and_flat(48_000.0);
+    }
+
+    /// At 96000 Hz.
+    #[test]
+    fn at_96000() {
+        ninety_degrees_apart_and_flat(96_000.0);
+    }
+
+    /// At 192000 Hz.
+    #[test]
+    fn at_192000() {
+        ninety_degrees_apart_and_flat(192_000.0);
     }
 }
 

@@ -8,7 +8,8 @@ use crate::common;
 
 use common::transport_readers::follows_transport;
 use common::{
-    assert_plays, busy_each, choice_failures, fed, in_part, in_parts, pulses, selector, walk_value, walked_modules,
+    assert_plays, busy_each, fed, in_part, in_parts, pulses, selector, setting_failure, settings, walk_value,
+    walked_modules,
 };
 use kudelma_core::{MidiEvent, ModuleDescriptor, TransportSettings, input, param};
 use kudelma_modules::{gate, lfo};
@@ -41,23 +42,24 @@ fn keeps_its_place(failure: &str) -> bool {
     failure.starts_with(&format!("rate_mode = 1: {}: ", lfo::LFO.id))
 }
 
-/// One message per failing option of each DSP module in `ALL`, and of the
-/// Buffer Reader with its audio (buffer-reader.md, rule 22), in part `part`
+/// One message per failing setting ([`settings`]) of each DSP module in `ALL`, and of
+/// the Buffer Reader with its audio (buffer-reader.md, rule 22), in part `part`
 /// of them ([`in_part`]), naming its setting and module, on the harness
 /// `build` makes. With `playing`, only the modules that follow the
 /// transport: any other renders as it does stopped, which the stopped
 /// sweeps check (module-test-harness.md, "Playing runs").
 fn failing(part: usize, playing: bool, build: impl Fn(&'static ModuleDescriptor) -> Harness) -> Vec<String> {
-    in_part(walked_modules(), part)
+    let cases = walked_modules()
         .filter(|descriptor| !playing || follows_transport(descriptor))
         .flat_map(|descriptor| {
-            assert_plays(&build(descriptor), descriptor);
-            choice_failures(
-                descriptor,
-                |spec| walk_value(descriptor, spec),
-                || build(descriptor),
-                Harness::check_reset,
-            )
+            settings(descriptor, |spec| walk_value(descriptor, spec)).map(move |option| (descriptor, option))
+        });
+    in_part(cases, part)
+        .filter_map(|(descriptor, option)| {
+            if option.is_none() {
+                assert_plays(&build(descriptor), descriptor);
+            }
+            setting_failure(descriptor, option, || build(descriptor), Harness::check_reset)
         })
         .filter(|failure| !keeps_its_place(failure))
         .collect()

@@ -1,7 +1,7 @@
 //! A level turned into squares, lines, and text, in finished pixels
 //! (patch-library.md, The picture).
 
-use crate::curve::{self, Curve, Field, Tile};
+use crate::curve::{Curve, Field, Passed, Tile};
 use crate::layout::{Columns, Edge, Heights, Pair, Room, Spaces};
 use crate::{Level, LevelTile, Link, LinkKind};
 use kudelma_style::text::{fit_label, text_width};
@@ -238,11 +238,7 @@ impl Drawing {
                 field.plain(start, end, (*from, *to))
             })
             .collect();
-        let drawn: Vec<Vec<Point>> = plain
-            .iter()
-            .flatten()
-            .map(|curve| curve::some(curve).collect())
-            .collect();
+        let drawn: Vec<Passed> = plain.iter().flatten().map(|curve| Passed::new(&[*curve])).collect();
         field.plain = &drawn;
         // The shortest loop is nearest the tiles, and the longer ones keep
         // off it.

@@ -60,7 +60,7 @@ On macOS, run the test binary alone and sample it (`$BIN NAME --exact --test-thr
 
 nextest runs each test in its own process, side by side, so a sweep split into parts finishes in the time of its slowest part.
 
-- Turn the test into a module with the old name, holding `part_1` to `part_N`, each running the items whose index leaves `part` over when divided by N. `kudelma-test` has `in_part` and the `in_parts!` macro, which makes sixteen parts. For fewer, write the parts by hand with a `const _: () = assert!(PARTS == N)`.
+- Turn the test into a module with the old name, holding `part_1` to `part_N`, each running the items whose index leaves `part` over when divided by N. `kudelma-test` has `in_part` and the `in_parts!` macro, which makes 32 parts. For a few long cases, `in_cases!` makes one named test for each.
 - Give each part its own seed from the item (for example the item's index), so its cases do not depend on how the items are split.
 - An assertion over the whole sweep, such as "every kind was seen", becomes a test of its own that stops as soon as it has seen everything.
 - If one item dominates, spread that item's cases over the parts instead (as the inspector test does with the large example patch).

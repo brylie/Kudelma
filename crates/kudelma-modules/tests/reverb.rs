@@ -328,10 +328,11 @@ fn full_damping_makes_highs_fade_ten_times_faster() {
 /// it has stopped rising.
 const PLAYING: f64 = 20.0;
 
-/// How long [`bounded_and_falling`] renders after the input stops: long
-/// enough for the tail to fall well over 32 dB, so a tail that falls at
-/// first and then stalls fails.
-const FALLING: f64 = 66.0;
+/// How long [`bounded_and_falling`] renders after the input stops. *Why 40 s:* a
+/// decay of 60 s falls 60 dB in 60 s, on a straight line in decibels, so 40 s show two
+/// thirds of the fall, which gives the slope, and the last second shows a tail that
+/// falls at first and then stalls.
+const FALLING: f64 = 40.0;
 
 /// The time a tail falls 60 dB, from the slope of a straight line fitted to
 /// its level in dB, one second at a time, over the whole of `signal`. A tail
@@ -363,9 +364,9 @@ fn fall_time(signal: &[f32]) -> f64 {
 /// rule 16's bound for its mode, and the level has settled before the input
 /// stops. After the input stops, the tail falls 60 dB within the decay plus
 /// 10%, and Shimmer's within twice the decay (rule 18), by the slope of its
-/// level over the 65 s from 1 s after the stop, once the soft limit has let
-/// go of the lines. In every mode the RMS of the last second is at least
-/// 32 dB below the RMS of the second after the stop.
+/// level over the 39 s from 1 s after the stop, once the soft limit has let
+/// go of the lines. In every mode the RMS of the last second is at least 32 dB below the RMS
+/// of the second after the stop.
 fn bounded_and_falling(mode: f32, swept: bool) {
     let (_, name) = EVERY_MODE[mode as usize];
     let stop = (PLAYING * f64::from(RATE)) as usize;

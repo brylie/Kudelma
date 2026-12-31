@@ -23,5 +23,8 @@ kudelma-core.workspace = true
 kudelma-modules.workspace = true
 kudelma-patch.workspace = true
 
+[dev-dependencies]
+kudelma-test.workspace = true
+
 [lints]
 workspace = true

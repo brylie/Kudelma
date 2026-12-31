@@ -5,6 +5,7 @@ use crate::instrument::{catalogue, find};
 use crate::player::Player;
 use crate::scene::Scene;
 use kudelma_analysis::tone;
+use kudelma_test::{in_part, in_parts};
 use std::f32::consts::TAU;
 
 mod sections;
@@ -432,30 +433,37 @@ fn family() -> [(usize, f32, i32); 6] {
     .map(|(id, lowest, notes)| (find(id).unwrap(), lowest, notes))
 }
 
-/// The whole family is in tune over its whole range, and at each sample rate. The rates
+/// The notes that the tuning is read at, each an instrument, a frequency and a sample
+/// rate: every other note of each range, and the top one, which may be odd. The rates
 /// take the notes in turn, and all of them take the ends of the range: a string is a
 /// delay and its filters, so what a rate does to the pitch moves slowly over the notes.
-#[test]
-fn the_family_is_in_tune() {
-    for (index, lowest, notes) in family() {
-        // Every other note, and the top one, which may be odd.
-        for k in (0..notes).step_by(2).chain([notes]) {
+fn tuning_notes() -> impl Iterator<Item = (usize, f32, f32)> {
+    family().into_iter().flat_map(|(index, lowest, notes)| {
+        (0..notes).step_by(2).chain([notes]).flat_map(move |k| {
             let hz = lowest * (k as f32 / 12.0).exp2();
-            for (turn, rate) in [44_100.0, 48_000.0, 96_000.0].into_iter().enumerate() {
-                if k != 0 && k != notes && k as usize / 2 % 3 != turn {
-                    continue;
-                }
-                let sound = Player::of_scene(Scene::of_one_note(index, hz, 1.6, 1.6), rate).play(1.6);
-                let h = f64::from(hz);
-                let from = rate as usize;
-                let part = &sound[from..from + from / 2];
-                let found = tone::pitch(part, f64::from(rate), h / 1.7, h * 1.7).unwrap();
-                let cents = tone::cents(found.hz, h);
-                assert!(cents.abs() < 5.0, "{index}: {hz} Hz at {rate}: {cents} cents");
-            }
-        }
-    }
+            [44_100.0, 48_000.0, 96_000.0]
+                .into_iter()
+                .enumerate()
+                .filter(move |&(turn, _)| k == 0 || k == notes || k as usize / 2 % 3 == turn)
+                .map(move |(_, rate)| (index, hz, rate))
+        })
+    })
 }
+
+in_parts!(
+    /// The whole family is in tune over its whole range, and at each sample rate
+    /// ([`tuning_notes`]).
+    the_family_is_in_tune,
+    |part| for (index, hz, rate) in in_part(tuning_notes(), part) {
+        let sound = Player::of_scene(Scene::of_one_note(index, hz, 1.6, 1.6), rate).play(1.6);
+        let h = f64::from(hz);
+        let from = rate as usize;
+        let part = &sound[from..from + from / 2];
+        let found = tone::pitch(part, f64::from(rate), h / 1.7, h * 1.7).unwrap();
+        let cents = tone::cents(found.hz, h);
+        assert!(cents.abs() < 5.0, "{index}: {hz} Hz at {rate}: {cents} cents");
+    }
+);
 
 /// A short stroke and a pluck sound on every instrument, and die away.
 #[test]
@@ -488,35 +496,41 @@ fn a_harmonic_is_in_tune_up_to_the_top_note() {
 }
 
 /// A bow that turns at its end plays on: the dip is short, and the note is in
-/// tune again after each turn, on every instrument and at three sample rates.
-#[test]
-fn a_note_goes_on_after_the_turn() {
-    for (index, lowest, _) in family() {
-        for rate in [44_100.0, RATE, 96_000.0] {
-            let hz = 2.0 * lowest;
-            let mut player = Player::new(index, rate);
-            player.set(number("bow"), 1.0);
-            player.set(number("speed"), 0.4);
-            player.note(0, hz);
-            let sound = player.play(6.0);
-            // At 0.4 m/s every bow turns within 2 s, and again and again.
-            let tenth = (0.1 * rate) as usize;
-            let sizes: Vec<f32> = sound.chunks(tenth).skip(5).map(size).collect();
-            let usual = sizes.iter().sum::<f32>() / sizes.len() as f32;
-            assert!(sizes.iter().all(|&x| x > 0.2 * usual), "{index} at {rate}: {sizes:?}");
-            let h = f64::from(hz);
-            let off: Vec<f64> = sound
-                .chunks(tenth)
-                .skip(5)
-                .map(|part| {
-                    tone::pitch(part, f64::from(rate), h / 1.7, h * 1.7).map_or(1200.0, |x| tone::cents(x.hz, h))
-                })
-                .collect();
-            let true_ones = off.iter().filter(|cents| cents.abs() < 5.0).count();
-            assert!(true_ones * 10 > off.len() * 8, "{index} at {rate}: {off:?}");
+/// tune again after each turn.
+fn goes_on_after_the_turn(index: usize, lowest: f32, rate: f32) {
+    let hz = 2.0 * lowest;
+    let mut player = Player::new(index, rate);
+    player.set(number("bow"), 1.0);
+    player.set(number("speed"), 0.4);
+    player.note(0, hz);
+    let sound = player.play(6.0);
+    // At 0.4 m/s every bow turns within 2 s, and again and again.
+    let tenth = (0.1 * rate) as usize;
+    let sizes: Vec<f32> = sound.chunks(tenth).skip(5).map(size).collect();
+    let usual = sizes.iter().sum::<f32>() / sizes.len() as f32;
+    assert!(sizes.iter().all(|&x| x > 0.2 * usual), "{index} at {rate}: {sizes:?}");
+    let h = f64::from(hz);
+    let off: Vec<f64> = sound
+        .chunks(tenth)
+        .skip(5)
+        .map(|part| tone::pitch(part, f64::from(rate), h / 1.7, h * 1.7).map_or(1200.0, |x| tone::cents(x.hz, h)))
+        .collect();
+    let true_ones = off.iter().filter(|cents| cents.abs() < 5.0).count();
+    assert!(true_ones * 10 > off.len() * 8, "{index} at {rate}: {off:?}");
+}
+
+in_parts!(
+    /// [`goes_on_after_the_turn`] on every instrument and at three sample rates.
+    a_note_goes_on_after_the_turn,
+    |part| {
+        let cases = family()
+            .into_iter()
+            .flat_map(|instrument| [44_100.0, RATE, 96_000.0].map(|rate| (instrument, rate)));
+        for ((index, lowest, _), rate) in in_part(cases, part) {
+            goes_on_after_the_turn(index, lowest, rate);
         }
     }
-}
+);
 
 /// C1 is in tune on the double bass, though it is below its range, and so is the
 /// lowest note a string is made for. A lower one plays at it.

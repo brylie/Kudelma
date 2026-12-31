@@ -10,6 +10,8 @@ use kudelma_modules::{
 };
 use std::sync::Arc;
 
+mod settled_knobs;
+
 fn engine() -> EngineParts {
     let mut registry = kudelma_core::Registry::new();
     register_all(&mut registry).expect("built-ins");
@@ -1103,52 +1105,6 @@ fn depth_zero_on_a_settled_delay_time_is_bit_identical() {
 fn typed(spec: &kudelma_core::ParamSpec, position: f32) -> f32 {
     let value = format!("{:.0e}", spec.denormalize(position)).parse().expect("a number");
     spec.clamp(value)
-}
-
-/// Rule 9 for every built-in module at once: a settled knob of any kind plays its
-/// exact value, so a depth 0 assignment on every continuous parameter changes no
-/// bit of any output. A new module that smooths in other units cannot miss it.
-#[test]
-fn depth_zero_on_settled_knobs_is_bit_identical_in_every_module() {
-    let mut checked = 0;
-    let mut failed = Vec::new();
-    for descriptor in kudelma_modules::ALL.iter().filter(|d| d.role.factory().is_some()) {
-        let params: Vec<_> = descriptor
-            .param_keys()
-            .filter(|key| !key.spec().options.integer)
-            .collect();
-        if params.is_empty() || descriptor.outputs.is_empty() {
-            continue;
-        }
-        for position in [0.13, 0.37, 0.62, 0.88] {
-            let base: Vec<_> = params.iter().map(|key| (*key, typed(key.spec(), position))).collect();
-            for output in descriptor.output_keys() {
-                let [without, with] = [false, true].map(|assign| {
-                    let mut rig = Rig::new(descriptor, &base);
-                    for input in descriptor.input_keys() {
-                        if input.spec().signal == kudelma_core::SignalType::Audio {
-                            noise_in(&mut rig, input);
-                        }
-                    }
-                    rig.listen(output, output);
-                    if assign {
-                        for key in &params {
-                            rig.assign(*key, 0.0);
-                        }
-                    }
-                    rig.parts.controller.commit().unwrap();
-                    rig.render(9_600)
-                });
-                checked += 1;
-                if with != without {
-                    let values: Vec<_> = base.iter().map(|(key, value)| (key.name(), value)).collect();
-                    failed.push(format!("{}:{output} at {values:?}", descriptor.id));
-                }
-            }
-        }
-    }
-    assert!(checked > 100, "{checked} runs");
-    assert!(failed.is_empty(), "{failed:#?}");
 }
 
 /// Taking a depth 0 assignment away adds nothing either: what leaves is 0, so

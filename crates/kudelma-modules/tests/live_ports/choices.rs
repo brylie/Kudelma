@@ -145,18 +145,19 @@ in_parts!(
     |part| {
         let modules = choosers();
         assert_eq!(modules.len(), 13);
+        let cases = modules.into_iter().flat_map(|descriptor| {
+            chosen(descriptor).flat_map(move |(key, needs)| {
+                (0..key.spec().options.choices.len() as u32).map(move |choice| (descriptor, key, needs, choice))
+            })
+        });
         let mut wrong = Vec::new();
-        for descriptor in in_part(modules.into_iter(), part) {
-            for (key, needs) in chosen(descriptor) {
-                for choice in 0..key.spec().options.choices.len() as u32 {
-                    let heard = [Numbers::Default, Numbers::Moved].into_iter().any(|numbers| {
-                        let setting = (Some((key, choice as f32)), numbers);
-                        Played::new(descriptor, setting).is_heard(place(descriptor, needs))
-                    });
-                    if heard != needs.choices.contains(&choice) {
-                        wrong.push(format!("{} {} at {choice}: heard {heard}", descriptor.id, needs.input));
-                    }
-                }
+        for (descriptor, key, needs, choice) in in_part(cases, part) {
+            let heard = [Numbers::Default, Numbers::Moved].into_iter().any(|numbers| {
+                let setting = (Some((key, choice as f32)), numbers);
+                Played::new(descriptor, setting).is_heard(place(descriptor, needs))
+            });
+            if heard != needs.choices.contains(&choice) {
+                wrong.push(format!("{} {} at {choice}: heard {heard}", descriptor.id, needs.input));
             }
         }
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));

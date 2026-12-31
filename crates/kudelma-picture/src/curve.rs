@@ -51,10 +51,26 @@ pub(crate) struct Tile {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Field<'a> {
     pub(crate) tiles: &'a [Tile],
-    /// The lines that are already plain, each as a few of its points.
-    pub(crate) plain: &'a [Vec<Point>],
+    /// The lines that are already plain.
+    pub(crate) plain: &'a [Passed],
     /// The picture's size.
     pub(crate) size: (f32, f32),
+}
+
+/// A line that others may cross: a few of its points, and the box round them.
+#[derive(Debug, Clone)]
+pub(crate) struct Passed {
+    points: Vec<Point>,
+    around: [f32; 4],
+}
+
+impl Passed {
+    /// The line of `curves`.
+    pub(crate) fn new(curves: &[Curve]) -> Self {
+        let points: Vec<Point> = curves.iter().flat_map(|curve| points(curve).step_by(4)).collect();
+        let around = bounds(&points);
+        Self { points, around }
+    }
 }
 
 /// One curve: where it starts, its two control points, and where it ends.
@@ -118,19 +134,18 @@ impl Field<'_> {
             Point::new(end.x - half, end.y),
             end,
         ];
-        (half > 0.0 && self.hidden(&[curve], ends) == 0.0).then_some(curve)
+        (half > 0.0 && self.hidden(&[curve], ends, 0.0, f32::INFINITY) == 0.0).then_some(curve)
     }
 
     /// How much it counts that a line crosses plain ones.
     fn crossed(&self, curves: &[Curve]) -> f32 {
-        let line: Vec<Point> = curves.iter().flat_map(some).collect();
+        let line = Passed::new(curves);
         // Only a line whose box meets this one's can cross it: the check is
         // exact, and it spares most pairs of points in a large picture.
-        let around = bounds(&line);
         let crossings = self
             .plain
             .iter()
-            .filter(|other| meet(around, bounds(other)) && cross(&line, other))
+            .filter(|other| meet(line.around, other.around) && cross(&line, other))
             .count();
         CROSSING * crossings as f32
     }
@@ -156,9 +171,10 @@ impl Field<'_> {
             let reaches = (3..=18).flat_map(|out| (3..=18).map(move |back| (out as f32 / 20.0, back as f32 / 20.0)));
             for (out, back) in reaches {
                 let curve = [curve(out, back)];
-                let bends = bends(&curve);
-                if plain.is_none_or(|(_, best)| bends < best) {
-                    let cost = bends + self.hidden(&curve, ends) + self.crossed(&curve);
+                let most = plain.map_or(f32::INFINITY, |(_, best)| best);
+                let bends = bends(&curve, most);
+                if bends < most {
+                    let cost = bends + self.hidden(&curve, ends, bends, most) + self.crossed(&curve);
                     if plain.is_none_or(|(_, best)| cost < best) {
                         plain = Some((curve[0], cost));
                     }
@@ -204,7 +220,7 @@ impl Field<'_> {
                     ],
                     [p(middle, low), p(end.x - inner, low), p(end.x - out, end.y), end],
                 ];
-                (self.hidden(&curves, ends) == 0.0).then_some(curves)
+                (self.hidden(&curves, ends, 0.0, f32::INFINITY) == 0.0).then_some(curves)
             })
         })
     }
@@ -213,12 +229,12 @@ impl Field<'_> {
     fn through(&self, start: Point, end: Point, ends: (usize, usize)) -> (Through, f32) {
         let cost = |line: &Through, best: f32| {
             let curves = line.curves(start, end);
-            let bends = bends(&curves);
+            let bends = bends(&curves, best);
             // No need to look at what it passes if it bends more anyway.
             if bends >= best {
                 return bends;
             }
-            let cost = bends + self.hidden(&curves, ends);
+            let cost = bends + self.hidden(&curves, ends, bends, best);
             if cost < best {
                 cost + self.crossed(&curves)
             } else {
@@ -285,8 +301,10 @@ impl Field<'_> {
     }
 
     /// How much of a line is behind a tile, too near to one, or outside the
-    /// picture. Behind a square counts most, then a name.
-    fn hidden(&self, curves: &[Curve], ends: (usize, usize)) -> f32 {
+    /// picture. Behind a square counts most, then a name. It stops looking once
+    /// this and the `so_far` that the line already counts reach `most`: such a line is
+    /// not the best one, whatever is left of it.
+    fn hidden(&self, curves: &[Curve], ends: (usize, usize), so_far: f32, most: f32) -> f32 {
         let mut total = 0.0;
         let mut last: Option<Point> = None;
         // A curve stays inside the box round its four points.
@@ -335,14 +353,12 @@ impl Field<'_> {
                         false => 0.3,
                     };
             }
+            if so_far + total >= most {
+                break;
+            }
         }
         total
     }
-}
-
-/// A few points of a curve, to see what it crosses.
-pub(crate) fn some(curve: &Curve) -> impl Iterator<Item = Point> + use<> {
-    points(curve).step_by(4)
 }
 
 /// The left, top, right, and bottom of `points`.
@@ -358,11 +374,12 @@ fn meet(a: [f32; 4], b: [f32; 4]) -> bool {
     a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]
 }
 
-/// True when two lines of points cross. Two that only share an end do not.
-fn cross(a: &[Point], b: &[Point]) -> bool {
+/// True when two lines cross. Two that only share an end do not.
+fn cross(a: &Passed, b: &Passed) -> bool {
     let side = |p: Point, q: Point, at: Point| (q.x - p.x) * (at.y - p.y) - (q.y - p.y) * (at.x - p.x);
-    a.windows(2).any(|one| {
-        b.windows(2).any(|two| {
+    let near = a.points.windows(2).filter(|one| meet(bounds(one), b.around));
+    near.into_iter().any(|one| {
+        b.points.windows(2).any(|two| {
             side(one[0], one[1], two[0]) * side(one[0], one[1], two[1]) < 0.0
                 && side(two[0], two[1], one[0]) * side(two[0], two[1], one[1]) < 0.0
         })
@@ -378,13 +395,25 @@ fn moves(by: f32) -> impl Iterator<Item = (usize, f32, usize, f32)> {
     one.chain(two.flat_map(move |(first, second)| signs.map(|(a, b)| (first, a, second, b))))
 }
 
-/// The points of a curve that are looked at.
-fn points(&[p, a, b, q]: &Curve) -> impl Iterator<Item = Point> + use<> {
-    (0..=POINTS).map(move |at| {
+/// How much each of a curve's four points counts at each point looked at. *Why a
+/// table:* the search for one line looks at about a million points, and these numbers
+/// are the same for every curve.
+const WEIGHTS: [[f32; 4]; POINTS + 1] = {
+    let mut weights = [[0.0; 4]; POINTS + 1];
+    let mut at = 0;
+    while at <= POINTS {
         let t = at as f32 / POINTS as f32;
         let u = 1.0 - t;
-        let mix =
-            |p: f32, a: f32, b: f32, q: f32| u * u * u * p + 3.0 * u * u * t * a + 3.0 * u * t * t * b + t * t * t * q;
+        weights[at] = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
+        at += 1;
+    }
+    weights
+};
+
+/// The points of a curve that are looked at.
+fn points(&[p, a, b, q]: &Curve) -> impl Iterator<Item = Point> + use<> {
+    WEIGHTS.iter().map(move |[first, second, third, fourth]| {
+        let mix = |p: f32, a: f32, b: f32, q: f32| first * p + second * a + third * b + fourth * q;
         Point::new(mix(p.x, a.x, b.x, q.x), mix(p.y, a.y, b.y, q.y))
     })
 }
@@ -392,13 +421,16 @@ fn points(&[p, a, b, q]: &Curve) -> impl Iterator<Item = Point> + use<> {
 /// How much a line bends and how much longer it is than the straight way.
 /// A sharp bend counts far more than a gentle one that turns as much: it is
 /// the square of the curvature, added up along the line, for a line of the
-/// same shape at any size.
-fn bends(curves: &[Curve]) -> f32 {
+/// same shape at any size. It stops with what it has once that is over `most`.
+fn bends(curves: &[Curve], most: f32) -> f32 {
     let (Some(first), Some(last)) = (curves.first(), curves.last()) else {
         return 0.0;
     };
     let straight = (last[3].x - first[0].x).hypot(last[3].y - first[0].y).max(1.0);
     let (mut bend, mut long) = (0.0, 0.0);
+    // The rest of the count is never below zero but for a rounding error, which the
+    // small part added here is well over.
+    let over = (most + 1e-3) / straight.min(LONG);
     let (top, bottom) = (first[0].y.min(last[3].y), first[0].y.max(last[3].y));
     let mut swing: f32 = 0.0;
     // A line leaves and arrives level, so a turn right at an end counts too.
@@ -415,6 +447,9 @@ fn bends(curves: &[Curve]) -> f32 {
             }
             let (last, size) = before.unwrap_or((level, step));
             bend += turn(last, way).powi(2) / ((step + size) / 2.0);
+            if bend > over {
+                return bend * straight.min(LONG);
+            }
             swing = swing.max(top - at.y).max(at.y - bottom);
             before = Some((way, step));
             long += step;

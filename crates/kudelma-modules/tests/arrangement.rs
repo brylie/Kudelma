@@ -5,15 +5,19 @@
 use crate::{clock_logic, common, note_cycle};
 
 use clock_logic::{add, rises};
-use common::{MIXED_BUFFERS, SAMPLE_RATE, patch_path, render_in, upstream_of};
+use common::{MIXED_BUFFERS, patch_path, render_in, upstream_of};
 use kudelma_core::testing::output_high;
 use kudelma_core::{EngineConfig, EngineParts, ModuleId, ProbeId, ProbeKind, create_engine, input, output, param};
 use kudelma_modules::seq::NOTE_CYCLE;
 use kudelma_modules::{transport, voice};
 use kudelma_patch::{FlatIds, ModulePath, Patch, PatchModule};
 
+/// The sample rate of the song. The clock and the loops are exact at any rate, and a low
+/// one plays the whole song sooner.
+const RATE: f32 = 24_000.0;
+
 /// Frames in a bar at the tempo of these tests, 300 BPM.
-const BAR: usize = 38_400;
+const BAR: usize = 19_200;
 
 /// The tiles of the patch: the Transport, part A, and part B.
 const TRANSPORT: u32 = 1;
@@ -107,7 +111,7 @@ fn is_cycle(modules: &[PatchModule], id: u32) -> bool {
 /// Loads `patch` at 300 BPM. A Voice Merge on each cycle says when any of
 /// its voices plays.
 fn song(patch: &Patch) -> Song {
-    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(RATE));
     let mut ids = FlatIds::new();
     patch
         .load_with_ids(&mut parts.controller, &mut ids)

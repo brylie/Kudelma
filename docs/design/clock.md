@@ -410,7 +410,7 @@ One run gate and one reset, turned into start, stop, and reset triggers for many
     - **Clocks that come while stopped move no step.**
     - **A held key is not the song.** A module that passes on or repeats what a hand plays goes on while the hand holds it. The Arpeggiator makes its own notes from the keys, so it follows the rule.
     - **It is not for a plain gate or a trigger that runs by itself.** Compare, Logic, and Memory give a level, and a Phase Generator gives a trigger, whether or not a note listens. *Why:* the same gate can start the song.
-    - A walk over the registry checks each module with a gate output, and lists the ones that are not note makers, with the reason (`every_note_maker_ends_its_notes_at_a_stop`).
+    - A walk over the registry checks each module with a gate output, and lists the ones that are not note makers, with the reason (`every_note_maker_ends_its_notes_at_a_stop`, `the_walk_hears_every_note_maker`).
 
 ## Clock to phase
 

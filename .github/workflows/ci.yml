@@ -246,11 +246,15 @@ jobs:
         # This is the one place that sets the shards. Each shard writes their
         # number (strategy.job-total) beside its report, and the Coverage job
         # checks that it got that many reports.
+        # `plain` names the crates that a group builds without coverage
+        # (scripts/coverage-rustc.sh). The app's tests play sound through the
+        # engine, and counting its lines there made many of them 10 times
+        # slower. The other groups count those lines.
         include:
           - { group: modules, part: 1, parts: 2, packages: "-p kudelma-modules" }
           - { group: modules, part: 2, parts: 2, packages: "-p kudelma-modules" }
-          - { group: app, part: 1, parts: 2, packages: "-p kudelma-app -p kudelma-canvas -p kudelma-ui" }
-          - { group: app, part: 2, parts: 2, packages: "-p kudelma-app -p kudelma-canvas -p kudelma-ui" }
+          - { group: app, part: 1, parts: 2, packages: "-p kudelma-app -p kudelma-canvas -p kudelma-ui", plain: "kudelma_core kudelma_dsp kudelma_theory kudelma_codecs kudelma_modules kudelma_analysis" }
+          - { group: app, part: 2, parts: 2, packages: "-p kudelma-app -p kudelma-canvas -p kudelma-ui", plain: "kudelma_core kudelma_dsp kudelma_theory kudelma_codecs kudelma_modules kudelma_analysis" }
           - { group: rest, part: 1, parts: 1, packages: "--workspace --exclude kudelma-modules --exclude kudelma-app --exclude kudelma-canvas --exclude kudelma-ui" }
     steps:
       - uses: actions/checkout@v7
@@ -292,6 +296,8 @@ jobs:
         run: mise run coverage-tests
         env:
           KUDELMA_COVERAGE_PACKAGES: ${{ matrix.packages }}
+          RUSTC_WORKSPACE_WRAPPER: ${{ github.workspace }}/scripts/coverage-rustc.sh
+          KUDELMA_COVERAGE_PLAIN: ${{ matrix.plain }}
           KUDELMA_COVERAGE_PARTITION: slice:${{ matrix.part }}/${{ matrix.parts }}
           # The Heavy audio tests job runs these, without coverage.
           KUDELMA_COVERAGE_SKIP_SWEEPS: "1"

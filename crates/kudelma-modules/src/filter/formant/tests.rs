@@ -111,31 +111,40 @@ fn depth_0_passes_the_input_exactly() {
 }
 
 /// Rule 53: the trim keeps the response's highest point at 0 dB, within
-/// 0.5 dB, at every count, spacing, depth, and resonance on a grid, and at
-/// the worst case without a trim: 5 peaks at 24 dB, a quarter octave
-/// apart, at Q 1, which sums to +92 dB.
-#[test]
-fn the_trim_keeps_the_top_at_0_db() {
-    for peaks in 1..=MOST {
-        for spacing in [0.25, 0.4, 0.6, 0.85, 1.0, 1.5, 2.0] {
-            for depth in [3.0, 12.0, 24.0] {
-                for resonance in [0.0, 0.2, 0.4, 0.7, 1.0] {
-                    let v = values(&[
-                        (Formant::CENTER, 900.0),
-                        (Formant::SPACING, spacing),
-                        (Formant::PEAKS, peaks as f32),
-                        (Formant::DEPTH, depth),
-                        (Formant::RESONANCE, resonance),
-                    ]);
-                    let top = curve(&v).iter().map(|p| p.1).fold(f32::NEG_INFINITY, f32::max);
-                    assert!(
-                        (-0.5..=0.5).contains(&top),
-                        "{peaks} peaks, {spacing} oct, {depth} dB, {resonance}: top {top} dB"
-                    );
-                }
+/// 0.5 dB, with `peaks` peaks at every spacing, depth, and resonance on a grid.
+fn the_trim_keeps_the_top_with(peaks: usize) {
+    for spacing in [0.25, 0.4, 0.6, 0.85, 1.0, 1.5, 2.0] {
+        for depth in [3.0, 12.0, 24.0] {
+            for resonance in [0.0, 0.2, 0.4, 0.7, 1.0] {
+                let v = values(&[
+                    (Formant::CENTER, 900.0),
+                    (Formant::SPACING, spacing),
+                    (Formant::PEAKS, peaks as f32),
+                    (Formant::DEPTH, depth),
+                    (Formant::RESONANCE, resonance),
+                ]);
+                let top = curve(&v).iter().map(|p| p.1).fold(f32::NEG_INFINITY, f32::max);
+                assert!(
+                    (-0.5..=0.5).contains(&top),
+                    "{peaks} peaks, {spacing} oct, {depth} dB, {resonance}: top {top} dB"
+                );
             }
         }
     }
+}
+
+kudelma_test::in_cases!(
+    /// [`the_trim_keeps_the_top_with`] at every count.
+    the_trim_keeps_the_top_at_0_db,
+    the_trim_keeps_the_top_with,
+    { one = 1, two = 2, three = 3, four = 4, five = MOST }
+);
+const _: () = assert!(MOST == 5, "one test for each count");
+
+/// Rule 53 at the worst case without a trim: 5 peaks at 24 dB, a quarter octave apart,
+/// at Q 1, which sums to +92 dB.
+#[test]
+fn the_trim_keeps_the_worst_case_at_0_db() {
     let worst = [
         (Formant::CENTER, 1_000.0),
         (Formant::SPACING, 0.25),
