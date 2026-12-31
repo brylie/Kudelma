@@ -158,7 +158,7 @@ Scope:
   - One panel editor for patches and sub-patches. A sub-patch's front panel is its tile, and panels can be embedded (FR-PANEL-01, 03, 05, 08 to 11, [#76](https://github.com/brylie/LoomDSP/issues/76)). A 6-knob front panel for the polysynth example ([#795](https://github.com/brylie/LoomDSP/issues/795)).
   - The rest of the widget set (curve, step grid, waveform, and label), on module data beyond parameters, for patterns and samples (FR-PANEL-02, FR-LIB-19, OQ-17, [#50](https://github.com/brylie/LoomDSP/issues/50), [#281](https://github.com/brylie/LoomDSP/issues/281), [#287](https://github.com/brylie/LoomDSP/issues/287), [#288](https://github.com/brylie/LoomDSP/issues/288)).
 - **Library and editing** (moved from M2, 2026-11-27):
-  - Effects and sequencing still to build: reverb, chorus, a waveshaper, and the multi-lane step sequencer (FR-LIB-08, 09, [#307](https://github.com/brylie/LoomDSP/issues/307)).
+  - Effects and sequencing: reverb, chorus, a waveshaper, and the multi-lane step sequencer (FR-LIB-08, 09, [#307](https://github.com/brylie/LoomDSP/issues/307)).
   - Modulators as modules, including drawn modulation curves and the segment envelope (FR-LIB-12).
   - Traits defined once in the SDK (FR-SDK-07). Only the shared seed parameter exists today.
   - Patch-wide scale and tuning, and the pitch quantiser (FR-LIB-29, [#309](https://github.com/brylie/LoomDSP/issues/309), [#308](https://github.com/brylie/LoomDSP/issues/308)).
