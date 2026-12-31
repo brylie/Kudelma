@@ -727,3 +727,21 @@ fn a_new_stroke_turns_a_bow_that_has_room() {
     played(&mut bowed, &settings, 220.0, 4_800);
     assert!(!bowed.goes_on(), "the second stroke goes back");
 }
+
+/// Half the usual force gives half the rounding. Follow the weight
+/// while a note sounds and leave a plucked note free of bow colour.
+#[test]
+fn force_rounds_the_corner_without_changing_the_loop() {
+    let mut bowed = Bowed::new(RATE, 1);
+    let mut settings = Settings::usual(Instrument::Violin);
+    settings.weight *= 0.5;
+    let _ = played(&mut bowed, &settings, 440.0, 4800);
+    assert!((bowed.state.round - 0.41).abs() < 0.001);
+    settings.weight *= 2.0;
+    let _ = more(&mut bowed, &settings, held(440.0), 4800);
+    assert!(bowed.state.round < 0.001);
+    settings.weight *= 0.5;
+    settings.technique = Technique::Pizzicato;
+    let _ = played(&mut bowed, &settings, 440.0, 4800);
+    assert_eq!(bowed.state.target_round, 0.0);
+}

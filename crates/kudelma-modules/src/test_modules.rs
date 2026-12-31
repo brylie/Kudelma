@@ -781,3 +781,24 @@ pub fn test_buffer(sample_rate: f32, channels: usize) -> kudelma_core::Buffer {
     let audio = (0..channels.clamp(1, 2)).map(|c| channel(7 + c as u32)).collect();
     kudelma_core::Buffer::new(audio, sample_rate)
 }
+
+/// A hidden module for browser and help tests, even when every built-in
+/// is offered. Only those tests register it.
+pub static HELD: ModuleDescriptor = ModuleDescriptor {
+    id: "test.held",
+    name: "Test Held",
+    params: &HELD_PARAMS,
+    ..SHAPE
+};
+
+/// The test shape with all three choices held back.
+const HELD_PARAMS: [ParamSpec; 4] = {
+    let mut controls = [param("choice", 0.0, 2.0, 0.0, ""); 4];
+    let mut index = 0;
+    while index < controls.len() {
+        controls[index] = SHAPE.params[index];
+        index += 1;
+    }
+    controls[param_index!(SHAPE, "choice")] = SHAPE.params[param_index!(SHAPE, "choice")].held_back(&[0, 1, 2]);
+    controls
+};

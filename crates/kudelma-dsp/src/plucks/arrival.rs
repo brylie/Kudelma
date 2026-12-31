@@ -4,7 +4,9 @@
 //! (2026). Guitar uses Brian Penkrot's Raimundo 118 scales on the two E
 //! strings, G and B from the University of Iowa. Harp uses two strengths
 //! of the concert harp in VCSL 1.2.2-RC, B1 to B6. The string moves the
-//! board. None of these filters feeds back into the string.
+//! board. For steel, lute, koto and kora we estimate only the first
+//! motion and the rub. Their own body modes already colour the wave.
+//! None of these filters feeds back into the string.
 
 use super::{Instrument, Settings, Technique, USUAL_BODY, flushed};
 
@@ -40,6 +42,8 @@ impl Arrival {
             return Self::default();
         }
         let v = velocity.clamp(0., 1.);
+        let motion =
+            |dip, rise: f32, decay, drop: f32| (dip, rise * (2. - v), 1., 1., decay, 1. - drop * (0.5 + 0.5 * v));
         let (strength, seconds, low, other, fade, floor) = match s.instrument {
             Instrument::NylonGuitar => {
                 let bass = ((190. - hz) / 95.).clamp(0., 1.);
@@ -70,11 +74,17 @@ impl Arrival {
                     base + (0.957 - base) * bass - (base - 0.125) * bright,
                 )
             }
-            _ => return Self::default(),
+            // Depth of the initial dip, rise time, time for the fast
+            // motion to fade, and the share lost with it. Our estimates.
+            Instrument::SteelGuitar => motion(0.32, 0.0016, 0.18, 0.22),
+            Instrument::Lute => motion(0.48, 0.0024, 0.09, 0.30),
+            Instrument::Koto => motion(0.24, 0.0012, 0.12, 0.18),
+            Instrument::Kora => motion(0.52, 0.0020, 0.065, 0.26),
         };
         let mix = s.body.min(USUAL_BODY) / USUAL_BODY;
         let tau = seconds.min(0.012 * s.rings()).max(0.0007);
         let guitar = s.instrument == Instrument::NylonGuitar;
+        let harp = s.instrument == Instrument::Harp;
         let mut a = Self {
             guitar,
             fade,
@@ -84,13 +94,22 @@ impl Arrival {
             } else {
                 0.
             },
-            rub: Rub::new(guitar, hz, rate, s, v, mix),
-            cut: mix * if guitar { 0.56 } else { 0.39 },
+            rub: Rub::new(hz, rate, s, v, mix),
+            cut: mix
+                * if guitar {
+                    0.56
+                } else if harp {
+                    0.39
+                } else {
+                    0.
+                },
             emphasis: mix
                 * if guitar {
                     0.13 + 0.30 * ((hz - 229.) / 100.).clamp(0., 1.)
-                } else {
+                } else if harp {
                     (1.67 - 1.41 * ((hz - 260.) / 270.).clamp(0., 1.)).max(0.0)
+                } else {
+                    0.
                 },
             early: mix * strength,
             stays: (-1. / (rate * tau)).exp(),
@@ -105,6 +124,16 @@ impl Arrival {
         a.tune(hz, s.ring, rate);
         a
     }
+
+    /// A new grain for a sounding hand only.
+    pub(super) fn contact_seed(&mut self, seed: u32) -> bool {
+        if self.rub.done() {
+            return false;
+        }
+        self.rub.seed = seed;
+        true
+    }
+
     /// Pitch follows the moving string. The soundboard stays put.
     pub(super) fn tune(&mut self, hz: f32, ring: f32, rate: f32) {
         if self.fade == 0. {
@@ -137,11 +166,14 @@ impl Arrival {
         self.passing = flushed(self.passing * self.loss);
         let first = 0.26 * self.band.tick(wave, cf).band;
         let mut body = wave * self.direct + self.low * first;
-        body += self.emphasis * self.third.tick(wave, next).band;
-        body -= self.cut * self.hollow.tick(body, b).band;
         self.band.flush();
-        self.third.flush();
-        self.hollow.flush();
+        // Only the two measured bodies have extra spectral corrections.
+        if self.cut != 0.0 {
+            body += self.emphasis * self.third.tick(wave, next).band;
+            body -= self.cut * self.hollow.tick(body, b).band;
+            self.third.flush();
+            self.hollow.flush();
+        }
         let held = self.sustain + self.passing;
         // When the rub has stopped, adding its positive zero still gives
         // the same sign of zero as the full calculation.
@@ -173,13 +205,25 @@ struct Rub {
 impl Rub {
     /// The motion starts as the hand lets the string go. Leave out a
     /// band if its centre is too high for the current sample rate.
-    fn new(guitar: bool, hz: f32, rate: f32, s: &Settings, v: f32, mix: f32) -> Self {
+    fn new(hz: f32, rate: f32, s: &Settings, v: f32, mix: f32) -> Self {
         let high = ((hz - 133.) / 190.).clamp(0., 1.);
-        let first = if guitar { 0.0028 + 0.0062 * high } else { 0.0025 };
-        let second = if guitar { 0.00039 + 0.00079 * high } else { 0.00056 };
+        // The hard pick favours the short, high band. The finger
+        // leaves more of the second band as it comes off the string.
+        let (first, second) = match s.instrument {
+            Instrument::NylonGuitar => (0.0028 + 0.0062 * high, 0.00039 + 0.00079 * high),
+            Instrument::Harp => (0.0025, 0.00056),
+            Instrument::SteelGuitar => (0.0032, 0.00050),
+            Instrument::Lute => (0.0015, 0.00038),
+            Instrument::Koto => (0.0035, 0.00042),
+            Instrument::Kora => (0.0017, 0.00065),
+        };
         // A lighter pull also makes less of a scrape per unit of force.
         // Our fit to the three strengths of the Iowa G string (2026).
-        let rub = if guitar { 1. - 0.24 * (1. - v) } else { 1. };
+        let rub = match s.instrument {
+            Instrument::NylonGuitar => 1. - 0.24 * (1. - v),
+            Instrument::Harp => 1.,
+            _ => 0.5 + 0.5 * v,
+        };
         let level = first * v * rub * mix * (rate / 7200.).sqrt();
         let level2 = second * v * rub * mix * (rate / 3560.).sqrt();
         let length = s.ring.sqrt() / (1. + s.damp * s.damp * 4.);
@@ -195,7 +239,7 @@ impl Rub {
             level2,
             keep: (-1. / (rate * 0.011 * length)).exp(),
             keep2: (-1. / (rate * 0.076 * length)).exp(),
-            seed: 73922613,
+            seed: super::FIRST_TOUCH,
             ..Self::default()
         }
     }

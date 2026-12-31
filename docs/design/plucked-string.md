@@ -14,9 +14,25 @@ A string that is plucked, with the body it is tied to, calculated as it is playe
 
 A keyboard plays a nylon guitar. A slow LFO moves the hand from the bridge to the middle of the string, and the tone goes from thin to round. Nothing is recorded.
 
-## Name and ID
+## Names and IDs
 
-Plucked String, `core.acoustic.plucked-string`, in the category Acoustic.
+Each instrument has its own module in Acoustic. Its name replaces
+Instrument on the tile. The rest of the controls, the face and the
+ports work as on Plucked String (`core.acoustic.plucked-string`).
+That module can switch instruments between notes.
+
+| Module | ID | Let ring |
+|---|---|---|
+| Nylon Guitar | `core.acoustic.nylon-guitar` | Off |
+| Steel Guitar | `core.acoustic.steel-guitar` | Off |
+| Harp | `core.acoustic.harp` | On |
+| Lute | `core.acoustic.lute` | Off |
+| Koto | `core.acoustic.koto` | On |
+| Kora | `core.acoustic.kora` | On |
+
+Let ring follows the model. A finger lifted from a stopped string
+ends the note. An open string rings on. Plucked String keeps On for
+all six so changing instruments never moves a knob.
 
 ## Behaviour
 
@@ -64,7 +80,7 @@ The first texts on the string (K. Karplus and A. Strong, and D. A. Jaffe and J. 
 
 ### The first wave and what carries on
 
-For a normal pluck on the nylon guitar and harp the first wave also
+For a normal pluck on each instrument the first wave also
 sets the soundboard moving. The shortest motion of the body takes a few
 milliseconds to build. A second part fades more slowly. The low tone and
 the overtones lose different amounts as the board takes energy from the
@@ -73,7 +89,14 @@ string. Two bands of seeded noise fade at different rates as contact
 ends. The finger that lands on the string stops this sound too.
 On the nylon guitar the rub is softer in proportion to the string at
 lower velocities. Both bands gain the same fraction of their strength
-as the player pulls harder. The harp keeps a constant proportion.
+as the player pulls harder. The harp keeps a constant proportion. The other four have a short
+pick or finger sound of their own. Its upper band grows with hardness
+and the rub is weaker for a gentle pull. A lighter pluck takes longer
+to move the board. The part that dies first is strongest on a hard
+pluck. These four responses are our own estimates.
+
+Each normal pluck with a body takes a fresh grain of contact noise.
+A reset repeats the sequence. A silent pull makes no noise.
 
 The body and the finger act with the force, place and hardness of the
 pluck. Their settings are taken at release. The resonances that belong
@@ -93,7 +116,7 @@ use the VCSL 1.2.2-RC concert harp from B1 to B6 at two strengths.
 ## Acceptance criteria
 
 - [x] On nylon guitar and harp the board loses its first motion sooner than the rest (`the_bridge_loses_the_first_motion_sooner`). A pitch bend leaves the gain unchanged on return (`the_board_keeps_its_gain_on_a_pitch_bend`).
-- [x] The finger sound repeats and stops as the hand lands (`the_touch_is_short_and_repeatable`). The extra response is silent on a bare string, a harmonic, a snap and every other instrument (`only_a_normal_pluck_uses_the_extra_response`).
+- [x] The finger sound repeats and stops as the hand lands (`the_touch_is_short_and_repeatable`). The extra response is silent on a bare string, a harmonic and a snap (`only_a_normal_pluck_uses_the_extra_response`).
 - [x] A soft pluck has less finger sound in proportion to the pull on the nylon guitar. A harp keeps the same share (`a_soft_guitar_pluck_has_less_finger_rub`).
 - [x] Each instrument meets the [limits](physical-instruments.md#limits). Measured by `kudelma-lab report`, which plays the same code; the numbers are in the [evidence](../research/2026-12-15-plucked-strings.md).
 - [x] A keyboard alone plays it, and velocity changes loudness and brightness (`velocity_is_loudness_and_brightness`).

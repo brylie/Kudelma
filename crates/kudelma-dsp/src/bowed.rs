@@ -728,6 +728,10 @@ struct State {
     clear: bool,
     /// The sound through a bridge with a mute on it.
     muted: f32,
+    /// How much the bow rounds the corner of the wave, and its target.
+    round: f32,
+    target_round: f32,
+    follow: f32,
     heavier: f32,
     parting: Parting,
     wait: u32,
@@ -843,6 +847,9 @@ impl State {
             grain: grained(kind, size, rate),
             clear: false,
             muted: 0.0,
+            round: 0.0,
+            target_round: 0.0,
+            follow: per_sample(0.008, rate),
             heavier: 1.0 - exp(-TAU * MUTED / rate),
             parting: Parting::new(rate),
             wait: 0,
@@ -888,6 +895,22 @@ impl State {
         // The bow cannot come nearer than the few samples a wave is read from, so a
         // very high note is bowed a little farther out, and weighted for it.
         let place = place.max(NEAREST * hz / self.rate);
+        // The force for the same note at the usual settings bears the
+        // same high-note correction. Take the ratio before that correction.
+        if self.technique == Technique::Pizzicato {
+            self.target_round = 0.0;
+        } else if bowed {
+            let usual = Settings::usual(self.instrument);
+            let near = usual.place.max(NEAREST * hz / self.rate);
+            // Harmonics use a light touch even at full strength.
+            let normal = match self.technique {
+                Technique::Harmonic | Technique::HighHarmonic => self.stroke.weight,
+                _ => 1.0,
+            };
+            let reference = usual.weight * normal * most_weight(usual.speed, near);
+            let force = weight * most_weight(speed.abs(), place);
+            self.target_round = 0.82 * (1.0 - force / reference).clamp(0.0, 1.0);
+        }
         // The friction's lag is a larger part of a short period, so a high note
         // bears less.
         let weight = weight / (1.0 + (hz / BEARS_LESS).powi(2));
@@ -1189,7 +1212,13 @@ impl State {
         let sound = self.grain.tick(memory, sound, settings.body);
         // A heavy bridge passes less of what is fast.
         self.muted = flushed(self.muted + self.heavier * (sound - self.muted));
-        self.parting.tick(sound + settings.mute * (self.muted - sound))
+        // Force is the strongest predictor of brightness (Schoonderwaldt,
+        // Acta Acustica 95, 2009). Approximate the rounder corner outside
+        // the loop so the added phase delay cannot detune the string.
+        // Leave the low end alone. The shares combine as two losses.
+        self.round = flushed(self.round + self.follow * (self.target_round - self.round));
+        let dark = settings.mute + (1.0 - settings.mute) * self.round;
+        self.parting.tick(sound + dark * (self.muted - sound))
     }
 }
 

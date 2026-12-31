@@ -46,7 +46,7 @@ Patch(
         PatchModule(id: 8, kind: "core.gate.chance@1", label: Some("How much of it"), params: {"chance": 0.0, "latch": "On", "seed": 19.0}, position: Some((1500.0, -480.0))),
         PatchModule(id: 9, kind: "core.route.selector@1", label: Some("Written or other"), params: {"mode": "Select", "count": 2.0, "fade": 0.0}, position: Some((2200.0, -700.0))),
         PatchModule(id: 10, kind: "core.voice.assign@1", params: {"voices": 4.0, "mode": "Oldest"}, position: Some((2580.0, 0.0))),
-        PatchModule(id: 11, kind: "core.acoustic.plucked-string@1", label: Some("Harp"), params: {"instrument": "Harp", "hardness": 0.2, "ring": 1.2}, position: Some((2900.0, 0.0))),
+        PatchModule(id: 11, kind: "core.acoustic.harp@1", label: Some("Harp"), params: {"hardness": 0.2, "ring": 1.2}, position: Some((2900.0, 0.0))),
         PatchModule(id: 12, kind: "core.voice.merge@1", position: Some((3320.0, 0.0))),
         PatchModule(id: 13, kind: "core.filter.multimode@2", label: Some("Harp filter"), params: {"cutoff": 600.0, "resonance": 0.1}, position: Some((3620.0, 0.0))),
         PatchModule(id: 14, kind: "core.fx.delay@2", params: {"mode": "Tape", "note": "1/8 dotted", "feedback": 0.42, "mix": 0.18}, position: Some((3980.0, 0.0))),

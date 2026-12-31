@@ -57,6 +57,10 @@ A plucked string and the body it is tied to, calculated as you play: guitars, ha
 
 ## How it plays
 
+Choose this module to switch instruments between plucks. The six instruments also have their own modules. Nylon Guitar, Steel Guitar and Lute stop when you lift the key by default. Harp, Koto and Kora ring on.
+
+With a normal pluck, listen for a brief rub as the finger or pick leaves the string. Each release has its own sound. Turn **Body** down to hear the string alone.
+
 Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instrument** picks the strings and the body. **Hardness** and **Position** start from what is usual for that instrument: 50% is its usual pluck in its usual place, so a new Instrument moves no knob.
 
 Nothing is recorded. Two waves run along the string, from the bridge to the nut and back, and lose a little at each turn. The high partials lose the most, so a note starts bright and grows round. A real body answers the string. Here its answer goes into the pluck, before the string, which gives the same sound for much less work.

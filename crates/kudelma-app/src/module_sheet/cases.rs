@@ -885,6 +885,12 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&acoustic::BARS, BARS),
     (&acoustic::BELLS, BELLS),
     (&acoustic::BOWED_STRING, BOWED_STRING),
+    (&acoustic::VIOLIN, BOWED_STRING),
+    (&acoustic::VIOLA, BOWED_STRING),
+    (&acoustic::CELLO, BOWED_STRING),
+    (&acoustic::DOUBLE_BASS, BOWED_STRING),
+    (&acoustic::VIOLA_DA_GAMBA, BOWED_STRING),
+    (&acoustic::ERHU, BOWED_STRING),
     (&acoustic::STRING_SECTION, STRING_SECTION),
     (&acoustic::BASSOON, wind::BASSOON),
     (&acoustic::BASS_CLARINET, wind::BASS_CLARINET),
@@ -908,6 +914,12 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&acoustic::CYMBAL, CYMBAL),
     (&acoustic::SHAKER, SHAKER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
+    (&acoustic::NYLON_GUITAR, PLUCKED_SOLO),
+    (&acoustic::STEEL_GUITAR, PLUCKED_SOLO),
+    (&acoustic::HARP, PLUCKED_SOLO),
+    (&acoustic::LUTE, PLUCKED_SOLO),
+    (&acoustic::KOTO, PLUCKED_SOLO),
+    (&acoustic::KORA, PLUCKED_SOLO),
     (&gate::EUCLID, EUCLID),
     (&gate::MARKOV, notes::MARKOV),
     (&note::FILTER, notes::NOTE_FILTER),
@@ -1128,6 +1140,12 @@ const PLUCKED_STRING: &[Case] = &[
     Case::of("Plucked: koto", &[("instrument", Choice("Koto"))]).driven(),
     Case::of("Plucked: no body", &[("body", Number(0.0))]).driven(),
     Case::of("Plucked: the body alone", &[("body", Number(1.0))]).driven(),
+];
+
+/// The range of contact on each named string.
+const PLUCKED_SOLO: &[Case] = &[
+    Case::of("Soft finger", &[("hardness", Number(0.0)), ("position", Number(1.0))]).driven(),
+    Case::of("Hard pick", &[("hardness", Number(1.0)), ("position", Number(0.0))]).driven(),
 ];
 
 /// Counter with one cell in its second row, so the rows and the

@@ -1,14 +1,13 @@
 // A guitar whose plucking hand moves. It plays on its own; if the transport is
 // stopped, turn on Run. Add a Keyboard to play over it.
 //
-// Nothing is recorded: Plucked String (MT-ACOUS-02) calculates the string and
+// Nothing is recorded: Nylon Guitar (MT-ACOUS-02) calculates the string and
 // the body it is tied to. A slow LFO is assigned to Position, so the hand goes
 // from near the bridge, where the sound is thin, to the middle of the string,
 // where it is round. A slower one is assigned to Hardness, so the hand goes from
 // the flesh of the finger to the nail.
 //
-// Try Instrument: the same melody on a harp, a lute, or a koto. Turn Let ring
-// off to stop each note at its end.
+// Turn Let ring off to stop each note at its end.
 Patch(
     version: 1,
     metadata: Metadata(
@@ -24,7 +23,7 @@ Patch(
         PatchModule(id: 2, kind: "core.seq.melody-chain@1", position: Some((0.0, 0.0))),
         PatchModule(id: 3, kind: "core.mod.lfo@1", label: Some("Hand"), params: {"rate": 0.1}, position: Some((440.0, 440.0))),
         PatchModule(id: 4, kind: "core.mod.lfo@1", label: Some("Nail"), params: {"rate": 0.03}, position: Some((900.0, 440.0))),
-        PatchModule(id: 5, kind: "core.acoustic.plucked-string@1", position: Some((440.0, 0.0))),
+        PatchModule(id: 5, kind: "core.acoustic.nylon-guitar@1", params: {"let_ring": "On"}, position: Some((440.0, 0.0))),
         PatchModule(id: 6, kind: "core.io.audio-out@1", position: Some((900.0, 0.0))),
     ],
     cables: [

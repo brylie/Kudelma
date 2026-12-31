@@ -10,7 +10,6 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 | Version | 1 |
 | Family | Sources |
 | Category | Acoustic |
-| Held back | Yes: only patches that already use it have it |
 
 ## Inputs
 
@@ -77,7 +76,11 @@ Nothing is recorded. The hair of the bow sticks to the string, pulls it aside, a
 
 The face shows the string next to its bridge, with the bow across it. The bow slides as it is drawn, so you see the turn coming. The band is how far the string swings. The dot is **Position**.
 
+Each instrument also has its own module. Use Bowed String when a patch changes instruments while you play.
+
 ## Weight, speed, and place
+
+Try a swell on a single key. Start with a low **Velocity** and increase it while you hold the key. As the bow speeds up, its force rises and the high tones come through.
 
 A real bow needs the right weight. Too little and the note does not hold; too much and it growls. Here **Weight** is a share of what the string bears at this speed and place, so one setting fits every string and stroke. From about 10% to 60% the note holds, and stays in tune. Above 60% it goes flat and grows rough. Past 100% the string growls, and the face says so. You still hear the note in the growl.
 

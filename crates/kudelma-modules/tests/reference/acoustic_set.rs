@@ -10,8 +10,20 @@ pub(super) static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &acoustic::CYMBAL,
     &acoustic::DRUM,
     &acoustic::PLUCKED_STRING,
+    &acoustic::NYLON_GUITAR,
+    &acoustic::STEEL_GUITAR,
+    &acoustic::HARP,
+    &acoustic::LUTE,
+    &acoustic::KOTO,
+    &acoustic::KORA,
     &acoustic::SHAKER,
     &acoustic::BOWED_STRING,
+    &acoustic::VIOLIN,
+    &acoustic::VIOLA,
+    &acoustic::CELLO,
+    &acoustic::DOUBLE_BASS,
+    &acoustic::VIOLA_DA_GAMBA,
+    &acoustic::ERHU,
     &acoustic::STRING_SECTION,
     &acoustic::BASSOON,
     &acoustic::BASS_CLARINET,
@@ -624,3 +636,41 @@ fn wind_baritone_sax() {
     )
     .check(reference!("wind_baritone_sax"));
 }
+
+/// Play two notes in the instrument's register with different strengths.
+macro_rules! string_notes {
+    ($test:ident, $module:ident, $key:literal, $file:literal) => {
+        #[doc = concat!("A quiet and a firm note on ", stringify!($module), ".")]
+        #[test]
+        fn $test() {
+            Harness::new(&acoustic::$module)
+                .seconds(0.5)
+                .input(
+                    input!(acoustic::$module, "gate"),
+                    Signal::from_fn(|i| trigger(i % 12_000 < 9600)),
+                )
+                .input(
+                    input!(acoustic::$module, "pitch"),
+                    Signal::from_fn(|_| kudelma_core::signal::pitch::from_midi_note($key)),
+                )
+                .input(
+                    input!(acoustic::$module, "velocity"),
+                    Signal::from_fn(|i| if i < 12_000 { 0.4 } else { 1.0 }),
+                )
+                .check(reference!($file));
+        }
+    };
+}
+
+string_notes!(nylon_guitar, NYLON_GUITAR, 55.0, "nylon_guitar");
+string_notes!(steel_guitar, STEEL_GUITAR, 52.0, "steel_guitar");
+string_notes!(harp, HARP, 62.0, "harp");
+string_notes!(lute, LUTE, 60.0, "lute");
+string_notes!(koto, KOTO, 62.0, "koto");
+string_notes!(kora, KORA, 60.0, "kora");
+string_notes!(violin, VIOLIN, 69.0, "violin");
+string_notes!(viola, VIOLA, 60.0, "viola");
+string_notes!(cello, CELLO, 48.0, "cello");
+string_notes!(double_bass, DOUBLE_BASS, 40.0, "double_bass");
+string_notes!(viola_da_gamba, VIOLA_DA_GAMBA, 50.0, "viola_da_gamba");
+string_notes!(erhu, ERHU, 69.0, "erhu");

@@ -10,7 +10,7 @@ use kudelma_core::{
 };
 use kudelma_dsp::plucks::{Instrument, Plucked, Settings, Technique};
 
-use super::{GLIDE, Knobs, LONGEST, OCTAVE, STILL, bounded, note, octave_at, shifted, strength};
+use super::{GLIDE, Knobs, LONGEST, OCTAVE, STILL, StringLayout, bounded, note, octave_at, shifted, strength};
 
 /// The choice of Instrument in `value`.
 #[inline]
@@ -32,25 +32,30 @@ fn place(params: &[f32]) -> f32 {
 
 /// The string, how wide it swings, where it is plucked, and the body behind it
 /// (plucked-string.md, Face).
-static FACE: FaceSpec = FaceSpec {
-    kind: FaceKind::Body,
-    handles: &[],
-    shows: &["position"],
-    reads: &["swing", "rings"],
-    mode: Some("instrument"),
-    draws: FaceDraw::Body {
-        shape: |_| BodyShape::String,
-        place,
-        glow: Some("body"),
-        swing: "swing",
-        rings: "rings",
-        rattle: None,
-        moves: None,
-        hardness: Some("hardness"),
-        words: |_| BodyWords::Time("Rings"),
-        tones: None,
-    },
-};
+static FACE: FaceSpec = face(Some("instrument"), place);
+
+/// The dot follows the actual pluck position for this instrument.
+const fn face(mode: Option<&'static str>, place: fn(&[f32]) -> f32) -> FaceSpec {
+    FaceSpec {
+        kind: FaceKind::Body,
+        handles: &[],
+        shows: &["position"],
+        reads: &["swing", "rings"],
+        mode,
+        draws: FaceDraw::Body {
+            shape: |_| BodyShape::String,
+            place,
+            glow: Some("body"),
+            swing: "swing",
+            rings: "rings",
+            rattle: None,
+            moves: None,
+            hardness: Some("hardness"),
+            words: |_| BodyWords::Time("Rings"),
+            tones: None,
+        },
+    }
+}
 
 /// `core.acoustic.plucked-string` (MT-ACOUS-02): a plucked string with a body,
 /// one for each voice.
@@ -244,8 +249,102 @@ pub static PLUCKED_STRING: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `core.acoustic.plucked-string`.
+/// Keep the same order as the family after dropping the selector.
+const fn controls(instrument: Instrument) -> [ParamSpec; 8] {
+    const { assert!(Strings::INSTRUMENT == 0) }
+    let mut params = [OCTAVE; 8];
+    let mut i = 0;
+    while i < params.len() {
+        params[i] = PLUCKED_STRING.params[i + 1];
+        i += 1;
+    }
+    params[Strings::LET_RING - 1].default = if instrument.rings_on() { 1.0 } else { 0.0 };
+    params
+}
+
+/// Each string has its own pitch table, body, release and contact sound.
+macro_rules! plucked {
+    ($module:ident, $kind:ident, $id:literal, $name:literal, $description:literal) => {
+        #[doc = $description]
+        pub static $module: ModuleDescriptor = ModuleDescriptor {
+            id: concat!("core.acoustic.", $id),
+            name: $name,
+            description: $description,
+            params: &controls(Instrument::$kind),
+            role: ModuleRole::Dsp(|config| Box::new(Strings::named(config, Instrument::$kind))),
+            panel: Panel::new(
+                16,
+                12,
+                &[
+                    Widget::face(
+                        0,
+                        0,
+                        16,
+                        6,
+                        &face(None, |params| {
+                            Instrument::$kind.place_at(params[Strings::POSITION - 1])
+                        }),
+                    ),
+                    Widget::select(0, 6, "technique").wide(13),
+                    Widget::toggle(13, 6, "let_ring"),
+                    Widget::knob(0, 9, "hardness"),
+                    Widget::knob(4, 9, "position"),
+                    Widget::knob(7, 9, "ring"),
+                    Widget::knob(10, 9, "damp"),
+                    Widget::knob(13, 9, "body"),
+                ],
+            ),
+            ..PLUCKED_STRING
+        };
+    };
+}
+
+plucked!(
+    NYLON_GUITAR,
+    NylonGuitar,
+    "nylon-guitar",
+    "Nylon Guitar",
+    "A nylon string on a classical guitar. Play softly with the finger or hard with the nail."
+);
+plucked!(
+    STEEL_GUITAR,
+    SteelGuitar,
+    "steel-guitar",
+    "Steel Guitar",
+    "A steel string on a large acoustic guitar. A hard pick brings out the high partials."
+);
+plucked!(
+    HARP,
+    Harp,
+    "harp",
+    "Harp",
+    "A concert harp with open strings. Notes ring on after the key rises."
+);
+plucked!(
+    LUTE,
+    Lute,
+    "lute",
+    "Lute",
+    "A light gut string on a rounded wooden body. A soft pluck gives a short, clear note."
+);
+plucked!(
+    KOTO,
+    Koto,
+    "koto",
+    "Koto",
+    "A long string over a movable bridge. Bend the ringing note by changing Pitch."
+);
+plucked!(
+    KORA,
+    Kora,
+    "kora",
+    "Kora",
+    "A string over a skin and a calabash. Let the notes ring together across voices."
+);
+
+/// One string, either fixed or chosen at the next pluck.
 struct Strings {
+    layout: StringLayout,
     string: Plucked,
     gate: EdgeDetector,
     /// The controls that wait for a pluck, and Let ring.
@@ -278,10 +377,21 @@ impl Strings {
     const LET_RING: usize = param_index!(PLUCKED_STRING, "let_ring");
     const OCTAVE: usize = param_index!(PLUCKED_STRING, "octave");
 
+    /// Choose the body's usual release without changing the family defaults.
+    fn named(config: &ModuleConfig, instrument: Instrument) -> Self {
+        Self {
+            layout: StringLayout::NAMED,
+            instrument: instrument as u8 as f32,
+            let_ring: f32::from(instrument.rings_on()),
+            ..Self::new(config)
+        }
+    }
+
     /// A string at rest, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
         let default = |i: usize| PLUCKED_STRING.params[i].default;
         Self {
+            layout: StringLayout::FAMILY,
             string: Plucked::new(config.sample_rate),
             gate: EdgeDetector::new(),
             instrument: default(Self::INSTRUMENT),
@@ -307,7 +417,10 @@ impl Module for Strings {
         let Some(other) = other.as_any().downcast_ref::<Self>() else {
             return false;
         };
-        if !self.string.copy_from(&other.string) {
+        if self.layout != other.layout
+            || (self.layout == StringLayout::NAMED && self.instrument != other.instrument)
+            || !self.string.copy_from(&other.string)
+        {
             return false;
         }
         self.gate = other.gate;
@@ -336,8 +449,8 @@ impl Module for Strings {
             Strings::BODY,
             Strings::LET_RING,
         ];
-        let params = INDICES.map(|index| io.param(index));
-        let octave_in = io.param(Strings::OCTAVE);
+        let params = INDICES.map(|index| self.layout.read(io, index));
+        let octave_in = self.layout.read(io, Strings::OCTAVE);
         let ([pitch_in, gate, velocity], [out]) = io.split::<3, 1>();
         let mut last = None;
         for i in 0..out.len() {
@@ -388,6 +501,7 @@ impl Module for Strings {
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
+        let index = self.layout.player(index);
         let value = bounded(&PLUCKED_STRING.params[index], value);
         match index {
             Self::INSTRUMENT => self.instrument = value,
@@ -405,7 +519,7 @@ impl Module for Strings {
 
     /// Ring and Damp report their glide.
     fn param_glide(&self, index: usize) -> Option<f32> {
-        self.knobs.gliding(index)
+        self.knobs.gliding(self.layout.player(index))
     }
 
     /// How wide it swings, and how long it rings.

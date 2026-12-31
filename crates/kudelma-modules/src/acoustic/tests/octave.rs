@@ -4,9 +4,10 @@
 
 use super::super::playing::{RATE, make};
 use super::super::{
-    ALTO_SAX, BARITONE_SAX, BARS, BASS_CLARINET, BASSOON, BELLS, BOWED_STRING, CLARINET, DRUM, DUDUK, FLUTE, HORN,
-    OBOE, OCARINA, PAN_FLUTE, PICCOLO, PLUCKED_STRING, SOPRANO_RECORDER, SOPRANO_SAX, STRING_SECTION, TENOR_SAX,
-    TROMBONE, TRUMPET, TUBA,
+    ALTO_SAX, BARITONE_SAX, BARS, BASS_CLARINET, BASSOON, BELLS, BOWED_STRING, CELLO, CLARINET, DOUBLE_BASS, DRUM,
+    DUDUK, ERHU, FLUTE, HARP, HORN, KORA, KOTO, LUTE, NYLON_GUITAR, OBOE, OCARINA, PAN_FLUTE, PICCOLO, PLUCKED_STRING,
+    SOPRANO_RECORDER, SOPRANO_SAX, STEEL_GUITAR, STRING_SECTION, TENOR_SAX, TROMBONE, TRUMPET, TUBA, VIOLA,
+    VIOLA_DA_GAMBA, VIOLIN,
 };
 use kudelma_analysis::tone;
 use kudelma_core::signal::pitch;
@@ -14,12 +15,24 @@ use kudelma_core::testing::run;
 use kudelma_core::{Module, ModuleDescriptor, PortDefault, param_index};
 
 /// Every module with Octave.
-const PITCHED: [&ModuleDescriptor; 24] = [
+const PITCHED: [&ModuleDescriptor; 36] = [
     &BARS,
     &BELLS,
     &PLUCKED_STRING,
+    &NYLON_GUITAR,
+    &STEEL_GUITAR,
+    &HARP,
+    &LUTE,
+    &KOTO,
+    &KORA,
     &DRUM,
     &BOWED_STRING,
+    &VIOLIN,
+    &VIOLA,
+    &CELLO,
+    &DOUBLE_BASS,
+    &VIOLA_DA_GAMBA,
+    &ERHU,
     &STRING_SECTION,
     &BASSOON,
     &BASS_CLARINET,
@@ -46,8 +59,20 @@ const OCTAVES: [usize; PITCHED.len()] = [
     param_index!(BARS, "octave"),
     param_index!(BELLS, "octave"),
     param_index!(PLUCKED_STRING, "octave"),
+    param_index!(NYLON_GUITAR, "octave"),
+    param_index!(STEEL_GUITAR, "octave"),
+    param_index!(HARP, "octave"),
+    param_index!(LUTE, "octave"),
+    param_index!(KOTO, "octave"),
+    param_index!(KORA, "octave"),
     param_index!(DRUM, "octave"),
     param_index!(BOWED_STRING, "octave"),
+    param_index!(VIOLIN, "octave"),
+    param_index!(VIOLA, "octave"),
+    param_index!(CELLO, "octave"),
+    param_index!(DOUBLE_BASS, "octave"),
+    param_index!(VIOLA_DA_GAMBA, "octave"),
+    param_index!(ERHU, "octave"),
     param_index!(STRING_SECTION, "octave"),
     param_index!(BASSOON, "octave"),
     param_index!(BASS_CLARINET, "octave"),

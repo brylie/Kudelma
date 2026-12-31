@@ -160,7 +160,7 @@ A module is held back when every choice of one of its parameters is ([Choices he
 
 ## Acceptance criteria
 
-- [x] A module held back is in no row and is found by no word (`a_module_held_back_is_never_offered`). In a patch that has it, its lists and its help work, and the outline and the accessibility tree name it (`a_module_held_back_still_works_in_a_patch_that_has_it`).
+- [x] A module held back is in no row and is found by no word (`a_module_held_back_is_never_offered`). The family selector, its help and its accessible name still work in existing patches (`the_bowed_family_still_switches_instruments`).
 
 - [ ] Given an empty query, the list shows every module it offers by family in the family order, then by name. (test)
 - [ ] Given the query `saw`, the first result is the Oscillator, which has a saw shape. (test)

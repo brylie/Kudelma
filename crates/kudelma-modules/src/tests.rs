@@ -18,7 +18,7 @@ mod streams;
 /// words in any descriptor text.
 #[test]
 fn module_text_follows_the_rules() {
-    const JOINING: [&str; 7] = ["and", "or", "of", "the", "a", "to", "in"];
+    const JOINING: [&str; 8] = ["and", "or", "of", "the", "a", "to", "in", "da"];
     const DENIED: [&str; 9] = [
         "polyblep",
         "polyblamp",
@@ -204,6 +204,12 @@ const PERCENT_PAST_ONE: &[ParamKey] = &[
     param!(mix::WIDTH, "width"),
     // A bow may press harder than the string bears, and then growls (bowed-string.md, Controls).
     param!(crate::acoustic::BOWED_STRING, "weight"),
+    param!(crate::acoustic::VIOLIN, "weight"),
+    param!(crate::acoustic::VIOLA, "weight"),
+    param!(crate::acoustic::CELLO, "weight"),
+    param!(crate::acoustic::DOUBLE_BASS, "weight"),
+    param!(crate::acoustic::VIOLA_DA_GAMBA, "weight"),
+    param!(crate::acoustic::ERHU, "weight"),
     // A closing reed can be overblown and shut (wind-instruments.md, Instruments).
     param!(crate::acoustic::ALTO_SAX, "pressure"),
     param!(crate::acoustic::BARITONE_SAX, "pressure"),

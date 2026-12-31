@@ -299,6 +299,12 @@ const BODIES: &[&ModuleDescriptor] = &[
     &acoustic::CYMBAL,
     &acoustic::SHAKER,
     &acoustic::BOWED_STRING,
+    &acoustic::VIOLIN,
+    &acoustic::VIOLA,
+    &acoustic::CELLO,
+    &acoustic::DOUBLE_BASS,
+    &acoustic::VIOLA_DA_GAMBA,
+    &acoustic::ERHU,
     &acoustic::STRING_SECTION,
     &acoustic::BASSOON,
     &acoustic::BASS_CLARINET,
@@ -319,6 +325,12 @@ const BODIES: &[&ModuleDescriptor] = &[
     &acoustic::TENOR_SAX,
     &acoustic::BARITONE_SAX,
     &acoustic::PLUCKED_STRING,
+    &acoustic::NYLON_GUITAR,
+    &acoustic::STEEL_GUITAR,
+    &acoustic::HARP,
+    &acoustic::LUTE,
+    &acoustic::KOTO,
+    &acoustic::KORA,
 ];
 
 /// Each module uses its specified face (module-faces.md, A face on a

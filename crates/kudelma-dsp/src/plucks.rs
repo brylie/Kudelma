@@ -796,6 +796,8 @@ const SWING_KEEPS: f32 = 0.97;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plucked {
     arrival: Arrival,
+    /// One new contact texture per release, independent of note length.
+    touch: u32,
     instrument: Instrument,
     rate: f32,
     wires: [Wire; 2],
@@ -819,6 +821,9 @@ pub struct Plucked {
     swing_keeps: f32,
 }
 
+/// Starting word of the contact noise. Kept for the first nylon and harp pluck.
+const FIRST_TOUCH: u32 = 73_922_613;
+
 impl Plucked {
     /// A still string, at a sample rate above 0. Allocates. The first one of a
     /// program also works out how loud each instrument is, which takes some
@@ -839,6 +844,7 @@ impl Plucked {
             body: Body::new(Instrument::NylonGuitar, rate),
             share: USUAL_BODY,
             arrival: Arrival::default(),
+            touch: FIRST_TOUCH,
             pluck: Pluck {
                 age: 1.0,
                 slope: 0.0,
@@ -872,6 +878,7 @@ impl Plucked {
         self.body = Body::new(self.instrument, self.rate);
         self.share = USUAL_BODY;
         self.arrival = Arrival::default();
+        self.touch = FIRST_TOUCH;
         self.pluck = Pluck {
             age: 1.0,
             slope: 0.0,
@@ -908,6 +915,7 @@ impl Plucked {
         self.share = other.share;
         self.pluck = other.pluck;
         self.arrival = other.arrival;
+        self.touch = other.touch;
         self.landing = other.landing;
         self.touched = other.touched;
         self.made = other.made;
@@ -989,6 +997,9 @@ impl Plucked {
         let pull = (strong(kind.usual[1]) / strong(settings.place)).sqrt().min(1.0);
         self.share = settings.body;
         self.arrival = Arrival::new(settings, hz, self.rate, self.velocity);
+        if self.arrival.contact_seed(self.touch) {
+            self.touch = crate::random::scatter(self.touch).max(1);
+        }
         self.pluck = Pluck {
             age: 0.5,
             slope: slope.max(SHORTEST) * self.rate,

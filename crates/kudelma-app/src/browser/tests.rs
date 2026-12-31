@@ -602,9 +602,11 @@ fn page_keys_count_the_headings_and_land_on_a_row() {
 /// (module-browser.md, Modules held back).
 #[test]
 fn a_module_held_back_is_never_offered() {
-    let held: Vec<_> = modules().into_iter().filter(|d| d.is_held_back()).collect();
+    let mut all = modules();
+    all.push(&kudelma_modules::test_modules::HELD);
+    let held: Vec<_> = all.iter().copied().filter(|d| d.is_held_back()).collect();
     assert!(!held.is_empty(), "the browser is given every module");
-    let mut browser = with_roles(Vec::new());
+    let mut browser = Browser::open(all, Point::ORIGIN, Point::ORIGIN, Rect::default());
     for d in &held {
         for query in ["", d.name, d.description] {
             let _ = browser.update(Message::Query(query.to_string()));

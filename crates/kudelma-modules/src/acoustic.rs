@@ -17,8 +17,11 @@ mod wind;
 
 pub use bars::{BARS, BELLS};
 #[cfg(test)]
-pub(crate) use bowed::BOWED_STREAMS;
-pub use bowed::BOWED_STRING;
+pub(crate) use bowed::{
+    BOWED_STREAMS, CELLO_STREAMS, DOUBLE_BASS_STREAMS, ERHU_STREAMS, VIOLA_DA_GAMBA_STREAMS, VIOLA_STREAMS,
+    VIOLIN_STREAMS,
+};
+pub use bowed::{BOWED_STRING, CELLO, DOUBLE_BASS, ERHU, VIOLA, VIOLA_DA_GAMBA, VIOLIN};
 pub use cymbal::CYMBAL;
 #[cfg(test)]
 pub(crate) use cymbal::CYMBAL_STREAMS;
@@ -27,7 +30,7 @@ pub use drum::DRUM;
 pub(crate) use drum::DRUM_STREAMS;
 use kudelma_core::signal::pitch;
 use kudelma_core::{ModuleDescriptor, Param, ParamOptions, ParamSpec};
-pub use plucked::PLUCKED_STRING;
+pub use plucked::{HARP, KORA, KOTO, LUTE, NYLON_GUITAR, PLUCKED_STRING, STEEL_GUITAR};
 #[cfg(test)]
 pub(crate) use section::SECTION_STREAMS;
 pub use section::STRING_SECTION;
@@ -52,6 +55,18 @@ pub(crate) const MODULES: &[&ModuleDescriptor] = &[
     &BARS,
     &BELLS,
     &BOWED_STRING,
+    &NYLON_GUITAR,
+    &STEEL_GUITAR,
+    &HARP,
+    &LUTE,
+    &KOTO,
+    &KORA,
+    &VIOLIN,
+    &VIOLA,
+    &CELLO,
+    &DOUBLE_BASS,
+    &VIOLA_DA_GAMBA,
+    &ERHU,
     &CYMBAL,
     &DRUM,
     &PLUCKED_STRING,
@@ -76,6 +91,28 @@ pub(crate) const MODULES: &[&ModuleDescriptor] = &[
     &TENOR_SAX,
     &BARITONE_SAX,
 ];
+
+/// A named string omits the family's first control, Instrument. Keep
+/// the shared player's indices for settings, smoothing and modulation.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct StringLayout {
+    skipped: usize,
+}
+
+impl StringLayout {
+    const FAMILY: Self = Self { skipped: 0 };
+    const NAMED: Self = Self { skipped: 1 };
+
+    /// Read modulation by the family index. A fixed instrument has none.
+    fn read<'a>(self, io: &kudelma_core::PortIo<'a>, index: usize) -> Param<'a> {
+        index.checked_sub(self.skipped).map(|i| io.param(i)).unwrap_or_default()
+    }
+
+    /// The control in the shared player that a panel control addresses.
+    fn player(self, index: usize) -> usize {
+        index + self.skipped
+    }
+}
 
 /// The lowest and highest note, in hertz: a pitch beyond them plays at them.
 const LOWEST_HZ: f32 = 8.0;

@@ -123,8 +123,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     );
     assert_eq!(faces[4], 1, "Melody Chain");
     assert_eq!(
-        faces[5], 26,
-        "Bars, Bells, Bowed String, Cymbal, Drum, Plucked String, Shaker, String Section and the eighteen wind players"
+        faces[5], 38,
+        "Bars, Bells, Bowed String, Cymbal, Drum, Plucked String, Shaker, String Section plus twelve solo strings and eighteen wind players"
     );
     assert_eq!(faces[6], 2, "the Envelope and the Function Generator");
     assert_eq!(faces[7], 4, "the Transport, the Counter, Clock Divide, and Phase Span");

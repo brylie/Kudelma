@@ -927,7 +927,8 @@ impl<'a> PortIo<'a> {
 ///     }
 /// }
 /// ```
-#[derive(Clone, Copy, Debug)]
+/// The default has no modulation and always reads the base value.
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Param<'a> {
     samples: Option<&'a [f32]>,
 }

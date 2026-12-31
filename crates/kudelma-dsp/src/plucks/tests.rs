@@ -414,7 +414,7 @@ fn the_bridge_loses_the_first_motion_sooner() {
 /// before playing gives exactly the same response, with no gain drift.
 #[test]
 fn the_board_keeps_its_gain_on_a_pitch_bend() {
-    for instrument in [Instrument::NylonGuitar, Instrument::Harp] {
+    for instrument in Instrument::ALL {
         let s = Settings::usual(instrument, 330.0);
         let start = Arrival::new(&s, s.hz, RATE, 0.86);
         let mut board = start;
@@ -451,7 +451,7 @@ fn a_soft_guitar_pluck_has_less_finger_rub() {
 /// exactly. A finger that stops it takes the high sound at once.
 #[test]
 fn the_touch_is_short_and_repeatable() {
-    for instrument in [Instrument::NylonGuitar, Instrument::Harp] {
+    for instrument in Instrument::ALL {
         let s = Settings::usual(instrument, 330.0);
         let strike = || Arrival::new(&s, s.hz, RATE, 1.0);
         let (mut a, mut b) = (strike(), strike());
@@ -471,7 +471,7 @@ fn the_touch_is_short_and_repeatable() {
     }
 }
 
-/// The extra response belongs to an ordinary pluck on these two boxes.
+/// The extra response belongs to an ordinary pluck on every instrument.
 /// A bare string, a harmonic and a snap all bypass it.
 #[test]
 fn only_a_normal_pluck_uses_the_extra_response() {
@@ -481,9 +481,7 @@ fn only_a_normal_pluck_uses_the_extra_response() {
             s.technique = technique;
             for body in [0.0, USUAL_BODY] {
                 s.body = body;
-                let active = matches!(instrument, Instrument::NylonGuitar | Instrument::Harp)
-                    && technique == Technique::Normal
-                    && body > 0.0;
+                let active = technique == Technique::Normal && body > 0.0;
                 let mut board = Arrival::new(&s, s.hz, RATE, 0.75);
                 assert_eq!(board != Arrival::default(), active);
                 if !active {
@@ -491,5 +489,26 @@ fn only_a_normal_pluck_uses_the_extra_response() {
                 }
             }
         }
+    }
+}
+
+/// The same note twice gives a different contact. A reset replays both
+/// and a state handover preserves the next release as well as this one.
+#[test]
+fn the_contact_changes_and_replays() {
+    for instrument in Instrument::ALL {
+        let settings = Settings::usual(instrument, 220.0);
+        let mut string = Plucked::new(RATE);
+        let note = |string: &mut Plucked| play(string, &settings, Some(0.8), true, 4800);
+        let first = note(&mut string);
+        let mut copy = Plucked::new(RATE);
+        assert!(copy.copy_from(&string));
+        let next = note(&mut string);
+        let start = (LANDS * RATE) as usize;
+        assert_ne!(first[start..], next[start..], "{instrument:?}");
+        assert_eq!(next, note(&mut copy));
+        string.reset();
+        assert_eq!(first, note(&mut string));
+        assert_eq!(next, note(&mut string));
     }
 }

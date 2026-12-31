@@ -17,14 +17,23 @@ A keyboard plays a long viola note, and the bow turns when it runs out. Then the
 
 ## Names and IDs
 
-Two modules in the category Acoustic, with the same controls for the player:
+Each solo instrument has a module in Acoustic. It has the solo face,
+controls and ports below, without the Instrument menu. Bowed String
+keeps the menu for patches that change instrument. String Section
+keeps it so the player can change the whole group together.
 
 | Module | ID | What it is |
 |---|---|---|
+| Violin | `core.acoustic.violin` | One player |
+| Viola | `core.acoustic.viola` | One player |
+| Cello | `core.acoustic.cello` | One player |
+| Double Bass | `core.acoustic.double-bass` | One player |
+| Viola da Gamba | `core.acoustic.viola-da-gamba` | One player |
+| Erhu | `core.acoustic.erhu` | One player |
 | Bowed String | `core.acoustic.bowed-string` | One player for each voice |
 | String Section | `core.acoustic.string-section` | Two to twelve players for each voice |
 
-*Why two:* a section of eight costs eight times as much, and has three controls that one player does not need.
+*Why a separate section:* a section of eight costs eight times as much, and has three controls that one player does not need.
 
 ## Behaviour
 
@@ -111,6 +120,22 @@ The names are the ones that players and scores use. In plain words, Détaché is
     - **Each voice hears only its own notes.** A polyphonic section runs as one copy for each voice ([polyphony](polyphony.md), rule 4), and a copy sees only its own pitch, gate, and velocity. So "the last note" is the last note in that voice. In one voice, a quick run speaks in time. Spread over several voices, it does not: a new note takes the voice that has been free the longest (polyphony, rule 19), so a run of eight notes a second over eight voices comes to each voice about once a second, and each copy hears a slow phrase and leans fully. For a quick run on several voices, turn Lean down, or assign Velocity to Lean with a negative depth, so a soft key leans fully and a hard one hardly at all. Each voice reads its own velocity. Lean's help text gives this as a tip.
     - *Why the time since the last note:* a quick run must speak in time, and a run is notes that come soon after each other. *Why not velocity:* Velocity unpatched is 1, so a rule on velocity would turn the lean off for anyone who has not patched it. Velocity also already sets the bow's speed through the note (Ports), so a soft key already begins softly. *Why only Legato:* the other strokes are the quick and hard ones, and they were not heard with a lean. *Why not more for several voices:* telling a polyphonic run from a slow phrase needs the time since the last note in any voice, which only the module that hands out the voices knows. *Where the numbers come from:* our own, from a listening round (Brylie, 2026-12-24). The 0.25 and 0.75 s limits are our own.
 
+### Bow force and tone
+
+A lighter bow rounds off the high partials. Speed, Velocity, Weight
+and Position all move the force, so a swell can brighten a held note.
+The colour follows smoothly. At the usual force and above, the body
+keeps its full top. A pluck bypasses this change. Mute still works at
+every force. These rules apply to the soloist and each player in a section.
+
+The model uses a share of the existing low pass at the bridge outside
+the string loop. This keeps the tuning and the onset of a slip intact.
+The direction follows the bowing machine measurements in
+[E. Schoonderwaldt, 2009, abstract](https://dael.euracoustics.org/landing_pages/aaua/64871.html).
+The amount and time are our own. The low pass takes up to 82% of
+the sound, in proportion to the shortfall in force. It follows over
+8 ms. Harmonics use their own lighter reference force.
+
 ### Face
 
 The part of the string next to its bridge, where the bow goes: a third of it, broken off at the right by two short strokes. A band shows how far the string swings. It opens from the bridge.
@@ -138,7 +163,7 @@ The words at the top right are the one thing a player most needs to know. The fi
 
 ## Against recordings
 
-The string gives a wave whose partial `n` is `1/n` as high as the first, a sawtooth, at every Weight, Position, Speed, and Hair: measured on the string alone, the brightness moves by 0.02 octaves over these controls. So the body's tone filter alone sets how bright a note is. What a recorded note has above or below a sawtooth is the body's, the player's, and the room's together.
+The string gives a wave whose partial `n` is `1/n` as high as the first, a sawtooth, at every Weight, Position, Speed, and Hair: measured on the string alone, the brightness moves by 0.02 octaves over these controls. The force response and the body shape the tone after the string. What a recorded note has above or below a sawtooth is the body's, the player's, and the room's together.
 
 **Method.** One rule for the recording and for the voice. The note starts where its level first passes 40 dB under its peak. Brightness is the mean frequency from 80 Hz to 12 kHz, weighted by power (J. M. Grey and J. W. Gordon, 1978), over the first 80 ms for the attack and from 180 to 550 ms for the body. The rise is the time from a tenth to nine tenths of the highest level in the first 300 ms (J. M. Grey, 1977). Both are the review tour's own measures ([comparing offline](../dev/acoustic-review.md)). The level of each partial over the steady part, against a sawtooth, was read with a script of our own in the same way for both.
 
@@ -175,7 +200,7 @@ Open, and why:
 - **The viola's G string take** is 0.7 octaves brighter than its C string take at the same pitch. One voice has one colour for a pitch, and it follows the C string.
 - **The cello and the viola fall faster than the voice** above 1 and 2.5 kHz, by 10 to 15 dB, in these takes. The brightness does not show it, since little power lies there. Their bodies do not follow these takes there.
 - **Movement inside a held note.** Inside the steady part of a take, the level of each strong partial (within 20 dB of the strongest) moves by 0.7 to 4.4 dB and the pitch by 2 to 8 cents, as standard deviations. A test wave with a known movement reads back rightly, and noise as strong as in the takes moves a still wave by 0.5 dB at most. On five violin takes, the movement faster than half a second is 1.2 to 2.9 dB, and neighbouring partials stand 2.8 to 4.4 dB from a smooth line. Over twelve violin notes from A4 to E6 at the defaults, the voice moves by 1.6 dB and stands 3.0 dB from a smooth line (medians), and its pitch by 6.7 cents. Without its hand, a held note moves by 0.1 to 0.2 dB, as a wave that does not change through a filter with a few wide peaks does. Two things make the movement, and both are needed. A real body has dozens of narrow resonances above 1 kHz, which a violin's tone needs (M. V. Mathews and J. Kohut, "Electronic simulation of violin resonances", *JASA* 53, 1973), and a pitch that wanders moves each partial up and down the side of one (C. E. Gough, 2005). So the body has many small resonances ([recipe](#recipe)), and the hand rocks (rule 18). The held notes of the CNSM violin scales, played without vibrato, move by only 0.5 to 1.1 dB. A section of eight violins with the small resonances and its drift (rule 19) moves by 2.8 dB faster than half a second, stands 2.3 dB from a smooth line, and its pitch by 4.7 cents. Eight players who beat against each other move the level already, so what the drift adds is partials that stand apart.
-- **A harder bow is no brighter.** Velocity changes the level of a note and hardly its colour: 699 Hz at velocity 20 and 788 Hz at 127 on one violin note, a sixth of an octave. On a real string a heavier bow makes a sharper corner and more high partials (L. Cremer, 1981). There are only fortissimo takes to measure, so this waits.
+- **Bow force.** Before the force response, Velocity changed the level of a note and hardly its colour: 699 Hz at velocity 20 and 788 Hz at 127 on one violin note, a sixth of an octave. On a real string a heavier bow makes a sharper corner and more high partials (L. Cremer, 1981). Only fortissimo takes are available for this comparison.
 
 ## Recipe
 
@@ -192,7 +217,7 @@ The first texts on the rest were not opened: M. E. McIntyre, R. T. Schumacher, a
   - **Even loudness in a section.** The softest and the loudest note of the violins are 7.1 dB apart, and of the violas 7.0 dB, over the lab's tolerance of 6 dB. The cellos are 3.9 dB apart, and the double basses 5.0 dB. The players' drift (rule 19) changes, by chance, how the players beat against each other, mostly through its few cents of pitch: on one note it moves a section of violas by up to 4.7 dB. Without it the violins were 4.8 dB apart and the double basses 7.1 dB. One player is 0.9 to 3.6 dB: the violin 3.6 dB, as the small resonances make some notes stronger than others, as on a real body. *Why:* players who differ come together and drift apart by chance.
 - [x] The small resonances die as a violin's do (`the_resonances_die_as_a_violins_do`), keep the level (`the_network_keeps_the_level`), and their exact answer is what a sine gets at every rate and size (`the_exact_answer_is_what_a_sine_gets`).
 - [x] The hand waits for the finger (`the_swing_waits_for_the_finger`), rocks about 5.8 times a second by about its width (`the_hand_rocks_as_a_players_does`), alike at every rate (`the_hand_rocks_alike_at_every_rate`), and at Vibrato 0 leaves the note exactly as it is (`a_still_hand_leaves_the_note`).
-- [x] At Wander 0 and Lean 0 a section sounds as it did before them, with the body's small resonances: the render `string_section` had then is kept, and matched (`string_section_still`). It is not the sound of the String Section before the small resonances, which change it at every setting.
+- [x] Wander 0 and Lean 0 leave only the players’ individual differences and vibrato. The reference `string_section_still` includes the response to bow force.
 - [x] A held note drifts more than a still one (`a_held_note_wanders`), and its pitch by no more than 3 cents (`the_pitch_wanders_little`).
 - [x] A slow Legato note leans in and comes to its whole bow (`a_slow_legato_note_leans_in`), and so does the first note after silence (`the_first_note_after_silence_leans`).
 - [x] A quick Legato run in one voice does not lean (`a_quick_run_speaks_in_time`), and every other technique is exactly the same at every Lean (`only_legato_leans`).

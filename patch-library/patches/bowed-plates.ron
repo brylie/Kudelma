@@ -2,7 +2,7 @@
 // with no clock.
 //
 // A slow LFO is the arm that draws the cello's bow, and a much slower one moves the bow
-// along the string, from dark to bright. The cello is calculated by Bowed String
+// along the string, from dark to bright. The cello is calculated by Cello
 // (MT-ACOUS-03), with Body at 0%, so only the bare string is left.
 //
 // The string then drives two Modal Oscillators set to Plate, one tuned a fifth above the
@@ -31,7 +31,7 @@ Patch(
         }, position: Some((0.0, 900.0))),
         PatchModule(id: 6, kind: "core.level.depth-offset@1", label: Some("Note range"), params: {"depth": 0.06, "offset": -0.18}, ranges: {"depth": (-0.1, 0.1)}, position: Some((520.0, 0.0))),
         PatchModule(id: 7, kind: "core.pitch.quantise@1", position: Some((840.0, 0.0))),
-        PatchModule(id: 8, kind: "core.acoustic.bowed-string@1", label: Some("Cello string"), params: {"instrument": "Cello", "body": 0.0, "weight": 0.3}, position: Some((1300.0, 0.0))),
+        PatchModule(id: 8, kind: "core.acoustic.cello@1", label: Some("Cello string"), params: {"body": 0.0, "weight": 0.3}, position: Some((1300.0, 0.0))),
         PatchModule(id: 9, kind: "core.level.depth-offset@1", label: Some("Into the plates"), params: {"depth": 10.0}, ranges: {"depth": (-10.0, 10.0)}, position: Some((1840.0, 0.0))),
         PatchModule(id: 10, kind: "core.acoustic.resonant-body@1", label: Some("Plate"), params: {"body": "Plate", "octave": 1.0, "decay": 5.0, "damping": 0.3, "modes": 24.0}, position: Some((2160.0, 0.0))),
         PatchModule(id: 11, kind: "core.acoustic.resonant-body@1", label: Some("Plate a fifth up"), params: {"body": "Plate", "octave": 1.0, "tune": 7.0, "decay": 7.0, "damping": 0.4, "modes": 24.0}, position: Some((2160.0, 420.0))),

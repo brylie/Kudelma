@@ -98,6 +98,12 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(acoustic::SHAKER, "seed"),
             // The noise of the hair, and the players (bowed-string.md, Controls).
             param!(acoustic::BOWED_STRING, "seed"),
+            param!(acoustic::VIOLIN, "seed"),
+            param!(acoustic::VIOLA, "seed"),
+            param!(acoustic::CELLO, "seed"),
+            param!(acoustic::DOUBLE_BASS, "seed"),
+            param!(acoustic::VIOLA_DA_GAMBA, "seed"),
+            param!(acoustic::ERHU, "seed"),
             param!(acoustic::BASSOON, "seed"),
             param!(acoustic::BASS_CLARINET, "seed"),
             param!(acoustic::CLARINET, "seed"),

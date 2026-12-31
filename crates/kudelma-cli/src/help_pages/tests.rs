@@ -397,7 +397,9 @@ fn a_crossing_grid_names_its_rows_columns_and_cells() {
 /// sends the reader to it (help-pages.md, Modules held back).
 #[test]
 fn a_module_held_back_has_a_page_and_no_link_to_it() {
-    let registry = kudelma_modules::registry();
+    let mut registry = kudelma_core::Registry::new();
+    kudelma_modules::register_all(&mut registry).unwrap();
+    registry.register(&test_modules::HELD).unwrap();
     let held: Vec<_> = registry.browsable().filter(|d| d.is_held_back()).collect();
     assert!(!held.is_empty());
     let index = index(&registry);

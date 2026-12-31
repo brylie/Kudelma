@@ -66,7 +66,7 @@ Brylie wants to hear each plucked instrument in its own register.
 
 ## Bowed strings (MT-ACOUS-03)
 
-One row stands for the single player and for the section.
+One row stands for the single player and for the section. Each solo instrument is offered by name. Bowed String and String Section still switch instruments. The new response to bow force awaits listening.
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
@@ -143,17 +143,15 @@ The [held notes study](../research/2026-12-29-held-wind-notes.md) compares level
 
 ## Held back
 
-A voice held back is not offered: no list has it, and no library patch uses it. A patch that already uses it still plays ([Choices held back](../design/panels.md#choices-held-back)). The code holds the list (`held_back` in `crates/kudelma-modules/src/acoustic/`). This table gives what Brylie heard. On 2026-12-24 Brylie chose to hold back all ten.
+A voice held back is not offered: no list has it, and no library patch uses it. A patch that already uses it still plays ([Choices held back](../design/panels.md#choices-held-back)). The code holds the list (`held_back` in `crates/kudelma-modules/src/acoustic/`). This table gives what Brylie heard.
 
 | Instrument | Heard |
 |---|---|
 | Tambourine | 2026-12-24: "Would be better if it sounded shaken and tapped against a wrist" |
-| Violin, viola, cello, and double bass, played alone | 2026-12-20: "still sound like electronic synthesizer or some kind of horn" |
-| Erhu and viola da gamba, played alone | 2026-12-20: they "also sound artificial" |
 | Timpani and frame drum | 2026-12-20: "a bell more than a drum" |
 | Hand drum | 2026-12-20: "a bit more plastic than hitting an organic membrane" |
 
-The bowed strings are all of Bowed String, so the whole module is held back. String Section offers the same six instruments. Only the tambourine was in the clips of 2026-12-24. The other nine are held back for what Brylie heard before. The bowed strings have changed since then: #1361 gave them the body's small resonances, and Bowed String a vibrato.
+Only the tambourine was in the clips of 2026-12-24. The other three are held back for what Brylie heard before.
 
 Brylie heard and kept these on 2026-12-24: tubular bells, celesta, singing bowl, kalimba, steel guitar, lute, koto, kora, maracas, and sleigh bells. String Section stays too, though the clip was of an older model: "Let's keep the newer model that was previewed recently but that isn't in this rendering". Of the maracas: "The inner beads are a little bit loose and rubber sounding like they're bouncing around more than sliding".
 

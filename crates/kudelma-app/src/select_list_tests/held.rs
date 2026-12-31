@@ -278,13 +278,11 @@ fn a_new_module_and_a_reset_land_on_an_offered_choice() {
     assert!(checked >= 2, "the Drum and the Shaker");
 }
 
-/// A module with every instrument held back, in a patch that has it: its list
-/// still offers them all, its help opens, and the outline and the
-/// accessibility tree name it.
+/// The family selector still offers all six instruments in existing patches.
 #[test]
-fn a_module_held_back_still_works_in_a_patch_that_has_it() {
+fn the_bowed_family_still_switches_instruments() {
     let bowed: &'static ModuleDescriptor = &acoustic::BOWED_STRING;
-    assert!(bowed.is_held_back());
+    assert!(!bowed.is_held_back());
     assert!(!acoustic::STRING_SECTION.is_held_back());
     let (mut ui, module) = with_module(bowed);
     let id = control(module, "instrument");
