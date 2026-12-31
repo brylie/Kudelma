@@ -51,6 +51,11 @@ pub(super) enum FocusMode {
     /// The keyboard is inside a range, with a part picked (panel-widgets.md,
     /// rule 4).
     RangePart(RangePart),
+    /// The pointer dragged a range or an XY pad, and a screen reader hears
+    /// this value of the two, until a key is used on it (panel-widgets.md,
+    /// What a drag of two values says). The keys do what they do when
+    /// browsing.
+    Dragged(ControlPart),
     /// The control's choice list is open.
     Popup(SelectPopup),
     /// A field for a typed value is open over the control.
@@ -200,7 +205,7 @@ impl FocusState {
             c.via_tab = false;
             if matches!(
                 c.mode,
-                FocusMode::RangePart(_) | FocusMode::Face(_) | FocusMode::Curve(_)
+                FocusMode::RangePart(_) | FocusMode::Dragged(_) | FocusMode::Face(_) | FocusMode::Curve(_)
             ) {
                 c.mode = FocusMode::Browse;
             }
@@ -314,6 +319,25 @@ impl FocusState {
             && matches!(c.mode, FocusMode::Browse | FocusMode::RangePart(_))
         {
             c.mode = part.map_or(FocusMode::Browse, FocusMode::RangePart);
+        }
+    }
+
+    /// The value of the two a drag speaks through, on a range or an XY pad.
+    pub(super) fn dragged_part(&self) -> Option<ControlPart> {
+        match self.mode() {
+            Some(FocusMode::Dragged(part)) => Some(*part),
+            _ => None,
+        }
+    }
+
+    /// A screen reader hears `part` of the focused control, or with `None`
+    /// the control itself again. Nothing changes with no focus, or inside
+    /// the control.
+    pub(super) fn set_dragged_part(&mut self, part: Option<ControlPart>) {
+        if let Self::Control(c) = self
+            && matches!(c.mode, FocusMode::Browse | FocusMode::Dragged(_))
+        {
+            c.mode = part.map_or(FocusMode::Browse, FocusMode::Dragged);
         }
     }
 
@@ -464,6 +488,9 @@ impl CanvasModel<'_> {
             FocusMode::RangePart(_) => {
                 selected && widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Range { .. }))
             }
+            FocusMode::Dragged(_) => widget.is_some_and(|widget| {
+                matches!(widget.kind, WidgetViewKind::Range { .. } | WidgetViewKind::XyPad { .. })
+            }),
             FocusMode::Popup(popup) => match popup.line {
                 // An undo can take the line away.
                 Some(line) => {

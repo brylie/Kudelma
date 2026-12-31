@@ -406,6 +406,8 @@ pub struct PortIo<'a> {
     bundles: &'a [BundlePort],
     connected: u64,
     defaulted: u64,
+    /// Outputs nothing reads ([`PortIo::is_read`]).
+    unread: u64,
     /// The module's data, one value per data slot of its descriptor. The
     /// engine owns it. Empty when the module has none.
     data: &'a [crate::SlotData],
@@ -459,6 +461,7 @@ impl<'a> PortIo<'a> {
             bundles,
             connected,
             defaulted: !connected,
+            unread: 0,
             data: &[],
             offset,
             frames,
@@ -477,6 +480,38 @@ impl<'a> PortIo<'a> {
     pub(crate) fn with_defaults(mut self, defaulted: u64) -> Self {
         self.defaulted = defaulted;
         self
+    }
+
+    /// Supplies the compiler's mask of outputs nothing reads.
+    pub(crate) fn with_unread(mut self, unread: u64) -> Self {
+        self.unread = unread;
+        self
+    }
+
+    /// False when nothing reads output `index`: no cable, no assignment, and
+    /// no meter or scope. A module whose outputs each cost real work may then
+    /// skip it.
+    ///
+    /// The last frame of the call must still hold the right value, as a patch
+    /// change reads it to start a new feedback delay (live patching spec, rule
+    /// 5). State must move as if the output were read. Debug builds fill the
+    /// other frames with NaN, so a reader the compiler missed shows in the
+    /// tests.
+    #[inline]
+    pub fn is_read(&self, index: usize) -> bool {
+        index >= 64 || self.unread & (1 << index) == 0
+    }
+
+    /// Fills each unread output with NaN, except its last frame
+    /// ([`PortIo::is_read`]).
+    pub(crate) fn spoil_unread(&mut self) {
+        for index in 0..self.outputs.len() {
+            if !self.is_read(index)
+                && let Some((_, skipped)) = self.output(index).split_last_mut()
+            {
+                skipped.fill(f32::NAN);
+            }
+        }
     }
 
     /// Lends the module its data for this call.

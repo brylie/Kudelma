@@ -6,7 +6,7 @@
 
 use kudelma_dsp::additive::tilt;
 use kudelma_dsp::decibels::gain_to_db;
-use kudelma_dsp::exact::{atan2, exp, exp_m1, exp2, ln, log2, sin_cos};
+use kudelma_dsp::exact::{LANES, atan2, exp, exp_m1, exp2, exp2_lanes, ln, log2, sin_cos};
 
 /// The same bits on every machine: these were taken from this code's own
 /// output, and CI checks them on another platform.
@@ -44,6 +44,14 @@ fn exp2_golden_bits() {
     for (x, bits) in cases {
         assert_eq!(exp2(x).to_bits(), bits, "{x}");
     }
+}
+
+/// Eight powers side by side have the bits of one at a time, on every machine.
+#[test]
+fn exp2_lanes_golden_bits() {
+    let values: [f32; LANES] = [0.1, 0.3, 1.7, -2.25, 9.9, -13.37, 0.123_456_7, 19.5];
+    let powers = exp2_lanes(values.map(f64::from));
+    assert_eq!(powers.map(f32::to_bits), values.map(|x| exp2(x).to_bits()));
 }
 
 /// The same bits on every machine: taken from this code's own output, and CI checks

@@ -931,6 +931,19 @@ fn wanders(mode: SpreadMode, count: usize) -> bool {
     count > 1 && mode == SpreadMode::Random
 }
 
+/// `x` moved by `amount` of a voice's `offset`. An offset of 0 leaves it as
+/// it is, bit for bit.
+#[inline]
+fn spread(x: f32, amount: f32, offset: f32) -> f32 {
+    if offset == 0.0 {
+        x
+    } else if x.is_finite() {
+        hold_finite(x + amount * offset)
+    } else {
+        x + amount * offset
+    }
+}
+
 /// How far each of `count` voices may wander from its offset at the settings
 /// `params`, before Amount: Drift where the module wanders, and else 0.
 pub fn spread_wander(params: &[f32], count: usize) -> f32 {
@@ -1022,6 +1035,23 @@ impl Module for Spread {
         let mode_param = io.param(Self::MODE);
         let drift_param = io.param(Self::DRIFT);
         let ([input], [out]) = io.split::<1, 1>();
+        let still = [seed_param, amount_param, mode_param, drift_param]
+            .iter()
+            .all(|param| !param.is_modulated())
+            && [&self.amount, &self.drift].iter().all(|knob| knob.gliding().is_none())
+            && self.seed == self.offsets.seed;
+        if still {
+            // Only the wander moves, so the loop below would read the same
+            // settings on every frame.
+            let (amount, drift) = (self.amount.current(), self.drift.current());
+            let (place, wanders) = (self.offsets.get(self.mode), wanders(self.mode, count));
+            for (out, &x) in out.iter_mut().zip(input) {
+                let wander = self.wander.tick() as f32;
+                let offset = if wanders { place + drift * wander } else { place };
+                *out = spread(x, amount, offset);
+            }
+            return;
+        }
         for (i, (out, &x)) in out.iter_mut().zip(input.iter()).enumerate() {
             let seed = seed_param.map_or(i, self.seed, seed_from);
             if seed != self.offsets.seed {
@@ -1044,13 +1074,7 @@ impl Module for Spread {
             } else {
                 place
             };
-            *out = if offset == 0.0 {
-                x
-            } else if x.is_finite() {
-                hold_finite(x + amount * offset)
-            } else {
-                x + amount * offset
-            };
+            *out = spread(x, amount, offset);
         }
     }
 

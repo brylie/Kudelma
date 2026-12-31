@@ -710,6 +710,33 @@ impl Hierarchy {
         self.ids.reserve_id(ModuleId(next.saturating_sub(1)));
     }
 
+    /// True while `id` is in the patch: a module of `graph`, a sub-patch, a
+    /// slot, a port, or the front panel. The id table alone does not say, as
+    /// it keeps the path of what was removed ([`Hierarchy::remove`]).
+    pub fn is_live(&self, graph: &Graph, id: ModuleId) -> bool {
+        id == FRONT_PANEL
+            || graph.node(id).is_some()
+            || self.ids.path_of(id).is_some_and(|path| {
+                self.instances.contains_key(path) || self.slots.contains_key(path) || self.ports.contains_key(path)
+            })
+    }
+
+    /// Drops the paths of what is no longer in the patch, for a copy that is
+    /// kept, such as an undo step's. Without this each step would hold every
+    /// module the session ever had. The next id stays, so none is given out
+    /// twice (undo.md, rule 5).
+    pub fn forget_removed(&mut self, graph: &Graph) {
+        let gone: Vec<ModulePath> = self
+            .ids
+            .paths()
+            .filter(|(_, id)| !self.is_live(graph, *id))
+            .map(|(path, _)| path.clone())
+            .collect();
+        for path in gone {
+            self.ids.forget(&path);
+        }
+    }
+
     /// Gives the part at `path` and all in it the ids they have in `side`, so a part
     /// that undo or redo puts back is what the step knows. The table here may not
     /// know them: it goes back with each step (undo.md, rule 5).

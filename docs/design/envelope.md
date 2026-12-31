@@ -156,11 +156,11 @@ A modulated `mode` rounds to the nearest choice and is held inside 0 to 2. An as
 ### The face's shape
 
 - It draws one cycle in the order the stages run: delay at 0, attack, hold at 1, decay, the sustain's plateau, and release, each only where the mode has it. AD has no plateau or release; AR has no hold or decay, and its plateau is at 1.
-- In ADSR with Loop on, the plateau's place shows the cycle the loop repeats: a rise from `sustain` to 1, the hold, and a fall back to `sustain`. *Why:* a looping ADSR never sits at the sustain level while the gate is held, and the cycle shows the loop's range.
+- With Loop on, a dotted outline stands round the part that repeats: in ADSR from where the attack passes `sustain` to the end of the decay, and in AD the whole shape without the delay. ADSR then has no plateau. *Why:* a looping ADSR never stays at the sustain level while the gate is high, and the outline shows the loop's range and what is outside it ([The contour form](module-faces.md#the-contour-form)).
 - Each stage takes its true time. The plateau takes a fixed quarter of the width (Brylie, 2026-12-18). A stage of 0 has no width. *Why not a least width:* times are relative, and a picture that stretches a short attack says it is longer than it is.
-- A loop draws as one cycle. *Why:* a gate's length is not known, so how many cycles it plays is not known either.
+- A loop draws one cycle and no second one. *Why:* a gate's length is not known, so how many cycles it plays is not known either.
 - A value that the mode hides does not change the drawing.
-- The module reports where it is as the `place` display value: its stage's number (delay 1, attack 2, hold 3, decay 4, sustain 5, release 6) plus how far through the stage it is, and 0 at idle. A loop in ADSR plays its first round so, and each repeated round counts as the sustain: 5 plus how far through the round it is, a third each for the attack, the hold, and the decay (`a_repeated_round_takes_the_sustains_place`). The face puts the dot there on the drawn shape.
+- The module reports where it is as the `place` display value: its stage's number (delay 1, attack 2, hold 3, decay 4, sustain 5, release 6) plus how far through the stage it is, and 0 at idle. A loop in ADSR plays its first round so, and each repeated round counts as the sustain: 5 plus how far through the round it is, a third each for the attack, the hold, and the decay (`a_repeated_round_takes_the_sustains_place`). The face puts the dot there on the drawn shape. In a repeated attack, which starts at `sustain`, it is where the drawn attack has the level that plays.
 
 ## Sources and departures
 
@@ -187,7 +187,7 @@ The source fixes the order of the six stages, and the meaning of a delay (a wait
 - [x] At curve -1 and 1, in every mode and with loop on, no frame steps further than the curve's steepest slope allows.
 - [x] A modulated `mode` reaches AD and AR, and a modulated `loop` turns the loop on.
 - [x] Reference renders at block sizes 1, 77, and 512: all six stages with a release carried through a delay (`envelope_dahdsr`), AR with a retrigger in the release (`envelope_ar`), and AD with loop and retriggers in a delay, a hold, and a looped cycle (`envelope_loop`).
-- [x] The preview draws the delay and the hold, AR's plateau at 1, and an ADSR loop's cycle in place of the plateau, and is not changed by a hidden knob.
+- [x] The preview draws the delay and the hold, AR's plateau at 1, and no plateau for an ADSR loop, and is not changed by a hidden knob.
 - [x] `end` fires once, on the frame an AD's decay or an ADSR's or AR's release reaches 0, and not when the gate falls or at a sustain of 0. A retrigger cancels it, a loop fires it at each pass that reaches 0, and it is the same at block sizes 1, 77, and 512 (`env` tests).
 - [x] `end` patched into its own `gate` repeats an AD every attack plus decay, with Delay and Hold at 0 (`tests/engine.rs`).
 

@@ -929,3 +929,64 @@ fn a_kept_transport_buffer_goes_with_its_probe() {
     assert!(gone.transport.bar_phase.is_none() && gone.transport.beat_phase.is_none());
     assert!(gone.probes.is_empty());
 }
+
+/// `test.two-outs`: a follower with a second output.
+static TWO_OUTS: crate::ModuleDescriptor = crate::ModuleDescriptor {
+    id: "test.two-outs",
+    outputs: &[
+        port("a", crate::SignalType::Modulation),
+        port("b", crate::SignalType::Modulation),
+    ],
+    ..FOLLOWER
+};
+
+/// The outputs of module 1 that nothing reads, by the schedule's mask, with a
+/// scope on each of `scopes`: a module and its output.
+fn unread(graph: &Graph, scopes: &[(u32, usize)]) -> u64 {
+    let probes = (1..).zip(scopes).map(|(id, &(module, port))| {
+        let module = ModuleId(module);
+        let target = ProbeTarget::Output(OutputRef { module, port });
+        (ProbeId(id), (target, ProbeKind::Scope))
+    });
+    let (schedule, _) = compile(
+        graph,
+        &probes.collect(),
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        48_000.0,
+        64,
+    );
+    let op = schedule.ops.iter().find(|op| op.slot == 1);
+    op.expect("the module runs").unread
+}
+
+/// An output is read by a scope, by a cable, and by an assignment, but not by
+/// a cable into a module that does not run.
+#[test]
+fn an_output_is_read_by_a_scope_a_cable_or_an_assignment() {
+    let mut graph = Graph::default();
+    add(&mut graph, 1, &TWO_OUTS);
+    add(&mut graph, 2, &FOLLOWER);
+    add(&mut graph, 3, &WITH_PARAM);
+    assert_eq!(unread(&graph, &[(1, 0)]), 0b10, "a scope on the first");
+    assert_eq!(unread(&graph, &[(1, 1)]), 0b01, "a scope on the second");
+
+    let mut cabled = graph.clone();
+    cable(&mut cabled, 1, 2, 0);
+    assert_eq!(unread(&cabled, &[(1, 1), (2, 0)]), 0, "a cable on the first");
+    assert_eq!(unread(&cabled, &[(1, 1)]), 0b01, "its module does not run");
+
+    let assignment = crate::graph::Assignment {
+        source: OutputRef {
+            module: ModuleId(1),
+            port: 0,
+        },
+        target: ModuleId(3),
+        param: 0,
+        depth: 0.5,
+        polarity: None,
+        enabled: true,
+    };
+    graph.assignments.insert(AssignmentId(1), assignment);
+    assert_eq!(unread(&graph, &[(1, 1), (3, 0)]), 0, "an assignment on the first");
+}

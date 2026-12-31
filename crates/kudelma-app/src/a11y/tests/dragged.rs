@@ -111,6 +111,43 @@ fn the_envelopes_line_says_what_it_sets() {
     drag_says(&ENVELOPE, 5, (6.0, 0.0), ("release", "Release"));
 }
 
+/// With Loop on, a drag of the outline's lower edge moves the Sustain and says
+/// it, at 100% zoom and at a larger one, and a press over the decay takes the
+/// Decay.
+#[test]
+fn the_outlines_lower_edge_is_the_sustain() {
+    for zoom in [1.0, 1.5] {
+        let (mut ui, id) = with(&ENVELOPE);
+        let looping = ENVELOPE.params.iter().position(|p| p.name == "loop").expect("a Loop");
+        ui.app_mut().set_param(id, looping, 1.0);
+        ui.app_mut().commit();
+        ui.zoom_canvas(zoom);
+        ui.centre_on(id);
+        let _ = ui.redraw();
+        let level = grip(&mut ui, id, 4);
+        // A little right of the middle, where the decay is near its end.
+        let edge = Point::new(level.x + 10.0, level.y + 5.0 * zoom);
+        let (sustain, decay) = (number(&mut ui, id, "sustain"), number(&mut ui, id, "decay"));
+        let _ = ui.drag(edge, Point::new(edge.x, edge.y - 20.0), 4);
+        let _ = ui.redraw();
+        assert!(number(&mut ui, id, "sustain") > sustain, "at {zoom}");
+        assert_eq!(number(&mut ui, id, "decay"), decay, "at {zoom}");
+        assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&knob(id, "sustain")));
+        ui.wait(std::time::Duration::from_secs(1));
+
+        let at = grip(&mut ui, id, 3);
+        let sustain = number(&mut ui, id, "sustain");
+        let _ = ui.drag(
+            Point::new(at.x, at.y - 3.0 * zoom),
+            Point::new(at.x + 20.0, at.y - 3.0 * zoom),
+            4,
+        );
+        let _ = ui.redraw();
+        assert!(number(&mut ui, id, "decay") > decay, "at {zoom}");
+        assert_eq!(number(&mut ui, id, "sustain"), sustain, "at {zoom}");
+    }
+}
+
 /// An EQ dot says the frequency on a drag sideways, and the gain on one up.
 #[test]
 fn an_eq_dot_says_the_value_it_changes() {

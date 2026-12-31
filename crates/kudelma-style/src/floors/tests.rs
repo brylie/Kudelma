@@ -218,6 +218,13 @@ fn a_port_label_reads_on_the_tile() {
     assert!(ratio >= TEXT_CONTRAST, "{ratio}");
 }
 
+/// The dots round the part of an envelope that repeats read on the well.
+#[test]
+fn the_outline_of_a_repeat_reads_on_the_well() {
+    let ratio = crate::measure::contrast_ratio(DARK.canvas.port_label, DARK.surfaces.face_well);
+    assert!(ratio >= TEXT_CONTRAST, "{ratio}");
+}
+
 /// `check` runs every landed floor: the dark theme passes all, and a copy
 /// that breaks two fails with both, the thin focus ring twice, since it is
 /// a mark as well as a ring.

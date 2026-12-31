@@ -1,7 +1,7 @@
 //! Which of a dragged handle's two values a screen reader hears
 //! (module-faces.md, What a drag says).
 
-use super::CLICK_SLOP;
+use super::{CLICK_SLOP, ControlPart};
 
 /// The axis of a dragged handle that a screen reader hears now, through its
 /// knob twin. A reader speaks one focused control, so one axis is told at a
@@ -25,6 +25,24 @@ impl ToldAxis {
             axis: usize::from(axes[0].is_none()),
             lead: 0.0,
             unheard: false,
+        }
+    }
+
+    /// The first value heard of a control of two values.
+    pub(super) fn on(part: ControlPart) -> Self {
+        Self {
+            axis: usize::from(part == ControlPart::Second),
+            lead: 0.0,
+            unheard: false,
+        }
+    }
+
+    /// The value told now, of a control of two values.
+    pub(super) fn part(&self) -> ControlPart {
+        if self.axis == 0 {
+            ControlPart::Main
+        } else {
+            ControlPart::Second
         }
     }
 

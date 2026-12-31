@@ -198,6 +198,13 @@ impl MemberFade {
         self.count < self.length
     }
 
+    /// True when `target` already plays alone. Then every frame toward it
+    /// gives the same members and gains, and changes nothing here.
+    #[inline]
+    pub fn rests_at(&self, target: usize) -> bool {
+        !self.is_fading() && self.to == target
+    }
+
     /// One frame toward `target`, equal power: the members and gains for
     /// this frame.
     #[inline]

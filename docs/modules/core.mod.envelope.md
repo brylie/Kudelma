@@ -96,7 +96,7 @@ Patch(
 - **Curve changes how a fade feels.** Above 0 a stage moves fast at first and has a slow tail, as a plucked string does. At 0 it is a straight line. Below 0 it starts slowly, for a swell.
 - **A new note does not jump back to silence.** The attack starts from the level where the last note is, so it never clicks.
 - **Delay and Hold are 0, and then take no time.** Use Delay to bring in a second layer after the first. Use Hold to keep a hit at full level before it falls. The inspector gives each knob a shorter or a longer range.
-- **Loop makes a wobble that starts with each note.** The envelope repeats while the gate is held. If you turn it on during a held note, it waits for the next one.
+- **Loop makes a wobble that starts with each note.** The envelope repeats while the gate is held, and a dotted outline shows the part that repeats. In ADSR, drag its lower edge to set Sustain. If you turn it on during a held note, it waits for the next one.
 - **End says when the envelope is finished.** Patch it into the Gate of another Envelope to play one after the other, or into a sequencer to step it. A new note before the end cancels it.
 
 [Envelopes](../learn/envelopes.md) explains the ideas, and the [design](../design/envelope.md) has every rule.

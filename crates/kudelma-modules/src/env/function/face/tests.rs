@@ -27,7 +27,7 @@ fn the_peak_and_the_end_stand_at_their_times() {
 }
 
 /// With Hold on the top is a plateau and nothing falls, so the end has no
-/// place to stand, and Loop has no next round to show.
+/// place to stand, and with Loop nothing repeats.
 #[test]
 fn hold_draws_a_plateau_and_no_fall() {
     let shape = contour(&params(&[
@@ -37,21 +37,22 @@ fn hold_draws_a_plateau_and_no_fall() {
     let axis = shape.axis(shape.seconds());
     assert!(shape.has_plateau());
     assert_eq!(shape.handle(&axis, ContourPart::Fall), None);
-    assert_eq!(shape.seam(&axis), None);
+    assert_eq!(shape.repeat(&axis), None);
     let [x, y] = shape.dot(&axis, 8.5).expect("the dot at the top");
     assert!((x - 0.875).abs() < 1e-6 && y == 1.0, "{x}, {y}");
 }
 
-/// Loop keeps the last quarter of the axis for the start of the next round.
+/// With Loop on the whole shape repeats, over the whole axis: it is drawn as
+/// with Loop off.
 #[test]
-fn loop_shows_the_next_round_after_a_seam() {
+fn a_loop_repeats_the_whole_shape() {
+    let once = contour(&params(&[]));
     let shape = contour(&params(&[(param!(FUNCTION_GENERATOR, "loop"), 1.0)]));
     let axis = shape.axis(shape.seconds());
-    assert!((shape.seam(&axis).expect("a seam") - 0.75).abs() < 1e-6);
-    let mut next = Vec::new();
-    shape.next_points(&axis, 24, &mut next);
-    assert!((next[0][0] - 0.75).abs() < 1e-6 && next[0][1] == 0.0);
-    assert!((next.last().expect("a point")[0] - 1.0).abs() < 1e-6);
+    assert_eq!((shape.stages(), axis), (once.stages(), once.axis(once.seconds())));
+    let round = shape.repeat(&axis).expect("a part that repeats");
+    assert_eq!((round.start, round.level), (0.0, 0.0));
+    assert!((round.end - 1.0).abs() < 1e-6);
 }
 
 /// In Notes the shape has the note lengths' proportions: a 1/4 rise and a

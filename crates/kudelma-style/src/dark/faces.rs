@@ -176,6 +176,10 @@ pub(crate) const FACES: Faces = Faces {
     contour: FaceContour {
         dot: 9.0,
         dot_edge: 1.5,
+        repeat_gap: 5.0,
+        repeat_dot: 2.0,
+        repeat_step: 5.0,
+        repeat_room: 4.0,
     },
     notes: FaceNotes {
         bar: 8.0,

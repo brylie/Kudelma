@@ -157,6 +157,9 @@ pub(crate) struct WidgetIds {
     /// The handle picked inside the focused face, whose axis slider is the
     /// focused part (module-faces.md, Its accessibility nodes).
     pub(crate) focus_handle: Option<kudelma_canvas::FocusedHandle>,
+    /// The value of the focused range or XY pad that a drag speaks through:
+    /// its slider is the focused part.
+    pub(crate) focus_part: Option<kudelma_canvas::ControlPart>,
     /// The cell the keys are on inside the focused step grid, and whether
     /// it is grabbed: that cell's node is the focused part.
     pub(crate) focus_cell: Option<kudelma_canvas::FocusedCell>,
@@ -790,6 +793,22 @@ pub(crate) fn canvas_focus(
         && let Some(id) = ids.get(module, twin)
     {
         return Some(id.clone());
+    }
+    // A range or an XY pad that is dragged: the slider of the value that
+    // moves (panel-widgets.md, What a drag of two values says).
+    if let Some((module, widget)) = ids.focus
+        && let Some(part) = ids.focus_part
+        && let Some(id) = ids.get(module, widget)
+        && let Some(detail) = ids.detail(module, widget)
+        && matches!(detail.kind, WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. })
+        && widget_of(module, widget).is_some_and(|shown| shown.inert.is_none())
+    {
+        let piece = if part == kudelma_canvas::ControlPart::Second {
+            Piece::Second
+        } else {
+            Piece::Main
+        };
+        return Some(piece_id(id, &detail.kind, piece));
     }
     // A face with a handle picked: that handle's first axis's slider.
     if let Some((module, widget)) = ids.focus

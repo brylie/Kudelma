@@ -344,6 +344,12 @@ Names (`id`, port and parameter `name`) are stable IDs that patch files store. L
 
 An unconnected input reads its `default`: a fixed value, a transport signal such as `PortDefault::BarPhase`, or `PortDefault::OwnPhase`. The engine fills the first two, so the module reads the same slice with or without a cable. For an own phase the engine feeds zeros, and the module runs its own phase while its phase input reads its default (`io.uses_default` on that input, which is also true for a voice past a narrower cable), with the shared code in `crates/kudelma-modules/src/own_phase.rs` ([ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md), [oscillators](../design/oscillators.md)). A module reads the transport inside `process` with `ctx.transport()`, and takes the position at a frame with `TransportInfo::position_at(i)`, so the result is the same at any block size ([clock and transport](../design/clock.md)).
 
+A module may skip work that nobody can hear, as long as every heard bit stays the same:
+
+- **An output that nothing reads.** `io.is_read(OUT)` is false when no cable, assignment, meter, or scope reads that output. The compiler works it out for each schedule (`compile/unread.rs`), and a patch that starts to read the output is a new schedule. The last frame of the call must still be right, because a patch change can start a new feedback delay from it, and the module's state must move as before. Debug builds fill the other frames with NaN, so a reader the compiler does not know of fails a test. The LFO uses it: each of its four waves is a sine per frame, and most patches read one. `tests/unread_outputs.rs` checks that a cable added while it plays gets the right wave from its first frame.
+- **Settings at rest.** When no setting is assigned or gliding, a module can read each one once and run a shorter loop. `tests/settings_at_rest.rs` compares such a loop with the full one, bit for bit.
+- **A sum that repeats.** `Cached` keeps a result until its input changes, and `HzRun` turns eight pitches into Hz at a time.
+
 ### Naming a module, port, or parameter in code
 
 Rust code names a module by its descriptor, never by its ID string, and a port, parameter, data slot, or display through a macro that looks it up when the code is built ([ADR-0080](../adr/0080-code-names-modules-ports-and-parameters-through-their-descriptors.md)):

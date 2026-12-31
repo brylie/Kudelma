@@ -166,7 +166,22 @@ impl Oscillator {
 
     /// The mono wave, with no sync.
     fn play(&mut self, input: &WaveIn<'_>, phase_in: &PhaseIn<'_>, out: &mut [f32]) {
-        if self.copies.rests(&input.copies) {
+        let plain = self.copies.rests(&input.copies);
+        let settled = !input.shape.is_modulated()
+            && !input.width.is_modulated()
+            && self.width.gliding().is_none()
+            && self.fade.rests_at(self.shape);
+        if plain && settled && !out.is_empty() {
+            // The wave of the first frame is the wave of them all.
+            let wave = self.wave(input, 0);
+            // A copy of its own, so the last phase need not go through memory
+            // on every frame.
+            let mut reader = self.reader;
+            for (i, out) in out.iter_mut().enumerate() {
+                *out = reader.tick(self.table, &wave, phase_in.at(i, &mut self.phase));
+            }
+            self.reader = reader;
+        } else if plain {
             // One plain wave: no copy costs anything.
             for (i, out) in out.iter_mut().enumerate() {
                 let wave = self.wave(input, i);

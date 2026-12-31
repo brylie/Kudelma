@@ -229,6 +229,10 @@ impl Ladder {
     /// never clicks.
     #[inline]
     pub fn step_slope(&mut self) -> f32 {
+        // At rest on one slope nothing below would move.
+        if self.fade >= 1.0 && self.limit == self.target.feedback_limit() {
+            return self.limit;
+        }
         let wanted = self
             .weights
             .iter()

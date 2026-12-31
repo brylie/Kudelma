@@ -10871,6 +10871,46 @@
             "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
+      },
+      "repeat_gap": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "How far the outline of the part that repeats stands from it (module-faces.md, The part that repeats).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "repeat_dot": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "How wide each round dot of that outline is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "repeat_step": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "From the middle of one of its dots to the next: a little more or less, so that each corner has a dot.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "repeat_room": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room between that outline and a name at the plot's left.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
       }
     },
     "notes": {

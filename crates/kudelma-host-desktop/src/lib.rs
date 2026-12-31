@@ -28,7 +28,9 @@ mod capture;
 pub mod durable;
 mod midi_clock;
 mod midi_inputs;
+mod midi_list;
 pub use midi_inputs::InputRegistry;
+pub use midi_list::midi_inputs;
 pub mod older_copy;
 pub mod opening;
 pub mod patch_file;
@@ -348,16 +350,6 @@ fn port_names(client: &midir::MidiInput, ports: &[midir::MidiInputPort]) -> Vec<
         .iter()
         .map(|port| client.port_name(port).unwrap_or_else(|_| "<unnamed port>".into()))
         .collect()
-}
-
-/// The MIDI inputs now, with unique names and port identities.
-pub fn midi_inputs() -> Result<Vec<MidiInputInfo>, HostError> {
-    let client = midi_input()?;
-    let ports = client.ports();
-    Ok(input_infos(
-        port_names(&client, &ports),
-        ports.iter().map(|p| p.id()).collect(),
-    ))
 }
 
 /// Connects the MIDI input listed as `name` by [`midi_inputs`], with its

@@ -13,13 +13,13 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Default)]
 pub(super) struct MeasuredLive {
     /// Function curves (module-faces.md, The function curve).
-    function: HashMap<(u32, usize), crate::FunctionLive>,
+    pub(super) function: HashMap<(u32, usize), crate::FunctionLive>,
     /// Value bars (module-faces.md, The value bars).
-    value_bars: HashMap<(u32, usize), crate::ValueBarsLive>,
+    pub(super) value_bars: HashMap<(u32, usize), crate::ValueBarsLive>,
     /// Stereo circles (module-faces.md, The stereo circle face).
-    circle: HashMap<(u32, usize), crate::CircleLive>,
+    pub(super) circle: HashMap<(u32, usize), crate::CircleLive>,
     /// Stereo fields (module-faces.md, The stereo field face).
-    field: HashMap<(u32, usize), crate::FieldLive>,
+    pub(super) field: HashMap<(u32, usize), crate::FieldLive>,
 }
 
 impl PanelValues {

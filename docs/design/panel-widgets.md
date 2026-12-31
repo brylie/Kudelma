@@ -453,6 +453,21 @@ A sunk track with two raised handles, for a low and a high value on the same sca
 - **Its name:** above the track in a row of boxes, and below it in a row of dials, as every name in a row sits on the same side ([panels](panels.md#panel-layout), rule 3). A horizontal range named below draws its track level with the dials' centres and its name in the bottom row, level with the dials' names: Random's Range beside Walk and Glide. Its handles are hit where they are drawn (`a_range_in_a_row_of_dials_names_itself_below`, `a_range_named_below_lines_its_track_up_with_the_dials`, `a_range_named_below_is_hit_where_it_is_drawn`). A vertical range always has its name below.
 - *Why one widget and not two knobs:* the band shows the span at a glance, and a drag can never cross the two ends.
 
+### What a drag of two values says
+
+**Status:** Implemented. Code: `kudelma-canvas/src/input/pair_input.rs`.
+
+While the pointer drags a range or an XY pad, the tree reports the focus on the slider of the value that moves, not on the group that holds both. So a screen reader hears that value's own name, "Low" or "X", and then each new number. It is the rule of a picture's handle ([module faces](module-faces.md), What a drag says). *Why:* a reader speaks the numbers of the focused part only, and a group has none.
+
+- **A range's handle** says its own value, and never the other one.
+- **A range's band** moves both. Low is heard all along, and High once at the release.
+- **Handles that overlap** say nothing of either until the first movement has taken one.
+- **An XY pad** starts on X. It goes to Y once the pointer has moved more than the click slop (4 px) further up or down than sideways, and back in the same way, so a hand that shakes does not make the two take turns. The value that changed unheard is said at the release. A press with Alt, which jumps the point, counts as a movement.
+- **The first key** used on the control after the drag brings the reported focus back to the whole control, since the keys act on it.
+- **In [learn mode](midi-learn.md#making-a-mapping)** a press moves no value, so the focus stays on the group.
+
+The tests are in `kudelma-app/src/a11y/tests/dragged_pairs.rs`.
+
 ## Module state
 
 ### Light

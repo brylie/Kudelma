@@ -94,6 +94,11 @@ impl CycleStart {
         trigger(fired)
     }
 
+    /// Remembers for the light that the trigger fired somewhere in a call.
+    pub(super) fn record(&mut self, fired: bool) {
+        self.fired.record(fired);
+    }
+
     /// The value of [`FIRED`].
     pub(super) fn shown(&self) -> f32 {
         self.fired.take()

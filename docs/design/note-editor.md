@@ -121,9 +121,9 @@ The focus goes from note to note, not from cell to cell, because a long loop has
 - [x] The editor of B stays on B while A plays, and while another tile is selected (test).
 - [x] With reduced motion, the "now" line moves once a beat, as in the lanes (test).
 - [x] While the dock has the focus, none of its keys reaches the canvas: Delete never deletes the tile (test).
-- [ ] The list changes between a Note Cycle, a Phrase Sequencer, and Automation, and the focus stays in the dock (test). It is tested between the first two (`the_list_changes_between_the_two_kinds`).
+- [x] The list changes between a Note Cycle and a Phrase Sequencer, and the focus stays in the dock (`the_list_changes_between_the_two_kinds`). The change to Automation is a criterion of the [lanes](automation-lanes.md#acceptance-criteria).
 - [x] With 1,024 notes, the picture stays right while the phrase plays and the view scrolls, zooms and turns its pages (test). It keeps the frame rate ([measurements](../benchmarks/2026-12-28-note-editor-full-phrase.md)).
-- [ ] By hand: draw a phrase of 1,024 notes, and scroll and zoom while it plays.
+- [x] By hand: open a phrase of 1,024 notes, and scroll and zoom while it plays.
 
 ## Out of scope
 

@@ -66,36 +66,67 @@ fn the_dot_sits_on_the_shape() {
     assert_eq!(y, 0.5);
 }
 
-/// A looped cycle has no plateau, so the dot of the sustain goes through the
-/// repeated stages: up from the sustain level to 1, and back.
+/// An ADSR contour that loops, with a hold: 100 ms up, 100 ms at 1, 200 ms down
+/// to 0.5, and a release of 200 ms. The bend is `power`.
+fn looping(power: f32) -> Contour {
+    let mut c = Contour::new(power);
+    c.push(ContourStage::new(ContourPart::Attack, 0.1, 0.0, 1.0, true));
+    c.push(ContourStage::new(ContourPart::Hold, 0.1, 1.0, 1.0, false));
+    c.push(ContourStage::new(ContourPart::Decay, 0.2, 1.0, 0.5, true));
+    c.push(ContourStage::new(ContourPart::Release, 0.2, 0.5, 0.0, true));
+    c.loops = true;
+    c
+}
+
+/// The part that repeats starts where the first rise passes the level that the
+/// fall ends at, on a bent rise too, and ends with the fall. A contour that does
+/// not loop has none.
+#[test]
+fn the_repeat_starts_where_the_rise_passes_its_level() {
+    let c = looping(1.0);
+    let axis = c.axis(c.seconds());
+    let round = c.repeat(&axis).expect("a part that repeats");
+    assert!((round.start - 0.5 / 6.0).abs() < 1e-5, "{round:?}");
+    assert!((round.end - 4.0 / 6.0).abs() < 1e-6 && round.level == 0.5);
+    let bent = looping(4.0);
+    let start = bent.repeat(&axis).expect("a part that repeats").start;
+    assert!((bent.level_in(0, start * 6.0) - 0.5).abs() < 1e-4, "{start}");
+    assert!(start < round.start, "a bent rise is there sooner");
+    let once = adsr();
+    assert_eq!(once.repeat(&once.axis(once.seconds())), None);
+}
+
+/// The dot of a repeated round stays in the part that repeats, at the level that
+/// plays: a rise from there to 1, the hold, and the fall. Half of the rise from
+/// 0.5 is at 0.75, where the first rise is three quarters done.
 #[test]
 fn the_dot_of_a_repeated_round_stays_in_the_repeat() {
-    let mut c = Contour::new(1.0);
-    for stage in adsr().stages() {
-        if stage.part != ContourPart::Sustain {
-            c.push(*stage);
-            continue;
+    for power in [1.0, 4.0] {
+        let c = looping(power);
+        let axis = c.axis(c.seconds());
+        let round = c.repeat(&axis).expect("a part that repeats");
+        for n in 0..=100 {
+            let place = 5.0 + 0.999 * n as f32 / 100.0;
+            let [x, y] = c.dot(&axis, place).expect("a dot");
+            assert!((round.start - 1e-4..=round.end).contains(&x), "{place}: {x}");
+            assert!((round.level - 1e-4..=1.0).contains(&y), "{place}: {y}");
         }
-        for (part, seconds, from, to) in [
-            (ContourPart::Attack, 0.1, 0.5, 1.0),
-            (ContourPart::Hold, 0.1, 1.0, 1.0),
-            (ContourPart::Decay, 0.2, 1.0, 0.5),
-        ] {
-            let mut repeat = ContourStage::new(part, seconds, from, to, part != ContourPart::Hold);
-            repeat.again = true;
-            c.push(repeat);
-        }
+        let [start, _] = c.dot(&axis, 5.0).expect("a dot");
+        assert!((start - round.start).abs() < 1e-4);
     }
+    let c = looping(1.0);
     let axis = c.axis(c.seconds());
-    let start = axis.starts[4];
-    let dots = [5.0, 5.5, 5.999].map(|place| c.dot(&axis, place).expect("a dot"));
-    assert_eq!(dots[0], [start, 0.5], "at the start of the repeat");
-    assert_eq!(dots[1][1], 1.0, "in the middle of its hold");
-    assert!((dots[2][0] - axis.starts[7]).abs() < 0.01 && (dots[2][1] - 0.5).abs() < 0.01);
-    assert!(
-        c.dot(&axis, 4.5).expect("a dot")[0] < start,
-        "the first round is before it"
-    );
+    let near = |place: f32, [x, y]: [f32; 2]| {
+        let dot = c.dot(&axis, place).expect("a dot");
+        assert!(
+            (dot[0] - x).abs() < 1e-3 && (dot[1] - y).abs() < 1e-3,
+            "{place}: {dot:?}"
+        );
+    };
+    near(5.0 + 0.5 / 3.0, [0.75 / 6.0, 0.75]);
+    near(5.5, [1.5 / 6.0, 1.0]);
+    near(5.0 + 2.5 / 3.0, [3.0 / 6.0, 0.75]);
+    near(2.5, [0.5 / 6.0, 0.5]);
 }
 
 /// A bent stage follows the sound's own fall: at the start and end it

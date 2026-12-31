@@ -2,6 +2,7 @@
 //!
 //! Spec: `docs/design/envelope.md`.
 
+use crate::cached::Cached;
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
     Channels, Contour, ContourDraw, ContourPart, ContourStage, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
@@ -241,15 +242,14 @@ const TIME_RANGES: &[ParamRange] = &[
 /// The envelope's contour for its face, in the order the stages run:
 /// delay, attack, hold, decay, the sustain's plateau, and release, each
 /// only where the mode has it, at its true time (module-faces.md, The
-/// contour form). A loop in ADSR draws one cycle of the repeat, a rise from
-/// the sustain level to 1, the hold, and a fall back, in place of the
-/// plateau; a loop in AD draws its one cycle.
+/// contour form). A loop in ADSR has no plateau: it never sits at the sustain
+/// level while the gate is held.
 fn envelope_contour(params: &[f32]) -> Contour {
     let value = |index: usize| params.get(index).copied().unwrap_or(0.0);
     let mode = Mode::from_index(value(Envelope::MODE));
     let mut contour = Contour::new(power(value(Envelope::CURVE)));
     let (ad, ar) = (mode == Mode::Ad, mode == Mode::Ar);
-    let looped = !ar && value(Envelope::LOOP) >= 0.5;
+    contour.loops = !ar && value(Envelope::LOOP) >= 0.5;
     let top = if ar {
         1.0
     } else {
@@ -264,23 +264,7 @@ fn envelope_contour(params: &[f32]) -> Contour {
         contour.push(stage(ContourPart::Hold, value(Envelope::HOLD), 1.0, 1.0, false));
         contour.push(stage(ContourPart::Decay, value(Envelope::DECAY), 1.0, end, true));
     }
-    if looped && !ad {
-        // An ADSR loop never sits at the sustain level while the gate is
-        // held: one cycle of the repeat stands in the plateau's place.
-        let again = |mut s: ContourStage| {
-            s.again = true;
-            s
-        };
-        contour.push(again(stage(
-            ContourPart::Attack,
-            value(Envelope::ATTACK),
-            end,
-            1.0,
-            true,
-        )));
-        contour.push(again(stage(ContourPart::Hold, value(Envelope::HOLD), 1.0, 1.0, false)));
-        contour.push(again(stage(ContourPart::Decay, value(Envelope::DECAY), 1.0, end, true)));
-    } else if !ad {
+    if !ad && !contour.loops {
         contour.push(stage(ContourPart::Sustain, 0.0, top, top, false));
     }
     if !ad {
@@ -344,6 +328,8 @@ struct Envelope {
     delay: f32,
     hold: f32,
     looping: bool,
+    /// The shaping power at the last curve.
+    power: Cached<f32, f32>,
 }
 
 impl Envelope {
@@ -371,6 +357,7 @@ impl Envelope {
             delay: 0.0,
             hold: 0.0,
             looping: false,
+            power: Cached::new(0.0, power),
         }
     }
 }
@@ -399,7 +386,7 @@ impl Module for Envelope {
             let release = release.at_or(i, self.release);
             // A modulated mode rounds to the nearest choice.
             let mode = mode.map_or(i, self.mode, Mode::from_index);
-            let k = power(curve.at_or(i, self.curve));
+            let k = self.power.get(curve.at_or(i, self.curve), power);
             // A modulated time below 0 counts as 0.
             let delay = delay.at_or(i, self.delay).max(0.0);
             let hold = hold.at_or(i, self.hold).max(0.0);

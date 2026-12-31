@@ -740,41 +740,7 @@ impl CanvasModel<'_> {
                         self.drag_bar(state, world, out);
                     }
                     Interaction::Handle { .. } => self.move_handle(state, screen, out),
-                    Interaction::Pad {
-                        module,
-                        widget,
-                        throw,
-                        last,
-                        position,
-                    } => {
-                        let scale = if state.modifiers.shift { 0.1 } else { 1.0 } / *throw;
-                        let moved = screen - *last;
-                        *last = screen;
-                        let next = (
-                            (position.0 + moved.x * scale).clamp(0.0, 1.0),
-                            (position.1 - moved.y * scale).clamp(0.0, 1.0),
-                        );
-                        let (module, widget, before) = (*module, *widget, *position);
-                        *position = next;
-                        self.set_pad(out, module, widget, before, next);
-                    }
-                    Interaction::Range {
-                        module,
-                        widget,
-                        grab,
-                        drag,
-                        last,
-                        position,
-                    } => {
-                        let along = drag.along(screen);
-                        let delta = drag.delta(along - *last, state.modifiers.shift);
-                        *last = along;
-                        let (next_grab, low, high) = grab.moved(position.0, position.1, delta);
-                        *grab = next_grab;
-                        let (module, widget, before) = (*module, *widget, *position);
-                        *position = (low, high);
-                        self.set_pad(out, module, widget, before, (low, high));
-                    }
+                    Interaction::Pad { .. } | Interaction::Range { .. } => self.move_pair(state, screen, out),
                     Interaction::Depth {
                         module,
                         widget,
@@ -892,6 +858,7 @@ impl CanvasModel<'_> {
                     curve @ Interaction::Curve { .. } => self.release_curve(state, curve, now, out),
                     Interaction::Crossing(press) => self.release_crossing(press, out),
                     Interaction::Handle { axes, told, .. } => Self::end_handle(state, &axes, told),
+                    Interaction::Pad { told, .. } | Interaction::Range { told, .. } => Self::end_pair(state, told),
                     Interaction::Resizing {
                         module,
                         original,
@@ -1012,8 +979,6 @@ impl CanvasModel<'_> {
                     | Interaction::Scrolling { .. }
                     | Interaction::Moving { .. }
                     | Interaction::Turning { .. }
-                    | Interaction::Pad { .. }
-                    | Interaction::Range { .. }
                     | Interaction::Depth { .. } => {}
                 }
                 if gesture {
@@ -1287,7 +1252,7 @@ impl CanvasModel<'_> {
                         let grab = bounds.and_then(|r| RangeGrab::at(r, vertical, position, high, world, self.style));
                         if let (Some(grab), Some(rect)) = (grab, bounds) {
                             let drag = ValueDrag::range(rect, vertical, state.camera.zoom, self.style);
-                            self.begin(
+                            self.begin_pair(
                                 state,
                                 Interaction::Range {
                                     module,
@@ -1296,6 +1261,7 @@ impl CanvasModel<'_> {
                                     drag,
                                     last: drag.along(screen),
                                     position: (position, high),
+                                    told: grab.told(),
                                 },
                                 out,
                             );
@@ -1318,14 +1284,16 @@ impl CanvasModel<'_> {
                         // Only with Alt held does a press move the point
                         // (panel-widgets.md, rule 2).
                         let jump = state.modifiers.alt.then(|| xy_position(area, world));
-                        self.begin(
+                        let throw = xy_throw(area, state.camera.zoom);
+                        self.begin_pair(
                             state,
                             Interaction::Pad {
                                 module,
                                 widget,
-                                throw: xy_throw(area, state.camera.zoom),
+                                throw,
                                 last: screen,
                                 position: jump.unwrap_or(before),
+                                told: Some(pair_input::told_after(before, jump.unwrap_or(before), throw)),
                             },
                             out,
                         );

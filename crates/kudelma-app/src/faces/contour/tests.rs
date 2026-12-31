@@ -200,19 +200,54 @@ fn each_stage_is_a_part_of_the_line() {
     assert!(!value.handles[4].shown, "and no Sustain to drag");
 }
 
-/// With Loop on in ADSR the cycle has no flat part, so the repeats that show in
-/// its place are the Sustain's part.
+/// The two corners of the part that repeats at `params`.
+fn corners(params: &[(&str, f32)]) -> Option<[[f32; 2]; 2]> {
+    let value = value(&ENVELOPE, face(), &node(params), None);
+    picture(&value).repeat.as_ref().map(|repeat| repeat.corners)
+}
+
+/// With Loop on in ADSR there is no flat part, so the Sustain's part is the
+/// level itself, across the part that repeats. The outline follows it.
 #[test]
-fn a_looped_cycle_stands_for_the_sustain() {
-    let looped = parts(&[("mode", 0.0), ("loop", 1.0)]);
-    let sustain = &looped[4];
-    assert!(sustain.len() > 2, "{sustain:?}");
-    assert_eq!(looped[3].last(), sustain.first(), "after the first round");
-    let heights = sustain.iter().map(|point| point[1]);
-    assert!(
-        heights.clone().fold(0.0, f32::max) > heights.fold(1.0, f32::min) + 0.1,
-        "it goes up and down"
-    );
+fn a_loops_lower_level_is_the_sustains_part() {
+    for sustain in [0.0, 0.45, 0.7, 1.0] {
+        let params = [("loop", 1.0), ("sustain", sustain)];
+        let looped = parts(&params);
+        let [[left, foot], [right, top]] = corners(&params).expect("an outline");
+        assert_eq!(looped[4], [[left, sustain], [right, sustain]]);
+        assert_eq!((foot, top), (sustain, 1.0));
+        assert_eq!(looped[3].last(), looped[4].last(), "it ends with the decay");
+        assert_eq!(looped[4].last(), looped[5].first(), "where the release starts");
+    }
+}
+
+/// The outline is there only while something repeats, and holds the whole hump
+/// in AD. Its line is the same with Loop on and off there.
+#[test]
+fn only_a_loop_has_an_outline() {
+    assert_eq!(corners(&[]), None);
+    assert_eq!(corners(&[("mode", 2.0), ("loop", 1.0)]), None, "AR has no loop");
+    let ad = [("mode", 1.0), ("loop", 1.0)];
+    assert_eq!(corners(&ad), Some([[0.0, 0.0], [1.0, 1.0]]));
+    let line = |params: &[(&str, f32)]| value(&ENVELOPE, face(), &node(params), None);
+    assert_eq!(line(&ad).curves[0].points, line(&ad[..1]).curves[0].points);
+    assert_ne!(line(&ad).key, line(&ad[..1]).key, "the switch draws the tile again");
+    assert!(!line(&ad).handles[4].shown, "AD has no Sustain to drag");
+}
+
+/// The shape that a modulated Loop plays is laid out on its own stages, left to
+/// right, also where the set shape has a plateau and it has none.
+#[test]
+fn a_modulated_loop_draws_no_line_back() {
+    let FaceDraw::Contour(draw) = face().draws else {
+        panic!("a contour");
+    };
+    let (off, on) = (node(&[]).params, node(&[("loop", 1.0)]).params);
+    for (set, live) in [(&off, &on), (&on, &off)] {
+        let points = live_points(draw, set, live, [0.0, 1.0]);
+        assert!(!points.is_empty());
+        assert!(points.windows(2).all(|pair| pair[0][0] <= pair[1][0]), "{points:?}");
+    }
 }
 
 /// A Function Generator's value with `params` set and its input at `rest`.
@@ -250,17 +285,21 @@ fn a_shape_stands_on_its_input() {
     assert_ne!(at_zero.key, below.key, "a moved input draws again");
 }
 
-/// Loop draws the next round after a seam, Hold draws no fall, and the words
-/// say both. The picture has no handles.
+/// Loop has an outline round the whole shape, from the input's level to 1, also
+/// for an input over 1. Hold draws no fall, and with it nothing repeats. The
+/// words say both. The picture has no handles.
 #[test]
 fn a_loop_and_a_hold_show_and_are_said() {
+    let corners = |value: &FaceValue| picture(value).repeat.as_ref().map(|repeat| repeat.corners);
     let once = rise_and_fall(&[], 0.0);
-    assert!(picture(&once).seam.is_none() && picture(&once).next.is_empty());
-    assert!(once.handles.is_empty());
-    let looping = rise_and_fall(&[("loop", 1.0)], 0.0);
-    assert!(picture(&looping).seam.is_some() && !picture(&looping).next.is_empty());
-    assert!(looping.line.ends_with(", loops."), "{}", looping.line);
-    let held = rise_and_fall(&[("hold", 1.0)], 0.0);
+    assert!(corners(&once).is_none() && once.handles.is_empty());
+    for (rest, foot, top) in [(0.0, 0.0, 1.0), (0.5, 0.5, 1.0), (-1.0, 0.0, 1.0), (2.0, 0.5, 1.0)] {
+        let looping = rise_and_fall(&[("loop", 1.0)], rest);
+        assert_eq!(corners(&looping), Some([[0.0, foot], [1.0, top]]), "In at {rest}");
+        assert!(looping.line.ends_with(", loops."), "{}", looping.line);
+    }
+    let held = rise_and_fall(&[("hold", 1.0), ("loop", 1.0)], 0.0);
+    assert!(corners(&held).is_none());
     assert!(held.line.ends_with(", holds at the top."), "{}", held.line);
 }
 

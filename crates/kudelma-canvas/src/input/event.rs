@@ -517,6 +517,11 @@ pub enum CanvasEvent {
     /// reports the handle's slider as the focused part, or the knob twin a
     /// drag speaks through (module-faces.md, What a drag says).
     HandleFocused(Option<FocusedHandle>),
+    /// Which value of the focused range or XY pad a drag speaks through
+    /// changed, or a key ended it; sent after `FocusChanged` when both
+    /// change. The tree reports that value's slider as the focused part
+    /// (panel-widgets.md, What a drag of two values says).
+    PartHeard(Option<ControlPart>),
     /// The cell the keyboard is on inside the focused step grid changed,
     /// or a grab on it began or ended, or the keyboard left the grid's
     /// inside; sent after `FocusChanged` when both change. The tree reports

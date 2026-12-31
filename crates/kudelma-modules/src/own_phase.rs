@@ -12,6 +12,8 @@
 //! modulation, and what its depth means:
 //! [Phase modulation and FM](../../../docs/learn/phase-modulation.md).
 
+use crate::cached::Cached;
+use crate::hz_run::{HzRun, RUN};
 use kudelma_core::signal::{WrapDetector, pitch};
 use kudelma_core::{
     Channels, ModuleDescriptor, Param, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, SignalType,
@@ -125,6 +127,24 @@ pub(crate) const OWN_OCTAVE: ParamSpec = ParamSpec {
     ..OCTAVE_PARAM
 };
 
+/// The step per frame of a phase that plays `pitch`, knobs counted.
+#[inline]
+fn step_at(pitch: f32, sample_rate: f32) -> f64 {
+    // A high pitch overflows `to_hz` to infinity, and `step_for` limits
+    // that, so a patch recovers when the pitch comes back (#121). A
+    // pitch that is not a number runs at the same largest step, not at
+    // the step of 0 `step_for` gives NaN, so the phase keeps moving
+    // (oscillators.md, rule 5).
+    step_of(pitch::to_hz(pitch), sample_rate)
+}
+
+/// The step of a frame at `hz`.
+#[inline]
+fn step_of(hz: f32, sample_rate: f32) -> f64 {
+    let hz = if hz.is_nan() { f32::INFINITY } else { hz };
+    Phasor::step_for(hz, sample_rate)
+}
+
 /// A phase that runs at a pitch, shifted by a tune in semitones and an
 /// octave. Phase runs one, and so does every module with an own phase
 /// while its phase input has no cable (oscillators.md, rule 1). Sharing it
@@ -144,6 +164,11 @@ pub(crate) struct PitchedPhase {
     /// True while a phase cable replaced this phase in the last frame read,
     /// so it played no pitch of its own.
     cabled: bool,
+    /// The step at the last pitch, knobs counted. A held note asks for the
+    /// same one on every frame.
+    step: Cached<f32, f64>,
+    /// The pitches of a run of frames in Hz.
+    hz: HzRun,
 }
 
 impl PitchedPhase {
@@ -156,6 +181,8 @@ impl PitchedPhase {
             octave: 0.0,
             moved: 0.0,
             cabled: false,
+            step: Cached::new(0.0, |pitch| step_at(pitch, sample_rate)),
+            hz: HzRun::new(0.0),
         }
     }
 
@@ -176,7 +203,50 @@ impl PitchedPhase {
     /// rounds to a whole octave as the knob does.
     #[inline]
     pub(crate) fn tick(&mut self, i: usize, pitch_in: f32, tune: Param<'_>, octave: Param<'_>) -> f32 {
-        let step = self.step(i, pitch_in, tune, octave);
+        let (pitch, sample_rate) = (self.played(i, pitch_in, tune, octave), self.sample_rate);
+        let step = self.step.get(pitch, |pitch| step_at(pitch, sample_rate));
+        self.tick_by(step)
+    }
+
+    /// The steps of `frames` frames from `start`, as [`step`](Self::step)
+    /// gives them, for a module that then moves by each with
+    /// [`tick_by`](Self::tick_by).
+    #[inline]
+    pub(crate) fn steps(
+        &mut self,
+        start: usize,
+        frames: usize,
+        pitch_in: &[f32],
+        (tune, octave): (Param<'_>, Param<'_>),
+    ) -> [f64; RUN] {
+        let mut pitches = [0.0; RUN];
+        for (i, pitch) in (start..start + frames).zip(&mut pitches) {
+            *pitch = self.played(i, pitch_in[i], tune, octave);
+        }
+        let sample_rate = self.sample_rate;
+        self.hz.of(&pitches, frames).map(|hz| step_of(hz, sample_rate))
+    }
+
+    /// The phases of every frame of `out` at the pitches of `pitch_in`, as
+    /// [`tick`](Self::tick) gives them one at a time.
+    pub(crate) fn fill(&mut self, pitch_in: &[f32], knobs: (Param<'_>, Param<'_>), out: &mut [f32]) {
+        // A copy of its own, so the phase need not go through memory on
+        // every frame.
+        let mut phasor = self.phasor;
+        for (run, out) in out.chunks_mut(RUN).enumerate() {
+            let steps = self.steps(run * RUN, out.len(), pitch_in, knobs);
+            for (out, &step) in out.iter_mut().zip(&steps) {
+                *out = phasor.tick(step);
+            }
+            self.moved = steps[out.len() - 1];
+        }
+        self.phasor = phasor;
+        self.cabled = false;
+    }
+
+    /// The phase for this frame, then one step on by `step`.
+    #[inline]
+    pub(crate) fn tick_by(&mut self, step: f64) -> f32 {
         self.moved = step;
         self.cabled = false;
         self.phasor.tick(step)
@@ -188,16 +258,14 @@ impl PitchedPhase {
     /// [`tick`]: Self::tick
     #[inline]
     pub(crate) fn step(&self, i: usize, pitch_in: f32, tune: Param<'_>, octave: Param<'_>) -> f64 {
+        step_at(self.played(i, pitch_in, tune, octave), self.sample_rate)
+    }
+
+    /// The pitch that plays at frame `i`: `pitch` plus the knobs.
+    #[inline]
+    fn played(&self, i: usize, pitch_in: f32, tune: Param<'_>, octave: Param<'_>) -> f32 {
         let octave = octave.map_or(i, self.octave, f32::round);
-        let offset = tune.at_or(i, self.tune) * pitch::PER_SEMITONE + octave * pitch::PER_OCTAVE;
-        // A high pitch overflows `to_hz` to infinity, and `step_for` limits
-        // that, so a patch recovers when the pitch comes back (#121). A
-        // pitch that is not a number runs at the same largest step, not at
-        // the step of 0 `step_for` gives NaN, so the phase keeps moving
-        // (oscillators.md, rule 5).
-        let hz = pitch::to_hz(pitch_in + offset);
-        let hz = if hz.is_nan() { f32::INFINITY } else { hz };
-        Phasor::step_for(hz, self.sample_rate)
+        pitch_in + (tune.at_or(i, self.tune) * pitch::PER_SEMITONE + octave * pitch::PER_OCTAVE)
     }
 
     /// The phase for this frame, then one step on by `step`. With `restart`,

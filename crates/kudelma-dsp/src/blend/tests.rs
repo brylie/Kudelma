@@ -274,3 +274,17 @@ fn a_zero_length_fade_is_one_sample() {
     assert_eq!(fade.tick(1).to, 1);
     assert!(!fade.is_fading());
 }
+
+/// A select rests at the member it plays alone, and not at another one or
+/// during a fade.
+#[test]
+fn a_select_rests_at_the_member_it_plays() {
+    let mut fade = MemberFade::new(4, 0);
+    assert!(fade.rests_at(0) && !fade.rests_at(1));
+    fade.tick(1);
+    assert!(!fade.rests_at(0) && !fade.rests_at(1));
+    while fade.is_fading() {
+        fade.tick(1);
+    }
+    assert!(fade.rests_at(1) && !fade.rests_at(0));
+}

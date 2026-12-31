@@ -2,6 +2,8 @@
 //! `key_track` switch, and its amount, which move the cutoff with the note.
 //! Spec: `docs/design/filters.md`, Key tracking.
 
+use crate::hz_run::RUN;
+use kudelma_core::signal::pitch;
 use kudelma_core::{
     Channels, ModuleDescriptor, Param, ParamOptions, ParamSpec, PortDefault, PortRange, PortSpec, SignalType,
 };
@@ -132,10 +134,65 @@ impl KeyTrack {
         if share == 0.0 { 0.0 } else { share * pitch }
     }
 
+    /// The share of the note that [`tick`](Self::tick) adds on every frame
+    /// while nothing about it moves, or `None` while something may.
+    #[inline]
+    fn resting_share(&self, on: Param<'_>, amount: Param<'_>) -> Option<f32> {
+        let still = !on.is_modulated()
+            && !amount.is_modulated()
+            && self.gate.target() == f32::from(u8::from(self.on))
+            && self.gate.gliding().is_none()
+            && self.amount.gliding().is_none();
+        still.then(|| self.gate.current() * self.amount.current().clamp(0.0, MOST))
+    }
+
     /// Snaps the switch and the amount to their knobs.
     pub(crate) fn reset(&mut self) {
         self.gate.reset(f32::from(u8::from(self.on)));
         self.amount.reset(self.amount.target());
+    }
+}
+
+/// What sets the cutoff of a filter with key tracking, for one call.
+#[derive(Clone, Copy)]
+pub(crate) struct CutoffIn<'a> {
+    /// The modulated cutoff in Hz.
+    pub(crate) cutoff: Param<'a>,
+    /// The modulated key track switch.
+    pub(crate) on: Param<'a>,
+    /// The modulated key track amount.
+    pub(crate) amount: Param<'a>,
+    /// The cutoff input, in pitch units.
+    pub(crate) add: &'a [f32],
+    /// The note input, in pitch units.
+    pub(crate) note: &'a [f32],
+}
+
+impl CutoffIn<'_> {
+    /// The cutoff in pitch units on each of `frames` frames from `start`:
+    /// the knob, the cutoff input, and what the note adds. The knob and the
+    /// key track move on by those frames.
+    #[inline]
+    pub(crate) fn run(&self, start: usize, frames: usize, knob: &mut Smoothed, track: &mut KeyTrack) -> [f32; RUN] {
+        let mut pitches = [0.0; RUN];
+        let inputs = self.add[start..].iter().zip(&self.note[start..]).take(frames);
+        let share = track
+            .resting_share(self.on, self.amount)
+            .filter(|_| !self.cutoff.is_modulated() && knob.gliding().is_none());
+        if let Some(share) = share {
+            let cutoff = knob.current();
+            for (pitch, (&add, &note)) in pitches.iter_mut().zip(inputs) {
+                *pitch = cutoff + add + if share == 0.0 { 0.0 } else { share * note };
+            }
+            return pitches;
+        }
+        for (i, (pitch, (&add, &note))) in (start..).zip(pitches.iter_mut().zip(inputs)) {
+            // The knob ticks even while it is modulated, so a removed
+            // assignment goes on with the glide from here.
+            let cutoff = self.cutoff.map_or(i, knob.tick(), pitch::from_hz);
+            *pitch = cutoff + add + track.tick(i, self.on, self.amount, note);
+        }
+        pitches
     }
 }
 

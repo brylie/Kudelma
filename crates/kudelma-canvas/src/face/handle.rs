@@ -99,6 +99,13 @@ pub enum Grip {
     /// A part of a contour's own line, as it is drawn, and where that part
     /// ends. A part of no length has no line.
     Part { line: Vec<Point>, end: Point },
+    /// The lower level of the part of a contour that repeats: a straight line
+    /// that shows only while it is lit, and the fall over it, which ends there.
+    Level {
+        line: Vec<Point>,
+        fall: Vec<Point>,
+        end: Point,
+    },
     /// A reticle on a place of a map, whose well cuts it.
     Reticle { at: Point, well: Rect },
 }
@@ -111,15 +118,21 @@ impl Grip {
         Some(match &value.picture {
             FacePicture::Contour(picture) => {
                 let part = picture.parts.get(index).map_or(&[][..], Vec::as_slice);
-                let line = super::contour::cut_at_edge(part);
-                Self::Part {
+                let placed = |points: &[[f32; 2]]| -> Vec<Point> {
+                    let line = super::contour::cut_at_edge(points);
                     // One point is the start of a part past the plot's edge.
-                    line: if line.len() > 1 {
-                        line.iter().map(|&[x, y]| layout.at(x, y)).collect()
-                    } else {
-                        Vec::new()
+                    let line = if line.len() > 1 { line } else { Vec::new() };
+                    line.iter().map(|&[x, y]| layout.at(x, y)).collect()
+                };
+                let line = placed(part);
+                let level = picture.repeat.as_ref().and_then(|repeat| repeat.level.as_ref());
+                match level.filter(|(handle, _)| *handle == index) {
+                    Some((_, fall)) => Self::Level {
+                        line,
+                        fall: placed(fall),
+                        end: at,
                     },
-                    end: at,
+                    None => Self::Part { line, end: at },
                 }
             }
             FacePicture::StateSpace(_) => Self::Reticle {
@@ -138,14 +151,14 @@ impl Grip {
 
     /// Whether a press can take it: a part of no length has no line to press.
     pub fn takes_press(&self) -> bool {
-        !matches!(self, Self::Part { line, .. } if line.is_empty())
+        !matches!(self, Self::Part { line, .. } | Self::Level { line, .. } if line.is_empty())
     }
 
     /// The middle of it, where a press takes it.
     pub fn centre(&self) -> Point {
         match self {
             Self::Dot(at) | Self::Reticle { at, .. } => *at,
-            Self::Part { line, end } => halfway(line).unwrap_or(*end),
+            Self::Part { line, end } | Self::Level { line, end, .. } => halfway(line).unwrap_or(*end),
         }
     }
 
@@ -155,7 +168,7 @@ impl Grip {
         match self {
             Self::Dot(at) => around(&[*at], handle.size * 0.5),
             Self::Reticle { at, .. } => around(&[*at], DARK.faces.reticle.reach),
-            Self::Part { .. } => around(&self.line(), handle.part * 0.5),
+            Self::Part { .. } | Self::Level { .. } => around(&self.line(), handle.part * 0.5),
         }
     }
 
@@ -165,7 +178,7 @@ impl Grip {
         match self {
             Self::Dot(at) => around(&[*at], DARK.faces.handle.target * 0.5),
             Self::Reticle { at, .. } => around(&[*at], DARK.faces.reticle.target * 0.5),
-            Self::Part { .. } => around(&self.line(), DARK.faces.handle.reach),
+            Self::Part { .. } | Self::Level { .. } => around(&self.line(), DARK.faces.handle.reach),
         }
     }
 
@@ -174,11 +187,23 @@ impl Grip {
     pub(crate) fn distance(&self, world: Point) -> Option<f32> {
         match self {
             Self::Dot(at) | Self::Reticle { at, .. } => self.target().contains(world).then(|| at.distance(world)),
-            Self::Part { line, .. } => line
-                .windows(2)
-                .map(|pair| away(world, pair[0], pair[1]))
-                .reduce(f32::min)
-                .filter(|&far| far <= DARK.faces.handle.reach),
+            Self::Part { line, .. } => from_line(world, line),
+            Self::Level { line, fall, .. } => {
+                let (first, last) = (line.first()?, line.last()?);
+                let gap = DARK.faces.contour.repeat_gap;
+                if world.x < first.x - gap || world.x > last.x + gap {
+                    return None;
+                }
+                let far = from_line(world, line)?;
+                // Between the fall and the level it ends at, a press takes the
+                // level: it counts as no farther than the fall, and the later
+                // of two that are as near takes it. On the fall as it is drawn,
+                // a press takes the fall, however steep it is.
+                let drawn = DARK.faces.curve.width * 0.5;
+                let under = from_line(world, fall).filter(|&fall| fall > drawn);
+                let under = under.filter(|_| is_under(world, fall));
+                Some(under.map_or(far, |fall| far.min(fall)))
+            }
         }
     }
 
@@ -186,11 +211,11 @@ impl Grip {
     /// length a short upright mark at its place.
     fn line(&self) -> Vec<Point> {
         match self {
-            Self::Part { line, end } if line.is_empty() => {
+            Self::Part { line, end } | Self::Level { line, end, .. } if line.is_empty() => {
                 let half = Vector::new(0.0, DARK.faces.handle.upright * 0.5);
                 vec![*end - half, *end + half]
             }
-            Self::Part { line, .. } => line.clone(),
+            Self::Part { line, .. } | Self::Level { line, .. } => line.clone(),
             Self::Dot(at) | Self::Reticle { at, .. } => vec![*at],
         }
     }
@@ -208,13 +233,16 @@ impl Grip {
                     .into()
             }
             // The line itself is what a player sees at rest.
-            Self::Part { .. } if !lit => Vec::new(),
+            Self::Part { .. } | Self::Level { .. } if !lit => Vec::new(),
             Self::Part { .. } => {
                 let line = self.line();
                 let under = stroke(&line, handle.part + 2.0 * handle.gap, style.surfaces.face_well);
                 let over = stroke(&line, handle.part, style.roles.value);
                 under.into_iter().chain(over).collect()
             }
+            // With no gap round it: the fall runs into it, and a gap would
+            // cut its end off.
+            Self::Level { .. } => stroke(&self.line(), handle.part, style.roles.value),
             Self::Reticle { at, well } => reticle(*at, *well, colour(lit, style.surfaces.text, style), px, style),
         }
     }
@@ -234,7 +262,7 @@ impl Grip {
                 rect: self.bounds(),
                 radius: style.canvas.controls.handle_radius,
             }),
-            Self::Part { .. } => None,
+            Self::Part { .. } | Self::Level { .. } => None,
         }
     }
 
@@ -242,11 +270,14 @@ impl Grip {
     /// the part's gap, for the part's marks to be drawn over.
     pub(crate) fn ringed(&self, width: f32, style: &Style) -> Vec<Shape> {
         let handle = &style.faces.handle;
-        stroke(
-            &self.line(),
-            handle.part + 2.0 * (handle.gap + width),
-            style.roles.focus,
-        )
+        let line = self.line();
+        let gap = handle.part + 2.0 * handle.gap;
+        let mut shapes = stroke(&line, gap + 2.0 * width, style.roles.focus);
+        // A level draws no gap of its own, so it is part of its ring.
+        if matches!(self, Self::Level { .. }) {
+            shapes.extend(stroke(&line, gap, style.surfaces.face_well));
+        }
+        shapes
     }
 }
 
@@ -272,6 +303,23 @@ fn halfway(line: &[Point]) -> Option<Point> {
     })?;
     let share = if long(pair) > 0.0 { left / long(pair) } else { 0.0 };
     Some(pair[0] + (pair[1] - pair[0]) * share)
+}
+
+/// How far `world` is from `line`, within the reach of a press.
+fn from_line(world: Point, line: &[Point]) -> Option<f32> {
+    let far = line.windows(2).map(|pair| away(world, pair[0], pair[1]));
+    far.reduce(f32::min).filter(|&far| far <= DARK.faces.handle.reach)
+}
+
+/// Whether `world` is under `line`, which runs from left to right.
+fn is_under(world: Point, line: &[Point]) -> bool {
+    line.windows(2)
+        .find(|pair| pair[0].x < pair[1].x && (pair[0].x..=pair[1].x).contains(&world.x))
+        .is_some_and(|pair| {
+            let share = (world.x - pair[0].x) / (pair[1].x - pair[0].x);
+            let height = pair[0].y + (pair[1].y - pair[0].y) * share;
+            world.y > height
+        })
 }
 
 /// How far `world` is from the line between `from` and `to`.

@@ -148,6 +148,30 @@ fn a_face_handle_changes_nothing() {
     }
 }
 
+/// A drag of an XY pad or a range changes nothing in learn mode, so the focus
+/// stays on the whole control. Out of the mode it speaks through one value
+/// (panel-widgets.md, What a drag of two values says).
+#[test]
+fn a_drag_of_two_values_changes_nothing() {
+    for (module, param) in [
+        (&kudelma_modules::ui::XY_PAD, "x"),
+        (&kudelma_modules::rand::RANDOM, "low"),
+    ] {
+        for learning in [false, true] {
+            let what = format!("{}, learning: {learning}", module.name);
+            let mut ui = window(module);
+            if learning {
+                learn(&mut ui);
+            }
+            // The middle of the pad, and of the range's band.
+            let at = ui.control(1, param);
+            let dragged = made(&mut ui, |ui| drop(ui.drag(at, away(at), 6)));
+            assert_eq!(dragged == 0, learning, "a drag on {what}");
+            assert_eq!(ui.app().a11y.part.is_none(), learning, "the focus on {what}");
+        }
+    }
+}
+
 /// A click and a drag on a step change nothing in learn mode, and say why.
 #[test]
 fn a_press_on_a_step_changes_nothing() {

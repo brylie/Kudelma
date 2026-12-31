@@ -147,7 +147,7 @@ If a gesture is cut off (the pointer is released outside the window, the window 
 
 ### History limit
 
-The history keeps the last **200 steps**. When a new step would make it longer, the oldest step is dropped. A step stores only what it needs to reverse and replay itself (ids, old and new values, a removed module's parameters), so 200 small steps cost little memory. The limit is a constant in the code.
+The history keeps the last **200 steps**. When a new step would make it longer, the oldest step is dropped. A step stores only what it needs to reverse and replay itself (ids, old and new values, a removed module's parameters), so 200 small steps cost little memory. A step that changes the sub-patches, or adds or removes a module, also holds the levels before and after it, with the ids of what is in the patch at that moment. It does not hold the ids of modules that were removed earlier. *Why:* a long session adds and removes many modules, and memory must not grow with each one (NFR-REL-03). The limit is a constant in the code.
 
 ### Memory
 
@@ -226,6 +226,7 @@ The edit log itself lives in `kudelma-app` and knows nothing about the audio thr
 - [x] Undo of a screen edit on a mapped parameter sets the value from before the edit, even after the hardware moved it.
 - [x] A new edit after an undo drops the redo steps.
 - [x] The history keeps 200 steps; the 201st edit drops the oldest.
+- [x] A step holds the ids of the patch as it is, not of every module there was, and no id is given twice (`undo/tests/gone.rs`).
 - [ ] Opening a patch clears the history, and the buttons are disabled.
 - [ ] Undo and redo work from the keyboard and from the toolbar; the toolbar hover text and the status bar name the step.
 - [ ] Undo and redo shortcuts do nothing to the patch while a text field is being edited. Until a field moves to the UI layer, they do nothing at all; after, they act on the typing in the field.

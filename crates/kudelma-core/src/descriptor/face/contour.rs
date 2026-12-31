@@ -6,17 +6,13 @@
 
 use kudelma_dsp::envelope::fall;
 
-/// Most stages one contour has: delay, attack, hold, decay, the plateau or
-/// one looped cycle of three, and release.
-pub const CONTOUR_STAGES: usize = 9;
+/// Most stages one contour has: delay, attack, hold, decay, the plateau, and
+/// release.
+pub const CONTOUR_STAGES: usize = 6;
 
 /// The share of the axis a sustain plateau takes, whatever the times
 /// (module-faces.md, The contour form, The axis).
 pub const PLATEAU_SHARE: f32 = 0.25;
-
-/// The share of the axis kept for the start of the next round of a contour
-/// that loops (module-faces.md, The contour form, A rise and a fall).
-pub const NEXT_SHARE: f32 = 0.25;
 
 /// A stage of a contour, as the module's display value `place` numbers it:
 /// the stage's number plus how far through it the envelope is.
@@ -91,9 +87,6 @@ pub struct ContourStage {
     pub to: f32,
     /// True for a timed stage the Curve parameter bends.
     pub bends: bool,
-    /// True for a stage of a looped cycle, drawn after the first: the
-    /// handles and the dot stand on the first stage of their part.
-    pub again: bool,
     /// True for a plateau: a level held for as long as something else says,
     /// so it has a share of the axis and no time.
     pub held: bool,
@@ -109,7 +102,6 @@ impl ContourStage {
             from,
             to,
             bends,
-            again: false,
             held: matches!(part, ContourPart::Sustain),
         }
     }
@@ -129,9 +121,20 @@ pub struct Contour {
     count: usize,
     /// The bend of each timed stage, from `kudelma_dsp::envelope::power`.
     pub power: f32,
-    /// True when it starts again at its end, so the start of the next round
-    /// is drawn after a seam.
+    /// True when its rise and its fall repeat ([`Contour::repeat`]).
     pub loops: bool,
+}
+
+/// The part of a contour that repeats, on its axes from 0 to 1. It reaches up
+/// to 1 (module-faces.md, The contour form, The part that repeats).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ContourRepeat {
+    /// Where the first rise passes `level`.
+    pub start: f32,
+    /// Where the fall ends.
+    pub end: f32,
+    /// The level that the fall ends at, and the next round starts from.
+    pub level: f32,
 }
 
 /// Where each stage lies on the axis, from 0 at the left to 1 at the right:
@@ -185,8 +188,7 @@ impl Contour {
     /// drag). A contour of no time at all spreads its stages evenly.
     pub fn axis(&self, seconds: f32) -> ContourAxis {
         let plateau = if self.has_plateau() { PLATEAU_SHARE } else { 0.0 };
-        let next = if self.loops { NEXT_SHARE } else { 0.0 };
-        let timed_share = 1.0 - plateau - next;
+        let timed_share = 1.0 - plateau;
         let mut starts = [0.0; CONTOUR_STAGES + 1];
         let mut at = 0.0;
         for (i, stage) in self.stages().iter().enumerate() {
@@ -203,11 +205,6 @@ impl Contour {
         ContourAxis { seconds, starts }
     }
 
-    /// Where the next round starts on the axis, for a contour that loops.
-    pub fn seam(&self, axis: &ContourAxis) -> Option<f32> {
-        self.loops.then(|| axis.start(self.count))
-    }
-
     /// The level of stage `index` at `x` through it, from 0 to 1.
     pub fn level_in(&self, index: usize, x: f32) -> f32 {
         let Some(stage) = self.stages().get(index) else {
@@ -220,99 +217,121 @@ impl Contour {
         stage.from + (stage.to - stage.from) * gone
     }
 
-    /// The first stage of `part` that is not a looped repeat.
-    fn first(&self, part: ContourPart) -> Option<usize> {
-        self.stages().iter().position(|s| s.part == part && !s.again)
+    /// The stage of `part`, if it has one.
+    fn stage(&self, part: ContourPart) -> Option<usize> {
+        self.stages().iter().position(|s| s.part == part)
     }
 
-    /// The start of the next round of a contour that loops, up to the axis's
-    /// end, as [`Contour::points`] gives a round. Empty for one that does not
-    /// loop, and where a held axis leaves the seam past its end.
-    pub fn next_points(&self, axis: &ContourAxis, per_stage: usize, out: &mut Vec<[f32; 2]>) {
-        let Some(seam) = self.seam(axis).filter(|&seam| seam > 0.0 && seam < 1.0) else {
-            return;
-        };
-        let mut round = Vec::new();
-        self.points(axis, per_stage, &mut round);
-        for [x, y] in round {
-            let x = x + seam;
-            if x <= 1.0 {
-                out.push([x, y]);
-                continue;
-            }
-            // The line stops at the edge, on its own slope.
-            if let Some(&[from, level]) = out.last().filter(|p| p[0] < 1.0) {
-                out.push([1.0, level + (y - level) * (1.0 - from) / (x - from)]);
-            }
-            return;
+    /// The rise and the fall of the part that repeats, for a contour that
+    /// loops.
+    fn round(&self) -> Option<[usize; 2]> {
+        let either = |a, b| self.stage(a).or_else(|| self.stage(b));
+        self.loops.then_some(())?;
+        Some([
+            either(ContourPart::Attack, ContourPart::Rise)?,
+            either(ContourPart::Decay, ContourPart::Fall)?,
+        ])
+    }
+
+    /// How far through its rise, stage `index`, the shape passes `level`. A
+    /// bent rise has no simple inverse, so it halves the way until the steps
+    /// are far smaller than a pixel.
+    fn passes(&self, index: usize, level: f32) -> f32 {
+        if level <= self.level_in(index, 0.0) {
+            return 0.0;
         }
+        if level >= self.level_in(index, 1.0) {
+            return 1.0;
+        }
+        let (mut low, mut high) = (0.0, 1.0);
+        for _ in 0..20 {
+            let middle = (low + high) * 0.5;
+            if self.level_in(index, middle) < level {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        high
+    }
+
+    /// Where stage `index` is on the axis, `progress` of the way through it.
+    fn across(axis: &ContourAxis, index: usize, progress: f32) -> f32 {
+        axis.starts[index] + (axis.starts[index + 1] - axis.starts[index]) * progress
+    }
+
+    /// The part that repeats, for a contour that loops: from where the first
+    /// rise passes the level that the fall ends at, to the end of the fall.
+    pub fn repeat(&self, axis: &ContourAxis) -> Option<ContourRepeat> {
+        let [rise, fall] = self.round()?;
+        let level = self.stages[fall].to;
+        Some(ContourRepeat {
+            start: Self::across(axis, rise, self.passes(rise, level)),
+            end: axis.starts[fall + 1],
+            level,
+        })
     }
 
     /// Where the handle of `part` stands, `[x, y]` from 0 to 1: at the end
     /// of its stage, or for the sustain at the middle of the plateau, at its
-    /// level. A contour with no plateau puts the sustain at the decay's end.
+    /// level. A contour that loops has no plateau, so there it is the middle of
+    /// the part that repeats, at the level that part goes down to.
     pub fn handle(&self, axis: &ContourAxis, part: ContourPart) -> Option<[f32; 2]> {
-        if part == ContourPart::Sustain
-            && let Some(i) = self.first(ContourPart::Sustain)
-        {
-            let x = (axis.starts[i] + axis.starts[i + 1]) * 0.5;
-            return Some([x, self.stages[i].from]);
+        if part == ContourPart::Sustain {
+            if let Some(i) = self.stage(part) {
+                return Some([Self::across(axis, i, 0.5), self.stages[i].from]);
+            }
+            if let Some(round) = self.repeat(axis) {
+                return Some([(round.start + round.end) * 0.5, round.level]);
+            }
         }
-        let part = if part == ContourPart::Sustain {
-            ContourPart::Decay
-        } else {
-            part
-        };
-        let i = self.first(part)?;
+        let i = self.stage(part)?;
         Some([axis.starts[i + 1], self.stages[i].to])
     }
 
-    /// Where the dot for `place` stands, `[x, y]` from 0 to 1: on the first
-    /// stage of its part, `progress` of the way through it. A looped cycle has
-    /// no plateau, so there the sustain's progress goes through the repeated
-    /// stages, an equal share each. `None` at idle or for a stage the contour
-    /// does not draw.
+    /// Where the dot for `place` stands, `[x, y]` from 0 to 1: on the stage of
+    /// its part, `progress` of the way through it. A contour that loops has no
+    /// plateau, so there the sustain's progress goes through a repeated round,
+    /// a third each for its rise, its stay at 1, and its fall. A repeated rise
+    /// starts at the level the fall ends at, and its dot is where the first rise
+    /// has the level it plays. `None` at idle or for a stage the contour does
+    /// not draw.
     pub fn dot(&self, axis: &ContourAxis, place: f32) -> Option<[f32; 2]> {
         if !place.is_finite() || place < 1.0 {
             return None;
         }
         let part = ContourPart::from_number(place as u32)?;
-        let mut progress = place.fract();
-        let i = match self.first(part) {
-            Some(i) => i,
-            None if part == ContourPart::Sustain => {
-                let repeats = self.stages().iter().filter(|stage| stage.again).count();
-                progress *= repeats as f32;
-                let nth = progress as usize;
-                progress = progress.fract();
-                self.stages()
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, stage)| stage.again)
-                    .nth(nth)?
-                    .0
+        let progress = place.fract();
+        let on = |i: usize, progress: f32| Some([Self::across(axis, i, progress), self.level_in(i, progress)]);
+        if let Some(i) = self.stage(part) {
+            return on(i, progress);
+        }
+        let [rise, fall] = self.round().filter(|_| part == ContourPart::Sustain)?;
+        let through = progress * 3.0;
+        match through as usize {
+            0 => {
+                let from = self.stages[fall].to;
+                let level = from + (1.0 - from) * self.level_in(rise, through);
+                Some([Self::across(axis, rise, self.passes(rise, level)), level])
             }
-            None => return None,
-        };
-        let x = axis.starts[i] + (axis.starts[i + 1] - axis.starts[i]) * progress;
-        Some([x, self.level_in(i, progress)])
+            1 => on(self.stage(ContourPart::Hold)?, through.fract()),
+            _ => on(fall, through.fract()),
+        }
     }
 
     /// Points along the piece of the shape that `part` sets, as
-    /// [`Contour::points`] gives the whole: the first stage of the part, or for
-    /// the sustain of a looped cycle, which has no plateau, every repeat of the
-    /// cycle, which goes up and down with it. None for a stage of no width.
+    /// [`Contour::points`] gives the whole. The sustain of a contour that loops
+    /// has no plateau: its piece is the level itself, across the part that
+    /// repeats. None for a piece of no width.
     pub fn part(&self, axis: &ContourAxis, part: ContourPart, per_stage: usize, out: &mut Vec<[f32; 2]>) {
-        let repeats = part == ContourPart::Sustain && self.first(part).is_none();
-        for (i, stage) in self.stages().iter().enumerate() {
-            let is_its = if repeats {
-                stage.again
-            } else {
-                self.first(part) == Some(i)
-            };
-            if is_its && axis.starts[i + 1] > axis.starts[i] {
+        if let Some(i) = self.stage(part) {
+            if axis.starts[i + 1] > axis.starts[i] {
                 self.stage_points(axis, i, per_stage, out);
             }
+        } else if part == ContourPart::Sustain
+            && let Some(round) = self.repeat(axis).filter(|round| round.end > round.start)
+        {
+            out.extend([[round.start, round.level], [round.end, round.level]]);
         }
     }
 

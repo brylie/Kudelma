@@ -163,6 +163,7 @@ impl Snapshot {
         let transient = hierarchy.undo_skip_ids();
         let mut without_fades = hierarchy.clone();
         without_fades.carry_fading_from(&Hierarchy::flat());
+        without_fades.forget_removed(graph);
         Self {
             hierarchy: without_fades,
             layouts,

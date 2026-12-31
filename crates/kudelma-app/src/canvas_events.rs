@@ -160,6 +160,7 @@ impl App {
             CanvasEvent::ExposeHint(hint) => self.session.pane.hint = hint,
             CanvasEvent::GridHint(hint) => self.session.grid.hint = hint,
             CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
+            CanvasEvent::PartHeard(part) => self.a11y.part = part,
             CanvasEvent::GridScrolled { module, widget, first } => self.scroll_grid(module, widget, first),
             CanvasEvent::AppListPicked {
                 module,
@@ -225,6 +226,7 @@ impl App {
                 // A handle or a cell picked in the new focus follows as its
                 // own event.
                 self.a11y.handle = None;
+                self.a11y.part = None;
                 self.a11y.piano = None;
                 self.a11y.on_add_step = false;
                 // Keys that leave a curve take back its grab's line too.
