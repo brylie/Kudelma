@@ -42,7 +42,7 @@ Four rows of steps, each with its own length and rate, that drift against each o
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Source** (`read`) | Phase, Clock, or Select | Phase | Where the step comes from: the phase, each clock, or the Select input, with a phase cable overriding all three. |
-| **Division** (`division`) | 1 to 64, whole numbers | 16 | Steps of the shared count per phase cycle, used in Phase mode or with a phase cable. |
+| **Division** (`division`) | 1 to 64, whole numbers | 16 | Steps of the shared count per phase cycle, used in Phase mode, with a phase cable, or in Clock mode with no cable in Clock. |
 | **Steps 1** (`steps1`) | 1 to 64, whole numbers | 16 | How many steps the row plays before it starts again. |
 | **Steps 2** (`steps2`) | 1 to 64, whole numbers | 16 | How many steps the row plays before it starts again. |
 | **Steps 3** (`steps3`) | 1 to 64, whole numbers | 16 | How many steps the row plays before it starts again. |

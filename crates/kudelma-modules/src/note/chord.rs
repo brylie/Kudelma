@@ -155,7 +155,7 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
             &["clock", "select"],
         )
         .input_choices(&[InputChoices::new("clock", &[1]).or(0, "follows the song"), InputChoices::new("select", &[2])]),
-        whole("division", "Division", "Steps per phase cycle, used in Phase mode or with a phase cable.", 1.0, 64.0, 1.0),
+        whole("division", "Division", "Steps per phase cycle, used in Phase mode, with a phase cable, or in Clock mode with no cable in Clock.", 1.0, 64.0, 1.0),
         whole("steps", "Steps", "How many steps the lane plays.", 1.0, 64.0, 4.0),
         // An amount in octaves, not a count, so a knob with a unit, as the
         // oscillators' Octave is (module audit A-30).

@@ -87,7 +87,7 @@ Patch(
 
 ## Its face
 
-Euclidean Rhythm's face is a ring of steps: a hit is a filled yellow mark, a rest a hollow one, in order clockwise from the top. The step it is on is larger and white, with a yellow centre on a hit and a dark centre on a rest. In Phase mode the hand follows the phase input and the step is the one that phase falls in. In Clock mode with no cable in Phase, the module counts clock pulses, so the step and the hand come from its own count. A cable in Phase drives it in either mode. See [Reading a module face](../learn/reading-a-module-face.md).
+Euclidean Rhythm's face is a ring of steps: a hit is a filled yellow mark, a rest a hollow one, in order clockwise from the top. The step it is on is larger and white, with a yellow centre on a hit and a dark centre on a rest. In Phase mode the hand follows the phase input and the step is the one that phase falls in. In Clock mode with a cable in Clock, the module counts clock pulses, so the step and the hand come from its own count. With no cable there, they follow the song, as in Phase mode. A cable in Phase drives it in either mode. See [Reading a module face](../learn/reading-a-module-face.md).
 
 ## See also
 

@@ -35,7 +35,7 @@ Plays the held notes one at a time, in a pattern, at a rate.
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Source** (`read`) | Phase or Clock | Phase | Where the step comes from: the phase, or each clock, with a phase cable overriding both. |
-| **Division** (`division`) | 1 to 64, whole numbers | 16 | Steps per phase cycle, used in Phase mode or with a phase cable. |
+| **Division** (`division`) | 1 to 64, whole numbers | 16 | Steps per phase cycle, used in Phase mode, with a phase cable, or in Clock mode with no cable in Clock. |
 | **Pattern** (`pattern`) | Up, Down, Up and down, As played, or Random | Up | The order the held notes play in. |
 | **Octaves** (`octaves`) | 1 to 4, whole numbers | 1 | How many octaves the pattern climbs before it turns. |
 | **Gate length** (`gate_length`) | 0.05 to 1 (shown as 5% to 100%) | 50% | How much of each step a note lasts. |

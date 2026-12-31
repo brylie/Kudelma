@@ -67,26 +67,26 @@ impl ModuleDescriptor {
     pub(in crate::descriptor) fn unplugged_by_choice(&self, input: usize, values: &[f32]) -> Option<&'static str> {
         let (index, choices) = self.choices_for_input(input)?;
         let name = self.inputs[input].name;
-        let choice = self.effective_value(index, values).round() as u32;
+        let choice = self.held_choice(index, values) as u32;
         let mut needs = self.params[index].options.input_choices.iter();
         let (_, words) = needs.find(|needs| needs.input == name)?.empty?;
         choices.contains(&choice).then_some(words)
     }
 
     /// The parameters that the module plays at another choice than the one it
-    /// holds, because no cable is in the input of that one, with the choice it
-    /// plays as ([`InputChoices::empty`]). `is_cabled` takes an input's index.
+    /// holds, because no cable is in the input of that one, with the value of
+    /// the choice it plays as ([`InputChoices::empty`]). `is_cabled` takes an input's index.
     pub(crate) fn plays_as<'a>(
         &'a self,
         values: &'a [f32],
         is_cabled: impl Fn(usize) -> bool + 'a,
-    ) -> impl Iterator<Item = (usize, u32)> + 'a {
+    ) -> impl Iterator<Item = (usize, f32)> + 'a {
         self.params.iter().enumerate().filter_map(move |(index, param)| {
-            let choice = self.effective_value(index, values).round() as u32;
+            let choice = self.held_choice(index, values) as u32;
             param.options.input_choices.iter().find_map(|needs| {
                 let (plays_as, _) = needs.empty.filter(|_| needs.choices.contains(&choice))?;
                 let input = self.inputs.iter().position(|input| input.name == needs.input)?;
-                (!is_cabled(input)).then_some((index, plays_as))
+                (!is_cabled(input)).then_some((index, param.min + plays_as as f32))
             })
         })
     }

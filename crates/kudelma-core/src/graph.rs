@@ -452,8 +452,8 @@ impl Graph {
             }
         }
         let is_cabled = |port| self.source_of(InputRef { module, port }).is_some();
-        for (index, choice) in d.plays_as(&node.params, is_cabled) {
-            values.to_mut()[index] = choice as f32;
+        for (index, value) in d.plays_as(&node.params, is_cabled) {
+            values.to_mut()[index] = value;
         }
         values
     }

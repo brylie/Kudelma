@@ -58,10 +58,26 @@ fn an_input_names_the_choices_that_use_it() {
     assert_eq!(d.unplugged_text(1, &[2.0]), "reads 0", "it reads its default");
 
     let plays_as = |value: f32, cabled: bool| d.plays_as(&[value], move |_| cabled).collect::<Vec<_>>();
-    assert_eq!(plays_as(1.0, false), [(0, 0)]);
+    assert_eq!(plays_as(1.0, false), [(0, 0.0)]);
     assert_eq!(plays_as(1.0, true), [], "a cable is counted");
     assert_eq!(plays_as(0.0, false), []);
     assert_eq!(plays_as(2.0, false), []);
+}
+
+/// Choices count from 0, also where the parameter's values start at 1.
+#[test]
+fn choices_count_from_the_parameters_lowest_value() {
+    const FROM_ONE: crate::ParamSpec =
+        param("source", 1.0, 3.0, 1.0, "")
+            .integer()
+            .choices(&["Song", "Clock", "Select"]);
+    let d = with!(&[FROM_ONE.input_choices(&[CLOCK])]);
+    assert_eq!(Registry::new().register(d).map_err(|e| e.to_string()), Ok(()));
+    assert_eq!(d.unplugged_text(0, &[2.0]), "follows the song", "2 is Clock");
+    assert_eq!(d.unplugged_text(0, &[1.0]), "reads 0", "1 is Song");
+    let plays_as = |value: f32| d.plays_as(&[value], |_| false).collect::<Vec<_>>();
+    assert_eq!(plays_as(2.0), [(0, 1.0)], "Song's value");
+    assert_eq!(plays_as(1.0), []);
 }
 
 /// The registry refuses a list that would set a wrong choice.

@@ -23,17 +23,17 @@ impl App {
         if let Some(unused) = d.cable_unused_text(port.name, cabled) {
             return Some(format!("{} is {}.", port.label, unused.replacen("Not", "not", 1)));
         }
-        let holds = |value: f32| choices.contains(&(value.round() as u32));
-        if holds(d.effective_value(index, &node.params)) {
+        let holds = |values: &[f32]| choices.contains(&(d.held_choice(index, values) as u32));
+        if holds(&node.params) {
             return None;
         }
         let spec = &d.params[index];
         let name = self.session.patch_map.structure.name(module).to_string();
-        let set = *choices.first()? as f32;
+        let set = spec.min + *choices.first()? as f32;
         self.set_param(module, index, set);
         // A narrower front panel control may have kept the value.
-        let now = self.session.controller.graph().node(id)?.params[index];
-        let choice = spec.choice_name(now).filter(|_| holds(now))?;
+        let now = &self.session.controller.graph().node(id)?.params;
+        let choice = spec.choice_name(now[index]).filter(|_| holds(now))?;
         Some(format!("{name}: {} is now {choice}.", spec.label))
     }
 }

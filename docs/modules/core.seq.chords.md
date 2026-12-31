@@ -33,7 +33,7 @@ Plays a row of chords from its own lane, as notes on several voices, and moves e
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Source** (`read`) | Phase, Clock, or Select | Phase | Where the step comes from: the phase, each clock, or the Select input, with a phase cable overriding all three. |
-| **Division** (`division`) | 1 to 64, whole numbers | 1 | Steps per phase cycle, used in Phase mode or with a phase cable. |
+| **Division** (`division`) | 1 to 64, whole numbers | 1 | Steps per phase cycle, used in Phase mode, with a phase cable, or in Clock mode with no cable in Clock. |
 | **Steps** (`steps`) | 1 to 64, whole numbers | 4 | How many steps the lane plays. |
 | **Octave** (`octave`) | -4 to 4 oct, whole numbers | 0 oct | Moves every chord up or down by this many octaves. |
 | **Invert** (`inversion`) | 0 to 3, whole numbers | 0 | Moves the lowest notes up an octave, for every chord on Auto. With Voice leading on, only the first chord: the others follow it. |

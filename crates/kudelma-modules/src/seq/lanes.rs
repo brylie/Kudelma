@@ -257,7 +257,7 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
         whole(
             "division",
             "Division",
-            "Steps of the shared count per phase cycle, used in Phase mode or with a phase cable.",
+            "Steps of the shared count per phase cycle, used in Phase mode, with a phase cable, or in Clock mode with no cable in Clock.",
             1.0,
             64.0,
             16.0,
@@ -348,7 +348,7 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
         DisplaySpec {
             name: "cycle_length",
             label: "Line-up cycle length",
-            description: "How long until every row is back at its first step together: bars, or clocks in Clock mode; 0 when it is longer than 999 or in Select mode.",
+            description: "How long until every row is back at its first step together: bars, or clocks in Clock mode with a cable in Clock; 0 when it is longer than 999 or in Select mode.",
             kind: DisplayKind::Level,
             range: DisplayRange {
                 min: 0.0,

@@ -129,7 +129,7 @@ pub static ARPEGGIATOR: ModuleDescriptor = ModuleDescriptor {
         whole(
             "division",
             "Division",
-            "Steps per phase cycle, used in Phase mode or with a phase cable.",
+            "Steps per phase cycle, used in Phase mode, with a phase cable, or in Clock mode with no cable in Clock.",
             1.0,
             64.0,
             16.0,
