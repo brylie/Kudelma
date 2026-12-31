@@ -1,6 +1,6 @@
 # Cables That Set a Choice Specification
 
-Plugging a cable into an input that only one choice uses sets that choice, so a new cable always does something.
+Plugging a cable into an input that only one choice uses sets that choice, so a new cable always does something. A module on Clock with an empty Clock input follows the song, so it plays with no cable too.
 
 - **Kind:** living specification.
 - **Status:** Agreed (Brylie, 2026-12-31). Not built yet, except Key track on the filters.
@@ -17,6 +17,7 @@ Plugging a cable into an input that only one choice uses sets that choice, so a 
 2. The cable appears, Source shows Clock, and the module steps on each clock.
 3. The status bar says "Euclidean Rhythm: Source is now Clock." A screen reader hears the same words.
 4. One undo takes back the cable and the choice.
+5. When the player pulls the cable out, Source stays on Clock, and the rhythm goes on with the song.
 
 ### The inputs
 
@@ -39,12 +40,22 @@ Plugging a cable into an input that only one choice uses sets that choice, so a 
 3. **The last cable wins.** With a cable in Clock on a Chord Sequencer, a new cable in Select sets Source to Select. The cable in Clock stays. *Why:* the newest cable is what the player is trying out.
 4. **A cable in `phase` still wins over both** (ADR-0066). While one is connected, a new cable in Clock or Select does not change Source, and the status bar says "Clock is not used while a phase cable is connected.", with the input's own name. *Why:* the change would do nothing now, and it would surprise the player later, when the phase cable is pulled.
 5. **The cable and the choice are one undo step.** *Why:* the player did one thing.
-6. **Pulling a cable changes no choice.** *Why:* a player who pulls a cable to plug in another one does not want the module to go back and forth. The choice shows on the tile, and undo of the pull or of the plug takes the player back.
+6. **Pulling a cable changes no choice.** (Brylie's decision, 2026-12-31.) *Why:* a player who pulls a cable to plug in another one does not want the module to go back and forth.
 7. **The player can change the choice back** with the cable still in, to compare the two. Only the next new cable sets it again.
 8. **Every way to make one cable by hand counts:** a drag, the keyboard, and [Join](join.md). A cable moved to one of these inputs, or one that replaces another there, is a new cable.
 9. **Nothing else changes a choice.** Opening a patch, paste, duplicate, undo, redo, and an upgrade of an old patch keep the choices as they are saved or copied. *Why:* a saved patch must sound as it did.
 10. **In a sub-patch,** a cable from the sub-patch's own input to a module inside counts, because the player plugs it into the module. A cable plugged into the sub-patch from outside changes nothing inside. *Why:* it goes to the port of the sub-patch, and what is inside was decided when it was built.
 11. **The change is an ordinary edit of the parameter.** While the song plays, the module changes over by its own rules for a change of Source or Mode.
+
+### An empty Clock follows the song
+
+12. **On Clock with no cable in Clock, a module follows the song.** (Brylie's idea, 2026-12-31.) Its steps come from the bar, exactly as on Phase with no phase cable, at the module's own Steps or Division. Clock Quantise takes its grid from its Note length, as on Notes. *Why:* an input with no cable plays something useful ([ADR-0043](../adr/0043-unpatched-means-normalled.md)). A module that waits for a clock that never comes looks broken.
+13. **Any cable in Clock ends that,** also one that is silent. Then each clock moves one step. *Why:* a player who stops a clock on purpose wants the steps to stop.
+14. **Plugging and pulling are changes of source,** by each module's rules for a change between Phase and Clock. *Why:* those rules already say when the first step after a change plays, so no note plays twice.
+15. **A voice past a narrower clock cable follows the song,** as a voice past a narrower phase cable does (ADR-0043, rule 1).
+16. **The port says it.** On Clock, the empty input reads "Not connected, follows the song". This makes `clock` a switched input on these seven modules.
+
+An empty Select stays as it is: it reads its default and picks one step.
 
 ## How it works
 
@@ -61,6 +72,9 @@ The descriptor says which input needs which choices, beside the parameter's othe
 - [ ] A drag, the keyboard, and Join each set the choice (rule 8).
 - [ ] Opening, pasting, and duplicating keep the choices (rule 9).
 - [ ] A cable into a sub-patch from outside leaves the choices inside (rule 10).
+- [ ] On Clock with no cable in Clock, each of the seven modules gives the same output as on its choice that follows the song, bit for bit (rule 12).
+- [ ] With a silent cable in Clock, no step moves (rule 13).
+- [ ] The empty Clock input says "Not connected, follows the song" on Clock, and what it said before on the other choices (rule 16).
 - [ ] The status bar's words are announced to a screen reader.
 - [ ] A test over the registry finds every input that changes no output on a module as it is added, however it is wired. Each one is in the table, or on a list with its reason, such as an input past the set count.
 
