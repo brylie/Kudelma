@@ -7,12 +7,14 @@
 //! `kudelma-analysis`'s.
 //!
 //! The players in [`catalogue`] use the same algorithms as the modules.
+//! An entry marked as a sketch is still being tried in the lab.
 
 pub mod bowed;
 pub mod cymbals;
 pub mod instrument;
 pub mod modal;
 pub mod page;
+pub mod piano;
 pub mod picture;
 pub mod player;
 pub mod plucks;

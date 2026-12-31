@@ -50,6 +50,7 @@ Kudelma is also a way to learn modular sound design, for musicians and for the p
 | [Reading a spectrum](reading-a-spectrum.md) | What an FFT gives, why a window is needed, why low columns hold no bin, and why the line falls slowly. |
 | [Repeatable randomness](repeatable-randomness.md) | Why a random part plays the same after a reload, why a small seed needs mixing, why each lane has its own stream, and why a walk bounces. |
 | [Chaos and sensitivity](chaos-and-sensitivity.md) | Why some simple systems never repeat, why a tiny change grows, and how chaotic modules still sound the same on every machine. |
+| [Why a piano note changes as it rings](piano-strings.md) | How the hammer, the wires and the bridge change a note, and how the pedal catches the tail. |
 | [Coupled oscillators](coupled-oscillators.md) | How separate rhythms fall into step when each nudges the others, and how to hear it with Coupled Phases. |
 | [Voices and polyphony](voices-and-polyphony.md) | What a voice is, why a bundle's width is inferred from the source, why a polysynth steals and which voice it takes, why a stolen note is one sample late, why a chord change can keep its shared notes, how notes from a sequencer reach many voices, and why there is no event cable. |
 | [Unison: copies, spread, and why a stack sums at 1/√N](unison.md) | Why identical copies add 6 dB and different ones 3 dB, why a stack scales by 1/√N and a layer does not, why spread is a share of the knob built from modulation, the constant-power pan law, and how a select's fade turns back without a click. |

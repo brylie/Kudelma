@@ -248,7 +248,7 @@ function build() {
     } else {
       const out = document.createElement('output'); label.append(out);
       const whole = control.scale === 'integer';
-      const range = whole ? { min: control.min, max: control.max, step: 1 } : { min: 0, max: 1, step: 0.002 };
+      const range = whole ? { min: control.min, max: control.max, step: 1 } : { min: 0, max: 1, step: control.id === 'sustain' ? 'any' : 0.002 };
       input = Object.assign(document.createElement('input'), { type: 'range', ...range });
       input.value = whole ? values[i] : toPlace(control, values[i]);
       const tell = () => { out.textContent = show(control, values[i]); input.setAttribute('aria-valuetext', out.textContent); };
@@ -263,15 +263,29 @@ function build() {
   wheel.value = wheeled && [...wheel.options].some(option => option.value === wheeled) ? wheeled : wheel.options[1].value;
   $('source').textContent = `${entry().sketch ? 'A sketch, not a finished algorithm. ' : 'An algorithm Kudelma uses. '}${entry().source}`;
 }
-function choose(index, settings) { chosen = index; values = settings ?? entry().controls.map(c => c.default); $('instrument').value = index; build(); sendAll(); }
+function choose(index, settings) {
+  chosen = index; values = settings ?? entry().controls.map(c => c.default);
+  const control = pedalControl();
+  if (control >= 0 && pedal && !settings) values[control] = fromPlace(entry().controls[control], pedal / 127);
+  $('instrument').value = index; build(); unkeep(); sendAll();
+}
 
 // ---- Notes. A key is a MIDI key number, whoever presses it. ----
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], KEYS = 'awsedftgyhujk', FIRST = 24, LAST = 96;
 const pitchOf = key => 440 * 2 ** ((key - 69) / 12), nameOf = key => `${NAMES[key % 12]}${Math.floor(key / 12) - 1}`;
 const base = () => 12 * (+$('octave').value + 1);
 // The keys that are down, and all that sound, with those a pedal or "Hold notes" keeps.
-const fingers = new Set(), sounding = new Map(); let pedal = false, bend = 0;
-const keeping = () => pedal || $('hold').checked;
+const fingers = new Set(), sounding = new Map(); let pedal = 0, bend = 0;
+// With physical dampers the key must still lift at half pedal. For an
+// instrument without dampers the pedal keeps the key down as before.
+const pedalControl = () => catalogue?.[chosen]?.controls.findIndex(c => c.id === 'sustain') ?? -1;
+const keeping = () => (pedal >= 64 && pedalControl() < 0) || $('hold').checked;
+function movePedal(value) {
+  pedal = value;
+  const control = pedalControl();
+  if (control >= 0) setters[control](value / 127);
+  unkeep();
+}
 const light = key => piano.get(key)?.classList.toggle('on', sounding.has(key));
 function press(key, velocity) {
   if (!catalogue) return;
@@ -291,6 +305,9 @@ function lift(key) {
 }
 function unkeep() { if (!keeping()) for (const key of [...sounding.keys()]) if (!fingers.has(key)) stop(key); }
 function letGo() { fingers.clear(); const all = [...sounding.keys()]; sounding.clear(); all.forEach(light); send('let_go'); }
+// Let go also lifts the foot. Loading or replaying a scene keeps
+// the pedal position saved in that scene.
+function releaseAll() { movePedal(0); letGo(); }
 function setBend(semitones) { bend = semitones; send('bend', bend); if (hz) live.hz = hz * 2 ** (bend / 12); }
 const strength = () => +$('velocity').value / 127;
 
@@ -342,7 +359,7 @@ addEventListener('keydown', e => {
   const letter = e.key.toLowerCase(), step = KEYS.indexOf(letter), octave = { z: -1, x: 1 }[letter];
   if (step >= 0) { if (!letters.has(letter)) { letters.set(letter, base() + step); press(base() + step, strength()); } }
   else if (octave) { const wanted = +$('octave').value + octave; if (wanted >= 1 && wanted <= 6) { $('octave').value = wanted; label(); say(`Octave ${wanted}.`); } }
-  else if (e.key === ' ' && !e.target.matches('button, input')) { e.preventDefault(); letGo(); }
+  else if (e.key === ' ' && !e.target.matches('button, input')) { e.preventDefault(); releaseAll(); }
 });
 addEventListener('keyup', e => { const letter = e.key.toLowerCase(), key = letters.get(letter); if (letters.delete(letter)) lift(key); });
 addEventListener('blur', () => { for (const key of [...letters.values(), ...pointers.values()]) if (key !== undefined) lift(key); letters.clear(); pointers.clear(); });
@@ -356,8 +373,8 @@ function onMidi([status, one, two]) {
   else if (kind === 0xd0) wheel(one);
   else if (kind === 0xb0) {
     if (one === 1 || one === 2) wheel(two);
-    else if (one === 64) { pedal = two >= 64; unkeep(); }
-    else if (one === 120 || one === 123) { wires.clear(); letGo(); }
+    else if (one === 64) movePedal(two);
+    else if (one === 120 || one === 123) { wires.clear(); releaseAll(); }
   }
 }
 async function useMidi() {
@@ -369,7 +386,7 @@ async function useMidi() {
       const names = [...midi.inputs.values()].filter(input => input.state === 'connected').map(input => input.name);
       say(names.length ? `Listening to ${names.join(', ')}.` : 'No MIDI keyboard is connected. One you plug in now will work.');
       // Keys that were down on a keyboard that is gone must not sound for ever.
-      if (!names.length) { wires.forEach(lift); wires.clear(); }
+      if (!names.length) { if (pedal) movePedal(0); wires.forEach(lift); wires.clear(); }
     };
     listen(); midi.onstatechange = listen;
   } catch (error) { say(`MIDI did not start: ${error.message}`); }
@@ -522,7 +539,7 @@ $('play-recording').onclick = async () => {
 
 // ---- Start, and follow the builds ----
 $('instrument').onchange = e => choose(+e.target.value); $('volume').oninput = setVolume; setVolume();
-$('release').onclick = letGo; $('reset').onclick = () => choose(chosen);
+$('release').onclick = releaseAll; $('reset').onclick = () => choose(chosen);
 for (const id of ['lfo', 'lfo-rate', 'lfo-depth']) $(id).oninput = sendLfo;
 $('hold').onchange = unkeep; $('one-note').onchange = () => { letGo(); send('one_note', +$('one-note').checked); };
 $('velocity').oninput = () => { $('velocity-value').textContent = $('velocity').value; }; $('velocity').oninput(); label();

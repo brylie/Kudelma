@@ -7,7 +7,7 @@ use std::f64::consts::TAU;
 /// The largest sample the lab lets out.
 pub const LIMIT: f32 = 1.0;
 
-/// The lowest pitch the lab plays, in hertz.
+/// The usual lowest pitch in hertz. See [`Entry::lowest`].
 pub const LOWEST: f32 = 30.0;
 
 /// The highest pitch the lab plays, in hertz: above a glockenspiel's and a
@@ -235,7 +235,7 @@ impl Player {
             voice.order = self.notes;
             voice.velocity = velocity;
             voice.hz = if hz.is_finite() {
-                hz.clamp(LOWEST, HIGHEST)
+                hz.clamp(self.entry.lowest(), HIGHEST)
             } else {
                 220.0
             };
@@ -247,7 +247,7 @@ impl Player {
     /// Moves the pitch of voice `voice` without a new note.
     fn bend(&mut self, voice: usize, hz: f32) {
         if let Some(voice) = self.voices.get_mut(voice).filter(|_| hz.is_finite()) {
-            voice.hz = hz.clamp(LOWEST, HIGHEST);
+            voice.hz = hz.clamp(self.entry.lowest(), HIGHEST);
         }
     }
 

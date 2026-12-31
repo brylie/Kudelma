@@ -1,0 +1,22 @@
+# Play the same rolled chord with the dampers down, halfway up and clear.
+instrument = piano
+seconds = 12
+sustain = 0
+note = 0.35 0.284 110 0.64
+note = 0.374 0.284 164.8138 0.53
+note = 0.39 0.284 246.9417 0.5
+note = 0.424 0.284 329.6276 0.65
+
+instrument = piano
+sustain = 50
+note = 3.42 0.284 110 0.64
+note = 3.444 0.284 164.8138 0.53
+note = 3.46 0.284 246.9417 0.5
+note = 3.494 0.284 329.6276 0.65
+
+instrument = piano
+sustain = 100
+note = 6.49 0.284 110 0.64
+note = 6.514 0.284 164.8138 0.53
+note = 6.53 0.284 246.9417 0.5
+note = 6.564 0.284 329.6276 0.65

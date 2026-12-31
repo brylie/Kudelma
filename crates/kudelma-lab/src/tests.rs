@@ -68,9 +68,9 @@ fn a_copy_knows_its_size() {
 /// and some between, also where a string has few partials.
 #[test]
 fn the_whole_range_can_be_played() {
-    use crate::player::{HIGHEST, LOWEST};
+    use crate::player::HIGHEST;
     for (index, entry) in catalogue().iter().enumerate() {
-        for hz in [LOWEST, 1000.0, 3999.0, 4000.0, 4001.0, HIGHEST] {
+        for hz in [entry.lowest(), 1000.0, 3999.0, 4000.0, 4001.0, HIGHEST] {
             let mut player = Player::of_scene(Scene::of_one_note(index, hz, 0.05, 0.1), RATE);
             let sound = player.play(0.1);
             assert_eq!(player.faults().not_finite, 0, "{} at {hz} Hz", entry.id);

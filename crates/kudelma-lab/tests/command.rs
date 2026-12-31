@@ -47,6 +47,8 @@ fn the_list_names_the_instruments() {
         "baritone-sax",
         "trumpet",
         "tuba",
+        "piano (sketch)",
+        "upright-piano (sketch)",
     ] {
         assert!(list.lines().any(|line| line == instrument), "{instrument}");
     }
@@ -120,6 +122,11 @@ fn a_report_is_saved_and_compared() {
 fn a_control_is_swept() {
     let table = printed(&["sweep", "modal-resonator", "damping", "--steps", "3"]);
     assert_eq!(table.lines().count(), 5);
+    for id in ["piano", "upright-piano"] {
+        let table = printed(&["sweep", id, "hardness", "--hz", "27.5", "--steps", "3"]);
+        assert_eq!(table.lines().count(), 5);
+        assert!(complaint(&["sweep", id, "hardness", "--hz", "27.4"]).contains("27.5 to 5000"));
+    }
 }
 
 /// Each mistake says what is wrong and where.

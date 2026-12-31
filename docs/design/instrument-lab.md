@@ -53,6 +53,7 @@ When the source does not build, the page says so, shows the compiler's message, 
 - Up to 8 notes sound at once. One more takes the oldest.
 - **One note at a time** plays as one string or one breath does: a key pressed while another is down moves the pitch with no new attack, and letting go of it goes back. A struck instrument strikes each time.
 - **Hold notes** keeps each note after its key is up.
+- On the concert grand and upright piano, MIDI controller 64 moves **Sustain pedal** through its full travel. See [how the dampers work](../learn/piano-strings.md#catching-the-tail-with-a-pedal). A key release reaches the instrument even while the pedal is down. The pedal lifts the dampers, so a player can catch a fading note, or partly damp it. A switch pedal gives the two ends of the same travel. On other instruments the pedal holds notes from value 64 up.
 - A struck instrument hits with the velocity. A blown or bowed one plays softer, down to a quarter of its level. *Why:* its loudness belongs to its breath or bow, and how velocity should move those is for each instrument's own specification.
 - With a chord, the numbers are those of the last note.
 
@@ -83,7 +84,7 @@ lfo = weight 0.5 0.1
 note = 0.0 3.5 196
 ```
 
-An `lfo` is a control, a rate in hertz, and a depth as a share of the control's range. A `random` has the same three values, and moves its control to a new random place that many times a second, the same places every time. A `note` is a start, a length, a pitch, and a velocity: two times in seconds, a frequency from 30 to 5000 Hz, and how hard it is played from 0 to 1. The velocity is 1 when it is left out. A `level` in decibels turns one instrument up or down. Each further line that names an instrument starts the part of another one, so a scene can hold a whole group. The page shows the controls of the first. A setting that is left out has its default. A name or value the lab does not know is an error that names the line.
+An `lfo` is a control, a rate in hertz, and a depth as a share of the control's range. A `random` has the same three values, and moves its control to a new random place that many times a second, the same places every time. A `note` is a start, a length, a pitch, and a velocity: two times in seconds, a frequency from 30 to 5000 Hz, and how hard it is played from 0 to 1. For both the concert grand and upright piano the range starts at 27.5 Hz, so the lowest A plays at pitch in a scene, a sweep and from a MIDI keyboard. The velocity is 1 when it is left out. A `level` in decibels turns one instrument up or down. Each further line that names an instrument starts the part of another one, so a scene can hold a whole group. The page shows the controls of the first. A setting that is left out has its default. A name or value the lab does not know is an error that names the line.
 
 The report measures each instrument, and `measure` and `render` measure one sound:
 

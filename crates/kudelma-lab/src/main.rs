@@ -7,7 +7,7 @@ mod study;
 
 use clap::{Parser, Subcommand};
 use kudelma_analysis::{Audio, read_wav, write_wav};
-use kudelma_lab::player::{HIGHEST, LOWEST};
+use kudelma_lab::player::HIGHEST;
 use kudelma_lab::report::{self, Report};
 use kudelma_lab::sound::{STEP, Sound};
 use kudelma_lab::{Player, Scene, catalogue, find, picture};
@@ -243,8 +243,9 @@ fn sweep(instrument: &str, control: &str, hz: f32, steps: u16, rate: u32) -> Res
         let known: Vec<&str> = controls.iter().map(|known| known.id).collect();
         format!("{instrument} has no \"{control}\". It has {}", known.join(", "))
     })?;
-    if !(LOWEST..=HIGHEST).contains(&hz) {
-        return Err(format!("a note is from {LOWEST} to {HIGHEST} Hz").into());
+    let lowest = catalogue()[index].lowest();
+    if !(lowest..=HIGHEST).contains(&hz) {
+        return Err(format!("a note is from {lowest} to {HIGHEST} Hz").into());
     }
     print!("{}", report::sweep(index, place, hz, steps.into(), rate as f32));
     Ok(())

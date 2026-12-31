@@ -1,6 +1,6 @@
 //! What the lab can play: one small interface, and the list of instruments.
 
-use crate::{bowed, cymbals, modal, shaken, skins, solids, wind};
+use crate::{bowed, cymbals, modal, piano, shaken, skins, solids, wind};
 use serde::Serialize;
 
 /// How a control's value moves along its slider.
@@ -207,10 +207,23 @@ pub struct Entry {
     pub make: fn(f32) -> Box<dyn Instrument>,
 }
 
+impl Entry {
+    /// Lower edge of the pitch range. A piano's lowest two keys, A0
+    /// and B flat 0, lie below the usual limit of 30 Hz.
+    #[must_use]
+    pub fn lowest(&self) -> f32 {
+        if self.id == piano::GRAND.id || self.id == piano::UPRIGHT.id {
+            piano::LOW_A
+        } else {
+            crate::player::LOWEST
+        }
+    }
+}
+
 /// Every instrument, in the order of the page's list.
 #[must_use]
 pub fn catalogue() -> &'static [Entry] {
-    const ALL: [Entry; 55] = [
+    const ALL: [Entry; 57] = [
         bowed::VIOLIN_ENTRY,
         bowed::VIOLA_ENTRY,
         bowed::CELLO_ENTRY,
@@ -253,6 +266,8 @@ pub fn catalogue() -> &'static [Entry] {
         solids::SINGING_BOWL_ENTRY,
         solids::KALIMBA_ENTRY,
         solids::CELESTA_ENTRY,
+        piano::GRAND,
+        piano::UPRIGHT,
         skins::TIMPANI_ENTRY,
         skins::TOM_ENTRY,
         skins::BASS_DRUM_ENTRY,

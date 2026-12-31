@@ -3,7 +3,7 @@
 //! (`docs/design/instrument-lab.md`, The command).
 
 use crate::instrument::{Control, Entry, Scale, catalogue, find};
-use crate::player::{HIGHEST, LOWEST, MOST_VOICES};
+use crate::player::{HIGHEST, MOST_VOICES};
 use serde::Serialize;
 
 /// The longest scene, in seconds.
@@ -269,14 +269,15 @@ impl Scene {
                 }
             }
             "note" => {
+                let lowest = entry.lowest();
                 let what = format!(
-                    "a \"note\" is a start, a length, a pitch from {LOWEST} to {HIGHEST} Hz, and perhaps a velocity from 0 to 1"
+                    "a \"note\" is a start, a length, a pitch from {lowest} to {HIGHEST} Hz, and perhaps a velocity from 0 to 1"
                 );
                 let ([start, length, hz], velocity) = match numbers::<4>(text, &what) {
                     Ok([start, length, hz, velocity]) => ([start, length, hz], velocity),
                     Err(_) => (numbers::<3>(text, &what)?, 1.0),
                 };
-                let pitches = f64::from(LOWEST)..=f64::from(HIGHEST);
+                let pitches = f64::from(lowest)..=f64::from(HIGHEST);
                 if start < 0.0 || length < 0.0 || !pitches.contains(&hz) || !(0.0..=1.0).contains(&velocity) {
                     return Err(format!("{what}, not \"{text}\""));
                 }
