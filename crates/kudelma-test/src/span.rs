@@ -2,7 +2,7 @@
 
 use super::{Harness, render};
 use crate::signal::default_signal;
-use kudelma_core::testing::{BundleLayout, Runner, Whole};
+use kudelma_core::testing::{BundleLayout, Bundled, Runner, Whole};
 use kudelma_core::{MidiConfigTimeline, MidiEvent, Module, ProcessContext, TransportInfo, TransportSettings};
 use std::ops::Range;
 
@@ -191,17 +191,14 @@ impl Bundles {
             .zip(&self.wanted)
             .filter(|(_, wanted)| **wanted)
             .map(|(output, _)| &mut **output);
-        runner.run_bundles_with_normals_at(
-            module,
-            ctx,
-            span.start,
-            &self.input_layout,
+        let whole = Bundled {
+            input_layout: &self.input_layout,
             inputs,
             connected,
-            &self.normals,
-            &self.active,
-            outputs,
-        );
+            normals: &self.normals,
+            output_layout: &self.active,
+        };
+        runner.run_bundles_at(module, ctx, span.start, &whole, outputs);
     }
 }
 
