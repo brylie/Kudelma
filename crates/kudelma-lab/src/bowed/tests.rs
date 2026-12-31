@@ -434,18 +434,12 @@ fn family() -> [(usize, f32, i32); 6] {
 }
 
 /// The notes that the tuning is read at, each an instrument, a frequency and a sample
-/// rate: every other note of each range, and the top one, which may be odd. The rates
-/// take the notes in turn, and all of them take the ends of the range: a string is a
-/// delay and its filters, so what a rate does to the pitch moves slowly over the notes.
+/// rate: every other note of each range, and the top one, which may be odd, at every rate.
 fn tuning_notes() -> impl Iterator<Item = (usize, f32, f32)> {
     family().into_iter().flat_map(|(index, lowest, notes)| {
         (0..notes).step_by(2).chain([notes]).flat_map(move |k| {
             let hz = lowest * (k as f32 / 12.0).exp2();
-            [44_100.0, 48_000.0, 96_000.0]
-                .into_iter()
-                .enumerate()
-                .filter(move |&(turn, _)| k == 0 || k == notes || k as usize / 2 % 3 == turn)
-                .map(move |(_, rate)| (index, hz, rate))
+            [44_100.0, 48_000.0, 96_000.0].map(|rate| (index, hz, rate))
         })
     })
 }

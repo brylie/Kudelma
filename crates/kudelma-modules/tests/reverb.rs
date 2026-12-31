@@ -7,7 +7,7 @@ use kudelma_core::{ParamKey, input, output, param};
 use kudelma_dsp::filter::svf::{Coefficients, Svf};
 use kudelma_modules::fx::reverb::REVERB;
 use kudelma_modules::{fx, io, level, lfo, osc, phase};
-use kudelma_test::{Harness, Render, Signal};
+use kudelma_test::{Harness, Render, Signal, in_cases};
 
 const RATE: f32 = 48_000.0;
 
@@ -328,19 +328,26 @@ fn full_damping_makes_highs_fade_ten_times_faster() {
 /// it has stopped rising.
 const PLAYING: f64 = 20.0;
 
-/// How long [`bounded_and_falling`] renders after the input stops. *Why 40 s:* a
-/// decay of 60 s falls 60 dB in 60 s, on a straight line in decibels, so 40 s show two
-/// thirds of the fall, which gives the slope, and the last second shows a tail that
-/// falls at first and then stalls.
-const FALLING: f64 = 40.0;
+/// How [`bounded_and_falling`] renders: the sample rate, and how many seconds it goes on
+/// after the input stops.
+type Run = (f32, f64);
+
+/// The rate of the other tests, with the start of the tail. Only this run checks that the
+/// level has settled, as the windows of [`PLAYING`] were chosen at this rate.
+const START: Run = (RATE, 20.0);
+
+/// The whole tail. *Why 66 s:* Shimmer may take twice the decay, 120 s, and still falls
+/// 32 dB in that time, and a tail that stalls late still shows. *Why 24 kHz:* the decay
+/// is set in seconds, so it is the same at every rate, for half the work.
+const WHOLE: Run = (24_000.0, 66.0);
 
 /// The time a tail falls 60 dB, from the slope of a straight line fitted to
-/// its level in dB, one second at a time, over the whole of `signal`. A tail
+/// its level in dB, one second at a time, over the whole of `signal` at `rate`. A tail
 /// that held its level would read as no slope at all, so, unlike the slope
 /// of an energy decay curve, which dives where the signal ends, this one
 /// cannot pass a tail that does not fall.
-fn fall_time(signal: &[f32]) -> f64 {
-    let second = RATE as usize;
+fn fall_time(signal: &[f32], rate: f32) -> f64 {
+    let second = rate as usize;
     let points: Vec<(f64, f64)> = (0..signal.len() / second)
         .map(|n| {
             let chunk = &signal[n * second..(n + 1) * second];
@@ -362,19 +369,20 @@ fn fall_time(signal: &[f32]) -> f64 {
 /// with Size held or, if `swept`, swept by a 0.5 Hz sine from 0 to 100%
 /// through the input and the tail: every output sample is finite and within
 /// rule 16's bound for its mode, and the level has settled before the input
-/// stops. After the input stops, the tail falls 60 dB within the decay plus
+/// stops ([`START`]). After the input stops, the tail falls 60 dB within the decay plus
 /// 10%, and Shimmer's within twice the decay (rule 18), by the slope of its
-/// level over the 39 s from 1 s after the stop, once the soft limit has let
-/// go of the lines. In every mode the RMS of the last second is at least 32 dB below the RMS
-/// of the second after the stop.
-fn bounded_and_falling(mode: f32, swept: bool) {
+/// level from 1 s after the stop, once the soft limit has let go of the lines.
+/// In every mode the RMS of the last second is below the RMS of the second
+/// after the stop by the fall that twice the decay gives between them, less
+/// 0.5 dB: 32 dB over [`WHOLE`].
+fn bounded_and_falling(mode: f32, swept: bool, (rate, falling): Run) {
     let (_, name) = EVERY_MODE[mode as usize];
-    let stop = (PLAYING * f64::from(RATE)) as usize;
+    let stop = (PLAYING * f64::from(rate)) as usize;
     let stopping =
         |seed: u32| Signal::from_fn(move |frame| if frame < stop { noise_at(seed, 1.0, frame) } else { 0.0 });
     let mut harness = Harness::new(&REVERB)
-        .sample_rate(RATE)
-        .seconds(PLAYING + FALLING)
+        .sample_rate(rate)
+        .seconds(PLAYING + falling)
         .param(param!(REVERB, "mode"), mode)
         .param(param!(REVERB, "decay"), 60.0)
         .param(param!(REVERB, "output"), 3.981072)
@@ -382,7 +390,7 @@ fn bounded_and_falling(mode: f32, swept: bool) {
         .param(param!(REVERB, "shimmer"), 1.0)
         .stereo_input(input!(REVERB, "in"), [stopping(1), stopping(2)]);
     if swept {
-        for step in 0..((PLAYING + FALLING) * 100.0) as usize {
+        for step in 0..((PLAYING + falling) * 100.0) as usize {
             let seconds = step as f64 / 100.0;
             let size = 0.5 - 0.5 * (core::f64::consts::TAU * 0.5 * seconds).cos();
             harness = harness.param_at(seconds, param!(REVERB, "size"), size as f32);
@@ -391,7 +399,8 @@ fn bounded_and_falling(mode: f32, swept: bool) {
     let render = harness.render();
     // At mix 1 the dry part is gone: cos(π/2) is 0 in f32 to 4e-8.
     let bound = 10f32.powf(12.0 / 20.0) * (4e-8 + LARGEST_WET[mode as usize]);
-    let second = RATE as usize;
+    let second = rate as usize;
+    let least = 60.0 * (falling - 1.0) / 120.0 - 0.5;
     for side_index in 0..2 {
         let signal = side(&render, side_index);
         let settling = rms(&signal[stop - 8 * second..stop - 4 * second]);
@@ -399,110 +408,65 @@ fn bounded_and_falling(mode: f32, swept: bool) {
         let change = 20.0 * (settled / settling).log10();
         let within = if name == "Spring" { 1.0 } else { 0.5 };
         assert!(
-            change.abs() < within,
-            "{name}, swept {swept}, side {side_index}: the level moves {change} dB in the last 8 s of the input"
+            (rate, falling) != START || change.abs() < within,
+            "{name}, swept {swept}, {rate} Hz, side {side_index}: the level moves {change} dB in the last 8 s of the input"
         );
         for (frame, &x) in signal.iter().enumerate() {
             assert!(
                 x.is_finite() && x.abs() <= bound,
-                "{name}, swept {swept}, side {side_index}, frame {frame}: {x} against {bound}"
+                "{name}, swept {swept}, {rate} Hz, side {side_index}, frame {frame}: {x} against {bound}"
             );
         }
-        let measured = fall_time(&signal[stop + second..]);
+        let measured = fall_time(&signal[stop + second..], rate);
         let most = if name == "Shimmer" { 120.0 } else { 66.0 };
         assert!(
             (0.0..most).contains(&measured),
-            "{name}, swept {swept}, side {side_index}: the tail falls 60 dB in {measured} s"
+            "{name}, swept {swept}, {rate} Hz, side {side_index}: the tail falls 60 dB in {measured} s"
         );
         let after_stop = rms(&signal[stop..stop + second]);
         let last = rms(&signal[signal.len() - second..]);
         let fall = 20.0 * (after_stop / last.max(1e-30)).log10();
         assert!(
-            fall >= 32.0,
-            "{name}, swept {swept}, side {side_index}: the last second is only {fall} dB below the first after the stop"
+            fall >= least,
+            "{name}, swept {swept}, {rate} Hz, side {side_index}: the last second is only {fall} dB below the first after the stop"
         );
     }
 }
 
-/// [`bounded_and_falling`] in each mode, with Size held and swept, one test
-/// each, so the test runner spreads the twelve renders over its cores.
-mod the_output_is_bounded_and_the_tail_falls_at_the_longest_decay {
-    use super::bounded_and_falling;
+const _: () = assert!(EVERY_MODE.len() == 6, "a case for each mode");
 
-    const _: () = assert!(super::EVERY_MODE.len() == 6, "one test per case");
-
-    /// Room, Size held.
-    #[test]
-    fn room() {
-        bounded_and_falling(0.0, false);
+in_cases!(
+    /// [`bounded_and_falling`] in each mode, with Size held and swept, over the start of
+    /// the tail and the whole of it.
+    the_output_is_bounded_and_the_tail_falls_at_the_longest_decay,
+    |(mode, swept, run)| bounded_and_falling(mode, swept, run),
+    {
+        room = (0.0, false, START),
+        room_whole = (0.0, false, WHOLE),
+        room_swept = (0.0, true, START),
+        room_swept_whole = (0.0, true, WHOLE),
+        hall = (1.0, false, START),
+        hall_whole = (1.0, false, WHOLE),
+        hall_swept = (1.0, true, START),
+        hall_swept_whole = (1.0, true, WHOLE),
+        plate = (2.0, false, START),
+        plate_whole = (2.0, false, WHOLE),
+        plate_swept = (2.0, true, START),
+        plate_swept_whole = (2.0, true, WHOLE),
+        cloud = (3.0, false, START),
+        cloud_whole = (3.0, false, WHOLE),
+        cloud_swept = (3.0, true, START),
+        cloud_swept_whole = (3.0, true, WHOLE),
+        spring = (4.0, false, START),
+        spring_whole = (4.0, false, WHOLE),
+        spring_swept = (4.0, true, START),
+        spring_swept_whole = (4.0, true, WHOLE),
+        shimmer = (5.0, false, START),
+        shimmer_whole = (5.0, false, WHOLE),
+        shimmer_swept = (5.0, true, START),
+        shimmer_swept_whole = (5.0, true, WHOLE),
     }
-
-    /// Room, Size swept.
-    #[test]
-    fn room_swept() {
-        bounded_and_falling(0.0, true);
-    }
-
-    /// Hall, Size held.
-    #[test]
-    fn hall() {
-        bounded_and_falling(1.0, false);
-    }
-
-    /// Hall, Size swept.
-    #[test]
-    fn hall_swept() {
-        bounded_and_falling(1.0, true);
-    }
-
-    /// Plate, Size held.
-    #[test]
-    fn plate() {
-        bounded_and_falling(2.0, false);
-    }
-
-    /// Plate, Size swept.
-    #[test]
-    fn plate_swept() {
-        bounded_and_falling(2.0, true);
-    }
-
-    /// Cloud, Size held.
-    #[test]
-    fn cloud() {
-        bounded_and_falling(3.0, false);
-    }
-
-    /// Cloud, Size swept.
-    #[test]
-    fn cloud_swept() {
-        bounded_and_falling(3.0, true);
-    }
-
-    /// Spring, Size held.
-    #[test]
-    fn spring() {
-        bounded_and_falling(4.0, false);
-    }
-
-    /// Spring, Size swept.
-    #[test]
-    fn spring_swept() {
-        bounded_and_falling(4.0, true);
-    }
-
-    /// Shimmer, Size held.
-    #[test]
-    fn shimmer() {
-        bounded_and_falling(5.0, false);
-    }
-
-    /// Shimmer, Size swept.
-    #[test]
-    fn shimmer_swept() {
-        bounded_and_falling(5.0, true);
-    }
-}
+);
 
 /// A mono input at mix 1 gives a stereo output whose two sides correlate
 /// below 0.5, in every mode (rule 5). A mono cable reads on both sides, so
