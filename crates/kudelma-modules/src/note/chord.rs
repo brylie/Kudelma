@@ -33,9 +33,9 @@ use kudelma_core::scale::{Scale, Tuning};
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
     Channels, ChordEntry, ChordField, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange,
-    DisplaySpec, GridLane, GridSpec, LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
-    PatternSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, data_index, input_index,
-    output_index, param_index,
+    DisplaySpec, GridLane, GridSpec, InputChoices, LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
+    ParamSpec, PatternSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, data_index,
+    input_index, output_index, param_index,
 };
 use kudelma_dsp::voice::{Allocator, MAX_VOICES, Note, NoteId};
 use kudelma_theory::chord::lead::Leading;
@@ -108,7 +108,7 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
         input(
             "clock",
             "Clock",
-            "Each rising edge moves one step, in Clock mode while the phase input has no cable.",
+            "Each rising edge moves one step, in Clock mode while the phase input has no cable. With no cable in Clock, the module follows the song.",
             SignalType::Gate,
             PortDefault::Value(0.0),
             PortRange::Signal,
@@ -151,9 +151,10 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
         .choices(&["Phase", "Clock", "Select"])
         .unplugged(
             "phase",
-            &["", "steps on each clock", "plays the step the select input picks"],
+            &["", "steps on each clock, or follows the song without one", "plays the step the select input picks"],
             &["clock", "select"],
-        ),
+        )
+        .input_choices(&[InputChoices::new("clock", &[1]).or(0, "follows the song"), InputChoices::new("select", &[2])]),
         whole("division", "Division", "Steps per phase cycle, used in Phase mode or with a phase cable.", 1.0, 64.0, 1.0),
         whole("steps", "Steps", "How many steps the lane plays.", 1.0, 64.0, 4.0),
         // An amount in octaves, not a count, so a knob with a unit, as the
@@ -645,6 +646,7 @@ impl Module for ChordPlayer {
         let pattern = io.pattern(Self::CHORDS_DATA);
         let own_bits = self.own.then(|| own_bits(io, Self::SCALE_DATA));
         let cabled = !io.uses_default(Self::PHASE_IN);
+        let has_clock = !io.uses_default(Self::CLOCK_IN);
         let [
             read,
             division,
@@ -682,7 +684,7 @@ impl Module for ChordPlayer {
             steps_now = at(steps, Self::STEPS, self.steps as i32) as u32;
             let select = io.input(Self::SELECT_IN)[i];
             let frame = self.reader.frame(Input {
-                source: read.map_or(i, self.read, Source::from_value),
+                source: read.map_or(i, self.read, Source::from_value).with_clock(has_clock),
                 cabled,
                 phase: io.input(Self::PHASE_IN)[i],
                 bars: transport.position_at(i) / transport.quarters_per_bar(),

@@ -3,8 +3,9 @@
 
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, InputChoices, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index,
+    param_index,
 };
 use kudelma_dsp::euclid::Pattern;
 
@@ -73,7 +74,7 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
         gate_input(
             "clock",
             "Clock",
-            "Each rising edge moves one step, in Clock mode while the phase input has no cable.",
+            "Each rising edge moves one step, in Clock mode while the phase input has no cable. With no cable in Clock, the module follows the song.",
         ),
         gate_input(
             "reset",
@@ -104,7 +105,8 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["Phase", "Clock"])
-        .unplugged("phase", &["", "steps on each clock"], &["clock", "reset"]),
+        .unplugged("phase", &["", "steps on each clock, or follows the song without one"], &["clock", "reset"])
+        .input_choices(&[InputChoices::new("clock", &[1]).or(0, "follows the song")]),
         ParamSpec {
             name: "steps",
             label: "Steps",
@@ -237,6 +239,7 @@ impl Euclid {
     const ROTATION: usize = param_index!(EUCLID, "rotation");
     const LENGTH: usize = param_index!(EUCLID, "length");
     const PHASE_IN: usize = input_index!(EUCLID, "phase");
+    const CLOCK_IN: usize = input_index!(EUCLID, "clock");
 
     /// A module with every parameter at its default, before its first step.
     fn new() -> Self {
@@ -272,9 +275,11 @@ impl Module for Euclid {
         // voice past a narrower cable counts as unplugged. Plugging and
         // pulling follow the rules for changing the source.
         let cabled = !io.uses_default(Self::PHASE_IN);
+        // On Clock with no cable there, it follows the song.
+        let by_clock = !cabled && !io.uses_default(Self::CLOCK_IN);
         let ([phase, clock, reset], [trigger_out, gate_out, accent_out]) = io.split::<3, 3>();
         for i in 0..phase.len() {
-            let clocked = !cabled && source.map_or(i, self.source, |v| v >= 0.5);
+            let clocked = by_clock && source.map_or(i, self.source, |v| v >= 0.5);
             let steps = steps.map_or(i, self.steps, count).clamp(1, 32);
             // The detectors see every frame, so a change of source is no event.
             let clock_rose = self.clock.rising(clock[i]);

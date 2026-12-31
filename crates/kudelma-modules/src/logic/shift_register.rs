@@ -5,9 +5,9 @@
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::signal::{EdgeDetector, GateReader, trigger};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LampCells, LampLit, LampWords,
-    LampsArrow, LampsDraw, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget, output_index, param_index,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, InputChoices, LampCells, LampLit,
+    LampWords, LampsArrow, LampsDraw, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
+    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, output_index, param_index,
 };
 use kudelma_dsp::random::Rng;
 
@@ -161,7 +161,8 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Loop", "Input"]),
+        .choices(&["Loop", "Input"])
+        .input_choices(&[InputChoices::new("in", &[1])]),
         ParamSpec {
             name: "length",
             label: "Length",

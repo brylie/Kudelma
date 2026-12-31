@@ -11,9 +11,9 @@
 use kudelma_core::scale::{BuiltIn, MAX_SCALES, Scale, ScaleSet, Tuning};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, LaneKind,
-    Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, ScaleTables, SignalType, SlotData, Widget, data_index, output_index, param_index,
+    Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, InputChoices,
+    LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo,
+    PortSpec, ProcessContext, ScaleTables, SignalType, SlotData, Widget, data_index, output_index, param_index,
 };
 use kudelma_dsp::phase::fraction;
 
@@ -143,7 +143,8 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Step", "Select"]),
+        .choices(&["Step", "Select"])
+        .input_choices(&[InputChoices::new("trigger", &[0]), InputChoices::new("select", &[1])]),
         ParamSpec {
             name: "scales",
             label: "Scales",

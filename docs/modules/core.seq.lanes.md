@@ -16,7 +16,7 @@ Four rows of steps, each with its own length and rate, that drift against each o
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Phase** (`phase`) | phase | bar phase | One cycle plays Division steps, and with no cable Phase mode follows the bar. |
-| **Clock** (`clock`) | gate | 0 | Each rising edge moves the shared count one step, in Clock mode while the phase input has no cable. |
+| **Clock** (`clock`) | gate | 0 | Each rising edge moves the shared count one step, in Clock mode while the phase input has no cable. With no cable in Clock, the module follows the song. |
 | **Reset** (`reset`) | gate | transport reset | A rising edge goes back to the first step of every row and starts the chances again; in Clock mode the rows then wait for the next clock. With no cable, the transport's return to bar 1 resets it. |
 | **Select** (`select`) | modulation | 0 | 0 to 1 picks a step from the first to the last of each row, in Select mode while the phase input has no cable. |
 
@@ -95,9 +95,9 @@ To make a step, drag up on an empty cell: the step turns on and takes the value,
 
 Each cell also has a chance, a repeat count, and an accent: pick which to edit with the list above the grid.
 
-In **Phase** mode the rows follow a phase, so with no cable they count steps of the bar at **Division** steps a bar. In **Clock** mode each clock moves the shared count one step; a row at ×2 moves again halfway to the next clock, by the last interval between clocks. A cable in Phase drives the rows in every mode. A new module has every gate on in rows 2 and 3, its Pitch and Value rows, so they play until you add rests.
+In **Phase** mode the rows follow a phase, so with no cable they count steps of the bar at **Division** steps a bar. In **Clock** mode each clock moves the shared count one step; a row at ×2 moves again halfway to the next clock, by the last interval between clocks. With no cable in Clock, the rows follow the song. A cable in Phase drives the rows in every mode. A new module has every gate on in rows 2 and 3, its Pitch and Value rows, so they play until you add rests.
 
-For swing, set **Source** to Clock and patch the Trigger of a [Clock](core.clock.clock.md) into **Clock**, with Note length at one step and Swing turned up. In Phase mode the steps follow the bar and stay even.
+For swing, patch the Trigger of a [Clock](core.clock.clock.md) into **Clock**, which sets **Source** to Clock, with Note length at one step and Swing turned up. In Phase mode the steps follow the bar and stay even.
 
 ## Example patch
 

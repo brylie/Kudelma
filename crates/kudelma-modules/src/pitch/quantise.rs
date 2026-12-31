@@ -14,9 +14,9 @@ use super::{CLASSES, own_scale_slot, scale_param};
 use kudelma_core::scale::{Scale, Tuning};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, data_index, display_index, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, InputChoices, Module, ModuleDescriptor,
+    ModuleRole, Panel, ParamOptions, ParamSpec, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, PortDefault,
+    PortIo, PortSpec, ProcessContext, SignalType, Widget, data_index, display_index, param_index,
 };
 use kudelma_theory::snap::{self, Note, cents_of_pitch};
 
@@ -127,7 +127,8 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Continuous", "On trigger"]),
+        .choices(&["Continuous", "On trigger"])
+        .input_choices(&[InputChoices::new("trigger", &[1])]),
         scale_param(
             "Patch: the notes follow the patch's scale. Own: this module's own notes, over the patch tuning, with every note on until you edit them.",
         ),

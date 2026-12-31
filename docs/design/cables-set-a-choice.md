@@ -3,7 +3,7 @@
 Plugging a cable into an input that only one choice uses sets that choice, so a new cable always does something. A module on Clock with an empty Clock input follows the song, so it plays with no cable too.
 
 - **Kind:** living specification.
-- **Status:** Agreed (Brylie, 2026-12-31). Not built yet, except Key track on the filters.
+- **Status:** Implemented. Agreed by Brylie, 2026-12-31.
 - **Decision behind it:** none. It builds on [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md), whose rule for `phase` stays as it is.
 - **Related:** [Key track](filters.md#key-track), rule 9, does this for a filter's Pitch. [Rules for all modules](p1-modules.md#rules-for-all-modules-here), rule 8, says when a module has a port. [Undo](undo.md).
 
@@ -54,30 +54,32 @@ Plugging a cable into an input that only one choice uses sets that choice, so a 
 13. **Any cable in Clock ends that,** also one that is silent. Then each clock moves one step. *Why:* a player who stops a clock on purpose wants the steps to stop.
 14. **Plugging and pulling are changes of source,** by each module's rules for a change between Phase and Clock. *Why:* those rules already say when the first step after a change plays, so no note plays twice.
 15. **A voice past a narrower clock cable follows the song,** as a voice past a narrower phase cable does (ADR-0043, rule 1).
-16. **The port says it.** On Clock, the empty input reads "Not connected, follows the song". This makes `clock` a switched input on these seven modules.
+16. **The port says it.** On Clock, the empty input reads "Not connected, follows the song". This makes `clock` a switched input on these seven modules. The tile shows what plays, as it does on the choice that follows the song.
 
 An empty Select stays as it is: it reads its default and picks one step.
 
 ## How it works
 
-The descriptor says which input needs which choices, beside the parameter's other words about its inputs (`ParamSpec::unplugged`), so the app holds no list of modules. The app applies it where Key track's rule 9 is applied today. The engine knows nothing of it: it only gets a cable and a parameter change.
+The descriptor says which input needs which choices, beside the parameter's other words about its inputs (`ParamSpec::input_choices`), so the app holds no list of modules. The app applies it where Key track's rule 9 is applied today. The engine knows nothing of it: it only gets a cable and a parameter change.
 
 ## Acceptance criteria
 
-- [ ] For each row of the table and each choice that does not use the input, a new cable sets the choice in the last column (rule 1).
-- [ ] A choice that uses the input stays, Random included (rule 2).
-- [ ] With a cable in Clock, a new one in Select sets Select, and the first cable stays (rule 3).
-- [ ] With a cable in `phase`, a new one in Clock or Select leaves Source, and the status bar says why (rule 4).
-- [ ] One undo takes back the cable and the choice, and one redo brings both back (rule 5).
-- [ ] Pulling the cable leaves the choice (rule 6).
-- [ ] A drag and the keyboard each set the choice, and Join makes no cable into these inputs (rule 8).
-- [ ] Opening, pasting, and duplicating keep the choices (rule 9).
-- [ ] A cable into a sub-patch from outside leaves the choices inside (rule 10).
-- [ ] On Clock with no cable in Clock, each of the seven modules gives the same output as on its choice that follows the song, bit for bit (rule 12).
-- [ ] With a silent cable in Clock, no step moves (rule 13).
-- [ ] The empty Clock input says "Not connected, follows the song" on Clock, and what it said before on the other choices (rule 16).
-- [ ] The status bar's words are announced to a screen reader.
-- [ ] A test over the registry finds every input that changes no output on a module as it is added, however it is wired. Each one is in the table, or on a list with its reason, such as an input past the set count.
+- [x] For each row of the table and each choice that does not use the input, a new cable sets the choice in the last column (rule 1; `a_new_cable_sets_the_choice`).
+- [x] A choice that uses the input stays, Random included (rule 2; the same test).
+- [x] With a cable in Clock, a new one in Select sets Select, and the first cable stays (rule 3; `the_last_cable_wins`).
+- [x] With a cable in `phase`, a new one in Clock or Select leaves Source, and the status bar says why (rule 4; `a_phase_cable_keeps_the_choice`).
+- [x] One undo takes back the cable and the choice, and one redo brings both back (rule 5; `the_cable_and_the_choice_are_one_step`).
+- [x] Pulling the cable leaves the choice (rule 6; `pulling_a_cable_leaves_the_choice`).
+- [x] A drag and the keyboard each set the choice, and Join makes no cable into these inputs (rule 8; `a_drag_sets_the_choice`, `the_keyboard_sets_the_choice`, `a_join_reaches_none_of_these_inputs`).
+- [x] Opening, pasting, and duplicating keep the choices (rule 9; `opening_and_duplicating_keep_the_choice`; a paste adds its modules through the same code as a duplicate).
+- [x] A cable into a sub-patch from outside leaves the choices inside, and one from the sub-patch's own input sets the choice (rule 10; `a_cable_into_a_sub_patch_keeps_the_choices_inside`).
+- [x] On Clock with no cable in Clock, each of the seven modules gives the same output as on its choice that follows the song, bit for bit (rule 12; `an_empty_clock_follows_the_song`).
+- [x] With a silent cable in Clock, no step moves (rule 13; the same test).
+- [x] Plugging a clock and pulling it change Euclidean Rhythm over as a change of Source does, and a voice past a narrower clock cable follows the song (rules 14 and 15; `plugging_and_pulling_a_clock_are_changes_of_source`, `a_voice_past_a_narrower_clock_cable_follows_the_song`).
+- [x] The tile follows the song too: Clock Quantise shows Note length, Euclidean Rhythm's ring turns with the bar, and the Multi-Lane Sequencer counts in bars (`an_empty_clock_shows_what_it_follows`, `a_clock_mode_euclid_with_an_empty_clock_follows_the_bar`, `each_source_counts_in_its_own_unit`).
+- [x] The empty Clock input says "Not connected, follows the song" on Clock, and what it said before on the other choices (rule 16; `an_empty_clock_shows_what_it_follows`, `an_input_names_the_choices_that_use_it`).
+- [x] The status bar's words are announced to a screen reader (`a_new_cable_sets_the_choice`).
+- [x] A test over the registry finds every input that changes no output on a module as it is added, however it is wired. Each one is in the table, or on a list with its reason, such as an input past the set count (`a_new_cable_is_heard`, `an_input_is_heard_under_its_choices_only`).
 
 ## Out of scope
 

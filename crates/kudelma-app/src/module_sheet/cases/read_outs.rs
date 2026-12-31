@@ -248,5 +248,7 @@ pub(super) const QUANTISE: &[Case] = &[
         .lasting(1.65),
     Case::of("Phase, 4 steps", &[("source", Choice("Phase")), ("steps", Number(4.0))]).driven(),
     Case::of("Phase, 1 step: went out", &[("source", Choice("Phase"))]).driven_for(4.0),
-    Case::of("Clock, before the first clock", &[("source", Choice("Clock"))]).swept("trigger"),
+    Case::of("Clock, before the first clock", &[("source", Choice("Clock"))])
+        .swept("trigger")
+        .holding("clock", 0.0),
 ];

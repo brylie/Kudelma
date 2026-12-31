@@ -14,6 +14,11 @@ fn words(set: &[(usize, f32)], cycle: f32, cabled: bool) -> String {
 /// The readout's words and the spoken place, "Bar 27 of 105", read as
 /// [`words`] reads them.
 fn said(set: &[(usize, f32)], cycle: f32, cabled: bool) -> (String, String) {
+    read_with(set, cycle, if cabled { 1 << Lanes::PHASE_IN } else { 0 })
+}
+
+/// As [`said`], with a cable in each input of `inputs_cabled`, a bit each.
+fn read_with(set: &[(usize, f32)], cycle: f32, inputs_cabled: u64) -> (String, String) {
     let mut params: Vec<f32> = LANES.params.iter().map(|p| p.default).collect();
     for &(index, value) in set {
         params[index] = value;
@@ -25,7 +30,7 @@ fn said(set: &[(usize, f32)], cycle: f32, cabled: bool) -> (String, String) {
         params: &params,
         tempo: 120.0,
         quarters_per_bar: 4.0,
-        inputs_cabled: if cabled { 1 << Lanes::PHASE_IN } else { 0 },
+        inputs_cabled,
         link: None,
         data: &[],
     };
@@ -80,8 +85,13 @@ fn each_source_counts_in_its_own_unit() {
         set.push((read, mode));
         set
     };
-    assert_eq!(words(&with(1.0), 0.5, false), "4 clocks");
-    assert_eq!(said(&with(1.0), 0.5, false).1, "Clock 3 of 4");
+    let clocked = read_with(&with(1.0), 0.5, 1 << Lanes::CLOCK_IN);
+    assert_eq!(clocked, ("4 clocks".to_string(), "Clock 3 of 4".to_string()));
+    assert_eq!(
+        words(&with(1.0), 0.5, false),
+        "1 bar",
+        "an empty Clock follows the song"
+    );
     assert_eq!(words(&with(2.0), 0.5, false), "No cycle: Select leads");
     assert_eq!(said(&with(2.0), 0.5, false).1, "", "no place without a cycle");
     assert_eq!(words(&with(2.0), 0.5, true), "1 cycle");

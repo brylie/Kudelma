@@ -129,6 +129,7 @@ fn each_phase_ring_says_its_line() {
     let euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
     let step = RingInputs {
         step: Some(5.0),
+        clocked: true,
         ..RingInputs::default()
     };
     assert_eq!(
@@ -137,6 +138,7 @@ fn each_phase_ring_says_its_line() {
     );
     let rest = RingInputs {
         step: Some(6.0),
+        clocked: true,
         ..RingInputs::default()
     };
     assert!(line(&c, euclid, &rest).ends_with("step 6 of 16, a rest."));
@@ -201,6 +203,9 @@ fn a_cable_into_a_clock_mode_euclid_reaches_its_ring() {
     let mut c = controller();
     let euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
     let clock = add(&mut c, &clock::CLOCK, &[]);
+    let trigger = output!(clock::CLOCK, "trigger");
+    c.connect_ports(clock, trigger, euclid, input!(gate::EUCLID, "clock"))
+        .unwrap();
     let phase = c.output(clock, output!(clock::CLOCK, "phase")).unwrap();
     let form = form_of(&c, euclid);
     assert!(!crate::scene::line_outputs(&c, &[euclid.0]).contains(&phase));
@@ -217,6 +222,34 @@ fn a_cable_into_a_clock_mode_euclid_reaches_its_ring() {
     assert!(crate::scene::line_outputs(&c, &[euclid.0]).contains(&phase));
     assert!(inputs_now(&c, euclid, 0, &form, &Default::default()).cabled);
     assert!(is_driven(&c, euclid, &form));
+}
+
+/// In Clock mode with no cable in Clock, the ring follows the song: it reads
+/// the bar phase, and its hand goes round with it. A cable in Clock makes it
+/// count (`docs/design/cables-set-a-choice.md`, rule 12).
+#[test]
+fn a_clock_mode_euclid_with_an_empty_clock_follows_the_bar() {
+    let mut c = controller();
+    let euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
+    let form = form_of(&c, euclid);
+    let readings = crate::faces::FaceReadings {
+        bar: Some(0.6),
+        ..Default::default()
+    };
+    let outer = |c: &Controller| {
+        let now = inputs_now(c, euclid, 0, &form, &readings);
+        live(&form, c.graph().node(euclid).unwrap(), &now).outer
+    };
+    assert!(crate::scene::rings_read_the_bar(&c, &[euclid.0]));
+    assert!(is_driven(&c, euclid, &form));
+    assert_eq!(outer(&c), Some(0.6));
+    let clock = add(&mut c, &clock::CLOCK, &[]);
+    let trigger = output!(clock::CLOCK, "trigger");
+    c.connect_ports(clock, trigger, euclid, input!(gate::EUCLID, "clock"))
+        .unwrap();
+    assert!(!crate::scene::rings_read_the_bar(&c, &[euclid.0]));
+    assert!(!is_driven(&c, euclid, &form));
+    assert_eq!(outer(&c), None, "no step has come");
 }
 
 /// The transport drives Clock's ring, an unpatched phase
@@ -245,6 +278,9 @@ fn which_rings_the_transport_drives() {
     let euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
     let cabled_euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
     let unpatched = add(&mut c, &phase::SHIFT, &[]);
+    let trigger = output!(clock::CLOCK, "trigger");
+    c.connect_ports(clock, trigger, euclid, input!(gate::EUCLID, "clock"))
+        .unwrap();
     c.connect_ports(
         clock,
         output!(clock::CLOCK, "phase"),
@@ -488,6 +524,7 @@ fn a_step_past_the_count_is_not_shown() {
     let node = c.graph().node(euclid).unwrap();
     let now = RingInputs {
         step: Some(12.0),
+        clocked: true,
         ..RingInputs::default()
     };
     let shown = live(&form_of(&c, euclid), node, &now);
@@ -522,6 +559,7 @@ fn a_rings_live_places_follow_its_phases() {
     let node = c.graph().node(euclid).unwrap();
     let now = RingInputs {
         step: Some(3.0),
+        clocked: true,
         ..RingInputs::default()
     };
     let shown = live(&form_of(&c, euclid), node, &now);
@@ -611,6 +649,10 @@ fn phase_scale_says_where_its_rings_meet() {
 fn a_clocked_euclid_asks_for_no_bar_probe() {
     let mut c = controller();
     let euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
+    let clock = add(&mut c, &clock::CLOCK, &[]);
+    let trigger = output!(clock::CLOCK, "trigger");
+    c.connect_ports(clock, trigger, euclid, input!(gate::EUCLID, "clock"))
+        .unwrap();
     assert!(!crate::scene::rings_read_the_bar(&c, &[euclid.0]), "Clock mode");
     c.set(euclid, param!(gate::EUCLID, "source"), 0.0).unwrap();
     assert!(crate::scene::rings_read_the_bar(&c, &[euclid.0]), "Phase mode");

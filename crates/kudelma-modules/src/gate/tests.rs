@@ -34,17 +34,23 @@ fn module(params: &[(usize, f32)]) -> Box<dyn Module> {
 /// `module` over the inputs, in one block, with no cable in `phase`, which
 /// stands for the bar phase that the engine fills in.
 fn process_unpatched(m: &mut dyn Module, phase: &[f32], clock: &[f32], reset: &[f32]) -> Outputs {
-    process_with(m, false, phase, clock, reset)
+    process_with(m, [false, true], phase, clock, reset)
 }
 
 /// `module` over the inputs, in one block, with a cable in `phase`.
 fn process_cabled(m: &mut dyn Module, phase: &[f32], clock: &[f32], reset: &[f32]) -> Outputs {
-    process_with(m, true, phase, clock, reset)
+    process_with(m, [true, true], phase, clock, reset)
 }
 
 /// `module` over the inputs, in one block, with or without a cable in
-/// `phase`; `clock` and `reset` have cables. The transport runs.
-fn process_with(m: &mut dyn Module, cabled: bool, phase: &[f32], clock: &[f32], reset: &[f32]) -> Outputs {
+/// `phase` and `clock`; `reset` has one. The transport runs.
+fn process_with(
+    m: &mut dyn Module,
+    [phased, clocked]: [bool; 2],
+    phase: &[f32],
+    clock: &[f32],
+    reset: &[f32],
+) -> Outputs {
     let (mut trigger, mut gate, mut accent) = (vec![0.0; phase.len()], vec![0.0; phase.len()], vec![0.0; phase.len()]);
     let transport = kudelma_core::TransportInfo::new(48_000.0, kudelma_core::TransportSettings::default(), 0.0);
     let ctx = ProcessContext::new(48_000.0, phase.len(), &[]).with_transport(transport);
@@ -52,7 +58,7 @@ fn process_with(m: &mut dyn Module, cabled: bool, phase: &[f32], clock: &[f32], 
         m,
         &ctx,
         &[phase, clock, reset],
-        &[cabled, true, true],
+        &[phased, clocked, true],
         &mut [&mut trigger, &mut gate, &mut accent],
     );
     Outputs { trigger, gate, accent }
@@ -385,6 +391,31 @@ fn plugging_and_pulling_follow_the_source_rules() {
     let out = process_unpatched(m.as_mut(), &[0.1, 0.1], &[1.0, 0.0], &silent);
     assert_eq!(Outputs::high(&out.trigger), [0]);
     assert_eq!(step(m.as_ref()), 4.0, "the clock moves on from there");
+}
+
+/// On Clock, plugging a cable into Clock and pulling it are changes of
+/// source: the plugged module waits on its step for the clock, and the
+/// pulled one enters the bar's step silently
+/// (`docs/design/cables-set-a-choice.md`, rule 14).
+#[test]
+fn plugging_and_pulling_a_clock_are_changes_of_source() {
+    let mut m = clocked(4.0, 4.0, 0.0);
+    let mut fired = |has_clock: bool, phase: &[f32], clock: &[f32]| {
+        let reset = vec![0.0; phase.len()];
+        let out = process_with(m.as_mut(), [false, has_clock], phase, clock, &reset);
+        let mut values = [0.0; 4];
+        m.displays(&mut values);
+        (Outputs::high(&out.trigger), values[0])
+    };
+    assert_eq!(fired(false, &[0.0, 0.1], &[0.0; 2]), (vec![0], 1.0), "the bar's start");
+    assert_eq!(fired(true, &[0.6; 2], &[0.0; 2]), (vec![], 1.0), "it waits for a clock");
+    assert_eq!(
+        fired(true, &[0.6; 2], &[1.0, 0.0]),
+        (vec![0], 2.0),
+        "the clock moves on"
+    );
+    let pulled = fired(false, &[0.6, 0.6, 0.8], &[0.0; 3]);
+    assert_eq!(pulled, (vec![2], 4.0), "silent in step 3, then step 4 fires");
 }
 
 /// Pulling a phase cable in Phase mode, with the transport running, hands

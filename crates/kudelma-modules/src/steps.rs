@@ -50,6 +50,15 @@ impl Source {
             _ => Self::Phase,
         }
     }
+
+    /// The source that plays: on Clock with no cable in `clock`, the module
+    /// follows the song (`docs/design/cables-set-a-choice.md`, rule 12).
+    pub(crate) fn with_clock(self, has_clock: bool) -> Self {
+        match self {
+            Self::Clock if !has_clock => Self::Phase,
+            source => source,
+        }
+    }
 }
 
 /// What the reader is driven by on one frame: the source, unless a phase

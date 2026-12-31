@@ -12,9 +12,9 @@ use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::scale::{Scale, Tuning};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    CHAIN_NOTES, ChainState, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module,
-    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
-    SignalType, Widget, data_index, input_index, param_index,
+    CHAIN_NOTES, ChainState, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec,
+    InputChoices, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget, data_index, input_index, param_index,
 };
 use kudelma_dsp::markov::{Chain, MAX_STATES};
 use kudelma_dsp::random::Rng;
@@ -221,7 +221,7 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
         super::gate_input(
             "clock",
             "Clock",
-            "Each rising edge plays one step, in Clock mode while the phase input has no cable.",
+            "Each rising edge plays one step, in Clock mode while the phase input has no cable. With no cable in Clock, the module follows the song.",
         ),
         super::gate_input(
             "reset",
@@ -278,7 +278,8 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["Phase", "Clock"])
-        .unplugged("phase", &["", "steps on each clock"], &["clock"]),
+        .unplugged("phase", &["", "steps on each clock, or follows the song without one"], &["clock"])
+        .input_choices(&[InputChoices::new("clock", &[1]).or(0, "follows the song")]),
         ParamSpec {
             name: "steps",
             label: "Steps",
@@ -677,6 +678,7 @@ impl Markov {
     const SCALE: usize = param_index!(MARKOV, "scale");
     const SCALE_DATA: usize = data_index!(MARKOV, "scale");
     const PHASE_IN: usize = input_index!(MARKOV, "phase");
+    const CLOCK_IN: usize = input_index!(MARKOV, "clock");
 
     /// At the default settings, with nothing learned.
     fn new() -> Self {
@@ -860,10 +862,12 @@ impl Module for Markov {
         }
         // A cable in `phase` drives the module in either mode (ADR-0066).
         let cabled = !io.uses_default(Self::PHASE_IN);
+        // On Clock with no cable there, it follows the song.
+        let by_clock = !cabled && !io.uses_default(Self::CLOCK_IN);
         let (base_lowest, base_span) = (self.lowest, self.span);
         let ([phase, clock, reset, pitch_in, played], [pitch_out, gate_out, trigger_out]) = io.split::<5, 3>();
         for i in 0..phase.len() {
-            let clocked = !cabled && source.map_or(i, self.source, |v| v >= 0.5);
+            let clocked = by_clock && source.map_or(i, self.source, |v| v >= 0.5);
             let next_seed = seed.map_or(i, self.seed, seed_from);
             if next_seed != self.active {
                 self.active = next_seed;

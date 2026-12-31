@@ -5,7 +5,7 @@
 use kudelma_core::signal::{EdgeDetector, WrapDetector, trigger};
 use kudelma_core::{
     BarDraw, BlockFlag, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec,
-    Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    InputChoices, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
     ProcessContext, SignalType, TransportInfo, Widget, param_index,
 };
 use kudelma_dsp::phase::fraction;
@@ -81,7 +81,8 @@ pub static SPAN: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Repeat", "Once"]),
+        .choices(&["Repeat", "Once"])
+        .input_choices(&[InputChoices::new("start", &[1])]),
         ParamSpec {
             name: "bars",
             label: "Bars",

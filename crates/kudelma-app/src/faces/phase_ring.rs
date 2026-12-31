@@ -39,6 +39,8 @@ pub(crate) struct RingInputs {
     /// True when the phase input has a cable, which drives the module in
     /// any mode (ADR-0066).
     pub cabled: bool,
+    /// True when the ring counts a clock and reads no phase ([`clocked`]).
+    pub clocked: bool,
     /// Phase Ratio's cycle of the input, counted from 1.
     pub turn: Option<f32>,
     /// Phase Split's parts, with modulation counted.
@@ -122,6 +124,7 @@ pub(crate) fn inputs_now(
         step,
         from_bar,
         cabled,
+        clocked: clocked(graph, id, form),
         turn,
         parts,
         runners,
@@ -227,20 +230,16 @@ fn gcd(mut a: u64, mut b: u64) -> u64 {
     a.max(1)
 }
 
-/// True for Euclidean Rhythm in Clock mode with no cable in its phase
-/// input, `cabled`: it counts a clock and reads no phase. A cable drives it
-/// in either mode (ADR-0066).
-pub(crate) fn clocked(form: &RingForm, node: &Node, cabled: bool) -> bool {
-    match *form {
-        RingForm::Euclid { source, .. } => {
-            !cabled
-                && node
-                    .descriptor
-                    .param_index(source)
-                    .is_some_and(|i| node.params[i] >= 0.5)
-        }
-        _ => false,
-    }
+/// True for Euclidean Rhythm in Clock mode with a cable in Clock and none in
+/// its phase input: it counts a clock and reads no phase. A phase cable
+/// drives it in either mode (ADR-0066), and with an empty Clock it follows
+/// the song (`docs/design/cables-set-a-choice.md`, rule 12).
+pub(crate) fn clocked(graph: &kudelma_core::Graph, id: ModuleId, form: &RingForm) -> bool {
+    let RingForm::Euclid { source, .. } = *form else {
+        return false;
+    };
+    let source = graph.node(id).and_then(|node| node.descriptor.param_index(source));
+    source.is_some_and(|at| graph.shown_params(id)[at] >= 0.5) && !phase_cabled(graph, id, form)
 }
 
 /// True when the ring's phase input of module `id` has a cable.
@@ -377,7 +376,7 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> RingLive {
         RingForm::Euclid { pattern, .. } => {
             let (count, _) = pattern(&node.params);
             let count = count.max(1) as usize;
-            if clocked(form, node, now.cabled) {
+            if now.clocked {
                 // The hand at the step the module counts. A step past a
                 // smaller Steps setting, before the module counts again, is
                 // not shown, and the hand stays on the ring's last step.
@@ -517,16 +516,13 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
 /// Phase Mirror and Phase Warp are not in the chain: Mirror's phase never
 /// wraps, and a bent phase can be near 1 too briefly to be read there, so a
 /// ring after them could not tell how long its cycle is (module-faces.md,
-/// Reduced motion). Euclidean Rhythm in Clock mode with no phase cable
-/// counts a clock, not a phase, so it is never driven. Phase Generator's
+/// Reduced motion). Euclidean Rhythm that
+/// counts a clock follows no phase, so it is never driven. Phase Generator's
 /// own ring runs at its own frequency, and with a cable in its phase input it
 /// is driven as that cable is.
 pub(crate) fn is_driven(controller: &Controller, id: ModuleId, form: &RingForm) -> bool {
     let graph = controller.graph();
-    let Some(node) = graph.node(id) else {
-        return false;
-    };
-    if clocked(form, node, phase_cabled(graph, id, form)) {
+    if clocked(graph, id, form) {
         return false;
     }
     match *form {

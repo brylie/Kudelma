@@ -17,7 +17,7 @@ Holds a trigger or a gate until the next grid point, so a launch lands on time: 
 |---|---|---|---|
 | **Trigger** (`trigger`) | gate | 0 | The event to hold. A rising edge waits for the next grid point, and a gate ends on one too. |
 | **Phase** (`phase`) | phase | bar phase | The grid: a grid point each time the phase enters one of its steps. A cable here sets the grid in every mode, with Steps grid points in each cycle. With no cable, Phase mode follows the bar. It waits while the transport is stopped. |
-| **Clock** (`clock`) | gate | 0 | Each rising edge is a grid point, in Clock mode while the phase input has no cable. |
+| **Clock** (`clock`) | gate | 0 | Each rising edge is a grid point, in Clock mode while the phase input has no cable. With no cable in Clock, the grid is Note length. |
 | **Reset** (`reset`) | gate | 0 | A rising edge drops a held event and ends the output gate, with no trigger. |
 
 ## Outputs
@@ -58,7 +58,7 @@ The picture shows the wait. The hollow square is where the event came in, the ye
 
 - **Notes:** a grid point at each **Note length**, counted from bar 1. At 1 bar an event waits for the next bar, and at 1/4 for the next quarter note.
 - **Phase:** the bar, split into **Steps** parts. Patch a phase to use its cycle instead.
-- **Clock:** each clock is a grid point. A Clock with swing gives a grid with swing.
+- **Clock:** each clock is a grid point. With no cable in Clock, the grid is Note length. A Clock with swing gives a grid with swing.
 
 A cable in Phase always wins over Source: it sets the grid in every mode, with Steps grid points in each cycle. The tile shows Steps only when Source is Phase, so set Source to Phase when you patch one.
 

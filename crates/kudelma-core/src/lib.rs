@@ -268,7 +268,7 @@ pub use descriptor::{Followed, MAX_PARTS, PartCells, PartsDraw, VoiceCell, Voice
 pub use descriptor::{ForkDraw, LampCells, LampLit, LampWords, LampsArrow, LampsDraw, LevelCurveDraw};
 pub use descriptor::{FunctionDraw, FunctionShape};
 pub use descriptor::{ImageView, STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateImage};
-pub use descriptor::{InputLabels, Unplugged};
+pub use descriptor::{InputChoices, InputLabels, Unplugged};
 pub use descriptor::{LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState, lane_window};
 pub use descriptor::{LevelForm, SignalForm, TransferDraw, TransferForm};
 pub use descriptor::{LinkEnd, ModuleRole};

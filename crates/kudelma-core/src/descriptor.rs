@@ -66,8 +66,8 @@ pub use panel::{
     XY_SHORTEST_TRAIL, XyTrail, closed_lines, control_takes_modulation,
 };
 pub use param::{
-    BoundsPerChoice, Centred, CountChoices, DbSpan, InputLabels, MixWords, NotANumber, ParamMapper, ParamMapping,
-    ParamOptions, ParamRange, ParamSpec, ShownWhen, TIME_FLOOR, Unplugged,
+    BoundsPerChoice, Centred, CountChoices, DbSpan, InputChoices, InputLabels, MixWords, NotANumber, ParamMapper,
+    ParamMapping, ParamOptions, ParamRange, ParamSpec, ShownWhen, TIME_FLOOR, Unplugged,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 pub use reference::{ExampleError, ParamRef, PortRef, Reference, example_in};
@@ -658,7 +658,9 @@ impl ModuleDescriptor {
         });
         match plays {
             Some(plays) => self.with_values(plays, values),
-            None => format!("reads {}", spec.default.text()),
+            None => self
+                .unplugged_by_choice(input, values)
+                .map_or_else(|| format!("reads {}", spec.default.text()), str::to_string),
         }
     }
 

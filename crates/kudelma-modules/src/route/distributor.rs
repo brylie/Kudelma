@@ -7,8 +7,8 @@ use super::picker::{PLACES, Picker, PickerBlock, PickerParams};
 use crate::rand::seed_param;
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
+    Channels, InputChoices, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
+    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 
 /// One output of the Distributor.
@@ -105,7 +105,8 @@ pub static DISTRIBUTOR: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Step", "Select", "Random"]),
+        .choices(&["Step", "Select", "Random"])
+        .input_choices(&[InputChoices::new("trigger", &[0, 2]), InputChoices::new("select", &[1])]),
         ParamSpec {
             name: "count",
             label: "Count",

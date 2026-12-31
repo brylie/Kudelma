@@ -17,9 +17,9 @@ use crate::voice::{
     LEGATO_OF_THREE, NOTE_INPUTS, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param,
 };
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor,
-    ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType,
-    Widget, input_index, output_index, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, InputChoices, Module, ModuleConfig,
+    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec,
+    ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 use kudelma_dsp::random::Rng;
 use kudelma_dsp::voice::{MAX_VOICES, Note, NoteId};
@@ -97,7 +97,7 @@ pub static ARPEGGIATOR: ModuleDescriptor = ModuleDescriptor {
         input(
             "clock",
             "Clock",
-            "Each rising edge plays the next note, in Clock mode while the phase input has no cable.",
+            "Each rising edge plays the next note, in Clock mode while the phase input has no cable. With no cable in Clock, the module follows the song.",
             SignalType::Gate,
             PortDefault::Value(0.0),
         ),
@@ -120,7 +120,12 @@ pub static ARPEGGIATOR: ModuleDescriptor = ModuleDescriptor {
             0.0,
         )
         .choices(&["Phase", "Clock"])
-        .unplugged("phase", &["", "steps on each clock"], &["clock"]),
+        .unplugged(
+            "phase",
+            &["", "steps on each clock, or follows the song without one"],
+            &["clock"],
+        )
+        .input_choices(&[InputChoices::new("clock", &[1]).or(0, "follows the song")]),
         whole(
             "division",
             "Division",
@@ -619,6 +624,7 @@ impl Module for Arpeggiator {
         let period = (ctx.tuning().period_cents() / CENTS_PER_PITCH) as f32;
         let transport = *ctx.transport();
         let cabled = !io.uses_default(Self::PHASE_IN);
+        let has_clock = !io.uses_default(Self::CLOCK_IN);
         let stopped = self.was_playing && !transport.playing();
         self.was_playing = transport.playing();
         self.reader.begin(io, Self::NOTE_INPUTS);
@@ -643,7 +649,7 @@ impl Module for Arpeggiator {
             self.writer
                 .begin_frame(io, None, capacity, allocator_mode_of_three(mode), 1, frame);
             let step_frame = self.steps.frame(Input {
-                source: read.map_or(frame, self.read, Self::read_from),
+                source: read.map_or(frame, self.read, Self::read_from).with_clock(has_clock),
                 cabled,
                 phase: io.input(Self::PHASE_IN)[frame],
                 bars: transport.position_at(frame) / transport.quarters_per_bar(),

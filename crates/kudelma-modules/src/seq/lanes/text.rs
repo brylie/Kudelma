@@ -59,8 +59,9 @@ fn line_up(read: &PanelRead<'_>) -> Option<(Unit, f64)> {
         Unit::Cycles
     } else {
         match Lanes::whole(Lanes::READ, param(Lanes::READ)) {
-            0 => Unit::Bars,
-            1 => Unit::Clocks,
+            1 if read.is_cabled(Lanes::CLOCK_IN) => Unit::Clocks,
+            // On Clock with no cable there, the rows follow the song.
+            0 | 1 => Unit::Bars,
             _ => return None,
         }
     };

@@ -1341,8 +1341,7 @@ pub fn set_ghosts(
 
 /// Whether a phase ring of `visible` modules reads the transport's bar
 /// phase: an unpatched phase input whose normal it is, on a ring that reads
-/// its phase input, so not Euclidean Rhythm in Clock mode, which has no
-/// phase cable there. Its probe exists
+/// its phase input, so not Euclidean Rhythm that counts a clock. Its probe exists
 /// only then (module-faces.md, Only while drawn).
 pub fn rings_read_the_bar(controller: &Controller, visible: &[u32]) -> bool {
     let graph = controller.graph();
@@ -1356,7 +1355,7 @@ pub fn rings_read_the_bar(controller: &Controller, visible: &[u32]) -> bool {
             let Some(kudelma_core::FaceDraw::PhaseRing { form }) = w.face_spec().map(|face| face.draws) else {
                 return false;
             };
-            if crate::faces::phase_ring::clocked(&form, node, false) {
+            if crate::faces::phase_ring::clocked(graph, id, &form) {
                 return false;
             }
             form.input().and_then(|name| d.input_index(name)).is_some_and(|port| {
@@ -1389,10 +1388,9 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                 // leaves its curve.
                 Some(kudelma_core::FaceDraw::Function(draw)) => (Vec::new(), vec![draw.a, draw.b]),
                 Some(kudelma_core::FaceDraw::PhaseRing { form }) => {
-                    // Euclidean Rhythm in Clock mode reads no phase input
-                    // unless a cable drives it (ADR-0066).
-                    let cabled = crate::faces::phase_ring::phase_cabled(graph, id, &form);
-                    let reads = !crate::faces::phase_ring::clocked(&form, node, cabled);
+                    // Euclidean Rhythm that counts a clock reads no phase
+                    // input.
+                    let reads = !crate::faces::phase_ring::clocked(graph, id, &form);
                     let inputs = form.input().filter(|_| reads).into_iter().collect();
                     (form.outputs(), inputs)
                 }

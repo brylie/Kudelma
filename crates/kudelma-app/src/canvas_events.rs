@@ -416,8 +416,10 @@ impl App {
                     graph.node(ModuleId(from.module)).is_some() && graph.node(ModuleId(to.module)).is_some();
                 if !both_modules {
                     // A port or sub-patch tile at one end: a boundary record.
-                    if self.connect_through_hierarchy(from, to) {
-                        self.note_patched(to.module, to.index);
+                    if self.connect_through_hierarchy(from, to)
+                        && let Some(said) = self.plugged_by_hand(to.module, to.index)
+                    {
+                        self.alerts.announce(said);
                     }
                     return;
                 }
@@ -442,8 +444,10 @@ impl App {
                                 Ok(())
                             });
                         }
-                        if self.commit() {
-                            self.note_patched(to.module, to.index);
+                        if self.commit()
+                            && let Some(said) = self.plugged_by_hand(to.module, to.index)
+                        {
+                            self.alerts.announce(said);
                         }
                     }
                     Err(e) => self.alerts.warn(e.to_string()),

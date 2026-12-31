@@ -130,6 +130,11 @@ pub struct ParamOptions {
     /// play something other than the input's default. Set with
     /// [`ParamSpec::unplugged`] (ADR-0066).
     pub unplugged: Option<Unplugged>,
+    /// The inputs of the same module that only some of these choices use.
+    /// A new cable into one sets a choice that uses it. Set with
+    /// [`ParamSpec::input_choices`]
+    /// (`docs/design/cables-set-a-choice.md`).
+    pub input_choices: &'static [InputChoices],
     /// The labels of the module's inputs whose job changes with this
     /// choice, one entry per input. Set with [`ParamSpec::input_labels`],
     /// read with [`crate::ModuleDescriptor::input_label`]
@@ -359,6 +364,7 @@ impl ParamOptions {
         default_range: None,
         shown_when: None,
         unplugged: None,
+        input_choices: &[],
         input_labels: &[],
         now: None,
         key_step: None,
@@ -1532,10 +1538,12 @@ impl ParamSpec {
 }
 
 mod check;
+mod input_choices;
 mod mapper;
 mod shown_when;
 mod unplugged;
 
+pub use input_choices::InputChoices;
 pub use mapper::ParamMapper;
 pub use shown_when::ShownWhen;
 pub use unplugged::Unplugged;

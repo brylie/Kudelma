@@ -5,6 +5,14 @@ use kudelma_modules::note;
 /// The note set's part of [`super::SWITCHED`].
 pub(super) const SWITCHED: &[(InputKey, &str)] = &[
     (
+        input!(note::ARPEGGIATOR, "clock"),
+        "on Clock with no cable the module follows the song, which no clock value says",
+    ),
+    (
+        input!(note::CHORD_SEQUENCER, "clock"),
+        "on Clock with no cable the module follows the song, which no clock value says",
+    ),
+    (
         input!(note::CHORD_SEQUENCER, "phase"),
         "Clock and Select modes read their own input while unplugged",
     ),

@@ -8,8 +8,8 @@ use crate::gate::watch::MOVING_DISPLAY;
 use crate::gate::{gate_input, gate_output};
 use kudelma_core::signal::{EdgeDetector, WrapDetector, trigger};
 use kudelma_core::{
-    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TransportInfo, Widget,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, InputChoices, Module, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TransportInfo, Widget,
     input_index, param_index,
 };
 use kudelma_dsp::phase::wrap;
@@ -50,7 +50,7 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         gate_input(
             "clock",
             "Clock",
-            "Each rising edge is a grid point, in Clock mode while the phase input has no cable.",
+            "Each rising edge is a grid point, in Clock mode while the phase input has no cable. With no cable in Clock, the grid is Note length.",
         ),
         gate_input(
             "reset",
@@ -81,9 +81,10 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         .choices(&["Notes", "Phase", "Clock"])
         .unplugged(
             "phase",
-            &["a grid point at each note length", "", "a grid point on each clock"],
+            &["a grid point at each note length", "", "a grid point on each clock, or at each note length without one"],
             &["clock", "note"],
-        ),
+        )
+        .input_choices(&[InputChoices::new("clock", &[2]).or(0, "follows the song")]),
         ParamSpec {
             name: "steps",
             label: "Steps",
@@ -252,6 +253,7 @@ impl Quantise {
     const STEPS: usize = param_index!(QUANTISE, "steps");
     const NOTE: usize = param_index!(QUANTISE, "note");
     const PHASE_IN: usize = input_index!(QUANTISE, "phase");
+    const CLOCK_IN: usize = input_index!(QUANTISE, "clock");
 
     /// A module with every parameter at its default, holding nothing.
     fn new(sample_rate: f32) -> Self {
@@ -286,12 +288,14 @@ impl Module for Quantise {
         let note_mod = io.param(Self::NOTE);
         // A cable in `phase` sets the grid in every mode (ADR-0066).
         let cabled = !io.uses_default(Self::PHASE_IN);
+        // On Clock with no cable there, it follows the song.
+        let has_clock = !io.uses_default(Self::CLOCK_IN);
         let ([input, phase, clock, reset], [trigger_out, gate_out]) = io.split::<4, 2>();
         for i in 0..phase.len() {
-            let source = if cabled {
-                Source::Phase
-            } else {
-                source.map_or(i, self.source, Source::from_value)
+            let source = match source.map_or(i, self.source, Source::from_value) {
+                _ if cabled => Source::Phase,
+                Source::Clock if !has_clock => Source::Notes,
+                source => source,
             };
             let note = note_mod.map_or(i, self.note, rate_index);
             let steps = steps_mod.map_or(i, self.steps, steps);

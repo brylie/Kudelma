@@ -16,7 +16,7 @@ Plays a row of chords from its own lane, as notes on several voices, and moves e
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Phase** (`phase`) | phase | bar phase | One cycle plays Division steps, and with no cable Phase mode follows the bar. |
-| **Clock** (`clock`) | gate | 0 | Each rising edge moves one step, in Clock mode while the phase input has no cable. |
+| **Clock** (`clock`) | gate | 0 | Each rising edge moves one step, in Clock mode while the phase input has no cable. With no cable in Clock, the module follows the song. |
 | **Reset** (`reset`) | gate | transport reset | A rising edge goes back to the first step, and in Clock mode the lane then waits for the next clock. With no cable, the transport's return to bar 1 resets it. |
 | **Select** (`select`) | modulation | 0 | 0 to 1 picks a step from the first to the last, in Select mode while the phase input has no cable. |
 | **Gate** (`gate`) | gate | play gate | A rise strikes the chord of the step and a fall releases it, so send a new gate to strike it again, and with no cable it follows play. |

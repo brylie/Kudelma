@@ -2187,7 +2187,7 @@ fn euclids_ports_follow_its_source_and_a_phase_cable() {
     );
     ui.app_mut().set_param(euclid.0, source, 1.0);
     ui.redraw();
-    let steps = "Not connected, steps on each clock";
+    let steps = "Not connected, steps on each clock, or follows the song without one";
     assert_eq!(
         port_said(&mut ui, euclid.0, "phase"),
         (format!("{steps}."), format!("Phase input. {steps}."), steps.to_string())

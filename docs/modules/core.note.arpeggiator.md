@@ -19,7 +19,7 @@ Plays the held notes one at a time, in a pattern, at a rate.
 | **Gate** (`gate`) | gate | 0 | Each rising edge starts a note on this input voice. Nothing plays without a cable here. |
 | **Velocity** (`velocity`) | modulation | 1 | The velocity of each input voice's note, from 0 to 1. |
 | **Phase** (`phase`) | phase | bar phase | One cycle plays Division steps, and with no cable Phase mode follows the bar. |
-| **Clock** (`clock`) | gate | 0 | Each rising edge plays the next note, in Clock mode while the phase input has no cable. |
+| **Clock** (`clock`) | gate | 0 | Each rising edge plays the next note, in Clock mode while the phase input has no cable. With no cable in Clock, the module follows the song. |
 | **Reset** (`reset`) | gate | transport reset | A rising edge goes back to the first note of the pattern and starts the random choices again. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
@@ -66,7 +66,7 @@ Put it between a note source and a synth to turn held chords into running patter
 
 - **Pattern** is the order: Up, Down, Up and down (without repeating the top and bottom), As played (the order the keys went down), or Random. **Octaves** repeats the notes that many octaves higher before the pattern turns.
 - **Source** picks the step. Phase follows the bar with **Division** steps per bar, so 16 plays sixteenth notes in 4/4. Clock plays one note per clock pulse. A cable in Phase overrides both.
-- **For swing,** set **Source** to Clock and patch the Trigger of a [Clock](core.clock.clock.md) into **Clock**, with Note length at one step and Swing turned up. In Phase mode the steps follow the bar and stay even.
+- **For swing,** patch the Trigger of a [Clock](core.clock.clock.md) into **Clock**, which sets **Source** to Clock, with Note length at one step and Swing turned up. In Phase mode the steps follow the bar and stay even.
 - **Gate length** is how much of each step a note lasts. At 100 % each note lasts until the next starts: on one voice in Legato they tie into a slide, and in Retrigger the next note starts after a one-sample gap.
 - The arpeggiator plays only while the transport runs: stopping it ends the note, and no step plays until it runs again. This holds in Clock mode and with a cable in Phase too, so an outside clock or an LFO does not drive it while the transport is stopped.
 - Adding or lifting a key does not restart the pattern; it goes on from where it is. **Reset** goes back to the first note.

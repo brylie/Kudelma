@@ -4,8 +4,8 @@
 use crate::rand::{Streams, seed_param};
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget, param_index,
+    Channels, InputChoices, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
+    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use picker::{Picker, PickerBlock, PickerParams};
 
@@ -111,7 +111,8 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Step", "Select", "Random"]),
+        .choices(&["Step", "Select", "Random"])
+        .input_choices(&[InputChoices::new("trigger", &[0, 2]), InputChoices::new("select", &[1])]),
         ParamSpec {
             name: "count",
             label: "Count",

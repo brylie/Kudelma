@@ -20,6 +20,7 @@ use std::collections::BTreeSet;
 use std::f32::consts::TAU;
 use std::sync::Arc;
 
+mod choices;
 mod lists;
 use lists::{IDLE_INPUTS, OF_THE_ENGINE, REPEATS, STILL_OUTPUTS};
 

@@ -432,7 +432,9 @@ impl Graph {
     /// but an amount that others wait for
     /// ([`ParamSpec::shown_above_min`]) counts as above its lowest value while
     /// a modulation or a MIDI mapping is assigned to it
-    /// (`docs/design/panels.md`, An amount as a condition). Empty for a
+    /// (`docs/design/panels.md`, An amount as a condition), and a choice whose
+    /// input has no cable counts as the one the module plays as
+    /// ([`crate::InputChoices::empty`]). Empty for a
     /// module that is not there.
     pub fn shown_params(&self, module: ModuleId) -> Cow<'_, [f32]> {
         let Some(node) = self.nodes.get(&module) else {
@@ -448,6 +450,10 @@ impl Graph {
             if values[amount] <= d.params[amount].min && assigned() {
                 values.to_mut()[amount] = d.params[amount].max;
             }
+        }
+        let is_cabled = |port| self.source_of(InputRef { module, port }).is_some();
+        for (index, choice) in d.plays_as(&node.params, is_cabled) {
+            values.to_mut()[index] = choice as f32;
         }
         values
     }

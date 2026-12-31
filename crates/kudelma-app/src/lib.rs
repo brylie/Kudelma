@@ -22,6 +22,7 @@ mod boot;
 mod breadcrumb;
 mod browser;
 mod builtin;
+mod cable_choice;
 #[cfg(test)]
 mod cable_order_tests;
 mod cable_picker;

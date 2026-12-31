@@ -10,8 +10,9 @@ use super::{gate_input, gate_output};
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, InputChoices, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index,
+    param_index,
 };
 use kudelma_dsp::automaton::{grow, mask};
 
@@ -62,7 +63,7 @@ pub static AUTOMATON: ModuleDescriptor = ModuleDescriptor {
         gate_input(
             "clock",
             "Clock",
-            "Each rising edge moves one step, in Clock mode while the phase input has no cable. The clock that goes from the last step to the first grows the next row.",
+            "Each rising edge moves one step, in Clock mode while the phase input has no cable. The clock that goes from the last step to the first grows the next row. With no cable in Clock, the module follows the song.",
         ),
         gate_input(
             "reset",
@@ -93,7 +94,8 @@ pub static AUTOMATON: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["Phase", "Clock"])
-        .unplugged("phase", &["", "steps on each clock"], &["clock"]),
+        .unplugged("phase", &["", "steps on each clock, or follows the song without one"], &["clock"])
+        .input_choices(&[InputChoices::new("clock", &[1]).or(0, "follows the song")]),
         ParamSpec {
             name: "steps",
             label: "Steps",
@@ -237,6 +239,7 @@ impl Automaton {
     const LENGTH: usize = param_index!(AUTOMATON, "length");
     const SEED: usize = param_index!(AUTOMATON, "seed");
     const PHASE_IN: usize = input_index!(AUTOMATON, "phase");
+    const CLOCK_IN: usize = input_index!(AUTOMATON, "clock");
 
     /// At the default settings, on the start row, before its first step.
     fn new() -> Self {
@@ -334,9 +337,11 @@ impl Module for Automaton {
         }
         // A cable in `phase` drives the module in either mode (ADR-0066).
         let cabled = !io.uses_default(Self::PHASE_IN);
+        // On Clock with no cable there, it follows the song.
+        let by_clock = !cabled && !io.uses_default(Self::CLOCK_IN);
         let ([phase, clock, reset], [trigger_out, gate_out, grown_out]) = io.split::<3, 3>();
         for i in 0..phase.len() {
-            let clocked = !cabled && source.map_or(i, self.source, |v| v >= 0.5);
+            let clocked = by_clock && source.map_or(i, self.source, |v| v >= 0.5);
             let random = start.map_or(i, self.random, |v| v >= 0.5);
             let next_seed = seed.map_or(i, self.seed, seed_from);
             if next_seed != self.active {
