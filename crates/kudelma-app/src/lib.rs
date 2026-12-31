@@ -1905,6 +1905,10 @@ impl App {
         self.session
             .clip_holds
             .retain(|module| graph.node(ModuleId(module)).is_some());
+        let hierarchy = &self.session.hierarchy;
+        self.session
+            .values
+            .retain(|tile| hierarchy.is_live(graph, ModuleId(tile)));
         self.darken_new_triggers();
         let wanted = self.metered_outputs();
         self.session.engine.live.sync(&mut self.session.controller, &wanted);

@@ -18,6 +18,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 mod beyond;
 pub(crate) mod dashes;
 mod face_live;
+mod gone;
 mod live_curves;
 mod meter;
 pub(crate) mod parts_meter;
