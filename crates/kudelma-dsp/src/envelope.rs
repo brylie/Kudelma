@@ -46,6 +46,10 @@ pub fn fall(x: f32, k: f32) -> f32 {
     // Skip the `powf` for the straight line, the default.
     if k == 1.0 {
         (1.0 - x).max(0.0)
+    } else if k == 2.0 {
+        // A drum uses this curve on every sample. The product also
+        // rounds the same way when the envelope drives another voice.
+        (1.0 - x).max(0.0).powi(2)
     } else if k > 1.0 {
         (1.0 - x).max(0.0).powf(k)
     } else {

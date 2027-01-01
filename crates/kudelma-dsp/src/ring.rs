@@ -30,6 +30,7 @@
 //! assert!(sample.is_finite());
 //! ```
 
+use crate::{exact, share};
 use core::f32::consts::{PI, TAU};
 
 /// `ln(1000)`: a mode that falls 60 dB in `T` seconds has the rate `LN_1000 / T`.
@@ -44,11 +45,20 @@ const HIGHEST_SHARE: f32 = 0.45;
 #[inline]
 #[must_use]
 pub fn turn(hz: f32, decay: f32, rate: f32) -> Option<(f32, f32)> {
+    mode_turn::<false>(hz, decay, rate)
+}
+
+/// A skin can drive a bow. In that case even the last bit of the turn
+/// matters. Other instruments can use the platform's faster functions.
+#[inline]
+fn mode_turn<const EXACT: bool>(hz: f32, decay: f32, rate: f32) -> Option<(f32, f32)> {
     if hz >= HIGHEST_SHARE * rate {
         return None;
     }
-    let shrink = (-LN_1000 / (decay.max(0.001) * rate)).exp();
-    let (sin, cos) = (TAU * hz / rate).sin_cos();
+    let loss = -LN_1000 / (decay.max(0.001) * rate);
+    let angle = TAU * hz / rate;
+    let shrink = if EXACT { exact::exp(loss) } else { loss.exp() };
+    let (sin, cos) = if EXACT { share::sin_cos(angle) } else { angle.sin_cos() };
     Some((shrink * cos, shrink * sin))
 }
 
@@ -97,7 +107,17 @@ impl<const N: usize> Ring<N> {
     /// the height it rings at after a push that adds up to 1.
     #[inline]
     pub fn set(&mut self, k: usize, hz: f32, decay: f32, gain: f32) {
-        let Some((cos, sin)) = turn(hz, decay, self.rate) else {
+        self.tune(k, turn(hz, decay, self.rate), gain);
+    }
+
+    /// Like [`set`](Self::set), with the same turn on every target.
+    pub(crate) fn set_exact(&mut self, k: usize, hz: f32, decay: f32, gain: f32) {
+        self.tune(k, mode_turn::<true>(hz, decay, self.rate), gain);
+    }
+
+    /// A mode above the cutoff loses its stored energy too.
+    fn tune(&mut self, k: usize, turn: Option<(f32, f32)>, gain: f32) {
+        let Some((cos, sin)) = turn else {
             self.silence(k);
             return;
         };
@@ -328,7 +348,7 @@ pub fn wakes(hz: f32, seconds: f32) -> f32 {
         return 0.5;
     }
     let x = PI * turns;
-    (x.sin() / x / (1.0 - turns * turns)).abs()
+    (exact::sin(f64::from(x)) as f32 / x / (1.0 - turns * turns)).abs()
 }
 
 /// One touch of a mallet, a finger, or a stick: a push that rises and falls as
@@ -381,7 +401,7 @@ impl Mallet {
         // Half a sample in, so the shape is the same at any rate.
         self.age = 0.5;
         self.strength = strength;
-        self.keep = LEFT.powf(1.0 / self.touch);
+        self.keep = share::power(LEFT, 1.0 / self.touch);
     }
 
     /// The push and what the modes keep, in the next sample.
@@ -390,7 +410,7 @@ impl Mallet {
         if self.age >= self.touch {
             return (0.0, 1.0);
         }
-        let push = (1.0 - (TAU * self.age / self.touch).cos()) / self.touch;
+        let push = (1.0 - exact::cos(f64::from(TAU * self.age / self.touch)) as f32) / self.touch;
         self.age += 1.0;
         (push * self.strength, self.keep)
     }

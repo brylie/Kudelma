@@ -137,3 +137,32 @@ fn slope_golden_bits() {
         assert_eq!(got, bits, "partial {k} at {slope}: {got:#x}");
     }
 }
+
+/// In A drum draws the bow a follower turns the drum's level into bow
+/// speed. Pin the contact and the tail across strokes of different strengths
+/// so a small rounding difference cannot grow in the bow's feedback loop.
+#[test]
+fn hand_drum_driving_a_bow() {
+    use kudelma_dsp::envelope::fall;
+    use kudelma_dsp::skins::{Instrument, Settings, Skin};
+
+    let mut drum = Skin::new(48_000.0, 7);
+    let mut settings = Settings::usual(Instrument::HandDrum, 313.0);
+    for (place, velocity, expected) in [
+        (0.9, 1.0, [0x3e33_4d9f, 0x3d61_ddfa, 0x3dce_5e8b, 0x3cff_cc68]),
+        (0.2, 0.6, [0x3d9c_9898, 0x3d5d_7faa, 0x3e00_b87d, 0x3c20_4ee7]),
+        (0.7, 0.85, [0x3e1e_3bd3, 0x3d1d_bdd1, 0x3dbf_e761, 0x3cb5_4d61]),
+        (0.9, 0.9, [0x3e4c_a4ce, 0x3d90_c752, 0x3e00_36bd, 0x3cec_a296]),
+    ] {
+        settings.place = place;
+        let samples: Vec<_> = (0..8000)
+            .map(|i| {
+                let sample = drum.tick(&settings, (i == 0).then_some(velocity));
+                sample * fall(i as f32 / 48_000.0, 2.0)
+            })
+            .collect();
+        for (i, bits) in [31_usize, 148, 353, 7999].into_iter().zip(expected) {
+            assert_eq!(samples[i].to_bits(), bits, "place {place}, frame {i}");
+        }
+    }
+}

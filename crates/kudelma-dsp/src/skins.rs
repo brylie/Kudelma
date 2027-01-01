@@ -21,10 +21,11 @@ mod rim;
 pub use rim::Rim;
 
 use self::noise::{Rattle, Wash};
+use crate::exact;
 use crate::filter::flushed;
 use crate::modal::bessel;
 use crate::ring::{LN_1000, Mallet, Ring, heard, wakes};
-use crate::share::{Parting, both, through};
+use crate::share::{Parting, both, power, through};
 use core::f32::consts::PI;
 
 mod hand;
@@ -627,7 +628,7 @@ fn bass_loss(damp: f32) -> f32 {
 /// How long a hand that lies on the skin by `damp`, from 0 to 1, takes to stop it, in
 /// seconds for 60 dB.
 fn pressed_for(damp: f32) -> f32 {
-    3.0 * (0.03f32 / 3.0).powf(damp)
+    3.0 * power(0.03f32 / 3.0, damp)
 }
 
 /// Samples between two looks at what has changed.
@@ -852,7 +853,7 @@ impl Skin {
         self.made = None;
         self.pull = 0.0;
         self.sharp = 1.0;
-        self.eases = (-(LOOK as f32) / (instrument.kind().falls[1] * self.rate)).exp();
+        self.eases = exact::exp(-(LOOK as f32) / (instrument.kind().falls[1] * self.rate));
         self.rattle.rest();
         self.hoop.stop();
         self.rim = 0.0;
@@ -862,7 +863,7 @@ impl Skin {
     /// How long a stick pushes, in seconds, for a full blow.
     fn touch(&self, hardness: f32) -> f32 {
         let [soft, hard] = self.instrument.kind().touch;
-        soft * (hard / soft).powf(hardness)
+        soft * power(hard / soft, hardness)
     }
 
     /// How much of a push mode `k` takes at `r` from the middle.
@@ -901,14 +902,14 @@ impl Skin {
                 // never repeats.
                 let i = (k - measured) as f32;
                 let way = (i + 0.5 + 0.8 * ((i * 0.618_034).fract() - 0.5)) / many;
-                let hz = last * 1.08 * (kind.top / last).powf(way);
+                let hz = last * 1.08 * power(kind.top / last, way);
                 let (level, fall) = match &kind.drawn {
-                    Some(fit) => (fit.level / many.sqrt() * (hz / last).powf(fit.tilt), fit.fall),
+                    Some(fit) => (fit.level / many.sqrt() * power(hz / last, fit.tilt), fit.fall),
                     None => (0.9 / many.sqrt(), 0.7),
                 };
                 Heard {
                     hz,
-                    seconds: kind.high_ring * smaller * (1000.0 / hz).powf(fall),
+                    seconds: kind.high_ring * smaller * power(1000.0 / hz, fall),
                     level,
                 }
             };
@@ -936,7 +937,7 @@ impl Skin {
             let height = (mode.level * self.takes(k, r)).abs();
             let rings = height * wakes(mode.hz, touch);
             let falls = 2.0 * LN_1000 / mode.seconds;
-            let time = (1.0 - (-falls * LOUDNESS_SECONDS).exp()) / (falls * LOUDNESS_SECONDS);
+            let time = (1.0 - exact::exp(-falls * LOUDNESS_SECONDS)) / (falls * LOUDNESS_SECONDS);
             loud += (rings * heard(mode.hz)).powi(2) * time;
             reach.add(rings.max(height * pushed(mode.hz, touch)));
         }
@@ -958,7 +959,7 @@ impl Skin {
         // A soft mallet can miss every mode high above the playing range.
         // Do not store a huge push that a falling Pitch cable could release.
         let ceiling = (self.instrument.kind().hz / self.hz).clamp(LOUD, MOST);
-        (self.even * (self.usual / loud).powf(EVENED))
+        (self.even * power(self.usual / loud, EVENED))
             .min(room / most)
             .min(ceiling)
     }
@@ -969,7 +970,7 @@ impl Skin {
         let touch = self.touch(hardness);
         let strength = velocity * self.evens(touch, r);
         let kind = self.instrument.kind();
-        let touch = touch * velocity.max(0.01).powf(kind.stiffens);
+        let touch = touch * power(velocity.max(0.01), kind.stiffens);
         self.mallet.strike(touch, strength, self.rate);
         let muffled = (2.0 * self.damp).min(1.0);
         let bright = velocity.sqrt();
@@ -1032,7 +1033,7 @@ impl Skin {
                     if mode.level == 0.0 {
                         self.ring.silence(k);
                     } else {
-                        self.ring.set(k, hz, mode.seconds * ring, mode.level);
+                        self.ring.set_exact(k, hz, mode.seconds * ring, mode.level);
                     }
                 }
             }
@@ -1048,7 +1049,7 @@ impl Skin {
         } else if self.instrument == Instrument::BassDrum {
             (-LN_1000 * bass_loss(damp) / self.rate).exp()
         } else {
-            (-LN_1000 / (pressed_for(damp) * self.rate)).exp()
+            exact::exp(-LN_1000 / (pressed_for(damp) * self.rate))
         };
     }
 }

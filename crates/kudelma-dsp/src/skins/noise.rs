@@ -193,7 +193,10 @@ impl Wash {
                 *band = Band::new();
                 continue;
             }
-            band.filter = svf::Coefficients::new(hz, 1.0, rate);
+            // The hand drum's level drives the cello in A drum draws the bow.
+            // Prewarp with the same tangent on every target.
+            let (sin, cos) = crate::exact::sin_cos(f64::from(core::f32::consts::PI * hz / rate));
+            band.filter = svf::Coefficients::from_gain((sin / cos) as f32, 1.0);
             band.gain = (rate / hz).sqrt();
             band.keeps = crate::exact::exp(-LN_1000 / (time * rate));
             band.takes = level * bright * if hz > 1000.0 { reach * reach } else { reach };
