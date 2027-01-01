@@ -104,7 +104,6 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(acoustic::PLUCKED_STRING, "pitch"), BEND_KEEPS),
     (input!(acoustic::PLUCKED_STRING, "velocity"), PLUCK_KEEPS),
     (input!(acoustic::NYLON_GUITAR, "pitch"), BEND_KEEPS),
-    (input!(acoustic::STEEL_GUITAR, "gate"), PLUCK_RINGS),
     (input!(acoustic::STEEL_GUITAR, "pitch"), BEND_KEEPS),
     (input!(acoustic::STEEL_GUITAR, "velocity"), PLUCK_KEEPS),
     (input!(acoustic::HARP, "gate"), PLUCK_RINGS),

@@ -38,6 +38,7 @@ use crate::ring::heard;
 use crate::share::{Parting, per_sample, sin_cos};
 use crate::string::{Loss, Make, reading_loss, weights};
 use arm::Arm;
+use contact::{COMES_BACK, HALVED_AT, SLIDING, STICKING, TOUCHES, TWIST_PERIODS};
 use grain::Grain;
 use hand::Hand;
 use std::f32::consts::{PI, TAU};
@@ -45,6 +46,7 @@ use std::sync::OnceLock;
 use wood::{Body, Wood};
 
 mod arm;
+mod contact;
 mod grain;
 mod hand;
 pub mod section;
@@ -248,19 +250,6 @@ const ERHU: Kind = Kind {
     rings: [1.0, 0.4],
 };
 
-/// Friction as a share of the bow's weight: while they stick, at high speed, and
-/// the sliding speed, in m/s, at which half of the difference is gone (Guettler,
-/// 2002).
-const STICKING: f32 = 1.0;
-const SLIDING: f32 = 0.5;
-const HALVED_AT: f32 = 0.1;
-
-/// How far the hair slides, in metres, while the friction changes by two
-/// thirds. Our own number, as the next is.
-const WEARS: f32 = 2e-5;
-/// How long it takes, in seconds, to come back when the hair is at rest.
-const HEALS: f32 = 1e-4;
-
 /// How late the friction's lag makes a bowed string, in seconds: at no weight,
 /// and what each hertz of the pitch takes off again.
 const LATE: [f32; 2] = [5.1e-6, 1.4e-9];
@@ -269,16 +258,6 @@ const LATE: [f32; 2] = [5.1e-6, 1.4e-9];
 /// 41 to 1,900 Hz, at weights from 15% to 55% and two sample rates. It leaves 1
 /// cent (root mean square).
 const LATER: [f32; 2] = [65.5e-6, 5.1e-3];
-
-/// How hard the string is to twist compared with how hard it is to push aside. Between
-/// 2 and 4 on real strings.
-const TWIST: f32 = 3.0;
-
-/// How much of a twist comes back from the ends of the string, and how soon, in
-/// periods of the note. A twist runs several times as fast as the wave, and dies
-/// much sooner. One filter stands for all its ways back.
-const UNTWISTS: f32 = 0.95;
-const TWIST_PERIODS: f32 = 0.1;
 
 /// Where in the clean range the bow gathers speed: 1 is the least.
 const START: f32 = 1.3;
@@ -321,17 +300,6 @@ const ROOM: f32 = 0.1;
 /// The least a tremolo bow changes its speed by, in m/s². A low string would
 /// like a gentler start than there is time for.
 const HURRIES: f32 = 30.0;
-
-/// How long a finger rests on the string before it plucks, in seconds. It takes
-/// half of each wave that passes, so plucks do not pile up.
-const TOUCHES: f32 = 0.006;
-
-/// How far a finger pulls the string, as the speed of the wave it lets go, in
-/// m/s, how long it takes to slip off, and how soon the string is back at its
-/// place, in seconds.
-const PLUCKED: f32 = 1.6;
-const SLIPS_OFF: f32 = 0.0008;
-const COMES_BACK: f32 = 0.3;
 
 /// Where the hand plucks, as a multiple of where the bow would be: over the
 /// fingerboard, nearer the middle of the string (K. Guettler, "Onset-transient
@@ -686,6 +654,8 @@ struct State {
     hand: Hand,
     /// The friction now, as a share of the bow's weight.
     grip: f32,
+    /// At zero slip the grip recovers at a rate set only by the sample rate.
+    heal: f32,
     /// The twist that comes back to the bow from each side, and how fast it follows.
     twist: f32,
     untwist: f32,
@@ -823,6 +793,7 @@ impl State {
             hair: Rng::new(seed),
             hand: Hand::new(seed),
             grip: STICKING,
+            heal: contact::recovery(rate),
             twist: 0.0,
             untwist: 0.0,
             technique: Technique::Detache,
@@ -1004,57 +975,6 @@ impl State {
         // It falls at once, so a sudden stroke is never too loud.
         let share = if new || level < self.level { 1.0 } else { self.settle };
         self.level += share * (level - self.level);
-    }
-
-    /// What a finger adds to the string, where the wave would be `free`. It rests
-    /// there, pulls, and lets go: a step, as a pulled string springs back, which
-    /// is round as the finger is.
-    #[inline]
-    fn finger(&mut self, free: f32) -> f32 {
-        if self.touching > 0.0 {
-            self.touching -= self.beat;
-            // The string comes back to the finger, from the last pluck's place.
-            self.pulled = flushed(self.pulled * self.home);
-            return self.pulled - 0.5 * free;
-        }
-        if self.slipping > 0.0 {
-            let before = self.slipping;
-            self.slipping = (self.slipping - self.beat / SLIPS_OFF).max(0.0);
-            let round = |x: f32| 0.5 - 0.5 * sin_cos(PI * x).1;
-            self.pulled += PLUCKED * self.pull * (round(before) - round(self.slipping));
-        } else {
-            self.pulled = flushed(self.pulled * self.back);
-        }
-        self.pulled
-    }
-
-    /// What a bow at speed `bow`, weighted with `force`, adds to the speed of the
-    /// string, when the arriving waves alone would move it at `free`.
-    #[inline]
-    fn under_bow(&mut self, bow: f32, force: f32, free: f32) -> f32 {
-        // Pushing the string moves it aside and twists it.
-        let both = TWIST / (1.0 + TWIST);
-        // The twist comes back from both sides.
-        let skin = free + 2.0 * self.twist;
-        let gap = (bow - skin).abs();
-        // The friction holds up to its grip. Past that the hair slides.
-        let push = 0.5 * force / both;
-        // Hair that rests on the string is quiet.
-        let slip = gap - gap.min(push * self.grip);
-        let to = SLIDING + (STICKING - SLIDING) / (1.0 + slip * (1.0 / HALVED_AT));
-        // The grip goes to what this speed leaves, as the hair slides or rests.
-        let worn = (slip * (1.0 / WEARS) + 1.0 / HEALS) * self.beat;
-        self.grip += worn / (1.0 + worn) * (to - self.grip);
-        // The grip of this sample, not of the last one, holds the string.
-        // The hair is rough, but quiet while it rests on the string.
-        let slides = (STICKING - self.grip) * (1.0 / (STICKING - SLIDING));
-        let rough = 1.0 + slides * self.rough * (2.0 * self.hair.draw() - 1.0);
-        let given = gap.min(push * self.grip * rough);
-        let shares = (bow - skin).signum() * both;
-        let given = given * shares;
-        let away = self.twist + given * (1.0 / TWIST);
-        self.twist += self.untwist * (-UNTWISTS * away - self.twist);
-        given
     }
 
     /// Starts a note at `hz`, pulled by `pull` when it is plucked.

@@ -38,12 +38,20 @@ pub(super) struct Arm {
     smooth: f32,
     landing: f32,
     lifting: f32,
+    /// The last request, the speed that fits and the distance needed to stop.
+    last_drawn: f32,
+    last_most: f32,
+    limited: f32,
+    needs: f32,
 }
 
 impl Arm {
     /// Takes a bow of `length` metres, with as much of it used as of the last one.
     pub(super) fn take(&mut self, length: f32) {
         self.length = length;
+        // A new length changes the stopping distance. The acceleration
+        // is always positive, so zero forces a fresh calculation.
+        self.last_most = 0.0;
         self.uses = 1.0 / (length * self.rate);
     }
 
@@ -63,6 +71,10 @@ impl Arm {
             smooth: per_sample(0.004, rate),
             landing: per_sample(WEIGHT_ON, rate),
             lifting: per_sample(WEIGHT_OFF, rate),
+            last_drawn: 0.0,
+            last_most: 0.0,
+            limited: 0.0,
+            needs: 0.0,
         }
     }
 
@@ -88,10 +100,18 @@ impl Arm {
         if turns {
             // A bow that gathers speed slowly draws no faster than lets it speed
             // up in one half of its length and slow down in the other.
-            let fits = (2.0 * HALF_A_BOW * most * self.length).sqrt();
-            drawn = drawn.clamp(-fits, fits) * self.way;
-            // The bow slows down in time to turn at its end.
-            let needs = drawn * drawn / (2.0 * most) / self.length;
+            // The distance depends on speed squared. Reversing the
+            // direction leaves it unchanged. Keep following the arm
+            // every sample, even when both inputs stay still.
+            if drawn != self.last_drawn || most != self.last_most {
+                self.last_drawn = drawn;
+                self.last_most = most;
+                let fits = (2.0 * HALF_A_BOW * most * self.length).sqrt();
+                self.limited = drawn.clamp(-fits, fits);
+                self.needs = self.limited * self.limited / (2.0 * most) / self.length;
+            }
+            drawn = self.limited * self.way;
+            let needs = self.needs;
             if drawn > 0.0 && self.used + needs >= 1.0 || drawn < 0.0 && self.used - needs <= 0.0 {
                 self.way = -self.way;
                 drawn = -drawn;

@@ -74,3 +74,24 @@ fn a_heavy_stroke_fits_the_bow() {
     assert!((1..10).contains(&turns), "{turns} turns in 10 seconds");
     assert!(top > 0.4, "{top} m/s");
 }
+
+/// A steady request, a turn, a different bow and changing acceleration
+/// must follow the same path as working out the stopping distance afresh.
+#[test]
+fn the_stopping_distance_tracks_the_bow() {
+    let mut arm = Arm::new(0.65, RATE);
+    let mut fresh = arm;
+    for i in 0..96_000 {
+        if i == 30_000 {
+            arm.take(0.35);
+            fresh.take(0.35);
+        }
+        let speed = if i < 50_000 { 0.55 } else { -0.75 };
+        let most = if i < 72_000 { 0.8 } else { 6.0 };
+        let place = (i as f32 * 0.0001).sin() * 0.1;
+        fresh.last_most = 0.0;
+        let step = |arm: &mut Arm| arm.tick(speed, place, true, true, most, true);
+        assert_eq!(step(&mut arm), step(&mut fresh));
+        assert_eq!(arm.used, fresh.used);
+    }
+}

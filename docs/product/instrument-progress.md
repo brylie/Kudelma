@@ -56,11 +56,15 @@ Specification: [bars and bells](../design/bars-and-bells.md).
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
 | Nylon guitar | Accepted | University of Iowa, six classical guitar recordings, E2 to B4 | | 2026-12-21: "Guitar and harp are much better :-)" | Softer plucks have less finger rub. Iowa names the Raimundo 118. The strings fitted for the session are unknown. #1326 |
-| Steel guitar | Built | None | | | VCSL and Iowa have none |
+| Steel guitar | Refined | Meta Steel Guitar v1.0.1, E2 to C6 at three strengths | | | Check the lightest and strongest picks by ear. |
 | Harp | Accepted | VCSL, D4 in the tour, B1 to B6 at two strengths for the fit | −0.12, −0.24 | 2026-12-21: "Guitar and harp are much better :-)" | #1326 |
-| Lute | Built | None | | | VCSL and Iowa have none. A harpsichord's lute stop is not a lute. |
-| Koto | Built | None | | | VCSL and Iowa have no koto, and no other instrument stands in for it. Names and techniques are checked with sources of the tradition. |
-| Kora | Built | None | | | The same, for the kora |
+| Lute | Refined | Freesound 408576, one detuned lute | | | Only the decay of the high courses. Need single notes. |
+| Koto | Refined | Freesound 223958, C4 attack | | | The attack is still duller. The edited tail cannot tell us how a koto rings. |
+| Kora | Built | None | | | Need isolated notes with clear reuse terms. |
+
+The [steel guitar, lute and koto comparisons](../research/2027-01-01-steel-and-bow.md)
+measure individual parts of the sound. They use different strengths
+and windows from the tour, so the distance column stays empty.
 
 Brylie wants to hear each plucked instrument in its own register.
 
@@ -165,4 +169,4 @@ Priorities among the built voices on 2026-12-20
 2. **Tubular bells.** The attack is 1.0 to 1.5 octaves duller than the takes.
 3. **Violin.** One take of five, A5, is an octave duller in the body, and the attacks are up to 0.75 octaves duller. The other bodies are within a third of an octave (#1312).
 
-Nine voices have no recording at hand. They are celesta, singing bowl, steel guitar, lute, koto, kora, erhu, viola da gamba and maracas.
+Six voices still lack a usable reference here. They are celesta, singing bowl, kora, erhu, viola da gamba and maracas.

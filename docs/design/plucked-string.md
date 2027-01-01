@@ -89,11 +89,19 @@ string. Two bands of seeded noise fade at different rates as contact
 ends. The finger that lands on the string stops this sound too.
 On the nylon guitar the rub is softer in proportion to the string at
 lower velocities. Both bands gain the same fraction of their strength
-as the player pulls harder. The harp keeps a constant proportion. The other four have a short
-pick or finger sound of their own. Its upper band grows with hardness
-and the rub is weaker for a gentle pull. A lighter pluck takes longer
-to move the board. The part that dies first is strongest on a hard
-pluck. These four responses are our own estimates.
+as the player pulls harder. The harp keeps a constant proportion.
+
+On the steel guitar a light pick lets go more slowly. Hardness shortens
+that release. Higher notes lose more of their initial energy in the
+first second. The contact is stronger on the high strings. These
+responses follow [isolated steel guitar notes](../research/2027-01-01-steel-and-bow.md).
+
+A koto pluck has a short, bright attack. The pick excites a band
+around the ninth partial, up to 4.2 kHz. This colour dies away with
+a 24 ms time constant. The lute loses energy more slowly on the two
+highest courses. Both are [partial fits](../research/2027-01-01-steel-and-bow.md).
+The koto sustain and lute attack still use estimates. The kora uses
+estimates for both.
 
 Each normal pluck with a body takes a fresh grain of contact noise.
 A reset repeats the sequence. A silent pull makes no noise.
@@ -105,8 +113,7 @@ Body at zero keeps the bare string. Harmonic and Snap keep their own
 excitation. One voice still plays one string. A second ringing string
 needs another voice.
 
-The times, frequencies, levels and variation with register and force are
-our own fits in 2026. For the guitar we use Brian Penkrot's recordings
+For the nylon guitar we use Brian Penkrot's recordings
 of a Raimundo 118 in the University of Iowa collection. They include
 the G string from G3 to B3 at three strengths, the open B string and
 the two E strings at medium strength. The collection gives the model of
@@ -117,6 +124,8 @@ use the VCSL 1.2.2-RC concert harp from B1 to B6 at two strengths.
 
 - [x] On nylon guitar and harp the board loses its first motion sooner than the rest (`the_bridge_loses_the_first_motion_sooner`). A pitch bend leaves the gain unchanged on return (`the_board_keeps_its_gain_on_a_pitch_bend`).
 - [x] The finger sound repeats and stops as the hand lands (`the_touch_is_short_and_repeatable`). The extra response is silent on a bare string, a harmonic and a snap (`only_a_normal_pluck_uses_the_extra_response`).
+- [x] A soft steel guitar pluck has a rounder attack. High notes lose more level than low notes in the first second (`steel_responds_to_the_pick_and_the_register`).
+- [x] The pick brightens the first 40 ms of a koto pluck (`the_koto_pick_is_bright_and_brief`). On the lute the two highest courses keep more of their sound after two seconds (`the_upper_lute_courses_ring_on`).
 - [x] A soft pluck has less finger sound in proportion to the pull on the nylon guitar. A harp keeps the same share (`a_soft_guitar_pluck_has_less_finger_rub`).
 - [x] Each instrument meets the [limits](physical-instruments.md#limits). Measured by `kudelma-lab report`, which plays the same code; the numbers are in the [evidence](../research/2026-12-15-plucked-strings.md).
 - [x] A keyboard alone plays it, and velocity changes loudness and brightness (`velocity_is_loudness_and_brightness`).

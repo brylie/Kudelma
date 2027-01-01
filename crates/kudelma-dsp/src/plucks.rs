@@ -369,16 +369,17 @@ const STEEL: Kind = Kind {
     rings_on: false,
 };
 
-/// Short, light gut strings on a thin round body. No measured lute was found:
-/// the strings are gut of a usual size and the body's modes are our own.
+/// Short, light gut strings on a thin round body. The last two
+/// courses use the slower decay heard in the upper bands of a
+/// detuned lute (Freesound 408576). The body modes are estimates.
 const LUTE: Kind = Kind {
     strings: &[
         o(98.0, 0.6, 32.0, 120.0, [20.0, 2.5, 1.6]),
         o(130.81, 0.6, 32.0, 90.0, [20.0, 2.5, 1.7]),
         o(174.61, 0.6, 32.0, 140.0, [30.0, 2.5, 1.8]),
         o(220.0, 0.6, 33.0, 95.0, [35.0, 2.5, 1.9]),
-        o(293.66, 0.6, 35.0, 34.0, [40.0, 2.5, 2.1]),
-        o(392.0, 0.6, 38.0, 13.0, [40.0, 2.5, 2.3]),
+        o(293.66, 0.6, 35.0, 34.0, [35.0, 2.5, 1.65]),
+        o(392.0, 0.6, 38.0, 13.0, [35.0, 2.5, 1.8]),
     ],
     stopped: true,
     body: &[
@@ -984,7 +985,15 @@ impl Plucked {
         // A string pulled further leaves the finger faster.
         let faster = self.velocity.max(0.05).powf(-0.35);
         let slope = kind.slope(if snap { 1.0 } else { settings.hardness }, hz) * faster;
-        let slope = if settings.instrument == Instrument::NylonGuitar && settings.technique == Technique::Normal {
+        let slope = if settings.instrument == Instrument::SteelGuitar && settings.technique == Technique::Normal {
+            // A soft pick rounds the release more on the low strings.
+            // At full force the pick leaves as fast as before.
+            let soft = 1. - self.velocity;
+            let high = ((hz - 300.) / 150.).clamp(0., 1.);
+            let pick = (1.0 - settings.hardness) / (1.0 - kind.usual[0]);
+            let time = (0.00037 - 0.00016 * high) * soft * soft * pick;
+            slope + time * settings.body.min(USUAL_BODY) / USUAL_BODY
+        } else if settings.instrument == Instrument::NylonGuitar && settings.technique == Technique::Normal {
             slope
                 * (1.
                     - (0.078 + 0.364 * ((hz - 220.) / 130.).clamp(0., 1.)) * settings.body.min(USUAL_BODY) / USUAL_BODY)

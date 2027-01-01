@@ -2,7 +2,7 @@
 //! their promises. The lab measures their sound.
 
 use super::*;
-use crate::testing::{level_at, subnormals};
+use crate::testing::{harmonics, level_at, rms, subnormals};
 
 const RATE: f32 = 48_000.0;
 
@@ -510,5 +510,59 @@ fn the_contact_changes_and_replays() {
         string.reset();
         assert_eq!(first, note(&mut string));
         assert_eq!(next, note(&mut string));
+    }
+}
+
+/// The steel recordings separate soft and hard picks by much more than
+/// gain. Compare the first difference relative to the attack level.
+/// The high string also gives up more energy in the first second.
+#[test]
+fn steel_responds_to_the_pick_and_the_register() {
+    let measure = |hz, strength| {
+        let settings = Settings::usual(Instrument::SteelGuitar, hz);
+        let sound = play(&mut Plucked::new(RATE), &settings, Some(strength), true, 52_800);
+        let start = &sound[..3000];
+        let changes: Vec<_> = start.windows(2).map(|w| w[1] - w[0]).collect();
+        let bright = rms(&changes) / rms(start);
+        let loss = 20.0 * (rms(&sound[960..3840]) / rms(&sound[40_800..])).log10();
+        (bright, loss)
+    };
+    for hz in [110., 220., 440.] {
+        let (light, _) = measure(hz, 0.35);
+        let (medium, _) = measure(hz, 0.65);
+        let (firm, _) = measure(hz, 1.0);
+        assert!(light < medium && medium < firm && firm > 1.4 * light, "{hz} Hz");
+    }
+    assert!(measure(440., 0.65).1 > measure(110., 0.65).1 + 5.0);
+}
+
+/// Only the attack of the C4 koto recording is useful. Measure the
+/// share above 1.8 kHz in 40 ms, then check that the pick dies away.
+#[test]
+fn the_koto_pick_is_bright_and_brief() {
+    let settings = Settings::usual(Instrument::Koto, 261.63);
+    let sound = play(&mut Plucked::new(RATE), &settings, Some(0.75), true, 14_400);
+    let bright = |start: usize| {
+        let mut window = [0.0; 2048];
+        for (i, sample) in window[..1920].iter_mut().enumerate() {
+            *sample = sound[start + i] * (0.5 - 0.5 * (TAU * i as f32 / 1919.).cos());
+        }
+        let bins = harmonics(&window);
+        let power = |from: usize| bins[from..].iter().map(|b| b.re * b.re + b.im * b.im).sum::<f64>();
+        10.0 * (power(77) / power(0)).log10()
+    };
+    assert!(bright(96) > -12.0);
+    assert!(bright(12_000) < -20.0);
+}
+
+/// Average over the beating of the two directions of vibration. The two upper
+/// courses used to lose about 20 dB over this part of the tail.
+#[test]
+fn the_upper_lute_courses_ring_on() {
+    for hz in [352., 414.] {
+        let settings = Settings::usual(Instrument::Lute, hz);
+        let sound = play(&mut Plucked::new(RATE), &settings, Some(0.75), true, 134_400);
+        let loss = 20.0 * (rms(&sound[24_000..62_400]) / rms(&sound[96_000..])).log10();
+        assert!((14.0..19.0).contains(&loss), "{hz} Hz lost {loss} dB");
     }
 }
