@@ -13,7 +13,7 @@ its junit.xml. The total is in seconds of an ordinary runner, for two kinds of j
 main does not have. `--refresh` writes the reference again from this run, in the same unit.
 
 How: GitHub gives a job one of several processors, and the slowest takes four times as
-long as the fastest. So the reference (.config/harness/test-time-baseline.json) holds how
+long as the fastest. So the reference (scripts/test-times.json) holds how
 long the larger tests took, and each job is compared with it over the tests both have. The
 middle ratio, weighted by time, is that machine's speed. Tests that were added or changed
 do not move the middle one until they are half of the job. A change that slows every test
@@ -30,7 +30,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REFERENCE = ROOT / ".config" / "harness" / "test-time-baseline.json"
+REFERENCE = ROOT / "scripts" / "test-times.json"
 LIMITS = ROOT / ".config" / "harness" / "limits.yaml"
 
 # The reference holds the tests that take this long or longer, in seconds. Shorter ones

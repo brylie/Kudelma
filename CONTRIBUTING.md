@@ -208,7 +208,7 @@ Why: during M3, nearly every module pull request conflicted with every other one
 
 **All tests together have a limit too.** CI adds up the time of every test, for the Heavy audio tests job and for the Coverage tests jobs, and the run fails when a total is over `test_time` in `.config/harness/limits.yaml`. Why: each test can be short and the suite still grows without anyone noticing. The Coverage job's summary shows both totals and the tests that `main` does not have. The totals are in seconds of an ordinary runner: `scripts/test_time_total.py` measures each machine by the tests that did not change, so a slow machine does not fail a pull request. When a total is over, make tests do less or remove one that proves nothing new. Only the maintainer raises the limit.
 
-The reference times are in `.config/harness/test-time-baseline.json`. When too few tests match it, the report says so. Then download the run's test artifacts into one folder and write it again with `python3 scripts/test_time_total.py FOLDER --refresh`. The unit stays the same, so the limit still holds.
+The reference times are in `scripts/test-times.json`. When too few tests match it, the report says so. Then download the run's test artifacts into one folder and write it again with `python3 scripts/test_time_total.py FOLDER --refresh`. The unit stays the same, so the limit still holds.
 
 - **Play as little as proves the claim.** Do not play a whole song or a whole patch when one bar, one part, or a faster tempo shows the same. Drop the modules the test does not listen to (`upstream_of` in the module tests' `common`).
 - **Do not play it once more for each setting.** For block sizes, two renders are enough: one in even buffers, and one in buffers of mixed sizes (`MIXED_BUFFERS`).
