@@ -9,7 +9,7 @@
 
 use crate::common;
 
-use common::{busy, fed, in_part, in_parts, playing_short_bar, settings, walk_value};
+use common::{busy, every_setting, fed, in_part, in_parts, playing_short_bar, walk_value};
 use kudelma_core::{
     Channels, Chord, ChordEntry, ChordRoot, ChordShape, InputKey, Lane, MidiEvent, ModuleDescriptor, NoteName,
     OutputKey, ParamKey, Pattern, SlotData, Step, data, param,
@@ -200,7 +200,7 @@ fn cases(descriptor: &'static ModuleDescriptor) -> Vec<Case> {
     let mut cases = Vec::new();
     for feed in [Feed::Slow, Feed::Ramp, Feed::Fast] {
         for cabled in [Cabled::All, Cabled::ButTransport, Cabled::None] {
-            for option in settings(descriptor, |spec| spec.default) {
+            for option in every_setting(descriptor, |spec| spec.default) {
                 for numbers in [Numbers::Moved, Numbers::Default, Numbers::Most] {
                     cases.push(Case {
                         feed,

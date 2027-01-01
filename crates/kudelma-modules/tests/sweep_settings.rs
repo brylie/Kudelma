@@ -8,7 +8,7 @@ use common::transport_readers::{follows_transport, reads_transport_itself};
 use common::{
     TABLE, choice_options, fed, in_part, in_parts, playing_short_bar, settings, walk_value, walked_modules, wave_each,
 };
-use kudelma_core::{ModuleDescriptor, ParamKey, ParamSpec};
+use kudelma_core::{MidiEvent, ModuleDescriptor, ParamKey, ParamSpec};
 use kudelma_modules::logic;
 use kudelma_test::{Harness, Render, Signal};
 
@@ -39,10 +39,23 @@ fn baseline(descriptor: &ModuleDescriptor, spec: &ParamSpec, turned: bool) -> f3
     }
 }
 
-/// `descriptor` at its baseline, stopped at the default tempo or playing the
+/// Notes before, across, and after the bad frames, and one held to the end,
+/// so a module that sounds only from MIDI plays too.
+fn notes() -> [MidiEvent; 6] {
+    [
+        MidiEvent::note_on(100, 0, 60, 100),
+        MidiEvent::note_on(1_000, 0, 67, 64),
+        MidiEvent::from_bytes(2_000, &[0xE0, 0x00, 0x60]),
+        MidiEvent::note_off(3_100, 0, 67),
+        MidiEvent::note_off(6_000, 0, 60),
+        MidiEvent::note_on(7_000, 0, 64, 90),
+    ]
+}
+
+/// `descriptor` at its baseline, with [`notes`], stopped at the default tempo or playing the
 /// short bar, on its port defaults or on [`rough`] waves.
 fn harness(descriptor: &'static ModuleDescriptor, turned: bool, playing: bool, cables: bool) -> Harness {
-    let harness = fed(Harness::new(descriptor).frames(FRAMES), descriptor, 2);
+    let harness = fed(Harness::new(descriptor).frames(FRAMES), descriptor, 2).midi(notes());
     let harness = if playing {
         harness.transport(playing_short_bar())
     } else {
@@ -174,9 +187,19 @@ fn the_settings_run_every_shown_parameter_and_every_option() {
 }
 
 /// State Machine has 32 moves of 9 choices. The sweeps run the 8 others of
-/// its first move and one of each other move, not all 256.
+/// its first move and one of each other move, not all 256. It is the only
+/// module with a table: another one is a choice to make, not a side effect.
 #[test]
-fn a_table_runs_each_cell_once() {
+fn state_machine_is_the_only_table() {
     let runs = settings(&logic::STATE_MACHINE, |spec| spec.default).count();
     assert_eq!(runs, 1 + 8 + 31);
+    for descriptor in walked_modules().filter(|d| d.id != logic::STATE_MACHINE.id) {
+        let values: Vec<f32> = descriptor.params.iter().map(|spec| spec.default).collect();
+        let options = choice_options(descriptor, |spec| spec.default);
+        let shown = options
+            .iter()
+            .filter(|(key, _)| descriptor.is_shown(key.index(), &values));
+        let runs = settings(descriptor, |spec| spec.default).count();
+        assert_eq!(runs, 1 + shown.count(), "{}", descriptor.id);
+    }
 }

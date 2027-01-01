@@ -5,7 +5,7 @@
 
 use crate::common;
 
-use common::{in_part, in_parts, settings, slot_data, walked_modules};
+use common::{every_setting, in_part, in_parts, slot_data, walked_modules};
 use kudelma_core::{
     Chord, ChordEntry, ChordRoot, ChordShape, Lane, ModuleDescriptor, NoteName, ParamKey, Pattern, PortDefault,
     SignalType, SlotData, Step, TimeSignature, TransportSettings, input, output, param,
@@ -309,7 +309,7 @@ const LEADS: [Lead; 3] = [Lead::Song, Lead::SongInACable, Lead::Lfo];
 fn cases(descriptor: &'static ModuleDescriptor, lead: Lead) -> impl Iterator<Item = Case> {
     let any = (NOT_NOTE_MAKERS.iter()).any(|&(module, at, _)| module.id == descriptor.id && at.is_none());
     let count = if any { 1 } else { usize::MAX };
-    let settings = settings(descriptor, |spec| spec.default).take(count);
+    let settings = every_setting(descriptor, |spec| spec.default).take(count);
     settings.map(move |setting| Case {
         descriptor,
         lead,

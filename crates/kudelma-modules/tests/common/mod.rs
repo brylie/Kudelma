@@ -611,11 +611,21 @@ pub fn failure(id: &str, check: impl FnOnce()) -> Option<String> {
     })
 }
 
+/// Every setting of a module: its baseline, `None`, then each of
+/// [`choice_options`]. For a walk that also moves the other parameters or the
+/// transport, where a parameter hidden at the baseline may matter.
+pub fn every_setting(
+    descriptor: &'static ModuleDescriptor,
+    baseline: impl Fn(&ParamSpec) -> f32,
+) -> impl Iterator<Item = Option<(kudelma_core::ParamKey, f32)>> {
+    std::iter::once(None).chain(choice_options(descriptor, baseline).into_iter().map(Some))
+}
+
 /// How many choice parameters with the same list make a table, such as State
 /// Machine's moves: one rule, repeated in every cell.
-pub const TABLE: usize = 4;
+pub const TABLE: usize = 16;
 
-/// The settings a sweep runs a module in: its baseline, `None`, then the
+/// The settings a sweep over every module runs a module in: its baseline, `None`, then the
 /// [`choice_options`] that can change something the sweep has not run
 /// (module-test-harness.md, "Each choice runs separately"). It leaves out:
 ///
