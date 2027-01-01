@@ -80,5 +80,27 @@ pub(in crate::input) fn dashed(rect: Rect, width: f32, dash: f32, gap: f32, colo
     dashes
 }
 
+/// A dashed ellipse `width` wide drawn inside `rect`, for a round jack: as
+/// many whole dashes as fit at about `dash` on and `gap` off, each a short
+/// straight line, so no dash is cut where the ring closes.
+pub(in crate::input) fn dashed_round(rect: Rect, width: f32, dash: f32, gap: f32, colour: Color) -> Vec<Shape> {
+    if dash <= 0.0 || width <= 0.0 {
+        return Vec::new();
+    }
+    let centre = rect.center();
+    let radii = ((rect.width - width) * 0.5, (rect.height - width) * 0.5);
+    let step = dash + gap.max(0.0);
+    let round = std::f32::consts::PI * (radii.0 + radii.1);
+    let count = (round / step).round().max(1.0);
+    let turn = std::f32::consts::TAU / count;
+    let at = |angle: f32| Point::new(centre.x + radii.0 * angle.cos(), centre.y + radii.1 * angle.sin());
+    (0..count as usize)
+        .map(|index| {
+            let start = index as f32 * turn;
+            stroke(at(start), at(start + turn * dash / step), width, colour)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests;

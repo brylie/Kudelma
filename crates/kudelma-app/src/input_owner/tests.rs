@@ -60,6 +60,7 @@ pub(crate) fn open_overlay(ui: &mut Ui, owner: InputOwner) {
                 index: from.port,
             };
             ui.send(Message::Canvas(CanvasEvent::ProbeMenu {
+                input: None,
                 output,
                 world: Point::new(100.0, 100.0),
                 at: Point::new(100.0, 100.0),

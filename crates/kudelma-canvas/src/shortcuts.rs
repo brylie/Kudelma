@@ -33,6 +33,12 @@ pub const JOIN: Shortcut = Shortcut {
     help: "J joins the selected tile to the nearest that fits. Left and Right choose another, Enter joins, Escape leaves.",
 };
 
+/// Shift+J shows the cables the selected tile could go into.
+pub const INSERT: Shortcut = Shortcut {
+    key: kudelma_ui_core::Key::Character('j'),
+    help: "Shift+J inserts the selected tile on a cable. Left and Right choose another, Enter inserts, Escape leaves.",
+};
+
 /// Space with no control focused toggles the Transport's Run control.
 pub const RUN: Shortcut = Shortcut {
     key: kudelma_ui_core::Key::Space,
@@ -67,4 +73,4 @@ pub const FRAME: Shortcut = Shortcut {
 /// keys work while the canvas holds the keys, wherever the pointer is, and
 /// Cmd+0, Cmd+=, and Cmd+- also from a focused toolbar button
 /// (visual-system.md, Zoom from the keyboard).
-pub const EDITOR_SHORTCUTS: [Shortcut; 8] = [ADD, CABLE, JOIN, RUN, ZOOM_ACTUAL, ZOOM_IN, ZOOM_OUT, FRAME];
+pub const EDITOR_SHORTCUTS: [Shortcut; 9] = [ADD, CABLE, JOIN, INSERT, RUN, ZOOM_ACTUAL, ZOOM_IN, ZOOM_OUT, FRAME];

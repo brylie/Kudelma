@@ -4,7 +4,7 @@
 //! the canvas. The canvas never edits the scene. It reports gestures as
 //! messages, and the application changes its model and the scene.
 
-pub(crate) use cable::{CABLE_SEGMENTS, cable_curve};
+pub(crate) use cable::{CABLE_SEGMENTS, cable_curve, cable_points};
 pub use kudelma_style::text::{fit_label, text_width};
 /// Tile geometry is plain arithmetic on the style's tokens, so it lives in
 /// `kudelma-style`, where code with no GPU can use it too.

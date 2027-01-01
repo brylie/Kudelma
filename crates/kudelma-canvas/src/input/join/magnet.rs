@@ -227,6 +227,7 @@ impl CanvasModel<'_> {
             let offer = JoinOffer {
                 pairs: pull.pairs(),
                 choice: None,
+                on_cable: None,
             };
             self.show_join(state, offer, OpenedBy::Drop(dropped), bounds, out);
         }

@@ -1,5 +1,7 @@
 //! Which cables two modules could have: the marks on their ports and the
-//! function that matches them (`docs/design/join.md`).
+//! functions that match them, for two modules side by side
+//! (`docs/design/join.md`) and for one that goes into a cable
+//! (`docs/design/insert-on-cable.md`).
 //!
 //! Nothing here knows the graph, a sub-patch, or the canvas. The caller
 //! hands in the ports of two tiles, the ones a player sees, with each
@@ -30,6 +32,12 @@ pub enum JoinMark {
     NoteTimbre,
     /// The module's main sound, or one of several inputs for it.
     MainSound,
+    /// The one control signal that the module shapes. Only a module that
+    /// goes into a cable uses it: a join makes no cable for it.
+    MainControl,
+    /// The one phase that the module shapes, used as [`Self::MainControl`]
+    /// is.
+    MainPhase,
 }
 
 impl JoinMark {
@@ -42,6 +50,12 @@ impl JoinMark {
         Self::NoteTimbre,
     ];
 
+    /// True for a mark that a join reads. The others say only how a cable
+    /// goes through a module.
+    pub fn joins(self) -> bool {
+        !matches!(self, Self::None | Self::MainControl | Self::MainPhase)
+    }
+
     /// True when a port with this signal can be this.
     fn fits(self, signal: SignalType) -> bool {
         match self {
@@ -50,6 +64,8 @@ impl JoinMark {
             Self::NoteGate => signal == SignalType::Gate,
             Self::NoteVelocity | Self::NotePressure | Self::NoteTimbre => signal == SignalType::Modulation,
             Self::MainSound => signal == SignalType::Audio,
+            Self::MainControl => signal == SignalType::Modulation,
+            Self::MainPhase => signal == SignalType::Phase,
         }
     }
 }
@@ -61,8 +77,9 @@ pub struct JoinPort {
     pub index: usize,
     /// What the port is for.
     pub mark: JoinMark,
-    /// True for an input that has a cable. Never read on an output, which
-    /// can feed many.
+    /// True for a port that has a cable. A join reads it on an input only,
+    /// because an output can feed many. A module that goes into a cable
+    /// needs both of its ports free.
     pub taken: bool,
 }
 
@@ -194,6 +211,12 @@ pub fn join_cables(outputs: &[JoinPort], inputs: &[JoinPort]) -> Vec<JoinCable> 
     } else {
         notes
     };
+    in_one_row(&set, outputs, inputs)
+}
+
+/// A cable for each mark of `set`, into the first row of `inputs` with every
+/// input free. Empty when there is no such row.
+fn in_one_row(set: &[JoinMark], outputs: &[JoinPort], inputs: &[JoinPort]) -> Vec<JoinCable> {
     let rows = set
         .iter()
         .map(|mark| inputs.iter().filter(|port| port.mark == *mark).count())
@@ -213,6 +236,117 @@ pub fn join_cables(outputs: &[JoinPort], inputs: &[JoinPort]) -> Vec<JoinCable> 
                 .collect::<Option<Vec<_>>>()
         })
         .unwrap_or_default()
+}
+
+/// What one cable of the patch carries, for a module that goes into it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Carried {
+    /// The part of a note it is, or [`JoinMark::None`].
+    note: JoinMark,
+    /// The kind of signal its source sends.
+    signal: SignalType,
+}
+
+impl Carried {
+    /// What a cable carries that leaves an output marked `source`, which
+    /// sends `signal`, and goes into an input marked `target`. The output
+    /// says first which part of a note it is, then the input. A pitch with
+    /// no mark on either end is still a note's pitch.
+    pub fn new(source: JoinMark, target: JoinMark, signal: SignalType) -> Self {
+        let pitch = if signal == SignalType::Pitch {
+            JoinMark::NotePitch
+        } else {
+            JoinMark::None
+        };
+        let note = [source, target, pitch]
+            .into_iter()
+            .find(|mark| JoinMark::NOTE.contains(mark) && mark.fits(signal));
+        Self {
+            note: note.unwrap_or_default(),
+            signal,
+        }
+    }
+
+    /// The mark of the ports it goes through as one signal, and not as a
+    /// part of a note. A pitch and a gate have none.
+    fn alone(self) -> Option<JoinMark> {
+        match self.signal {
+            SignalType::Audio => Some(JoinMark::MainSound),
+            SignalType::Modulation => Some(JoinMark::MainControl),
+            SignalType::Phase => Some(JoinMark::MainPhase),
+            SignalType::Pitch | SignalType::Gate => None,
+        }
+    }
+}
+
+/// How one cable goes through a module: into an input and on from an
+/// output, by index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Through {
+    /// The cable's place in the list that was asked about.
+    pub cable: usize,
+    /// The input it goes into.
+    pub input: usize,
+    /// The output that goes on to the cable's old end.
+    pub output: usize,
+}
+
+/// How a module with `inputs` and `outputs` goes into the cable at `at` of
+/// `cables`, which all run between the same two tiles. Empty when it does
+/// not fit.
+///
+/// The parts of a note go through together, those that the module both takes
+/// and sends. A module that passes a pitch and a gate needs both there,
+/// because a new pitch with the old gate plays wrong notes. Any other cable
+/// goes through alone. Only free ports are used, so a module that is wired
+/// already is never wired again by accident.
+pub fn through_ports(cables: &[Carried], at: usize, inputs: &[JoinPort], outputs: &[JoinPort]) -> Vec<Through> {
+    let Some(hit) = cables.get(at) else {
+        return Vec::new();
+    };
+    let passed = shared(&JoinMark::NOTE, outputs, inputs);
+    // The cable at `at` stands for its part, where two carry the same one.
+    let cable_of = |mark: JoinMark| {
+        if hit.note == mark {
+            return Some(at);
+        }
+        cables.iter().position(|cable| cable.note == mark)
+    };
+    let whole = [JoinMark::NotePitch, JoinMark::NoteGate];
+    let split = whole.iter().all(|mark| passed.contains(mark)) && whole.iter().any(|mark| cable_of(*mark).is_none());
+    let notes: Vec<JoinMark> = if passed.contains(&hit.note) && !split {
+        passed.into_iter().filter(|mark| cable_of(*mark).is_some()).collect()
+    } else {
+        Vec::new()
+    };
+    let note = through(&notes, inputs, outputs, cable_of);
+    if note.is_empty() {
+        let alone: Vec<JoinMark> = hit.alone().into_iter().collect();
+        through(&shared(&alone, outputs, inputs), inputs, outputs, |_| Some(at))
+    } else {
+        note
+    }
+}
+
+/// The way through a module for each mark of `set`, on free ports, or none.
+/// `cable_of` names the cable that carries a mark.
+fn through(
+    set: &[JoinMark],
+    inputs: &[JoinPort],
+    outputs: &[JoinPort],
+    cable_of: impl Fn(JoinMark) -> Option<usize>,
+) -> Vec<Through> {
+    let free: Vec<JoinPort> = outputs.iter().filter(|port| !port.taken).copied().collect();
+    let ports = in_one_row(set, &free, inputs);
+    (set.iter().zip(&ports))
+        .filter_map(|(mark, ports)| {
+            Some(Through {
+                cable: cable_of(*mark)?,
+                input: ports.input,
+                output: ports.output,
+            })
+        })
+        .collect()
 }
 
 /// The marks of `of` that both an output and an input carry.

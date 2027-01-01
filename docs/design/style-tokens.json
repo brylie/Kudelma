@@ -5062,7 +5062,7 @@
       "faint": {
         "$type": "number",
         "$value": 0.35,
-        "$description": "How strongly the cables show at the edge of that range.",
+        "$description": "How strongly the cables show at the edge of that range, and a cable that goes when a module is inserted on it.",
         "$extensions": {
           "org.kudelma": {
             "kind": "ratio"

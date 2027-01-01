@@ -46,6 +46,13 @@ pub(super) fn bezier(c: &[Point; 4], t: f32) -> Point {
     )
 }
 
+/// Points along the cable from `from` to `to`, at the ends of the segments
+/// it is drawn as.
+pub(crate) fn cable_points(from: Point, to: Point) -> impl Iterator<Item = Point> {
+    let curve = cable_curve(from, to);
+    (0..=CABLE_SEGMENTS).map(move |i| bezier(&curve, cable_place(i)))
+}
+
 /// The square of the distance from `p` to the segment from `a` to `b`.
 fn distance_squared_to_segment(p: Point, a: Point, b: Point) -> f32 {
     let ab = b - a;

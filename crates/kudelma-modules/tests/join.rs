@@ -1,8 +1,10 @@
 //! Which cables a join makes between two modules, from the marks on their
 //! ports (`docs/design/join.md`).
 
-use kudelma_core::{JoinMark, JoinPort, ModuleDescriptor, PortSpec, SignalType, join_cables};
-use kudelma_modules::{display, dynamics, env, filter, midi, mix, note, osc, route, voice};
+use kudelma_core::{Carried, JoinMark, JoinPort, ModuleDescriptor, PortSpec, SignalType, join_cables, through_ports};
+use kudelma_modules::{
+    display, dynamics, env, filter, level, math, midi, mix, note, osc, phase, pitch, rand, route, voice,
+};
 use std::collections::BTreeSet;
 
 /// The modules with several audio inputs and none marked as the main one,
@@ -146,5 +148,85 @@ fn sound_takes_the_first_free_input_of_a_mixer() {
         cables(&osc::OSCILLATOR, &dynamics::DYNAMICS, &["in"]),
         [],
         "the sidechain is never filled"
+    );
+}
+
+/// The ids of the modules that could go into a cable that carries `carried`.
+fn fitting(carried: &[Carried]) -> Vec<&'static str> {
+    let registry = kudelma_modules::registry();
+    let free = |marks: Vec<JoinMark>| -> Vec<JoinPort> {
+        let port = |(index, mark)| JoinPort {
+            index,
+            mark,
+            taken: false,
+        };
+        marks.into_iter().enumerate().map(port).collect()
+    };
+    registry
+        .browsable()
+        .filter(|d| {
+            let (inputs, outputs) = (free(registry.input_marks(d)), free(registry.output_marks(d)));
+            !through_ports(carried, 0, &inputs, &outputs).is_empty()
+        })
+        .map(|d| d.id)
+        .collect()
+}
+
+/// What goes into a cable with no mark on either end, by the kind of signal
+/// (insert-on-cable.md, rules 14 to 17). The modules that shape one control
+/// signal or one phase are listed whole, so a new one is a choice. An
+/// Oscillator has a sound input for its FM and is no effect.
+#[test]
+fn a_cable_takes_the_modules_that_pass_its_signal() {
+    let plain = |signal| fitting(&[Carried::new(JoinMark::None, JoinMark::None, signal)]);
+    let sound = plain(SignalType::Audio);
+    for effect in [&filter::SVF, &mix::MIXER, &dynamics::DYNAMICS, &display::SCOPE] {
+        assert!(sound.contains(&effect.id), "{} goes into a sound cable", effect.id);
+    }
+    for other in [&osc::OSCILLATOR, &filter::CROSSOVER, &env::ENVELOPE, &note::ARPEGGIATOR] {
+        assert!(!sound.contains(&other.id), "{} does not", other.id);
+    }
+    let whole: [(SignalType, &[&ModuleDescriptor]); 3] = [
+        (
+            SignalType::Modulation,
+            &[
+                &level::CLAMP,
+                &level::REMAP,
+                &level::SCALE,
+                &level::SLEW,
+                &math::CONVERT,
+                &rand::SAMPLE_HOLD,
+            ],
+        ),
+        (
+            SignalType::Phase,
+            &[&phase::SCALE, &phase::SHIFT, &phase::MIRROR, &phase::WARP],
+        ),
+        (SignalType::Pitch, &[&pitch::GLIDE, &pitch::MATH, &pitch::QUANTISE]),
+    ];
+    for (signal, modules) in whole {
+        let listed: BTreeSet<&str> = modules.iter().map(|module| module.id).collect();
+        let found: BTreeSet<&str> = plain(signal).into_iter().collect();
+        assert_eq!(found, listed, "{signal:?}");
+    }
+    assert!(plain(SignalType::Gate).is_empty(), "an Envelope's End is a late gate");
+}
+
+/// A note's gate alone offers nothing. With its pitch there too, the modules
+/// that play both fit, and still the ones that take a pitch alone.
+#[test]
+fn a_module_that_plays_notes_needs_the_pitch_and_the_gate() {
+    let part = |mark, signal| Carried::new(mark, JoinMark::None, signal);
+    let (pitch, gate) = (
+        part(JoinMark::NotePitch, SignalType::Pitch),
+        part(JoinMark::NoteGate, SignalType::Gate),
+    );
+    assert!(fitting(&[gate]).is_empty());
+    assert!(!fitting(&[pitch]).contains(&note::ARPEGGIATOR.id));
+    let both = fitting(&[pitch, gate]);
+    assert!(both.contains(&note::ARPEGGIATOR.id) && both.contains(&pitch::GLIDE.id));
+    assert!(
+        !fitting(&[gate, pitch]).contains(&pitch::GLIDE.id),
+        "the gate does not pass it"
     );
 }

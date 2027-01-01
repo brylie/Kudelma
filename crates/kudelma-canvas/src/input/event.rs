@@ -406,6 +406,9 @@ pub enum CanvasEvent {
     OpenBrowser {
         /// How to place the chosen tile, in world units.
         placement: BrowserPlacement,
+        /// The input whose cable the chosen module goes into, when the
+        /// browser was asked for a cable.
+        on_cable: Option<PortRef>,
         /// Where the browser opens, in window coordinates.
         at: Point,
         /// The canvas area, in window coordinates, so the browser can stay
@@ -418,6 +421,8 @@ pub enum CanvasEvent {
     ProbeMenu {
         /// The output to probe. On a cable, its source.
         output: PortRef,
+        /// On a cable, the input it goes into, for a module to insert on it.
+        input: Option<PortRef>,
         /// Where the menu was opened, in world units: the output port, or
         /// the point clicked on the cable.
         world: Point,

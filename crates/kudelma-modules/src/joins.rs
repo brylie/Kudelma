@@ -1,11 +1,17 @@
 //! What the ports of the built-in modules are for when two modules are
-//! joined (`docs/design/join.md`). Only a module with something to say is
+//! joined (`docs/design/join.md`), or when one goes into a cable
+//! (`docs/design/insert-on-cable.md`). Only a module with something to say is
 //! here: a port with no mark joins nothing, and the only audio port on a
 //! side is the main sound without a mark. The registry checks each entry,
 //! and `tests/join.rs` finds a module that is missing.
 
-use crate::{acoustic, chaos, dynamics, env, filter, fx, gate, midi, mix, note, osc, pitch, route, seq, ui, voice};
-use kudelma_core::JoinMark::{MainSound, NoteGate, NotePitch, NotePressure, NoteTimbre, NoteVelocity};
+use crate::{
+    acoustic, chaos, dynamics, env, filter, fx, gate, level, math, midi, mix, note, osc, phase, pitch, rand, route,
+    seq, ui, voice,
+};
+use kudelma_core::JoinMark::{
+    MainControl, MainPhase, MainSound, NoteGate, NotePitch, NotePressure, NoteTimbre, NoteVelocity,
+};
 use kudelma_core::{JoinMarks, input_index, output_index};
 
 /// The marks of one module, each port by its name.
@@ -69,6 +75,11 @@ pub static JOINS: &[JoinMarks] = &[
     marks!(fx::ring::RING, in: ["in" => MainSound], out: []),
     marks!(fx::subharmonic::SUBHARMONIC, in: [], out: ["out" => MainSound]),
     marks!(gate::MARKOV, in: [], out: ["pitch" => NotePitch, "gate" => NoteGate]),
+    marks!(level::CLAMP, in: ["in" => MainControl], out: ["out" => MainControl]),
+    marks!(level::REMAP, in: ["in" => MainControl], out: ["out" => MainControl]),
+    marks!(level::SCALE, in: ["in" => MainControl], out: ["out" => MainControl]),
+    marks!(level::SLEW, in: ["in" => MainControl], out: ["out" => MainControl]),
+    marks!(math::CONVERT, in: ["in" => MainControl], out: ["out" => MainControl]),
     marks!(midi::NOTE_IN, in: [], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre]),
     marks!(mix::CROSSFADE, in: ["a" => MainSound, "b" => MainSound], out: []),
     marks!(mix::MIXER, in: ["in1" => MainSound, "in2" => MainSound, "in3" => MainSound, "in4" => MainSound], out: []),
@@ -85,10 +96,15 @@ pub static JOINS: &[JoinMarks] = &[
     marks!(osc::MODAL, in: ["strike" => NoteGate, "pitch" => NotePitch], out: []),
     marks!(osc::OSCILLATOR, in: ["pitch" => NotePitch], out: []),
     marks!(osc::WAVETABLE, in: ["pitch" => NotePitch], out: []),
+    marks!(phase::MIRROR, in: ["phase" => MainPhase], out: ["phase" => MainPhase]),
+    marks!(phase::SCALE, in: ["phase" => MainPhase], out: ["phase" => MainPhase]),
+    marks!(phase::SHIFT, in: ["phase" => MainPhase], out: ["phase" => MainPhase]),
+    marks!(phase::WARP, in: ["phase" => MainPhase], out: ["phase" => MainPhase]),
     marks!(pitch::CHORD, in: ["root" => NotePitch, "gate" => NoteGate], out: ["pitch" => NotePitch, "gate" => NoteGate]),
     marks!(pitch::GLIDE, in: ["pitch" => NotePitch], out: ["pitch" => NotePitch]),
     marks!(pitch::MATH, in: ["pitch" => NotePitch], out: ["pitch" => NotePitch]),
     marks!(pitch::QUANTISE, in: ["in" => NotePitch], out: ["out" => NotePitch]),
+    marks!(rand::SAMPLE_HOLD, in: ["in" => MainControl], out: ["out" => MainControl]),
     marks!(route::MATRIX, in: ["in1" => MainSound, "in2" => MainSound, "in3" => MainSound, "in4" => MainSound], out: []),
     marks!(route::SELECTOR, in: ["in1" => MainSound, "in2" => MainSound, "in3" => MainSound, "in4" => MainSound, "in5" => MainSound, "in6" => MainSound, "in7" => MainSound, "in8" => MainSound], out: []),
     marks!(seq::NOTE_CYCLE, in: [], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity]),

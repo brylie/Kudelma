@@ -1,6 +1,7 @@
 //! The probe menu: right-click an output or a cable, then Add scope or Add
 //! meter places that module next to it, already connected. Spec:
-//! `docs/design/panels.md`, Add scope and Add meter.
+//! `docs/design/panels.md`, Add scope and Add meter. On a cable, Insert
+//! module… comes first (`docs/design/insert-on-cable.md`).
 
 use kudelma_canvas::{GRID, PortRef};
 use kudelma_modules::display;
@@ -12,8 +13,8 @@ pub(crate) const WIDTH: f32 = crate::style::PANELS.probe_menu_width;
 const ITEM_HEIGHT: f32 = crate::style::PANELS.menu_item;
 /// The room inside the menu, around its items.
 const PADDING: f32 = crate::style::SPACE_SMALL;
-/// Height of the whole menu, for keeping it inside the canvas: its two
-/// items and the padding above and below.
+/// Height of the whole menu, for keeping it inside the canvas: the two
+/// items every output has, and the padding above and below.
 const HEIGHT: f32 = PADDING + ITEM_HEIGHT + ITEM_HEIGHT + PADDING;
 
 /// How far right of the output the new module's corner goes.
@@ -51,6 +52,8 @@ impl Probe {
 pub enum Message {
     /// An item was chosen.
     Pick(Probe),
+    /// Insert module… was chosen.
+    Insert,
     /// Escape, or a click outside the menu.
     Close,
 }
@@ -59,6 +62,8 @@ pub enum Message {
 pub struct ProbeMenu {
     /// The output to probe.
     pub output: PortRef,
+    /// On a cable that some module fits into, the input it goes into.
+    pub input: Option<PortRef>,
     /// Where it was opened, in world units: the output port, or the point
     /// clicked on a cable.
     pub world: Point,
@@ -68,11 +73,14 @@ pub struct ProbeMenu {
 
 impl ProbeMenu {
     /// Opens the menu at a window point, moved so it stays inside `area`.
-    pub fn open(output: PortRef, world: Point, at: Point, area: Rect) -> Self {
+    /// With an `input`, it is for a cable, and has one item more.
+    pub fn open(output: PortRef, input: Option<PortRef>, world: Point, at: Point, area: Rect) -> Self {
+        let height = if input.is_some() { HEIGHT + ITEM_HEIGHT } else { HEIGHT };
         let x = at.x.min(area.x + area.width - WIDTH).max(area.x);
-        let y = at.y.min(area.y + area.height - HEIGHT).max(area.y);
+        let y = at.y.min(area.y + area.height - height).max(area.y);
         Self {
             output,
+            input,
             world,
             at: Point::new(x, y),
         }

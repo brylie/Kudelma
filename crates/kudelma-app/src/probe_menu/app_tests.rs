@@ -41,6 +41,7 @@ fn first_cable(app: &App) -> (PortRef, InputRef) {
 /// Opens the menu as a right-click on `output` would, at `world`.
 fn open(app: &mut App, output: PortRef, world: Point) {
     let _ = app.send(Message::Canvas(CanvasEvent::ProbeMenu {
+        input: None,
         output,
         world,
         at: Point::new(100.0, 100.0),
@@ -207,7 +208,7 @@ fn the_menu_stays_inside_the_canvas() {
         output: true,
         index: 0,
     };
-    let menu = ProbeMenu::open(output, Point::ORIGIN, Point::new(990.0, 790.0), area());
+    let menu = ProbeMenu::open(output, None, Point::ORIGIN, Point::new(990.0, 790.0), area());
     assert!(
         menu.at.x + WIDTH <= 1000.0 && menu.at.y + HEIGHT <= 800.0,
         "{:?}",

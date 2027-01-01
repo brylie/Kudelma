@@ -1121,7 +1121,8 @@ crate::group! {
         /// How near a neighbour is when its cables show in full, in world
         /// units.
         magnet_near: Size,
-        /// How strongly the cables show at the edge of that range.
+        /// How strongly the cables show at the edge of that range, and a
+        /// cable that goes when a module is inserted on it.
         faint: Ratio,
     }
 }

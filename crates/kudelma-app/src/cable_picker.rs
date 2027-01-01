@@ -70,6 +70,17 @@ impl App {
                 parted: false,
                 message: Some(Message::CablePort { start, port: None }),
             });
+            if !self.modules_for_cable(port).is_empty() {
+                items.push(MenuItem {
+                    id: list.clone().with("insert").with(port.module).with(port.index as u32),
+                    label: "Insert module…".to_string(),
+                    description: None,
+                    key: None,
+                    checked: None,
+                    parted: false,
+                    message: Some(Message::Insert(crate::join::InsertItem::Module(port))),
+                });
+            }
         }
         for tile in scene
             .modules()
@@ -130,6 +141,19 @@ impl App {
             label,
             items,
             highlight,
+        }
+    }
+
+    /// "Insert module…" of a connected input's list: closes the list, and
+    /// opens the browser at the middle of the cable.
+    pub(crate) fn insert_from_list(&mut self, input: PortRef) {
+        let listed = self
+            .overlays
+            .cable_menu()
+            .is_some_and(|(_, start)| start == Some(input));
+        if listed && self.input_has_cable(input) {
+            self.overlays.close_tile_menu();
+            self.open_insert_browser(input, None);
         }
     }
 

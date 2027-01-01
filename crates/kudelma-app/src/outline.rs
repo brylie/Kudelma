@@ -655,6 +655,18 @@ impl App {
                 return true;
             }
         }
+        // Shift alone: the key beside J, for a cable and not a neighbour.
+        let shift_alone = modifiers.shift && !(modifiers.control || modifiers.alt || modifiers.meta);
+        if !outline
+            && !self.session.outline.has_jump()
+            && !self.toolbar_has_focus()
+            && shift_alone
+            && !repeat
+            && let Key::Character(letter) = key
+            && kudelma_canvas::shortcuts::INSERT.matches_letter(letter.encode_utf8(&mut [0; 4]))
+        {
+            return self.open_insert();
+        }
         if !outline && matches!(key, Key::Character(c) if c.eq_ignore_ascii_case(&'o')) && modifiers.none() {
             self.open_sidebar();
             self.right_tab = crate::matrix::Tab::Outline;

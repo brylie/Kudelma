@@ -31,3 +31,22 @@ fn a_dashed_outline_runs_round_the_box() {
     }));
     assert!(dashed(rect, 1.0, 0.0, 3.0, Color::WHITE).is_empty());
 }
+
+/// The round ring has whole dashes of one length, evenly round, and stays
+/// inside its box.
+#[test]
+fn a_round_ring_has_even_dashes() {
+    let rect = Rect::new(Point::new(10.0, 20.0), Size::new(22.0, 22.0));
+    let dashes = dashed_round(rect, 2.0, 4.0, 3.0, Color::WHITE);
+    // A circle 20 across is about 63 long, and a step is 7.
+    assert_eq!(dashes.len(), 9);
+    let length = dashes[0].rect()[2];
+    for dash in &dashes {
+        let [x, y, w, h] = dash.rect();
+        assert!((w - length).abs() < 1e-3);
+        let middle = Point::new(x + w * 0.5, y + h * 0.5);
+        assert!(middle.distance(rect.center()) + h * 0.5 <= 11.0 + 1e-3);
+    }
+    assert!(dashed_round(rect, 2.0, 0.0, 3.0, Color::WHITE).is_empty());
+    assert!(dashed_round(rect, 0.0, 4.0, 3.0, Color::WHITE).is_empty());
+}

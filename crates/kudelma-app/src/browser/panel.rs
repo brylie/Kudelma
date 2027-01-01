@@ -80,6 +80,8 @@ struct Row {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Panel {
     at: Point,
+    /// The dialog's name.
+    name: String,
     query: String,
     rows: Vec<Row>,
     empty: Option<&'static str>,
@@ -248,6 +250,7 @@ impl Browser {
         };
         Panel {
             at: self.at,
+            name: model.name.clone(),
             query: model.query.clone(),
             rows,
             empty: model.empty,
@@ -276,7 +279,7 @@ impl Browser {
 /// what the highlighted row is, in a floating box at its corner.
 fn build(panel: &Panel) -> Element {
     build_contents(panel).panel_node(
-        Access::new(Role::Dialog, "Add module").states(kudelma_ui::access::States {
+        Access::new(Role::Dialog, panel.name.clone()).states(kudelma_ui::access::States {
             modal: true,
             ..kudelma_ui::access::States::default()
         }),

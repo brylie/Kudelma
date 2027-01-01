@@ -141,6 +141,8 @@ pub(crate) enum Message {
     OpenTile(u32),
     /// "Join…" of a tile's menu: what J does, for this tile (join.md).
     OpenJoin(u32),
+    /// An item that puts a module into a cable (insert-on-cable.md).
+    Insert(crate::join::InsertItem),
     /// Make a sub-patch of the selection and this tile (the tile menu).
     MakeSubPatch(u32),
     /// Dissolve this sub-patch tile (the tile menu).

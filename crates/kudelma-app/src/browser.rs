@@ -4,8 +4,8 @@
 //! Empty slots), and the sub-patches in the library folder, inserted as a
 //! copy, or linked from the item's menu (Library).
 
-use kudelma_canvas::BrowserPlacement;
 pub(crate) use kudelma_canvas::snap;
+use kudelma_canvas::{BrowserPlacement, PortRef};
 use kudelma_core::{ModuleDescriptor, RoleDescriptor};
 use kudelma_ui::Effects;
 use kudelma_ui_core::{Point, Rect, UiId};
@@ -173,6 +173,9 @@ enum Entry {
 /// changes only when what is shown does.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Model {
+    /// What it is for, its name for a screen reader: "Add module", or the
+    /// cable that the module goes into.
+    pub name: String,
     /// The search text.
     pub query: String,
     /// Every result, best first: the modules, then the library items.
@@ -247,6 +250,9 @@ pub struct About {
     pub detail: String,
 }
 
+/// What the browser is called when it adds a module anywhere.
+const ADD_MODULE: &str = "Add module";
+
 /// The items of a library row's menu, in order. Only one for now.
 pub(crate) const MENU_ITEMS: [&str; 1] = [INSERT_LINKED];
 
@@ -318,6 +324,9 @@ pub struct Browser {
     placement: BrowserPlacement,
     /// The panel's top-left corner, in window coordinates.
     at: Point,
+    /// The input whose cable the module goes into, when it was opened for
+    /// one (insert-on-cable.md).
+    cable: Option<PortRef>,
 }
 
 impl Browser {
@@ -337,6 +346,7 @@ impl Browser {
             library: Vec::new(),
             results: Vec::new(),
             model: Model {
+                name: ADD_MODULE.to_string(),
                 query: String::new(),
                 rows: Vec::new(),
                 highlight: None,
@@ -351,6 +361,7 @@ impl Browser {
                 toolbar => toolbar,
             },
             at: inside(at, area),
+            cable: None,
         };
         browser.search();
         browser.set_highlight(0);
@@ -372,6 +383,19 @@ impl Browser {
         self.search();
         self.set_highlight(0);
         self
+    }
+
+    /// The module it adds goes into the cable into `input`, which `name`
+    /// says: "Insert between Oscillator Out and Amplifier In".
+    pub fn for_cable(mut self, input: PortRef, name: String) -> Self {
+        self.cable = Some(input);
+        self.model.name = name;
+        self
+    }
+
+    /// The input whose cable the module goes into, if it was opened for one.
+    pub fn cable(&self) -> Option<PortRef> {
+        self.cable
     }
 
     /// What the browser shows.
@@ -613,6 +637,7 @@ impl Browser {
         let highlight = self.model.highlight.filter(|&at| at < results.len());
         let rows = rows(&results, self.builtins, &self.library, &self.model.query);
         Model {
+            name: self.model.name.clone(),
             query: self.model.query.clone(),
             headings: headings(&rows),
             rows,

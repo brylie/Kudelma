@@ -140,6 +140,7 @@ impl Message {
             | Self::OpenLevel(_)
             | Self::OpenTile(_)
             | Self::OpenJoin(_)
+            | Self::Insert(_)
             | Self::MakeSubPatch(_)
             | Self::DissolveSubPatch(_)
             | Self::SaveToLibrary(_)

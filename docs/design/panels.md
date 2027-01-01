@@ -679,7 +679,7 @@ The first display module that shows a signal over time.
 
 A one-step gesture on a cable or an output places a scope or a level meter next to it, already connected. *Why:* a probe should be as quick as a glance, but the result is an ordinary module you can keep, move into a sub-patch, or put on a front panel.
 
-- **Right-click** an output port or a cable to open a small menu with **Add scope** and **Add meter**. A right-drag still pans the canvas: the menu opens only if the pointer moved no more than 4 screen pixels between press and release, the same allowance as a double-click. Right-clicking empty canvas opens the module browser there ([module browser](module-browser.md), Opening the browser). Right-clicking anything else opens no menu.
+- **Right-click** an output port or a cable to open a small menu with **Add scope** and **Add meter**. A cable's menu has **Insert module…** first ([insert on a cable](insert-on-cable.md)). A right-drag still pans the canvas: the menu opens only if the pointer moved no more than 4 screen pixels between press and release, the same allowance as a double-click. Right-clicking empty canvas opens the module browser there ([module browser](module-browser.md), Opening the browser). Right-clicking anything else opens no menu.
 - The menu closes when an item is chosen, on Escape, or on a click outside it. While it is open, the canvas takes no pointer or key input, as with the module browser, so it cannot pan or zoom away from the menu.
 - **What it connects:** a new cable from the output to the new module's `in`. On a cable, the output is the cable's source. The cable stays as it is. *Why:* the sound path does not change, and outputs can feed many inputs.
 - **Where it goes:** with its top-left corner 3 grid units right of the output port, or of the point clicked on the cable, and its `in` port as close to the same height as the grid allows. When another tile is in the way, it goes to the nearest free place ([free places](free-places.md)).
@@ -703,7 +703,7 @@ A right-click opens a menu for what is under the pointer. Right-clicking a tile 
 | Empty canvas | No menu: a right-click opens the module browser there, and the module goes at the point (Brylie's decision, 2026-11-28, [module browser](module-browser.md)). Paste and Select all keep their keys, Cmd+V at the pointer and Cmd+A. Was: Add module here, Paste here, Select all |
 | An output | Add scope, Add meter, Disconnect all |
 | An input with a cable | Disconnect |
-| A cable | Add scope, Add meter, Delete cable |
+| A cable | **Insert module…** where some module fits ([insert on a cable](insert-on-cable.md)), Add scope, Add meter, Delete cable |
 
 - Each item shows its shortcut on the right. An item that cannot act now is shown dimmed, not hidden. *Why:* the menu teaches the shortcuts, and items that move around are hard to find.
 - **Keyboard:** Shift+F10, the Menu key, or Alt+Enter ([UI layer](ui-layer.md), section 6, rule 13) opens the menu for the focused control, else for the selection; with neither, nothing opens, since empty canvas has no menu. Up and Down move, Enter acts, Escape closes (NFR-UX-01).
@@ -722,15 +722,7 @@ A right-click opens a menu for what is under the pointer. Right-clicking a tile 
 
 ### Insert onto a cable
 
-**Status:** Draft ([#835](https://github.com/brylie/LoomDSP/issues/835), FR-CANVAS-08).
-
-Open **Insert module…** on one cable, or open the context menu of its focused connected input with Shift+F10, the Menu key, or Alt+Enter and choose the same action. The connected input identifies one cable even when its source feeds several destinations. Use the keyboard port navigation from [#524](https://github.com/brylie/LoomDSP/issues/524) to reach that input. Both paths open the module browser for the chosen cable.
-
-Offer built-in processors with one matching input and one matching output. Match each port's declared signal type to the endpoint it faces and apply the ordinary graph checks, including bundle widths. This is a filter for insertion. Ordinary cable connections still follow their existing rules. Leave modules with several matching pairs out of this first slice. After the player picks a module, show its snapped position, both named ports, and the highlighted cable. Click to place the preview on that cable, or press Enter at the preview's default snapped position beside it. The preview's accessible name includes both endpoints and the proposed pair. Escape cancels.
-
-At confirmation, recheck the chosen endpoints and port pair. If the cable changed, close the preview and report why the patch was left intact. On success, stage the module and both replacement cables together, replacing only the chosen cable. Select the new module and record one undo step. The engine gets the completed graph at one swap, following [live patching rule 9](live-patching.md#rules). A staged retry keeps the old graph playing until it can send the entire edit.
-
-**Acceptance:** in the UI harness, use both entry paths on Saw Out → Multimode Filter In in Subtractive, with a second branch from Saw Out. Confirm the preview names both ports, then check insertion, undo, and redo. Try Escape, an ambiguous module, a changed cable, and the module limit. Compare the stored connections and history with the state before each cancelled or refused edit. For a live check, hold a note while inserting an eligible processor. Capture the audio and verify that the engine swaps straight from the original graph to the inserted graph with the rule 9 transition.
+**Insert module…** on a cable opens the module browser for it, and a tile dropped on a cable goes into it: [insert on a cable](insert-on-cable.md).
 
 ### Acceptance criteria: scope module
 

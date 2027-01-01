@@ -136,6 +136,7 @@ fn tile_item_id(menu: &UiId, message: &Message) -> UiId {
     match message {
         Message::OpenTile(_) => id.with("open"),
         Message::OpenJoin(_) => id.with("join"),
+        Message::Insert(_) => id.with("insert-on-cable"),
         Message::DissolveSubPatch(_) => id.with("dissolve"),
         Message::SaveToLibrary(_) => id.with("save-to-library"),
         Message::SaveSelectionToLibrary(_) => id.with("save-selection-to-library"),
@@ -461,23 +462,28 @@ impl App {
         if let Some(menu) = self.overlays.bar_menu() {
             return Some(self.bar_menu_model(menu, highlight));
         }
-        if self.overlays.probe_menu().is_some() {
+        if let Some(menu) = self.overlays.probe_menu() {
+            use probe_menu::{Message as Ask, Probe};
             let id = probe_id();
-            let items = [
-                ("scope", "Add scope", probe_menu::Probe::Scope),
-                ("meter", "Add meter", probe_menu::Probe::Meter),
-            ]
-            .into_iter()
-            .map(|(key, label, probe)| MenuItem {
-                id: id.clone().with(key),
-                label: label.to_string(),
-                description: None,
-                key: None,
-                checked: None,
-                parted: false,
-                message: Some(Message::ProbeMenu(probe_menu::Message::Pick(probe))),
-            })
-            .collect();
+            // Only on a cable that some module fits.
+            let insert = menu.input.map(|_| ("insert", "Insert module…", Ask::Insert));
+            let probes = [
+                ("scope", "Add scope", Ask::Pick(Probe::Scope)),
+                ("meter", "Add meter", Ask::Pick(Probe::Meter)),
+            ];
+            let items = insert
+                .into_iter()
+                .chain(probes)
+                .map(|(key, label, ask)| MenuItem {
+                    id: id.clone().with(key),
+                    label: label.to_string(),
+                    description: None,
+                    key: None,
+                    checked: None,
+                    parted: false,
+                    message: Some(Message::ProbeMenu(ask)),
+                })
+                .collect();
             return Some(MenuModel {
                 kind: MenuKind::Probe,
                 id,

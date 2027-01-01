@@ -560,6 +560,7 @@ fn nearest_place(app: &App, id: u32, wished: Point) -> (f32, f32) {
 
 fn open_at(app: &mut App, world: Point) {
     let _ = app.send(Message::Canvas(CanvasEvent::OpenBrowser {
+        on_cable: None,
         placement: world.into(),
         at: Point::ORIGIN,
         area: kudelma_ui_core::Rect::new(Point::ORIGIN, kudelma_ui_core::Size::new(1000.0, 800.0)),

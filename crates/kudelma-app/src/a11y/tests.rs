@@ -2724,7 +2724,7 @@ fn with_each_panel() -> Vec<(crate::input_owner::InputOwner, crate::ui_test::Ui)
                 index: 0,
             };
             let area = Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 600.0));
-            let menu = crate::probe_menu::ProbeMenu::open(output, at, at, area);
+            let menu = crate::probe_menu::ProbeMenu::open(output, None, at, at, area);
             app.overlays.open(Overlay::Menu(ContextMenu::Probe(menu)));
         }),
         open(&|app, _| app.overlays.open_file_with_recent(Vec::new())),
@@ -3724,7 +3724,7 @@ fn with_each_small_overlay() -> Vec<(&'static str, crate::ui_test::Ui)> {
                     index: 0,
                 };
                 let area = Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 600.0));
-                let menu = crate::probe_menu::ProbeMenu::open(output, at, at, area);
+                let menu = crate::probe_menu::ProbeMenu::open(output, None, at, at, area);
                 app.overlays.open(Overlay::Menu(ContextMenu::Probe(menu)));
             }),
         ),

@@ -55,11 +55,23 @@ impl App {
         let Some(open) = self.overlays.browser_mut() else {
             return;
         };
+        let cable = open.cable();
+        // Items asked for by a browser that closed since: this one lists
+        // only modules that fit its cable.
+        if cable.is_some() && matches!(message, browser::Message::Library(_)) {
+            return;
+        }
         let (outcome, effects) = open.update(message);
         self.effect(effects);
         match outcome {
             browser::Outcome::Stay => {}
             browser::Outcome::Close => self.overlays.close_browser(),
+            browser::Outcome::Add(descriptor, kudelma_canvas::BrowserPlacement::Pointer(world))
+                if let Some(input) = cable =>
+            {
+                self.overlays.close_browser();
+                self.insert_new(descriptor, input, world);
+            }
             browser::Outcome::Add(descriptor, placement) => {
                 self.overlays.close_browser();
                 self.add_module(descriptor, placement);
@@ -87,7 +99,8 @@ impl App {
     /// sub-patches (sub-patches.md, Library). With no folder, the list
     /// holds modules only.
     pub(crate) fn read_library_for_browser(&mut self) {
-        if self.overlays.browser().is_none() {
+        // A browser for a cable lists only modules that fit it.
+        if self.overlays.browser().is_none_or(|open| open.cable().is_some()) {
             return;
         }
         if let Some(folder) = self.rig.store.saved().library_folder() {

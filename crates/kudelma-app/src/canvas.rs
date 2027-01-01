@@ -1116,6 +1116,10 @@ impl App {
             .expose_check(|module, widgets| self.shows_expose_tip(module, widgets))
             .join_check(|from, to| self.join_check(from, to), |pairs| self.join_together(pairs))
             .join_request(self.join.request)
+            .insert_check(|tile, input| self.insert_check(tile, input))
+            .insert_request(self.join.insert_request)
+            .insert_browser(self.join.browser)
+            .lit_cable(self.overlays.browser().and_then(crate::browser::Browser::cable))
             .animate(self.animating)
             .far_tiles(Some(&self.session.far.tiles));
         if let Some(still) = self.still {

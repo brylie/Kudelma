@@ -14,6 +14,9 @@ use kudelma_style::SignalRole;
 use kudelma_ui_core::UiId;
 use std::collections::BTreeSet;
 
+mod insert;
+pub(crate) use insert::InsertItem;
+
 /// What the status line says when nothing fits.
 const NOTHING: &str = "Nothing to join";
 /// What it says where the names of the ports cannot be read.
@@ -24,6 +27,12 @@ const ZOOM_IN: &str = "Zoom in to join modules";
 pub(crate) struct Join {
     /// Goes up each time the player asks for one by J or the tile's menu.
     pub(crate) request: u64,
+    /// Goes up each time the player asks by Shift+J or the tile's menu for
+    /// a cable to insert the tile on.
+    pub(crate) insert_request: u64,
+    /// Goes up each time the browser is asked for with a cable, with the
+    /// cable's input and the point clicked on it.
+    pub(crate) browser: (u64, Option<(PortRef, Option<kudelma_ui_core::Point>)>),
     /// The one that shows, for the button's node.
     pub(crate) shown: Option<JoinOffer>,
     /// Goes up with each change of `shown`.
@@ -58,7 +67,7 @@ fn mark_by_voice_names(jacks: &[(String, SignalRole)], marks: &mut [JoinMark]) {
     ];
     for (jack, part) in parts {
         if let Some(mark) = jack.map(|jack| &mut marks[jack])
-            && *mark == JoinMark::None
+            && !mark.joins()
         {
             *mark = part;
         }
@@ -162,7 +171,11 @@ impl App {
             .map(|(index, mark)| JoinPort {
                 index,
                 mark,
-                taken: !output && self.input_is_taken(port(index)),
+                taken: if output {
+                    self.output_is_taken(port(index))
+                } else {
+                    self.input_is_taken(port(index))
+                },
             })
             .collect()
     }
@@ -175,7 +188,8 @@ impl App {
 
     /// What the port behind a jack of a sub-patch, or of a port's tile, is
     /// for. An input that feeds several ports means what they agree on;
-    /// ports with no mark have no say.
+    /// ports with no mark have no say. A mark that a join does not read
+    /// counts only where no port has one that it does.
     fn mark_behind(&self, port: PortRef) -> JoinMark {
         let session = &self.session;
         let graph = session.controller.graph();
@@ -188,7 +202,7 @@ impl App {
         } else {
             session.hierarchy.inputs_behind(graph, &session.level, &end)
         };
-        let marks: Vec<JoinMark> = behind
+        let mut marks: Vec<JoinMark> = behind
             .iter()
             .filter_map(|(id, name)| {
                 let descriptor = graph.node(*id)?.descriptor;
@@ -202,6 +216,9 @@ impl App {
             })
             .filter(|mark| *mark != JoinMark::None)
             .collect();
+        if marks.iter().any(|mark| mark.joins()) {
+            marks.retain(|mark| mark.joins());
+        }
         match marks.as_slice() {
             [first, rest @ ..] if rest.iter().all(|mark| mark == first) => *first,
             _ => JoinMark::None,
@@ -289,6 +306,9 @@ impl App {
     /// The name of the Join button while it shows.
     pub(crate) fn join_name(&self) -> Option<String> {
         let offer = self.join.shown.as_ref()?;
+        if offer.on_cable.is_some() {
+            return self.insert_button_name(offer);
+        }
         Some(format!("Join {}", self.join_words(offer)))
     }
 
@@ -333,6 +353,7 @@ impl App {
                 if let Some(choice) = offer.choice {
                     let place = format!("{} of {}", choice.place, choice.count);
                     let words = match (choice.module, offer.pairs.as_slice()) {
+                        _ if offer.on_cable.is_some() => self.insert_choice_words(&offer, &place).unwrap_or_default(),
                         (Some(module), [pair]) => {
                             let name = self.session.patch_map.structure.name(module);
                             format!("{name}, {place}: {}", self.join_parts(pair))
@@ -350,7 +371,11 @@ impl App {
             }
             JoinEvent::Closed => {}
             JoinEvent::Nothing => self.alerts.announce(NOTHING),
-            JoinEvent::Make(offer) => self.make_join(&offer),
+            JoinEvent::NoCable => self.say_no_cable(),
+            JoinEvent::Make(offer) => match offer.on_cable {
+                Some(input) => self.make_insert(&offer, input),
+                None => self.make_join(&offer),
+            },
         }
     }
 

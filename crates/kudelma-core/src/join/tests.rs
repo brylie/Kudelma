@@ -173,3 +173,95 @@ fn the_registry_keeps_the_marks_of_its_modules() {
     );
     assert!(registry.mark_joins(&GOOD).is_err(), "given twice");
 }
+
+/// The ways through a module, as cable, input, and output.
+fn ways(cables: &[Carried], at: usize, inputs: &[JoinPort], outputs: &[JoinPort]) -> Vec<(usize, usize, usize)> {
+    through_ports(cables, at, inputs, outputs)
+        .iter()
+        .map(|way| (way.cable, way.input, way.output))
+        .collect()
+}
+
+/// A cable from an output marked `source`, with nothing said of its input.
+fn carried(source: JoinMark, signal: SignalType) -> Carried {
+    Carried::new(source, JoinMark::None, signal)
+}
+
+/// A sound goes in by the first free main input and out by the main output.
+/// A control signal and a phase go by their own marks, which a join never
+/// reads.
+#[test]
+fn one_signal_goes_through_the_ports_marked_for_it() {
+    let sound = [carried(JoinMark::None, SignalType::Audio)];
+    let mut mixer = ports(&[MainSound; 3]);
+    mixer[0].taken = true;
+    let outputs = ports(&[JoinMark::None, MainSound]);
+    assert_eq!(ways(&sound, 0, &mixer, &outputs), [(0, 1, 1)]);
+    for (mark, signal) in [
+        (JoinMark::MainControl, SignalType::Modulation),
+        (JoinMark::MainPhase, SignalType::Phase),
+    ] {
+        let one = ports(&[mark]);
+        assert_eq!(ways(&[carried(JoinMark::None, signal)], 0, &one, &one), [(0, 0, 0)]);
+        assert_eq!(ways(&sound, 0, &one, &one), [], "{mark:?} takes no sound");
+        assert_eq!(pairs(&one, &one), [], "a join does not read {mark:?}");
+        assert!(!mark.joins());
+    }
+}
+
+/// A port that has a cable is never used, on either side.
+#[test]
+fn a_wired_port_is_never_used() {
+    let sound = [carried(JoinMark::None, SignalType::Audio)];
+    let free = ports(&[MainSound]);
+    let mut wired = free.clone();
+    wired[0].taken = true;
+    assert_eq!(ways(&sound, 0, &free, &free).len(), 1);
+    assert_eq!(ways(&sound, 0, &wired, &free), [], "a wired input");
+    assert_eq!(ways(&sound, 0, &free, &wired), [], "a wired output");
+}
+
+/// The parts of a note go together, whichever of them is hit, and a part
+/// that the module does not pass stays out.
+#[test]
+fn the_parts_of_a_note_go_through_together() {
+    let note = [
+        carried(NoteGate, SignalType::Gate),
+        carried(NotePitch, SignalType::Pitch),
+        carried(NotePressure, SignalType::Modulation),
+    ];
+    let player = ports(&[NotePitch, NoteGate, NoteVelocity]);
+    assert_eq!(ways(&note, 0, &player, &player), [(1, 0, 0), (0, 1, 1)]);
+    assert_eq!(ways(&note, 1, &player, &player), [(1, 0, 0), (0, 1, 1)]);
+    assert_eq!(ways(&note, 2, &player, &player), [], "it does not pass pressure");
+    assert_eq!(ways(&note[..1], 0, &player, &player), [], "a gate without its pitch");
+    let glide = ports(&[NotePitch]);
+    assert_eq!(ways(&note, 1, &glide, &glide), [(1, 0, 0)]);
+}
+
+/// A note's velocity is a control signal too, for a module that plays no
+/// notes. Two cables with the same part each go by themselves.
+#[test]
+fn a_part_of_a_note_can_go_alone() {
+    let slew = ports(&[JoinMark::MainControl]);
+    assert_eq!(
+        ways(&[carried(NoteVelocity, SignalType::Modulation)], 0, &slew, &slew),
+        [(0, 0, 0)]
+    );
+    let glide = ports(&[NotePitch]);
+    let twice = [carried(NotePitch, SignalType::Pitch); 2];
+    assert_eq!(ways(&twice, 1, &glide, &glide), [(1, 0, 0)]);
+}
+
+/// A cable is a part of a note by either end, and by an end whose mark fits
+/// what the cable sends: an LFO into a pitch input sends no pitch.
+#[test]
+fn a_cable_carries_what_its_source_sends() {
+    let glide = ports(&[NotePitch]);
+    let pitch = Carried::new(JoinMark::None, NotePitch, SignalType::Pitch);
+    assert_eq!(ways(&[pitch], 0, &glide, &glide).len(), 1);
+    let wobble = Carried::new(JoinMark::None, NotePitch, SignalType::Modulation);
+    assert_eq!(ways(&[wobble], 0, &glide, &glide), []);
+    let slew = ports(&[JoinMark::MainControl]);
+    assert_eq!(ways(&[wobble], 0, &slew, &slew).len(), 1);
+}

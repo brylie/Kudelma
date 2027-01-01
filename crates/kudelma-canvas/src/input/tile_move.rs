@@ -87,6 +87,15 @@ impl TileDrag {
         }
     }
 
+    /// Where the pointer holds the tile of a drag of one, dragged by `by`,
+    /// over other tiles too.
+    pub(super) fn held(&self, by: Vector) -> Option<Rect> {
+        match self.moved(by).as_slice() {
+            &[tile] => Some(tile),
+            _ => None,
+        }
+    }
+
     /// Where the tiles land, while they are over a place that is not free.
     pub(super) fn landing(&self) -> Vec<Rect> {
         self.landing.map(|by| self.moved(by)).unwrap_or_default()

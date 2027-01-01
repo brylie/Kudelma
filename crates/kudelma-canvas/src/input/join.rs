@@ -11,7 +11,9 @@ use crate::hover::HOVER_DELAY;
 use kudelma_ui::paint::{Align, Quad, Relief, TextPainter, TextRun, TextStyle, Vertical};
 use std::cmp::Ordering;
 
+mod insert;
 mod magnet;
+use insert::{InsertAsk, Over};
 use magnet::{Dropped, Pull};
 
 /// The least zoom at which a join is offered (join.md, When it is offered):
@@ -23,8 +25,9 @@ pub const JOIN_ZOOM: f32 = DARK.canvas.join.names / DARK.canvas.text.label;
 /// world units: 6 grid steps.
 const APART: f32 = 6.0 * GRID;
 
-/// What the button says.
+/// What the button says, for a join and for a module that goes into a cable.
 const JOIN: &str = "Join";
+const INSERT: &str = "Insert";
 
 /// Says which cables could go from one module to another, as pairs of an
 /// output's index and an input's. Empty when there is nothing to join.
@@ -43,6 +46,8 @@ pub(super) struct JoinAsk<'a> {
     together: Option<JoinTogether<'a>>,
     /// See [`CanvasModel::join_request`].
     pub(super) request: u64,
+    /// What the app says of a module that goes into a cable.
+    insert: InsertAsk<'a>,
 }
 
 /// The cables from one module to another.
@@ -56,21 +61,25 @@ pub struct JoinPair {
     pub cables: Vec<(usize, usize)>,
 }
 
-/// The cables a suggestion shows: between two modules, or on both sides of
-/// one.
+/// The cables a suggestion shows: between two modules, on both sides of
+/// one, or through one that goes into a cable.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JoinOffer {
     /// The pairs it joins, from left to right.
     pub pairs: Vec<JoinPair>,
     /// Where it stands among the choices, when the keys opened it.
     pub choice: Option<JoinChoice>,
+    /// The input whose cable a module goes into. The pairs are then the
+    /// cables into the module and the cables on from it, and what they carry
+    /// goes no longer straight. `None` for a join.
+    pub on_cable: Option<PortRef>,
 }
 
 /// One of the modules the arrows go through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct JoinChoice {
     /// The module that is not the selected one, or `None` for both sides
-    /// of the selected one.
+    /// of the selected one, and for a cable it goes into.
     pub module: Option<u32>,
     /// Its place among the choices, from 1, nearest first.
     pub place: usize,
@@ -89,7 +98,10 @@ pub enum JoinEvent {
     Closed,
     /// The player asked for one, and nothing fits.
     Nothing,
-    /// The player pressed Join or Enter: make these cables.
+    /// The player asked for a cable to insert the tile on, and none fits.
+    NoCable,
+    /// The player pressed the button or Enter, or let a tile go on a cable:
+    /// make these cables.
     Make(JoinOffer),
 }
 
@@ -147,12 +159,17 @@ pub(super) struct JoinState {
     held: bool,
     rest: Option<Rest>,
     shown: Option<Shown>,
-    /// The last request seen.
+    /// The last requests seen, for a join and for a cable to insert on.
     request: Option<u64>,
+    insert_request: Option<u64>,
+    /// The last request seen for a browser for a cable.
+    browser_request: Option<u64>,
     /// The camera at the last look, so a pan or a zoom is noticed.
     camera: Option<Camera>,
     /// The cables a dragged tile reaches for.
     pull: Option<Pull>,
+    /// The cable a dragged tile lies on.
+    over: Option<Over>,
     /// A tile that was let go, until the scene has it in its place.
     dropped: Option<Dropped>,
     /// The wheel turned since the last look.
@@ -398,6 +415,7 @@ impl CanvasModel<'_> {
                     place: 0,
                     count: 0,
                 }),
+                on_cable: None,
             });
         let each = others.into_iter().filter_map(|other| {
             let sends = flow(here, other.bounds()).then(first.id.cmp(&other.id)).is_lt();
@@ -415,6 +433,7 @@ impl CanvasModel<'_> {
                     place: 0,
                     count: 0,
                 }),
+                on_cable: None,
             })
         });
         let mut offers: Vec<JoinOffer> = both.into_iter().chain(each).collect();
@@ -459,7 +478,8 @@ impl CanvasModel<'_> {
         let top = match (by, offer.pairs.as_slice()) {
             (OpenedBy::Drop(at), _) => self.top_beside(state, at, bounds),
             (_, [pair]) => self.join_button_top(state, pair),
-            // Both sides of the selected tile, opened by the keys.
+            // Both sides of the selected tile, opened by the keys: a join on
+            // each, or a cable it goes into.
             (_, [pair, ..]) => (self.scene.module(pair.to))
                 .and_then(|tile| self.top_beside(state, Dropped::unpointed(tile.id, tile.bounds()), bounds)),
             (_, []) => None,
@@ -499,19 +519,21 @@ impl CanvasModel<'_> {
 
     /// Shows the choice `step` places after the one that shows, or the
     /// first one, and brings its tile into view. The choices go round.
-    fn step_join(&self, state: &mut CanvasInput, step: isize, bounds: Rect, out: &mut Reaction) {
-        let offers = self.join_choices();
+    /// `inserts` says that they are cables to insert the tile on.
+    fn step_join(&self, state: &mut CanvasInput, step: isize, inserts: bool, bounds: Rect, out: &mut Reaction) {
+        let (offers, none) = if inserts {
+            (self.insert_choices(), JoinEvent::NoCable)
+        } else {
+            (self.join_choices(), JoinEvent::Nothing)
+        };
         if offers.is_empty() {
             self.close_join(state, out);
-            self.emit(out, CanvasEvent::Join(JoinEvent::Nothing));
+            self.emit(out, CanvasEvent::Join(none));
             return;
         }
-        let shown = state.join.shown.as_ref().and_then(|shown| shown.offer.choice);
-        let at = shown.and_then(|shown| {
-            offers
-                .iter()
-                .position(|offer| offer.choice.is_some_and(|choice| choice.module == shown.module))
-        });
+        let names = |offer: &JoinOffer| Some((offer.choice?.module, offer.on_cable));
+        let shown = state.join.shown.as_ref().and_then(|shown| names(&shown.offer));
+        let at = shown.and_then(|shown| offers.iter().position(|offer| names(offer) == Some(shown)));
         let next = at.map_or(0, |at| (at as isize + step).rem_euclid(offers.len() as isize) as usize);
         let Some(offer) = offers.into_iter().nth(next) else {
             return;
@@ -519,9 +541,11 @@ impl CanvasModel<'_> {
         let other = offer
             .choice
             .and_then(|choice| choice.module)
-            .and_then(|id| self.scene.module(id));
-        if let Some(rect) = other.map(crate::ModuleView::bounds) {
-            self.reveal(state, rect, rect, bounds, out);
+            .and_then(|id| self.scene.module(id))
+            .map(|tile| (tile.bounds(), tile.bounds()));
+        let place = if inserts { self.insert_place(&offer) } else { other };
+        if let Some((rect, part)) = place {
+            self.reveal(state, rect, part, bounds, out);
         }
         self.show_join(state, offer, OpenedBy::Keys, bounds, out);
     }
@@ -625,6 +649,7 @@ impl CanvasModel<'_> {
     ) -> bool {
         let by = state.join.shown.as_ref().map(|shown| shown.by);
         let by_keys = by == Some(OpenedBy::Keys);
+        let inserts = (state.join.shown.as_ref()).is_some_and(|shown| shown.offer.on_cable.is_some());
         let plain = modifiers == Modifiers::NONE;
         match key {
             Key::Modifier => return false,
@@ -634,8 +659,8 @@ impl CanvasModel<'_> {
                 }
                 self.close_join(state, out);
             }
-            Key::Left if plain && by_keys => self.step_join(state, -1, bounds, out),
-            Key::Right if plain && by_keys => self.step_join(state, 1, bounds, out),
+            Key::Left if plain && by_keys => self.step_join(state, -1, inserts, bounds, out),
+            Key::Right if plain && by_keys => self.step_join(state, 1, inserts, bounds, out),
             Key::Enter if plain && by_keys => self.make_join(state, out),
             _ => {
                 if !by.is_some_and(OpenedBy::is_gap) {
@@ -666,15 +691,26 @@ impl CanvasModel<'_> {
         let asked = state.join.request.replace(self.join.request);
         if asked.is_some_and(|key| key != self.join.request) {
             self.close_join(state, out);
-            self.step_join(state, 0, bounds, out);
+            self.step_join(state, 0, false, bounds, out);
         }
+        let asked = state.join.insert_request.replace(self.join.insert.request);
+        if asked.is_some_and(|key| key != self.join.insert.request) {
+            self.close_join(state, out);
+            self.step_join(state, 0, true, bounds, out);
+        }
+        self.sync_insert_browser(state, bounds, out);
         let ours = self.focus_policy.interactive && !state.focus.has_overlay();
         let moved = state.join.camera.replace(state.camera) != Some(state.camera);
         if !self.join_stays(state, screen, bounds, ours, moved) {
             self.close_join(state, out);
         }
         let free = ours && !state.join.held && matches!(state.interaction, Interaction::Idle);
-        self.sync_magnet(state, ours && !state.join.held, bounds, out);
+        if self.sync_over(state, out) {
+            // One drag offers one thing: the cable under the tile.
+            state.join.pull = None;
+        } else {
+            self.sync_magnet(state, ours && !state.join.held, bounds, out);
+        }
         let kept = state.join.rest.take();
         state.join.rest = screen
             .filter(|_| free)
@@ -692,6 +728,7 @@ impl CanvasModel<'_> {
             let offer = JoinOffer {
                 pairs: vec![rest.pair.clone()],
                 choice: None,
+                on_cable: None,
             };
             let gap = rest.gap;
             self.show_join(state, offer, OpenedBy::Gap(gap), bounds, out);
@@ -716,7 +753,11 @@ impl CanvasModel<'_> {
         if shown.scene != scene {
             let pairs = &shown.offer.pairs;
             let same = |pair: &JoinPair| self.join_between(pair.from, pair.to).as_ref() == Some(pair);
-            if !pairs.iter().all(same) || !self.fit_together(pairs) {
+            let holds = match shown.offer.on_cable {
+                Some(input) => self.still_inserts(&shown.offer, input),
+                None => pairs.iter().all(same) && self.fit_together(pairs),
+            };
+            if !holds {
                 return false;
             }
         }
@@ -743,9 +784,15 @@ impl CanvasModel<'_> {
     /// over the tiles.
     pub(super) fn draw_join(&self, state: &CanvasInput, overlay: &mut Overlay) {
         if let Some(shown) = &state.join.shown {
+            if shown.offer.on_cable.is_some() {
+                self.draw_insert(state, &shown.offer, Vector::ZERO, overlay);
+                return;
+            }
             for pair in &shown.offer.pairs {
                 self.draw_pair(pair, 1.0, overlay);
             }
+        } else if state.join.over.as_ref().is_some_and(Over::offers) {
+            self.draw_over(state, overlay);
         } else if let Some(pull) = &state.join.pull {
             for side in pull.sides() {
                 let strength = if self.reduced_motion { 1.0 } else { side.strength };
@@ -798,7 +845,7 @@ impl CanvasModel<'_> {
             },
         });
         painter.text(&TextRun {
-            text: JOIN,
+            text: if shown.offer.on_cable.is_some() { INSERT } else { JOIN },
             anchor: rect.center(),
             bounds: rect.size(),
             align: Align::Center,

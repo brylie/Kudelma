@@ -792,9 +792,17 @@ impl CanvasModel<'_> {
                 }
             })
         };
-        if !self.selection.is_empty() || hovered.is_some() || hovered_port.is_some() || hovered_cable.is_some() {
+        let kept_lit = self.lit_input();
+        if kept_lit.is_some()
+            || !self.selection.is_empty()
+            || hovered.is_some()
+            || hovered_port.is_some()
+            || hovered_cable.is_some()
+        {
             for (index, cable) in self.scene.cables().iter().enumerate() {
-                let focused = hovered_cable == Some(index)
+                let kept = kept_lit.is_some_and(|input| cable.to == (input.module, input.index));
+                let focused = kept
+                    || hovered_cable == Some(index)
                     || on_port(cable)
                     || module_in_focus(cable.from.0)
                     || module_in_focus(cable.to.0);

@@ -550,14 +550,18 @@ impl App {
             CanvasEvent::Pick { module, widget } => self.pick_press(module, widget),
             CanvasEvent::ProbeMenu {
                 output,
+                input,
                 world,
                 at,
                 area,
             } => {
                 self.close_slider_gesture();
+                // No item where no module fits, such as on a lone gate.
+                let input = input.filter(|input| !self.modules_for_cable(*input).is_empty());
                 self.overlays
                     .open(Overlay::Menu(ContextMenu::Probe(probe_menu::ProbeMenu::open(
                         output,
+                        input,
                         world,
                         at,
                         area,
@@ -594,7 +598,26 @@ impl App {
                     }
                 }
             }
-            CanvasEvent::OpenBrowser { placement, at, area } => {
+            CanvasEvent::OpenBrowser {
+                placement,
+                on_cable: Some(input),
+                at,
+                area,
+            } => {
+                self.close_slider_gesture();
+                let modules = self.modules_for_cable(input);
+                if let Some(name) = self.insert_name(input).filter(|_| !modules.is_empty()) {
+                    self.overlays.open(Overlay::Browser(
+                        browser::Browser::open(modules, placement, at, area).for_cable(input, name),
+                    ));
+                }
+            }
+            CanvasEvent::OpenBrowser {
+                placement,
+                on_cable: None,
+                at,
+                area,
+            } => {
                 self.close_slider_gesture();
                 let roles = self.session.controller.registry().roles().collect();
                 // The list leaves out what the patch would refuse, asked of

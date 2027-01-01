@@ -191,6 +191,7 @@ impl App {
             Message::ResetCounts(id) => self.reset_counts(id),
             Message::OpenLevel(level) => self.show_level(&level),
             Message::OpenJoin(id) => self.open_join_on(id),
+            Message::Insert(item) => self.insert_on_cable(item),
             Message::Mode(message) => self.mode_message(message),
             Message::CablePort { start, port } => self.pick_cable_port(start, port),
             Message::Preferences(message) => self.preferences(message),
@@ -320,8 +321,17 @@ impl App {
 
     /// Adds the probe picked in the probe menu, and closes the menu.
     fn probe_menu_message(&mut self, message: probe_menu::Message) {
-        if let (Some(menu), probe_menu::Message::Pick(probe)) = (self.overlays.take_probe_menu(), message) {
-            self.add_probe(probe, menu.output, menu.world);
+        let Some(menu) = self.overlays.take_probe_menu() else {
+            return;
+        };
+        match message {
+            probe_menu::Message::Pick(probe) => self.add_probe(probe, menu.output, menu.world),
+            probe_menu::Message::Insert => {
+                if let Some(input) = menu.input {
+                    self.open_insert_browser(input, Some(menu.world));
+                }
+            }
+            probe_menu::Message::Close => {}
         }
     }
 

@@ -69,6 +69,8 @@ The FM feedback example above plays while a note is held. Some other patches pla
 | Join neighbours | Drag a module near others. The cables they could have show dashed, on both sides. Let go, and click **Join** to make them. A click on a module offers the same. |
 | Join across a gap | Rest the pointer between two modules, and click **Join**. |
 | Join by keys | Select a module and press J. If it has a neighbour on each side, the first choice joins both. Left and Right choose another module, Enter joins, and Escape leaves. **Join…** in the module's right-click menu does the same. |
+| Insert on a cable | Drag a module onto a cable, and let go when the dashed cables show. The ports it would use must have no cables yet. Or right-click the cable and choose **Insert module…** |
+| Insert by keys | Select a module and press Shift+J. Left and Right choose another cable, Enter inserts, and Escape leaves. **Insert on cable…** in the module's right-click menu does the same. |
 | Move or remove a cable | Drag it out of the input it feeds. Drop it on another input, or on empty canvas to remove it. |
 | Move modules | Drag a tile. Tiles snap to the grid. |
 | Select several modules | Shift-click tiles, or drag a box on empty canvas. Cmd/Ctrl+A selects all. |

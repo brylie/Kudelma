@@ -734,13 +734,15 @@ impl crate::App {
             )),
             // The module browser (row 5) and Your patches (row 5b): dialogs
             // around their panels' nodes.
-            InputOwner::Browser => (!self.browser_stops().is_empty()).then(|| {
-                (
-                    accesskit::Role::Dialog,
-                    "Add module".to_string(),
-                    crate::browser::browser_id(),
-                )
-            }),
+            InputOwner::Browser => (self.overlays.browser())
+                .filter(|_| !self.browser_stops().is_empty())
+                .map(|browser| {
+                    (
+                        accesskit::Role::Dialog,
+                        browser.model().name.clone(),
+                        crate::browser::browser_id(),
+                    )
+                }),
             InputOwner::Patches => (!self.patches_stops().is_empty()).then(|| {
                 (
                     accesskit::Role::Dialog,

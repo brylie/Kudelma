@@ -1115,6 +1115,13 @@ impl App {
         };
         // After Help or Open, which a player looks for first.
         items.insert(1, own("Join…", Message::OpenJoin(module)));
+        items.insert(
+            2,
+            own(
+                "Insert on cable…",
+                Message::Insert(crate::join::InsertItem::Tile(module)),
+            ),
+        );
         items
     }
 

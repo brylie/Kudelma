@@ -825,6 +825,9 @@ impl CanvasModel<'_> {
                     return;
                 }
                 self.land_tiles(state, out);
+                if *button == PointerButton::Left {
+                    self.insert_dropped(state, out);
+                }
                 let interaction = std::mem::take(&mut state.interaction);
                 let gesture = matches!(
                     interaction,
@@ -1601,6 +1604,7 @@ impl CanvasModel<'_> {
             out,
             CanvasEvent::OpenBrowser {
                 placement,
+                on_cable: None,
                 at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                 area: bounds,
             },
@@ -1618,9 +1622,9 @@ impl CanvasModel<'_> {
         out: &mut Reaction,
     ) {
         let hit = self.hit(state, world);
-        let (output, anchor) = match hit {
+        let (output, input, anchor) = match hit {
             Hit::Port(port) if port.output => match self.scene.port_position(port) {
-                Some(position) => (port, position),
+                Some(position) => (port, None, position),
                 None => return,
             },
             Hit::Cable(i) => match self.scene.cables().get(i) {
@@ -1630,6 +1634,11 @@ impl CanvasModel<'_> {
                         output: true,
                         index: cable.from.1,
                     },
+                    Some(PortRef {
+                        module: cable.to.0,
+                        output: false,
+                        index: cable.to.1,
+                    }),
                     world,
                 ),
                 None => return,
@@ -1709,6 +1718,7 @@ impl CanvasModel<'_> {
             out,
             CanvasEvent::ProbeMenu {
                 output,
+                input,
                 world: anchor,
                 at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                 area: bounds,

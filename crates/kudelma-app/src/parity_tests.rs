@@ -462,6 +462,7 @@ const VIEWS: &[View] = &[
     ("25-probe-menu", || {
         let mut ui = Ui::open("subtractive.ron");
         ui.send(Message::Canvas(kudelma_canvas::CanvasEvent::ProbeMenu {
+            input: None,
             output: kudelma_canvas::PortRef {
                 module: 4,
                 output: true,

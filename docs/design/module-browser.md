@@ -29,6 +29,7 @@ Before the browser, the toolbar had a drop-down of module IDs and an Add button.
 | `A` while the canvas has the keys and the pointer is elsewhere | At the centre of the canvas | Nearest free grid position to the centre of the visible canvas |
 | Double-click on empty canvas | At the pointer | At the click, snapped to the grid |
 | Right-click on empty canvas, with no move between press and release | At the pointer | At the click, snapped to the grid |
+| **Insert module…** on a cable, in its menu or in the list of its input | At the cable | Into the cable, at the free place nearest the point clicked, or the cable's middle by keys ([insert on a cable](insert-on-cable.md)). The list holds only modules that fit |
 | "Add module" button in the toolbar | At the centre of the canvas | Nearest free grid position to the centre of the visible canvas |
 
 The panel's corner goes at that point, moved in as needed so the whole panel stays inside the canvas. *Why:* the toolbar button opens it at the canvas centre, not under the button, because only the canvas knows its camera, and so where the centre is in the patch.
@@ -191,7 +192,7 @@ A module is held back when every choice of one of its parameters is ([Choices he
 
 ## Out of scope
 
-- Dropping a module onto a cable to insert it (FR-CANVAS-08, Later).
+- Dragging a row out of the list, onto a cable or anywhere else.
 - Opening the browser from a port drag and auto-connecting the new module (see Open points).
 - Favourites, recently used modules, and user presets.
 - Search words for library items and slots.

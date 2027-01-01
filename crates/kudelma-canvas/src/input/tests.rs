@@ -3962,6 +3962,7 @@ fn right_click_on_an_output_opens_the_probe_menu() {
         events,
         vec![CanvasEvent::ProbeMenu {
             output,
+            input: None,
             world: port,
             at: port,
             area: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
