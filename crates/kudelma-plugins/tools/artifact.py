@@ -1,0 +1,39 @@
+"""Build the piano keyboard with the workspace toolchain and target directory."""
+
+import json
+from pathlib import Path
+import subprocess
+
+HOME = Path(__file__).resolve().parents[1]
+ROOT = HOME.parents[1]
+BUILD = HOME / "target"
+DIST = BUILD / "dist"
+
+
+def keyboard(*, browser=False):
+    """Ask Cargo for its actual output path, including any external target directory."""
+    kind, profile, suffix = ("cdylib", "web", ".wasm") if browser else ("staticlib", "plugins", ".a")
+    command = [
+        "cargo",
+        "rustc",
+        "--locked",
+        "--offline",
+        "-p",
+        "kudelma-plugins",
+        "--lib",
+        "--crate-type",
+        kind,
+        "--profile",
+        profile,
+        "--message-format=json-render-diagnostics",
+    ]
+    if browser:
+        command.extend(["--target", "wasm32-unknown-unknown"])
+    result = subprocess.run(command, cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True)
+    for line in result.stdout.splitlines():
+        message = json.loads(line)
+        if message["reason"] == "compiler-artifact" and message["target"]["name"] == "kudelma_plugins":
+            for name in message["filenames"]:
+                if name.endswith(suffix):
+                    return Path(name)
+    raise SystemExit(f"Cargo reported no {kind} for kudelma-plugins.")

@@ -2175,6 +2175,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kudelma-plugins"
+version = "0.2.0"
+dependencies = [
+ "assert_no_alloc",
+ "kudelma-lab",
+]
+
+[[package]]
 name = "kudelma-rt"
 version = "0.2.0"
 

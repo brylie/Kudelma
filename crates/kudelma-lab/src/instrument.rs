@@ -1,11 +1,10 @@
 //! What the lab can play: one small interface, and the list of instruments.
 
 use crate::{bowed, cymbals, modal, piano, shaken, skins, solids, wind};
-use serde::Serialize;
 
 /// How a control's value moves along its slider.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "tools", derive(serde::Serialize), serde(rename_all = "kebab-case"))]
 pub enum Scale {
     /// In equal steps.
     Linear,
@@ -18,7 +17,8 @@ pub enum Scale {
 }
 
 /// One setting of an instrument.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "tools", derive(serde::Serialize))]
 pub struct Control {
     /// The name in a scene file, in lower case with hyphens.
     pub id: &'static str,
@@ -146,8 +146,8 @@ impl Play<'_> {
 }
 
 /// What makes an instrument's pitch, and so how its tuning is measured.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "tools", derive(serde::Serialize), serde(rename_all = "kebab-case"))]
 pub enum Tuned {
     /// The sound repeats at the pitch, as a string's or a pipe's does.
     Repeats,
@@ -182,7 +182,8 @@ pub trait Instrument: Send {
 }
 
 /// One instrument of the lab.
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy)]
+#[cfg_attr(feature = "tools", derive(serde::Serialize))]
 pub struct Entry {
     /// The name in a scene file and for the command.
     pub id: &'static str,
@@ -203,7 +204,7 @@ pub struct Entry {
     /// Its settings: at least one, and as many as it needs.
     pub controls: &'static [Control],
     /// Makes one copy for a sample rate.
-    #[serde(skip)]
+    #[cfg_attr(feature = "tools", serde(skip))]
     pub make: fn(f32) -> Box<dyn Instrument>,
 }
 

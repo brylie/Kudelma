@@ -132,6 +132,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Phaser](phaser.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md), and [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)) | Agreed, M3 |
 | [Phrase Sequencer](phrase-sequencer.md) | [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) | Agreed, M3; the module is built, its tile is not |
 | [Physical instruments](physical-instruments.md) | [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md) | Outcome, limits, and way of working Agreed, 2026-12-15; the recipes and the architecture are open on purpose. The struck, plucked, shaken, and bowed families are built; the blown ones are not (M4) |
+| [Piano plug-in](piano-plugin.md) | [ADR-0122](../adr/0122-direct-host-interfaces-for-the-piano.md) | Implemented, local macOS prototype |
 | [Plucked String](plucked-string.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
 | [Polyphony and voice allocation](polyphony.md) | [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md), refining [ADR-0020](../adr/0020-inferred-channel-count.md); [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) | Agreed, M2; the M3 sources are followed as checks only |
 | [Port and parameter text](port-and-parameter-text.md) | [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) | Implemented, M1 |

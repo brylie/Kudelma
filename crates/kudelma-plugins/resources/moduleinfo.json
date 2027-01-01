@@ -1,0 +1,31 @@
+{
+  "Name": "Kudelma Pianos",
+  "Version": "0.1.0",
+  "Factory Info": {
+    "Vendor": "Kudelma",
+    "URL": "https://github.com/brylie/Kudelma",
+    "E-Mail": "",
+    "Flags": {
+      "Unicode": true,
+      "Classes Discardable": false,
+      "Component Non Discardable": false
+    }
+  },
+  "Classes": [
+    {
+      "CID": "50A66A9F4E894F07BCAE178D6F1E7F7A",
+      "Category": "Audio Module Class",
+      "Name": "Kudelma Pianos",
+      "Vendor": "Kudelma",
+      "Version": "0.1.0",
+      "SDKVersion": "VST 3.8.1",
+      "Sub Categories": [
+        "Instrument",
+        "Piano"
+      ],
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": []
+    }
+  ]
+}

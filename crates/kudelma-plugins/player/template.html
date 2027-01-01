@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#101616">
+<title>Concert Grand &amp; Upright · Kudelma</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 40' fill='none' stroke='%23ecca87' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M3 23v-6a5 5 0 0 1 10 0v11a5 5 0 0 0 10 0V12a5 5 0 0 1 10 0v11a5 5 0 0 0 10 0v-6'/%3E%3C/svg%3E">
+<style>@@STYLE@@</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+<symbol id="playicon" viewBox="0 0 24 24"><path d="M7.1 3.8 20 11.1q1.6.9 0 1.8L7.1 20.2q-1.6.9-1.6-.9V4.7q0-1.8 1.6-.9" fill="currentColor" stroke="none"/></symbol>
+<symbol id="stopicon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.7" fill="currentColor" stroke="none"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.38 2.3C12.2 12.35 12 12.7 12 14m0 3v.1"/></symbol>
+<symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
+<symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 10l5 5m0-5-5 5"/></symbol>
+<symbol id="midiicon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 12 8.5v-2h-6v2A9 9 0 0 1 3 12Z"/><g fill="currentColor" stroke="none"><circle cx="6.8" cy="12" r="1.06"/><circle cx="8.3" cy="8.5" r="1.06"/><circle cx="12" cy="7" r="1.06"/><circle cx="15.7" cy="8.5" r="1.06"/><circle cx="17.2" cy="12" r="1.06"/></g></symbol>
+<symbol id="pedal" viewBox="0 0 28 24"><path d="M3 17h22l-1 3H4ZM5 16l2-4 14-7c3-1 4 3 2 4l-10 5-1 2"/></symbol>
+<symbol id="reseticon" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7m-2.7-13V11h6"/></symbol>
+<symbol id="power" viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.3a9 9 0 1 0 11 0"/></symbol>
+<symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+<symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4h5M16 4h5v5M3 15v5h5m8 0h5v-5"/></symbol>
+</defs></svg>
+<div class="studio">
+<header>
+  <div class="brand"><svg viewBox="0 0 46 40" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M3 23v-6a5 5 0 0 1 10 0v11a5 5 0 0 0 10 0V12a5 5 0 0 1 10 0v11a5 5 0 0 0 10 0v-6"/></svg>Kudelma</div>
+  <div class="models" role="group" aria-label="Instrument">
+    <button id="grand" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 28 24"><path d="M2 14h24v-4h-3l-1-2H8L3 10H2Zm2-1v7m19-7v7m-11-6v4h3m5-10L4 2m4 6V4"/></svg>Grand</button>
+    <button id="upright" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 28 24"><path d="M5 11V4h18v7m-19 0h20v3H4Zm2 3v6m16-6v6m-15-1h14M4 4h20M10 11v3m5-3v3m4-3v3"/></svg>Upright</button>
+  </div>
+  <div class="tools">
+    <div class="master"><button id="mute" class="icon" title="Mute" aria-label="Mute" aria-pressed="false">@@volume@@</button><input id="master" aria-label="Master volume" min="0" max="100" type="range" value="60"></div>
+    <button id="midi" title="Connect a MIDI keyboard" aria-pressed="false">@@midiicon@@ <span>MIDI</span><i></i></button>
+    <button id="guide" title="How to play" aria-label="How to play">@@help@@ <span>Guide</span></button>
+  </div>
+</header>
+<main>
+<section id="case" aria-label="Concert grand piano">
+  <div class="top">
+    <div class="art">@@PLATE@@</div>
+    <div id="hero">
+      <div class="eyebrow"><span></span> 88-key physical model</div>
+      <h1><span id="first">Concert</span> <em id="second">Grand</em></h1>
+      <div class="audition">
+        <button id="perform" aria-label="Play First Light" title="Play First Light">@@playicon@@</button>
+        <div class="progress">
+          <div class="song"><div class="select"><select id="piece" aria-label="Demonstration"><option>First Light</option><option>Pedal study</option><option>Middle register</option><option>Across the keys</option></select>@@down@@</div>
+            <span class="time"><span id="seconds">0:00</span> <b>/</b> <span id="length">0:31</span></span>
+          </div>
+          <div class="meter" aria-hidden="true"><div id="meter"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="controls">
+    <div class="voice">
+      <label for="voice">Voicing</label>
+      <div class="select"><select id="voice"><option value="0">Warm</option><option value="1">Deep</option></select>@@down@@</div>
+      <button id="reset" title="Restore this voicing">@@reseticon@@ Reset</button>
+    </div>
+    <div class="dials" id="dials"></div>
+    <div class="pedals">
+      <div class="pedalButtons">
+        <button id="sustain" aria-pressed="false" title="Latch or release the sustain pedal">@@pedal@@ Sustain</button>
+        <button id="soft" aria-pressed="false" title="Shift the hammers onto softer felt">Una corda</button>
+      </div>
+      <div class="pedalDepth">
+        <input aria-label="Sustain pedal depth" id="depth" type="range" min="0" max="100" step="0.1" value="0">
+        <output for="depth" id="depthVal">0%</output>
+      </div>
+    </div>
+  </div>
+  <div class="bed">
+    <div class="felt"></div>
+    <div id="keyboard" role="group" aria-label="Piano keyboard" aria-describedby="instruction"></div>
+  </div>
+</section>
+<div class="foot">
+  <div class="octaves"><button id="lower" title="Lower the octave (Z)" aria-label="Lower the octave">@@minus@@</button><span>Octave <output id="oct">4</output></span><button id="higher" title="Raise the octave (X)" aria-label="Raise the octave">@@plus@@</button>
+  <button id="zoom">@@expand@@ <span>Wider keys</span></button></div>
+  <div class="hints"><span><kbd>A</kbd> – <kbd>K</kbd> Play</span><span><kbd>Z</kbd> <kbd>X</kbd> Octave</span><span><kbd>Space</kbd> Sustain</span></div>
+  <div class="footEnd">
+    <button id="settings" title="Performance settings" aria-label="Performance settings">@@tune@@ <span>Touch</span></button>
+    <button id="panic" title="Stop all sound (Esc)" aria-label="Stop all sound">@@power@@ <span>Silence</span></button>
+  </div>
+</div>
+<div id="status" role="status" aria-live="polite"></div>
+</main>
+</div>
+<dialog id="touch">
+  <div class="dialogHead"><h2>Touch</h2><button class="close" aria-label="Close settings">@@cross@@</button></div>
+  <div class="adjust"><label for="force">Typing velocity</label><output id="forceVal" for="force">78</output>
+    <input id="force" type="range" min="1" max="127" value="78">
+    <p>Hold Shift for an accent. On the piano, play nearer the front of a key for a stronger strike.</p></div>
+  <div class="adjust"><label for="action">Key and hammer noise</label><output for="action" id="actionVal">53%</output>
+    <input type="range" id="action" min="0" max="100" value="53">
+    <p>Sets the sound of the action as you press and release a key.</p></div>
+  <label class="check"><input type="checkbox" checked id="letters"> Show typing keys</label>
+  <label class="check"><input type="checkbox" id="names"> Show all note names</label>
+</dialog>
+<dialog id="how">
+  <div class="dialogHead"><h2>Playing the grand</h2><button class="close" aria-label="Close guide">@@cross@@</button></div>
+  <p id="instruction">Use the keys marked on the piano, or click, touch and slide. The fronts of the keys play louder. With focus on a key, move with the arrows and press Enter to play.</p>
+  <dl>
+    <dt><kbd>A</kbd> – <kbd>K</kbd></dt><dd>Play one octave from C to C. W, E, T, Y and U play the black keys. Hold Shift to accent a note.</dd>
+    <dt><kbd>Z</kbd> <kbd>X</kbd></dt><dd>Move the typing keys down or up an octave. The wider view follows.</dd>
+    <dt><kbd>Space</kbd></dt><dd>Hold the sustain pedal. Click Sustain to latch it, or drag the slider for partial damping. The highest strings always ring freely.</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Silence every key, the pedal and the room.</dd>
+  </dl>
+  <p><strong>MIDI</strong> connects a keyboard if your browser supports it. A continuous sustain pedal uses its full travel. Sostenuto (CC66) catches only the keys down when you press it. On the grand the soft pedal shifts the action. On the upright it shortens the hammer travel.</p>
+  <p><strong>Warm</strong> has a rounded attack. <strong>Deep</strong> gives the bass more weight and opens the sympathetic strings. Drag up or down on a dial. Double-click to reset one setting.</p>
+  <details><summary>About the piano</summary><p>The Kudelma instrument lab models felt contact, stiff strings, the soundboard and dampers in Rust. This player adds a stereo listening position and an adjustable room. The studies are original performances rendered live. No recorded piano audio is used.</p>
+    <p>First Light, Middle register and Across the keys follow the current settings. Pedal study plays one chord with the pedal up, halfway down and fully down. Release your pedal before the study to hear all three.</p>
+    <details><summary>Kudelma contributors · Apache 2.0</summary><pre>@@LICENSE@@</pre></details>
+  </details>
+</dialog>
+<script>
+'use strict';
+const embedded='@@WASM@@', studies=@@MUSIC@@;
+@@ENGINE@@
+@@PLAYER@@
+</script></body></html>

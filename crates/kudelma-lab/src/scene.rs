@@ -4,7 +4,6 @@
 
 use crate::instrument::{Control, Entry, Scale, catalogue, find};
 use crate::player::{HIGHEST, MOST_VOICES};
-use serde::Serialize;
 
 /// The longest scene, in seconds.
 pub const LONGEST: f64 = 600.0;
@@ -14,7 +13,8 @@ pub const LONGEST: f64 = 600.0;
 const RINGS_ON: f64 = 1.0;
 
 /// A slow wave, or a random value that steps, that moves one control.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "tools", derive(serde::Serialize))]
 pub struct Lfo {
     /// The control's place in the instrument's list.
     pub control: usize,
@@ -25,7 +25,8 @@ pub struct Lfo {
 }
 
 /// One note.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "tools", derive(serde::Serialize))]
 pub struct Note {
     /// When it starts, in seconds.
     pub start: f64,
@@ -38,7 +39,8 @@ pub struct Note {
 }
 
 /// What to play.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "tools", derive(serde::Serialize))]
 pub struct Scene {
     /// The instrument's place in the catalogue.
     pub instrument: usize,

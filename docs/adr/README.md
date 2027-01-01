@@ -171,4 +171,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0119](0119-the-canvas-draws-a-soft-picture-as-a-mesh.md) | The canvas draws a soft picture as a mesh | Accepted |
 | [0120](0120-a-picture-shows-and-its-controls-set.md) | A picture shows, and its controls set | Accepted |
 | [0121](0121-an-example-patch-shows-an-arrangement.md) | An example patch shows an arrangement, and no built-in makes one | Accepted |
+| [0122](0122-direct-host-interfaces-for-the-piano.md) | The local piano uses the host interfaces directly | Accepted |
 <!-- adr-index end -->

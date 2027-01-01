@@ -2,7 +2,7 @@
 //! with no app, graph, or engine (`docs/design/instrument-lab.md`).
 //!
 //! A [`Player`] runs the instruments of the [`catalogue`]. The command
-//! (`kudelma-lab`) and the page (through [`page`], built for WebAssembly) both
+//! (`kudelma-lab`) and the page (through `page`, built for WebAssembly) both
 //! play through it, so they make the same sound. The measurements are
 //! `kudelma-analysis`'s.
 //!
@@ -13,16 +13,20 @@ pub mod bowed;
 pub mod cymbals;
 pub mod instrument;
 pub mod modal;
+#[cfg(feature = "tools")]
 pub mod page;
 pub mod piano;
+#[cfg(feature = "tools")]
 pub mod picture;
 pub mod player;
 pub mod plucks;
+#[cfg(any(feature = "tools", test))]
 pub mod report;
 pub mod scene;
 pub mod shaken;
 pub mod skins;
 pub mod solids;
+#[cfg(any(feature = "tools", test))]
 pub mod sound;
 mod wind;
 

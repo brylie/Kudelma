@@ -25,6 +25,7 @@ flowchart BT
     cli[kudelma-cli<br/>the kudelma tool]
     app[kudelma-app<br/>desktop app]
     lab[kudelma-lab<br/>the instrument lab]
+    plugins[kudelma-plugins<br/>the piano and its host adapters]
     web[kudelma-web<br/>plays a patch in a web page]
 
     core --> rt & dsp & midi
@@ -39,7 +40,9 @@ flowchart BT
     canvas --> uicore & style
     ui --> uicore
     style --> uicore
-    lab --> dsp & analysis
+    lab --> dsp
+    lab -. tools .-> analysis
+    plugins --> lab
     app --> modules & patch & host & canvas & picture & style & uicore & dsp
 ```
 
@@ -64,13 +67,25 @@ flowchart BT
 | `kudelma-cli` | The `kudelma` command: list modules, check, render, play, stress-test, measure WAV files, compare sounds on a listening page (`kudelma review`, which also plays every acoustic instrument through the engine, [acoustic review](acoustic-review.md)), draw a patch's picture, write the patch library's data, and act as a virtual MIDI controller for tests. `kudelma modules --markdown` writes the module help pages in `docs/modules/` ([help pages](../design/help-pages.md)). | |
 | `kudelma-app` | The desktop app: canvas, inspector, audio, MIDI. | Owns the application state. |
 | `kudelma-lab` | The [instrument lab](../design/instrument-lab.md): plays, shows, and measures a sound algorithm alone. Its library is one `Player` and the measurements, which the `kudelma-lab` command and the page both run, the page as WebAssembly (`page.rs` holds the calls). `serve.rs` serves the page to this computer only, and `rebuild.rs` builds it again when a source file changes. The wind instruments run the algorithms in `kudelma-dsp::wind`. `study.rs` holds the command's fixed study of the violin and the marimba against audited recordings (`fit`, `map`, `drive`, [acoustic review](acoustic-review.md)). | A developer tool that never ships. No crate depends on it. Its code need not be real-time safe. |
+| `kudelma-plugins` | [Kudelma Pianos](../design/piano-plugin.md), a stereo keyboard for CLAP, VST3 and an offline web page. | Uses the lab's instruments with the `tools` feature off. No SDK or native editor enters the Rust dependency tree. |
 | `kudelma-web` | Plays one patch in a web page ([web player](../design/web-player.md)). `Player` reads a patch's text, holds both halves of the engine, and turns controls; `page.rs` holds the calls the site's audio worklet makes. The Pages workflow builds it, with the `web` profile. | Portable. Depends on the engine, the modules, and the patch file alone. No crate depends on it. |
 
-`mise run wasm` also builds `kudelma-lab`'s library, for its page, and `kudelma-web`, for the website. Of the UI crates, `kudelma-style` and `kudelma-picture` build for WebAssembly (the `mise.toml` wasm build); `kudelma-ui`, `kudelma-canvas`, and `kudelma-app` are built for the desktop today, though every target is first class for the UI layer ([UI layer](../design/ui-layer.md#design-goals)). The engine crates never depend on UI or device crates. That keeps the same engine usable in the app, the command-line tool, tests, a future plugin, and the browser (NFR-PORT-02).
+`mise run wasm` also builds the lab page, the web player and the piano keyboard. A separate Cargo invocation keeps the lab page's exports out of the piano. Of the UI crates, `kudelma-style` and `kudelma-picture` build for WebAssembly (the `mise.toml` wasm build); `kudelma-ui`, `kudelma-canvas`, and `kudelma-app` are built for the desktop today, though every target is first class for the UI layer ([UI layer](../design/ui-layer.md#design-goals)). The engine crates never depend on UI or device crates. That keeps the same engine usable in the app, the command-line tool, tests, a future plugin, and the browser (NFR-PORT-02).
 
 ### Portable crates
 
 The portable crates are `kudelma-core`, `kudelma-dsp`, `kudelma-codecs`, `kudelma-modules`, `kudelma-patch`, `kudelma-picture`, `kudelma-rt`, `kudelma-theory`, and `kudelma-web`. `mise run wasm` builds them for `wasm32-unknown-unknown`. That build cannot catch a file, process, thread, or clock call, because `std` builds those there as stubs that fail only when they run. So `mise run portable` (`scripts/check-portable.sh`) looks for them in these crates' `src`. It skips test files (`tests.rs`, `*_tests.rs`, and files under a `tests` folder), since test code never builds for `wasm32-unknown-unknown`. `mise run same-bits` builds the integration tests of `kudelma-dsp` and `kudelma-core` for `wasm32-wasip1`, runs their `same_bits` modules under wasmtime so the exact functions and the parameter mappings are checked to give the same bits there. The file I/O lives outside them: the desktop host reads patch files and audio files (`kudelma-host-desktop/src/patch_file.rs`, `audio_file.rs`) and writes the audio beside a patch (`audio_folder.rs`), and the app saves patches (`kudelma-app/src/patch_file.rs`).
+
+### The piano in a host
+
+[`kudelma-plugins`](../../crates/kudelma-plugins/README.md) sits on the host side of the lab. Its keyboard owns one lab `Piano` per key. A repeat strike keeps the fading strings and replaces the note ID. The keyboard sums the keys from low to high, then runs the stereo pickups, early reflections and eight delay lines in `room.rs`. The offline player calls this same keyboard from an audio worklet.
+
+The CLAP and VST3 adapters own opaque pointers to Rust state. The host can create several instances and open or close their editors independently. Each instance has two parts.
+
+- `Shared` lives as long as the instance. Its atomic values carry the controls, the editor's key presses and the actual pedal positions. A preset is eight header bytes and eleven little-endian doubles. The reader validates all 96 bytes before publishing the settings together. During a load the audio thread can keep the last complete snapshot.
+- `Engine` lives from activation to deactivation. The audio thread owns its strings, filters, room and fixed output buffers. A callback splits at each event and every 1,024 frames. Within a span the keyboard prepares at most 64 frames of control values at once. Each key plays through them in turn. This keeps the order of sums identical even for one-frame calls. At host rates below 32 kHz the keyboard runs at an integer multiple of the host rate and filters before downsampling.
+
+The native entry points in `api.rs` are private to the adapters. Each adapter copies both planes before the next engine call. CLAP tracks a released note through its decay. VST3 interpolates continuous parameter points and applies switches and MIDI at the requested frame. Both report a 52-second tail to allow for low strings and the room. A muted fader leaves those sounds running.
 
 ## Threads
 

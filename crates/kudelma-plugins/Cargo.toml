@@ -1,0 +1,24 @@
+[package]
+name = "kudelma-plugins"
+description = "Kudelma Pianos, a stereo instrument for CLAP, VST3 and an offline player"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme = "README.md"
+keywords = ["audio", "synthesizer", "piano", "clap", "vst3"]
+categories = ["multimedia::audio"]
+publish = false
+
+# Normal workspace checks only need Rust. The native and browser builds
+# request a static library and a WebAssembly cdylib respectively.
+[dependencies]
+kudelma-lab.workspace = true
+
+[dev-dependencies]
+assert_no_alloc.workspace = true
+
+[lints]
+workspace = true

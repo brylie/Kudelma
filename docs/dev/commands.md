@@ -98,6 +98,19 @@ cargo run --release -p kudelma-lab -- report --save /tmp/before.json   # tuning,
 
 An agent reads the printed summary first, then the `.png` for the whole shape, then the `.csv` for values over time. The `.json` is for scripts.
 
+## Kudelma Pianos
+
+Run these commands from the workspace root. The [plug-in guide](../../crates/kudelma-plugins/README.md) covers local SDK checkouts, validators and the test host.
+
+```sh
+cargo test -p kudelma-plugins  # Rust host and keyboard tests on any development machine
+mise run piano-player          # self-contained browser player
+mise run plugins-sdk           # once per worktree, fetch and verify the official headers
+mise run plugins               # build and test both local bundles on an Apple Silicon Mac
+```
+
+The player and bundles go in `crates/kudelma-plugins/target/dist/`. These commands leave installed instruments alone.
+
 ## Measuring the app
 
 Frame rate, rebuilds, and CPU load ([M1 canvas benchmarks](../benchmarks/p1-canvas.md), [frame meter](../design/frame-meter.md)).

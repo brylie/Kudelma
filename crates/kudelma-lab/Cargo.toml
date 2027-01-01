@@ -20,25 +20,41 @@ autotests = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+# Hosts can use the instruments without the CLI, browser exports or analysis.
+# A normal lab build still includes every tool.
+[features]
+default = ["tools"]
+tools = ["dep:clap", "dep:kudelma-analysis", "dep:png", "dep:serde", "dep:serde_json"]
+
+[[bin]]
+name = "kudelma-lab"
+path = "src/main.rs"
+required-features = ["tools"]
+
 [dependencies]
-kudelma-analysis.workspace = true
+kudelma-analysis = { workspace = true, optional = true }
 kudelma-dsp.workspace = true
 # Writes the picture of a sound.
-png.workspace = true
-serde.workspace = true
-serde_json.workspace = true
+png = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 
 # The command only; the page has no command line.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-clap.workspace = true
+clap = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The instrument tests measure their renders even without the tools.
+kudelma-analysis.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 kudelma-test.workspace = true
 tempfile.workspace = true
 
 [[test]]
 name = "integration"
 path = "tests/main.rs"
+required-features = ["tools"]
 
 [lints]
 workspace = true

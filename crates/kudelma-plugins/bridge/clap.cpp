@@ -1,0 +1,439 @@
+// Kudelma's adapter for the MIT CLAP interface. No wrapper framework.
+#include "piano.hpp"
+#include <clap/entry.h>
+#include <clap/factory/plugin-factory.h>
+#include <clap/plugin-features.h>
+#include <clap/ext/audio-ports.h>
+#include <clap/ext/note-ports.h>
+#include <clap/ext/gui.h>
+#include <clap/ext/params.h>
+#include <clap/ext/state.h>
+#include <clap/ext/tail.h>
+
+namespace {
+using namespace piano;
+using Plugin = const clap_plugin_t *;
+using In = const clap_input_events_t *;
+using Out = const clap_output_events_t *;
+using Head = clap_event_header_t;
+using Note = clap_event_note_t;
+using Value = clap_event_param_value_t;
+constexpr char identifier[] = "org.kudelma.pianos";
+constexpr const char *features[] = {
+    CLAP_PLUGIN_FEATURE_INSTRUMENT, CLAP_PLUGIN_FEATURE_SYNTHESIZER,
+    CLAP_PLUGIN_FEATURE_STEREO, nullptr
+};
+constexpr clap_plugin_descriptor_t descriptor{
+    CLAP_VERSION, identifier, product, brand, site, "", "", version,
+    "A concert grand and an upright with continuous pedals.", features
+};
+constexpr unsigned start = 1, change = 2, finish = 4;
+static_assert(std::atomic<unsigned>::is_always_lock_free);
+
+/// A note token remains live past note-off until the strings stop.
+struct Token {
+    int32_t id = -1;
+    int16_t channel = -1;
+};
+
+/// One instance with no process-time ownership shared with another instance.
+struct PianoClap final : Instrument {
+    clap_plugin_t api{};
+    const clap_host_t *host;
+    const clap_host_params_t *parameters = nullptr;
+    void *view = nullptr;
+    std::array<Token, 128> tokens{};
+    // The host can run out of event space on a dense re-strike. Two
+    // full MIDI keyboards fit here without allocating on the audio thread.
+    std::array<Note, 256> deferred{};
+    size_t read = 0, pending = 0;
+    std::array<std::atomic<unsigned>, piano::count> gestures{};
+    uint32_t quiet = 0;
+
+    explicit PianoClap(const clap_host_t *h) : host(h) {}
+    ~PianoClap() override { if (view) closeView(view); }
+
+    /// The host provides its extensions only after creation has returned.
+    bool init() {
+        if (host->get_extension)
+            parameters = static_cast<const clap_host_params_t *>(host->get_extension(host, CLAP_EXT_PARAMS));
+        return true;
+    }
+
+    /// An inactive host should wake up when the player tries an on-screen key.
+    void wake() override { if (host->request_process) host->request_process(host); }
+
+    /// Coalesce rapid pointer movements in a bounded slot for each parameter.
+    void post(uint32_t id, unsigned flags) {
+        gestures[id].fetch_or(flags, std::memory_order_release);
+        if (parameters && parameters->request_flush) parameters->request_flush(host);
+        else wake();
+    }
+    void beginGesture(uint32_t id) override { post(id, start); }
+    void edit(uint32_t id, double v) override {
+        if (kp_set(state, id, v)) post(id, change);
+    }
+    void endGesture(uint32_t id) override { post(id, finish); }
+
+    /// Emit gesture events in order. Retain unsent events for a later callback.
+    void send(Out out) {
+        if (!out || !out->try_push) return;
+        for (uint32_t id = 0; id < piano::count; ++id) {
+            unsigned mask = gestures[id].exchange(0, std::memory_order_acq_rel);
+            for (unsigned bit : {start, change, finish}) {
+                if (!(mask & bit)) continue;
+                bool ok = false;
+                if (bit == change) {
+                    Value v{};
+                    v.header = {sizeof(v), 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, CLAP_EVENT_IS_LIVE};
+                    v.param_id = id;
+                    v.note_id = v.port_index = v.channel = v.key = -1;
+                    v.value = kp_get(state, id);
+                    ok = out->try_push(out, &v.header);
+                } else {
+                    clap_event_param_gesture_t g{};
+                    g.header = {sizeof(g), 0, CLAP_CORE_EVENT_SPACE_ID, uint16_t(bit == start ?
+                        CLAP_EVENT_PARAM_GESTURE_BEGIN : CLAP_EVENT_PARAM_GESTURE_END), CLAP_EVENT_IS_LIVE};
+                    g.param_id = id;
+                    ok = out->try_push(out, &g.header);
+                }
+                if (!ok) {
+                    gestures[id].fetch_or(mask, std::memory_order_release);
+                    return;
+                }
+                mask &= ~bit;
+            }
+        }
+    }
+
+    /// Retry a bounded number of outstanding releases at the next block
+    /// boundary. A full host list must never block a new acoustic strike.
+    void retry(Out out) {
+        while (pending && out && out->try_push) {
+            if (!out->try_push(out, &deferred[read].header)) break;
+            read = (read + 1) % deferred.size();
+            --pending;
+        }
+    }
+
+    /// Release the host's note token on voice theft, mute or acoustic decay.
+    void endNote(uint32_t key, uint32_t time, Out out, bool replace = false) {
+        auto &t = tokens[key];
+        if (t.channel < 0 || (!replace && kp_alive(engine, key, t.channel, t.id))) return;
+        Note done{};
+        done.header = {sizeof(done), time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_END, 0};
+        done.key = int16_t(key);
+        done.channel = t.channel;
+        done.note_id = t.id;
+        done.port_index = 0;
+        if (pending || !out || !out->try_push || !out->try_push(out, &done.header)) {
+            if (pending < deferred.size()) {
+                done.header.time = 0;
+                deferred[(read + pending) % deferred.size()] = done;
+                ++pending;
+            } else if (!replace) {
+                // Keep the live slot until the host makes room.
+                return;
+            }
+        }
+        t = {};
+    }
+
+    /// Raw MIDI has a distinct velocity-zero convention from CLAP notes.
+    void midi(const uint8_t *d, uint32_t time, Out out) {
+        auto ch = int16_t(d[0] & 15);
+        auto key = int16_t(d[1] & 127);
+        float value = float(d[2] & 127) / 127.f;
+        switch (d[0] & 0xf0) {
+            case 0x80: kp_note(engine, state, off, key, ch, -1, 0.f); break;
+            case 0x90:
+                if (value > 0) endNote(key, time, out, true);
+                kp_note(engine, state, value > 0 ? on : off, key, ch, -1, value);
+                break;
+            case 0xb0: kp_controller(engine, state, key, value); break;
+            case 0xe0: {
+                int word = key | (int(d[2] & 127) << 7);
+                float bend = (word - 8192) / (word < 8192 ? 8192.f : 8191.f);
+                kp_controller(engine, state, 128, 0.5f + 0.5f * bend);
+                break;
+            }
+        }
+    }
+
+    /// Only global values are advertised. Ignore polyphonic parameter changes.
+    void control(const Head &h) {
+        if (h.type != CLAP_EVENT_PARAM_VALUE || h.size < sizeof(Value)) return;
+        auto &v = reinterpret_cast<const Value &>(h);
+        if (v.note_id < 0 && v.channel < 0 && v.key < 0 && v.port_index < 0)
+            kp_set(state, v.param_id, v.value);
+    }
+
+    /// Handle one event between two sample spans.
+    void receive(const Head &h, uint32_t time, Out out) {
+        if (h.type == CLAP_EVENT_PARAM_VALUE) { control(h); return; }
+        if (h.type == CLAP_EVENT_MIDI && h.size >= sizeof(clap_event_midi_t)) {
+            auto &m = reinterpret_cast<const clap_event_midi_t &>(h);
+            if (!m.port_index) midi(m.data, time, out);
+            return;
+        }
+        if (h.size < sizeof(Note) || h.type > CLAP_EVENT_NOTE_CHOKE) return;
+        auto &n = reinterpret_cast<const Note &>(h);
+        if (n.channel < -1 || n.channel >= 16 || n.port_index < -1 || n.port_index > 0 ||
+            n.key < -1 || n.key > 127 || n.note_id < -1) return;
+        if (h.type == CLAP_EVENT_NOTE_ON) {
+            if (n.channel < 0 || n.key < 0 || n.port_index < 0 || !std::isfinite(n.velocity)) return;
+            endNote(n.key, time, out, true);
+            tokens[n.key] = {n.note_id, n.channel};
+            kp_note(engine, state, on, n.key, n.channel, n.note_id, float(n.velocity));
+        } else {
+            kp_note(engine, state, h.type == CLAP_EVENT_NOTE_OFF ? off : choke,
+                    n.key, n.channel, n.note_id, 0.f);
+        }
+    }
+
+    /// Render to the next ordered event. No allocation, locks or host UI calls.
+    clap_process_status process(const clap_process_t &p) {
+        if (!engine || !p.audio_outputs_count || !p.audio_outputs) return CLAP_PROCESS_ERROR;
+        auto &bus = p.audio_outputs[0];
+        if (bus.channel_count != 2 || (!bus.data32 && !bus.data64)) return CLAP_PROCESS_ERROR;
+        bus.constant_mask = 0;
+        kp_begin(engine, state);
+        retry(p.out_events);
+        send(p.out_events);
+        uint32_t pos = 0;
+        bool audible = false;
+        auto advance = [&](uint32_t end) {
+            if (end <= pos) return;
+            audible |= bus.data32 ? audio(bus.data32, pos, end) : audio(bus.data64, pos, end);
+            pos = end;
+        };
+        auto in = p.in_events;
+        uint32_t n = in ? in->size(in) : 0;
+        for (uint32_t i = 0; i < n; ++i) {
+            auto h = in->get(in, i);
+            if (!h || h->space_id != CLAP_CORE_EVENT_SPACE_ID || h->time >= p.frames_count) continue;
+            advance(h->time);
+            receive(*h, pos, p.out_events);
+        }
+        advance(p.frames_count);
+        if (p.frames_count) {
+            for (uint32_t key = 0; key < tokens.size(); ++key)
+                endNote(key, p.frames_count - 1, p.out_events);
+        }
+        // Silent output can hide a sounding note or room behind a fader.
+        // Let those tails decay in time, even with no native note tokens.
+        if (audible || n || pending || kp_motion(engine)) quiet = 0;
+        else quiet = std::min(uint32_t(rate), quiet + p.frames_count);
+        return quiet > rate * 0.15 ? CLAP_PROCESS_SLEEP : CLAP_PROCESS_CONTINUE;
+    }
+};
+
+/// Resolve the object attached at factory creation.
+PianoClap &self(Plugin p) { return *static_cast<PianoClap *>(p->plugin_data); }
+
+/// One stereo output with either host precision.
+const clap_plugin_audio_ports_t audioPorts{
+    [](Plugin, bool input) -> uint32_t { return input ? 0 : 1; },
+    [](Plugin, uint32_t index, bool input, clap_audio_port_info_t *info) {
+        if (index || input || !info) return false;
+        *info = {};
+        copy(info->name, "Stereo");
+        info->flags = CLAP_AUDIO_PORT_IS_MAIN | CLAP_AUDIO_PORT_SUPPORTS_64BITS;
+        info->channel_count = 2;
+        info->port_type = CLAP_PORT_STEREO;
+        info->in_place_pair = CLAP_INVALID_ID;
+        return true;
+    }
+};
+
+/// Prefer raw MIDI so pedal travel passes through on hosts that offer it.
+const clap_plugin_note_ports_t notePorts{
+    [](Plugin, bool input) -> uint32_t { return input ? 1 : 0; },
+    [](Plugin, uint32_t index, bool input, clap_note_port_info_t *info) {
+        if (index || !input || !info) return false;
+        *info = {};
+        copy(info->name, "Keyboard and pedals");
+        info->supported_dialects = CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI;
+        info->preferred_dialect = CLAP_NOTE_DIALECT_MIDI;
+        return true;
+    }
+};
+
+/// Parameters and state use the same normalised values.
+const clap_plugin_params_t params{
+    [](Plugin) -> uint32_t { return piano::count; },
+    [](Plugin, uint32_t i, clap_param_info_t *info) {
+        if (!info || i >= piano::count) return false;
+        *info = {};
+        info->id = i;
+        copy(info->name, names[i]);
+        info->flags = CLAP_PARAM_IS_AUTOMATABLE | CLAP_PARAM_REQUIRES_PROCESS;
+        if (discrete(i)) info->flags |= CLAP_PARAM_IS_STEPPED | CLAP_PARAM_IS_ENUM;
+        if (i == bypass) info->flags |= CLAP_PARAM_IS_BYPASS;
+        info->default_value = kp_default(i);
+        info->max_value = 1.;
+        return true;
+    },
+    [](Plugin p, clap_id id, double *value) {
+        if (!value || id >= piano::count) return false;
+        *value = kp_get(self(p).state, id);
+        return true;
+    },
+    [](Plugin, clap_id id, double v, char *out, uint32_t size) { return format(id, v, out, size); },
+    [](Plugin, clap_id id, const char *text, double *v) { return text && v && parse(id, text, *v); },
+    [](Plugin p, In in, Out out) {
+        auto &x = self(p);
+        x.send(out);
+        uint32_t n = in ? in->size(in) : 0;
+        for (uint32_t i = 0; i < n; ++i) {
+            auto h = in->get(in, i);
+            if (h && h->space_id == CLAP_CORE_EVENT_SPACE_ID) x.control(*h);
+        }
+    }
+};
+
+/// Streams may return fewer bytes than requested or fail part way through.
+const clap_plugin_state_t statePort{
+    [](Plugin p, const clap_ostream_t *out) {
+        Chunk b;
+        if (!out || !out->write || !kp_save(self(p).state, b.data())) return false;
+        for (size_t i = 0; i < b.size();) {
+            auto n = out->write(out, b.data() + i, b.size() - i);
+            if (n <= 0 || size_t(n) > b.size() - i) return false;
+            i += size_t(n);
+        }
+        return true;
+    },
+    [](Plugin p, const clap_istream_t *in) {
+        if (!in || !in->read) return false;
+        Chunk b;
+        for (size_t i = 0; i < b.size();) {
+            auto n = in->read(in, b.data() + i, b.size() - i);
+            if (n <= 0 || size_t(n) > b.size() - i) return false;
+            i += size_t(n);
+        }
+        auto &x = self(p);
+        if (!kp_load(x.state, b.data())) return false;
+        if (x.parameters && x.parameters->rescan) x.parameters->rescan(x.host, CLAP_PARAM_RESCAN_VALUES);
+        return true;
+    }
+};
+
+/// Embed a fixed-size view. AppKit handles Retina resolution in points.
+const clap_plugin_gui_t gui{
+    [](Plugin, const char *api, bool floating) {
+        return !floating && api && Text(api) == CLAP_WINDOW_API_COCOA;
+    },
+    [](Plugin, const char **api, bool *floating) {
+        if (!api || !floating) return false;
+        *api = CLAP_WINDOW_API_COCOA;
+        *floating = false;
+        return true;
+    },
+    [](Plugin p, const char *api, bool floating) {
+        auto &x = self(p);
+        if (x.view || !gui.is_api_supported(p, api, floating)) return false;
+        x.view = openView(x);
+        return x.view != nullptr;
+    },
+    [](Plugin p) {
+        auto &x = self(p);
+        if (x.view) { closeView(x.view); x.view = nullptr; }
+    },
+    [](Plugin, double) { return false; },
+    [](Plugin p, uint32_t *w, uint32_t *h) {
+        if (!self(p).view || !w || !h) return false;
+        *w = width;
+        *h = height;
+        return true;
+    },
+    [](Plugin) { return false; },
+    [](Plugin, clap_gui_resize_hints_t *) { return false; },
+    [](Plugin, uint32_t *w, uint32_t *h) {
+        if (!w || !h) return false;
+        *w = width;
+        *h = height;
+        return true;
+    },
+    [](Plugin, uint32_t w, uint32_t h) { return w == width && h == height; },
+    [](Plugin p, const clap_window_t *parent) {
+        return self(p).view && parent && parent->api && Text(parent->api) == CLAP_WINDOW_API_COCOA &&
+               attachView(self(p).view, parent->cocoa);
+    },
+    [](Plugin, const clap_window_t *) { return false; },
+    [](Plugin, const char *) {},
+    [](Plugin p) {
+        if (!self(p).view) return false;
+        showView(self(p).view, true);
+        return true;
+    },
+    [](Plugin p) {
+        if (!self(p).view) return false;
+        showView(self(p).view, false);
+        return true;
+    }
+};
+const clap_plugin_tail_t tailPort{[](Plugin p) { return self(p).tail(); }};
+
+/// Return only the extensions this instrument actually implements.
+const void *extension(Plugin, const char *id) {
+    if (!id) return nullptr;
+    Text name(id);
+    if (name == CLAP_EXT_PARAMS) return &params;
+    if (name == CLAP_EXT_STATE) return &statePort;
+    if (name == CLAP_EXT_AUDIO_PORTS) return &audioPorts;
+    if (name == CLAP_EXT_NOTE_PORTS) return &notePorts;
+    if (name == CLAP_EXT_GUI) return &gui;
+    if (name == CLAP_EXT_TAIL) return &tailPort;
+    return nullptr;
+}
+
+/// A single instrument factory with no process-wide mutable data.
+const clap_plugin_factory_t factory{
+    [](const clap_plugin_factory_t *) -> uint32_t { return 1; },
+    [](const clap_plugin_factory_t *, uint32_t i) { return i == 0 ? &descriptor : nullptr; },
+    [](const clap_plugin_factory_t *, const clap_host_t *h, const char *id) -> Plugin {
+        if (!id || Text(id) != identifier || !h || !clap_version_is_compatible(h->clap_version)) return nullptr;
+        auto x = new (std::nothrow) PianoClap(h);
+        if (!x) return nullptr;
+        x->api = {
+            &descriptor, x,
+            [](Plugin p) { return self(p).init(); },
+            [](Plugin p) { delete &self(p); },
+            [](Plugin p, double rate, uint32_t min, uint32_t max) {
+                auto &unit = self(p);
+                unit.tokens = {};
+                unit.read = unit.pending = 0;
+                unit.quiet = 0;
+                return min > 0 && max >= min && unit.activate(rate);
+            },
+            [](Plugin p) { self(p).deactivate(); },
+            [](Plugin p) { return self(p).engine != nullptr; },
+            [](Plugin) {},
+            [](Plugin p) {
+                auto &unit = self(p);
+                unit.tokens = {};
+                unit.read = unit.pending = 0;
+                unit.quiet = 0;
+                if (unit.engine) kp_reset(unit.engine, unit.state);
+            },
+            [](Plugin p, const clap_process_t *block) -> clap_process_status {
+                return block ? self(p).process(*block) : clap_process_status(CLAP_PROCESS_ERROR);
+            },
+            extension,
+            [](Plugin) {}
+        };
+        return &x->api;
+    }
+};
+} // namespace
+
+/// Only this public data symbol leaves the CLAP bundle.
+extern "C" CLAP_EXPORT const clap_plugin_entry_t clap_entry{
+    CLAP_VERSION,
+    [](const char *) { return true; },
+    []() {},
+    [](const char *id) -> const void * {
+        return id && piano::Text(id) == CLAP_PLUGIN_FACTORY_ID ? &factory : nullptr;
+    }
+};

@@ -254,11 +254,15 @@ run = [
 ]
 
 [tasks.wasm]
-description = "Build the engine crates, the audio codecs, music theory, the style definition, the instrument lab, and the web player for WebAssembly (hard rule 6, ADR-0054, ADR-0061, ADR-0067, ADR-0089)"
+description = "Build the engine crates, the audio codecs, music theory, the style definition, the lab, the piano and the web player for WebAssembly (hard rule 6, ADR-0054, ADR-0061, ADR-0067, ADR-0089)"
 # Warnings as errors, as in CI. This target is built only here, so the flag
 # does not cause rebuilds of the native build.
 env = { RUSTFLAGS = "-D warnings" }
-run = "cargo build --target wasm32-unknown-unknown -p kudelma-rt -p kudelma-dsp -p kudelma-theory -p kudelma-midi -p kudelma-codecs -p kudelma-core -p kudelma-modules -p kudelma-patch -p kudelma-style -p kudelma-picture -p kudelma-analysis -p kudelma-lab -p kudelma-web --lib"
+run = [
+  "cargo build --target wasm32-unknown-unknown -p kudelma-rt -p kudelma-dsp -p kudelma-theory -p kudelma-midi -p kudelma-codecs -p kudelma-core -p kudelma-modules -p kudelma-patch -p kudelma-style -p kudelma-picture -p kudelma-analysis -p kudelma-lab -p kudelma-web --lib",
+  # Keep the instrument-only lab feature set separate from the lab page above.
+  "cargo build --target wasm32-unknown-unknown -p kudelma-plugins --lib",
+]
 
 [tasks.same-bits]
 description = "Run the golden bits of the exact functions, the decibel conversions, the pitch conversions, and the parameter mappings under WebAssembly, so they are the same bits there as on a native target (dsp-algorithms.md)"
@@ -272,6 +276,18 @@ run = "cargo test --target wasm32-wasip1 -p kudelma-dsp -p kudelma-core --test i
 [tasks.lab]
 description = "Serve the instrument lab: play, see, and measure a sound algorithm in the browser; it builds again when the source changes (docs/design/instrument-lab.md)"
 run = "cargo run --release -p kudelma-lab -- serve"
+
+[tasks.plugins-sdk]
+description = "Fetch and verify only the pinned CLAP and VST3 interface headers for the local piano"
+run = "python crates/kudelma-plugins/tools/headers.py --fetch"
+
+[tasks.plugins]
+description = "Build and test the CLAP and VST3 pianos on an Apple Silicon Mac after plugins-sdk"
+run = "python crates/kudelma-plugins/tools/build.py --test"
+
+[tasks.piano-player]
+description = "Build the self-contained browser player for the grand and upright"
+run = "python crates/kudelma-plugins/tools/player.py"
 
 [tasks.msrv]
 description = "Check that the workspace still builds with the minimum Rust version"

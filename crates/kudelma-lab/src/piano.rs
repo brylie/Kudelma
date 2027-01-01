@@ -75,6 +75,17 @@ pub(crate) const UPRIGHT: Entry = Entry {
     ..GRAND
 };
 
+impl Kind {
+    /// The order, ranges and defaults a host passes to this piano in [`Play::controls`].
+    #[must_use]
+    pub const fn controls(self) -> &'static [Control] {
+        match self {
+            Self::Grand => GRAND.controls,
+            Self::Upright => UPRIGHT.controls,
+        }
+    }
+}
+
 impl Instrument for Piano {
     /// Pitch follows the wheel. The hammer and the action shift on the
     /// next strike. The pedal, lid and the soundboard answer at once.

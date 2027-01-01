@@ -1,0 +1,37 @@
+# Kudelma Pianos
+
+**Local preview · Apple Silicon · macOS 13 or later**
+
+Open **Pianos.html** in a browser to play without installing anything. Press Play to hear *First Light*. Choose **Middle register** to hear how the same notes settle on the other piano. **Pedal study** repeats a chord at three damper positions. Leave your foot off the pedal for that one. The browser only requests MIDI when you press MIDI.
+
+For a host that can open a local plug-in file, choose either **Kudelma Pianos.clap** or **Kudelma Pianos.vst3** as a stereo instrument. Each contains both pianos. They are locally signed, without a Developer ID or notarization. Some hosts only find plug-ins in installed locations. This preview leaves your plug-in folders, host preferences and system security settings alone.
+
+For a first session, try **256 frames at 48 kHz**. A lower buffer gives a quicker response. Leave more time for large chords, many instances or high sample rates. Striking many keys at once costs more than holding them.
+
+## Start with the sound
+
+- **Grand · Warm** is the starting point. Play softly near middle C, then repeat with a faster strike. Listen to the second partial as the first fades.
+- **Deep** uses softer felt, stronger bass and more resonance. Try a low open fifth and release it into half pedal.
+- **Upright** has shorter strings, a different board and a more pronounced action. Changing piano stops the previous strings and room. You can move between Warm and Deep while playing.
+- **Lid** changes brightness. **Hammer** changes the next blow. **Resonance** brings out answering strings. **Room** adds stereo reflections. **Action** sets key and hammer noise. **Level** sets the output. The first five dials in the native editor start at 50%, the centre of the chosen voicing. Level starts at 60%.
+
+## Play and shape a note
+
+The native keyboard runs from A0 through C8. Press near the front of a white or black key for more force. Drag across the keys to play a run. Drag a dial up or right to increase it. Hold Shift to make smaller changes. Double-click to return one control to its starting point. Focus a control and use the arrow keys to adjust it.
+
+Click the name above a pedal to latch it, or drag its line to set the travel. The gold marker is your saved setting. A white dot shows a physical pedal pressed further. Raising your foot returns to the saved setting. For full physical control leave both sliders at zero.
+
+| MIDI input | Result |
+| --- | --- |
+| Notes 21 to 108 | One set of strings per key. A repeat strike takes over that key. |
+| CC64, sustain | All 128 positions. Half travel lets the felt brush the wires. |
+| CC66, sostenuto | At 64 or above, catch just the keys already down. Lift below 64 to release. |
+| CC67, soft | Shift the grand action sideways or shorten upright hammer travel. |
+| Pitch wheel | Up or down two semitones across the instrument. |
+| CC120, 121, 123 | Silence, reset the controllers, or release the host keys. |
+
+The highest 22 keys have no dampers. The middle pedal works on either piano. Pedal and pitch messages apply to the instrument across channels. A switch pedal still gives fully up and fully down. Some hosts filter MIDI controllers. The named Sustain and Soft pedal parameters can also be automated.
+
+**Reset** returns the dials and pedal sliders to their starting points. **Silence** stops the strings and room. **Bypass** also keeps the piano silent until switched off. The host can save the piano, voicing, dials, sliders and bypass. Held keys, physical pedals, the pitch wheel and reverberation are temporary.
+
+The offline player uses its own controls. Space holds sustain, Escape silences the instrument, and its keyboard guide lists the typing keys. The native plug-in leaves those shortcuts to the host.

@@ -12,6 +12,7 @@ members = [
     "crates/kudelma-test",
     "crates/kudelma-analysis",
     "crates/kudelma-lab",
+    "crates/kudelma-plugins",
     "crates/kudelma-web",
     "crates/kudelma-host-desktop",
     "crates/kudelma-cli",
@@ -47,6 +48,7 @@ kudelma-modules = { path = "crates/kudelma-modules", version = "0.2.0" }
 kudelma-patch = { path = "crates/kudelma-patch", version = "0.2.0" }
 kudelma-test = { path = "crates/kudelma-test", version = "0.2.0" }
 kudelma-analysis = { path = "crates/kudelma-analysis", version = "0.2.0" }
+kudelma-lab = { path = "crates/kudelma-lab", version = "0.2.0", default-features = false }
 kudelma-host-desktop = { path = "crates/kudelma-host-desktop", version = "0.2.0" }
 kudelma-ui-core = { path = "crates/kudelma-ui-core", version = "0.2.0" }
 # Without its default `shell`, so a crate that only paints (kudelma-canvas)
@@ -214,6 +216,16 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 
+# Native instrument bundles link the Rust static library into an audio host.
+# Keep the symbols private and do not unwind into C++.
+[profile.plugins]
+inherits = "release"
+debug = 0
+strip = "symbols"
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+
 [profile.bench]
 debug = 1
 
@@ -243,6 +255,10 @@ opt-level = 3
 
 # The instrument lab's tests render and measure every instrument.
 [profile.dev.package.kudelma-lab]
+opt-level = 3
+
+# Exercise the full stereo keyboard in the instrument adapter tests.
+[profile.dev.package.kudelma-plugins]
 opt-level = 3
 
 [profile.dev.package.rtrb]

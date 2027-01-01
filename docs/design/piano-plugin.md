@@ -1,0 +1,49 @@
+# Kudelma Pianos
+
+- **Status** Agreed for the local piano prototype.
+- **Scope** One stereo instrument in CLAP and VST3 on Apple Silicon Macs. An offline browser player uses the same keyboard.
+- **Decision** [ADR-0122](../adr/0122-direct-host-interfaces-for-the-piano.md)
+- **Related** [Instrument lab](instrument-lab.md), [physical instruments](physical-instruments.md) and [dependency policy](../adr/0006-dependency-and-licence-policy.md).
+
+A player can use the lab's concert grand or upright in a recording session. Both formats use the same physical models and the same controls. The instrument needs no recordings. This work covers a fixed instrument. Patch export stays on the [later roadmap](../product/roadmap.md).
+
+## Playing
+
+- The 88 keys run from A0 to C8. The velocity of the blow changes the sound of the hammer. Pressing closer to the front of a key in the editor makes the blow stronger. Dragging plays successive keys.
+- Each key has one set of wires. Striking it again changes which note owns the key. An older note ID cannot release the new strike. A pitch wheel moves both the current blow and its fading predecessor, up to two semitones each way.
+- The sustain pedal (CC64) and the soft pedal (CC67) accept all 128 values. The further of the physical pedal and the saved control sets the travel. The editor shows both. The grand shifts the action and the upright shortens hammer travel.
+- Sostenuto (CC66) catches the keys down when the value reaches 64. Later strikes on other keys release as usual. A value below 64 releases the catch. All channels play one instrument.
+- All Sound Off (CC120) stops the instrument and its room. Reset All Controllers (CC121) clears live pedal and wheel positions. All Notes Off (CC123) lifts host keys. The pedals can still hold those notes.
+- The host and the editor can set the controls below. The dials between Voicing and Sustain trim the chosen sound around its centre. Double-click restores a starting value. Shift makes a drag finer. Keyboard arrows and accessibility actions can adjust the controls.
+- Changing piano clears the strings and room. Changing voicing keeps the sounding notes. Reset restores the controls. Silence stops the strings and room. Bypass clears the sound and keeps the output silent until switched off. Turning down Level or Room leaves the acoustic decay running.
+- There is one stereo output and no audio input. The instrument renders single precision. A double precision host receives the same samples widened.
+
+## Saved controls
+
+The host stores one versioned set of values per instance. The version 1 header starts with the four bytes `KDPI`, followed by the version and the number of controls as little-endian 16-bit integers. Each value takes eight bytes in little-endian IEEE 754 binary64, in ID order. CLAP and VST3 use identical bytes. Values run from 0 to 1. The three switches take only the endpoints. Physical pedals, the wheel, ringing notes and room reflections are temporary.
+
+| ID | Control | Initial value |
+| ---: | --- | ---: |
+| 0 | Piano, concert grand or upright | 0 |
+| 1 | Voicing, Warm or Deep | 0 |
+| 2 | Lid | 0.5 |
+| 3 | Hammer | 0.5 |
+| 4 | Resonance | 0.5 |
+| 5 | Room | 0.5 |
+| 6 | Action | 0.5 |
+| 7 | Sustain | 0 |
+| 8 | Soft pedal | 0 |
+| 9 | Level | 0.6 |
+| 10 | Bypass | 0 |
+
+## Acceptance
+
+- [x] Both bundles pass their format validators. The test host loads them together, opens and closes each editor during playback and plays independent instances.
+- [x] Identical timed notes, wheel moves, pedals and automation give the same stereo samples across formats and host block sizes. The offline player agrees within single precision rounding.
+- [x] A half-pedal release rings longer than a dry one and less than a full one. Sostenuto holds only the keys it catches.
+- [x] A preset survives short stream transfers in either direction. A damaged preset leaves all controls unchanged.
+- [x] The processing path uses fixed storage. All 88 keys play at once with finite output and a release reaches silence within the reported tail.
+
+## Outside this prototype
+
+The build writes local bundles. It does not install them or change the host, audio devices or system security settings. A public release, signing for distribution, other native platforms and plug-in hosting are separate decisions.
