@@ -425,6 +425,41 @@ fn a_blend_that_stops_or_starts_adding_makes_no_jump() {
     }
 }
 
+/// Two edits before one block: a second control cable, and then the drum. The
+/// middle schedule never plays, and every copy's share of the first control
+/// still fades out (live-patching.md, rule 9).
+#[test]
+fn two_edits_before_a_block_keep_every_voice_s_share() {
+    for Blend {
+        module,
+        a,
+        b,
+        out,
+        gain,
+    } in BLENDS
+    {
+        let mut parts = engine();
+        let c = &mut parts.controller;
+        let (harp, drum) = (source(c, VOICES, 0.01), source(c, 1, DRUM));
+        let (harp, drum) = (as_sound(c, harp), as_sound(c, drum));
+        let (first, second) = (source(c, 1, 0.02), source(c, 1, 0.07));
+        let blend = c.add_module(module).unwrap();
+        c.connect_ports(harp, AMP_OUT, blend, a).unwrap();
+        c.connect_ports(first, SOURCE_OUT, blend, b).unwrap();
+        play(c, blend, out);
+        c.commit().unwrap();
+        let before = (HARP + 4.0 * 0.02) * gain;
+        plays(&mut parts, before);
+        let c = &mut parts.controller;
+        c.connect_ports(second, SOURCE_OUT, blend, b).unwrap();
+        c.commit().unwrap();
+        c.connect_ports(drum, AMP_OUT, blend, b).unwrap();
+        c.commit().unwrap();
+        assert_eq!(voices(&parts, blend, out), 1);
+        glides(&mut parts, before, (HARP + DRUM) * gain, module.name);
+    }
+}
+
 /// Frames of a comparison of moving sounds.
 const FRAMES: usize = 4_096;
 

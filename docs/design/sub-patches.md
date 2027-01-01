@@ -315,7 +315,7 @@ A sub-patch's mode is a setting in its inspector. The default is **single**. The
 | Mode | Inside | Ports |
 |---|---|---|
 | Single | One patch, as above. | Its Sub-patch Inputs and Outputs. |
-| Layer | Several **members**. Each member is a sub-patch. | Each outer input feeds the same-named input of every member. Each outer output is the sum of the same-named output of every member. A member with one voice beside one with several plays once ([polyphony](polyphony.md#mixers-that-add-voices), rule 33). A member without that port is skipped. |
+| Layer | Several **members**. Each member is a sub-patch. | Each outer input feeds the same-named input of every member. Each outer output is the sum of the same-named output of every member. Between sounds, a member with one voice beside one with several plays once. Where a member gives a control signal, every voice gets it ([polyphony](polyphony.md#mixers-that-add-voices), rule 33). A member without that port is skipped. |
 | Select | Several members, as in layer. A **Member** parameter (stepped, modulatable) chooses one. | Each outer output comes from the chosen member. |
 | Stack | One patch, run as N **copies**. | Each outer input feeds every copy. Each outer audio output is the sum of the copies, scaled by 1/√N; a pitch or modulation output is their mean, a gate their sum. |
 

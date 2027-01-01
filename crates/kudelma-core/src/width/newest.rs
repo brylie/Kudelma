@@ -51,13 +51,15 @@ impl Flow {
     }
 }
 
-/// The modules in `newest` and every module after them. Each runs as one on
-/// the newest note, or on a sound that follows it.
-pub(super) fn following(graph: &Graph, newest: &BTreeSet<ModuleId>) -> BTreeSet<ModuleId> {
-    if newest.is_empty() {
-        return BTreeSet::new();
-    }
-    Flow::new(graph).reach(graph, newest.iter().copied())
+/// The modules in `newest` that the note values of `source` feed, and every
+/// module after them: what plays on the newest note of that source.
+pub(crate) fn following(graph: &Graph, newest: &BTreeSet<ModuleId>, source: ModuleId) -> BTreeSet<ModuleId> {
+    let flow = Flow::new(graph);
+    let fed: Vec<ModuleId> = (flow.after.get(&source).into_iter().flatten())
+        .filter(|(from, to)| newest.contains(to) && is_value(graph, *from))
+        .map(|&(_, to)| to)
+        .collect();
+    flow.reach(graph, fed)
 }
 
 /// What the classifier says of one module that a source's note values reach.

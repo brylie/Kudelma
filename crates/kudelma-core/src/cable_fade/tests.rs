@@ -153,6 +153,25 @@ fn a_schedule_that_never_ran_is_read_without_touching_memory() {
     assert_eq!(last_read(&old, input_key(2, 0, 0), 0), None);
 }
 
+/// The voices a mixer gathers add up to a finite value, also when each is as
+/// large as a sample can be, so the fade has a start it can use (ADR-0037).
+/// The other side is not in the sum.
+#[test]
+fn gathered_voices_stay_finite() {
+    use crate::compile::Read;
+    let mut old = Schedule::empty();
+    for (channel, value) in [(0, f32::MAX), (1, 0.5), (2, f32::MAX), (3, 0.25)] {
+        old.reads.push(Read {
+            key: input_key(1, 0, channel),
+            ptr: std::ptr::null(),
+            constant: Some(value),
+        });
+    }
+    assert_eq!(last_read_by_all(&old, input_key(1, 0, 0), 0), Some(f32::MAX));
+    assert_eq!(last_read_by_all(&old, input_key(1, 0, 1), 0), Some(0.75));
+    assert_eq!(last_read_by_all(&old, input_key(2, 0, 0), 0), None);
+}
+
 /// A right side starts from its own voice's left side, a new copy of a
 /// module from copy 0, and a new voice that is summed from nothing.
 #[test]

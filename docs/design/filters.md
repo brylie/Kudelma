@@ -244,7 +244,7 @@ The Multimode Filter, Ladder, Gentle Filter, and Slope Filter each have it:
 4. **Turning it on with nothing in Pitch finds the note and patches it.** The app follows the cable in In upstream, through the audio inputs of the modules on the way, to the first module whose own Pitch input has a cable, and connects that same source to the filter's Pitch. The cable and the switch are one undo step. The status bar says "Key track follows MIDI Note: Pitch." *Why a cable:* a module does not know its voice's note, and a cable can be seen and moved.
 5. **With no single note the switch stays off** and no cable is made. That is when no path has a note, or when two paths have notes that differ. The status bar says "No note found: patch a pitch into Pitch." *Why:* the switch never stands on doing nothing, and never guesses between two notes.
 6. **In a sub-patch,** a path that reaches the sub-patch's own inputs takes the sub-patch's own Pitch input as its note, when that has a cable outside.
-7. **A note with more voices than the sound is no note.** After a mix of the voices the sound is one signal, and a note with four voices would run the filter four times on the whole mix, four times as loud. A sound that follows the newest note of the same source is the exception, since the filter then runs once too ([polyphony](polyphony.md), rule 32).
+7. **A note with more voices than the sound is no note.** After a mix of the voices the sound is one signal, and a note with four voices would run the filter four times on the whole mix, four times as loud. A sound that follows the newest note of the same source is the exception, where the filter then runs once too ([polyphony](polyphony.md), rule 32). The app works that out with the note's cable in place. *Why:* the cable can also change a mixer before the filter, which then stops adding its voices.
 8. **A pitch cable already in Cutoff moves to Pitch** when the switch goes on, if it comes from a pitch output. It is one undo step, and at 100% the sound is the same.
 9. **Patching Pitch by hand turns the switch on,** in the same undo step.
 10. **Turning it off keeps the cable,** so off and on compare the two sounds. Turning it on again uses that cable, with no search.
@@ -326,7 +326,7 @@ The navigator's rulings on the review questions, 2026-12-08.
 
 - [x] Key track: with the switch off, or with nothing in Pitch, the sound is bit for bit the same. On, an octave up moves the cutoff by the amount's share of an octave within 1 cent, the same at block sizes 1, 77, and 512. (unit test)
 - [x] Key track: each voice of a chord follows its own note. (integration test)
-- [x] Key track: a press finds the note, through a Pitch Math, through a mix of two sounds with one note, and in a sub-patch, and makes one cable in one undo step. With two notes, an audio input, a loop, or one voice of a chord, it stays off and says so. A pitch cable in Cutoff moves. A cable patched into Pitch by hand turns it on. (tests, kudelma-app)
+- [x] Key track: a press finds the note, through a Pitch Math, through a mix of two sounds with one note, and in a sub-patch, and makes one cable in one undo step. With two notes, an audio input, a loop, one voice of a chord, or a mix whose voices the cable would split, it stays off and says so. A pitch cable in Cutoff moves. A cable patched into Pitch by hand turns it on. (tests, kudelma-app)
 
 ## Sources
 

@@ -3,7 +3,7 @@
 //! (`docs/design/filters.md`, Key track).
 
 use crate::App;
-use kudelma_core::{CompileReport, Graph, InputRef, ModuleId, OutputRef, SignalType};
+use kudelma_core::{Controller, Graph, InputRef, ModuleId, OutputRef, SignalType};
 use kudelma_modules::filter::key_track::{Tracks, is_on, tracks};
 use kudelma_patch::hierarchy::{Direction, End};
 use kudelma_patch::{Hierarchy, ModulePath, Tile};
@@ -134,9 +134,11 @@ struct Patch {
 /// Where the note for `filter` is, by the rules of the spec: its cable in
 /// Cutoff if that carries a pitch, or else the note of its sound. A note with
 /// more voices than the sound has is none: the filter would play the whole
-/// mix once for each voice. A sound that follows the newest note is different:
-/// the filter then follows it too, and runs as one (polyphony.md, rule 32).
-fn find(graph: &Graph, hierarchy: &Hierarchy, report: &CompileReport, filter: ModuleId, at: Tracks) -> Option<Patch> {
+/// mix once for each voice, or follow another voice than the one it hears. A
+/// sound that follows the newest note of the same source is different, where
+/// the filter then follows it too and runs as one (polyphony.md, rule 32).
+fn find(controller: &Controller, hierarchy: &Hierarchy, filter: ModuleId, at: Tracks) -> Option<Patch> {
+    let (graph, report) = (controller.graph(), controller.last_report());
     let level = Level::of(graph, hierarchy, filter);
     let inputs = graph.node(filter)?.descriptor.inputs;
     let lid = hierarchy.path_of(filter).last();
@@ -152,12 +154,22 @@ fn find(graph: &Graph, hierarchy: &Hierarchy, report: &CompileReport, filter: Mo
     }
     let sound = end(at.sound);
     let note = level.note_of(&sound)?;
-    let output = |end: &End| level.output_behind(end);
-    let voices = |end: &End| output(end).map_or(1, |output| report.width(output).voices);
-    let sound = level.into.get(&sound)?;
-    let follows = output(sound).is_some_and(|output| report.following_newest.contains(&output.module));
-    if voices(&note) > voices(sound) && !follows {
-        return None;
+    let voices = |output: OutputRef| report.width(output).voices;
+    let behind = (level.output_behind(&note), level.output_behind(level.into.get(&sound)?));
+    if let (Some(source), Some(heard)) = behind
+        && voices(source) > voices(heard)
+    {
+        let pitch = InputRef {
+            module: filter,
+            port: at.pitch,
+        };
+        // Its cable can also change what is before the filter: a mixer that
+        // adds its voices may stop.
+        if !controller.follows_newest_of(source.module, heard.module)
+            || controller.voices_with_cable(source, pitch) > voices(heard)
+        {
+            return None;
+        }
     }
     Some(Patch {
         note,
@@ -205,8 +217,7 @@ impl App {
         if graph.source_of(pitch).is_some() || hierarchy.has_link_into(&level, &to) {
             return Ok(None);
         }
-        let report = self.session.controller.last_report();
-        let Some(patch) = find(graph, hierarchy, report, filter, at) else {
+        let Some(patch) = find(&self.session.controller, hierarchy, filter, at) else {
             self.alerts.warn(NO_NOTE);
             return Err(());
         };

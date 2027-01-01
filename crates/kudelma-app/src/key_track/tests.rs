@@ -393,3 +393,55 @@ fn the_switch_says_what_it_follows() {
     press(&mut ui);
     assert_eq!(follows(&ui), ["follows MIDI Note: Pitch"]);
 }
+
+/// A saw that follows the newest note, mixed with four voices of noise that
+/// a Voice Merge keeps apart. The Mixer adds them and the filter runs once. The note's cable
+/// would stop the Mixer adding, and play the first saw four times.
+#[test]
+fn a_note_that_would_split_a_mix_is_no_note() {
+    let four = ", params: { \"voices\": 4.0 }";
+    let tiles = [
+        (1, &midi::NOTE_IN, four),
+        SAW,
+        (3, &midi::NOTE_IN, four),
+        (4, &osc::NOISE, ""),
+        (5, &level::AMP, ""),
+        (6, &voice::MERGE, ""),
+        (7, &mix::MIXER, ""),
+        SVF,
+    ];
+    let cables = [
+        ((1, "pitch"), (2, "pitch")),
+        ((2, "out"), (7, "in1")),
+        ((4, "out"), (5, "in")),
+        ((3, "velocity"), (5, "level")),
+        ((5, "out"), (6, "in")),
+        ((5, "out"), (7, "in2")),
+        ((7, "out"), (FILTER, "in")),
+    ];
+    finds_none(open(None, &patch_level(&tiles, &cables)), "the mix would split");
+}
+
+/// One voice of the saw, through an Amplifier that follows the newest velocity
+/// of another keyboard. The sound follows a newest note, but not the saw's, so
+/// the cutoff would follow another voice than the one that sounds.
+#[test]
+fn another_source_s_newest_note_does_not_let_the_note_in() {
+    let four = ", params: { \"voices\": 4.0 }";
+    let tiles = [
+        (1, &midi::NOTE_IN, four),
+        SAW,
+        (3, &voice::SPLIT, ""),
+        (4, &midi::NOTE_IN, four),
+        (5, &level::AMP, ""),
+        SVF,
+    ];
+    let cables = [
+        ((1, "pitch"), (2, "pitch")),
+        ((2, "out"), (3, "in")),
+        ((3, "out1"), (5, "in")),
+        ((4, "velocity"), (5, "level")),
+        ((5, "out"), (FILTER, "in")),
+    ];
+    finds_none(open(None, &patch_level(&tiles, &cables)), "the saw's own voice");
+}

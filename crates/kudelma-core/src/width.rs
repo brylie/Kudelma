@@ -61,8 +61,6 @@ pub(crate) struct Widths {
     pub adding: BTreeSet<ModuleId>,
     /// The modules that run as one and follow the newest note of a source.
     pub newest: BTreeSet<ModuleId>,
-    /// Those modules, and every module after them.
-    pub following: BTreeSet<ModuleId>,
     /// Number of modules handled by the work queue.
     pub visited: usize,
 }
@@ -203,7 +201,6 @@ pub(crate) fn infer(graph: &Graph) -> Widths {
     let newest = newest::newest(graph);
     let mixers = adding::mixers(graph);
     let mut widths = infer_with(graph, true, &newest, &adding::adding(graph, true, &newest, &mixers));
-    widths.following = newest::following(graph, &newest);
     let any_opened = graph
         .nodes()
         .any(|(id, node)| (0..node.descriptor.outputs.len()).any(|port| opens(graph, id, port)));

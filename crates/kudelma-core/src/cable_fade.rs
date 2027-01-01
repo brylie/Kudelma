@@ -15,7 +15,7 @@
 //!
 //! Background: `docs/learn/hot-patching.md`.
 
-use crate::compile::{FillKey, ModSource, Schedule};
+use crate::compile::{DownmixKind, FillKey, ModSource, Schedule};
 use crate::signal::hold_finite;
 
 /// Module ID of the hidden Sum that a layer or a stack adds
@@ -542,14 +542,32 @@ fn last_read(old: &Schedule, key: u64, frames: usize) -> Option<f32> {
 
 /// The sum of what every copy of a module read last on the input and the side
 /// of `key`, in voice order. `None` when none of them read anything.
+///
+/// When `old` never ran, a copy whose cable was about to fade gives the value
+/// its fade holds, as that is what was heard last. Finite voices add up to a
+/// finite value (ADR-0037), so the fade always has a start it can use.
 fn last_read_by_all(old: &Schedule, key: u64, frames: usize) -> Option<f32> {
     let first = old.reads.partition_point(|read| read.key < key);
     old.reads[first..]
         .iter()
         .take_while(|read| read.key >> 16 == key >> 16)
         .filter(|read| key_channel(read.key) % 2 == key_channel(key) % 2)
-        .filter_map(|read| last_sample(read.ptr, frames).or(read.constant))
-        .reduce(|sum, value| sum + value)
+        .filter_map(|read| {
+            let held = if frames == 0 { old_ramp(old, read.key) } else { None };
+            held.map(|ramp| ramp.held())
+                .or_else(|| last_sample(read.ptr, frames))
+                .or(read.constant)
+        })
+        .reduce(|sum, value| DownmixKind::Add.apply(sum, value))
+}
+
+/// The ramp of the fade with key `key` in `old`.
+fn old_ramp(old: &Schedule, key: u64) -> Option<Ramp> {
+    let order = &old.cable_fade_order;
+    let k = order
+        .binary_search_by_key(&key, |&k| old.cable_fades[k as usize].key)
+        .ok()?;
+    Some(old.cable_fades[order[k] as usize].ramp)
 }
 
 /// Fills in the held value of each fade and contribution ramp of `new` from
@@ -559,8 +577,8 @@ fn last_read_by_all(old: &Schedule, key: u64, frames: usize) -> Option<f32> {
 ///   starts finished when the old one had none or had ended.
 /// - A fresh fade starts from what the input read last, or on a module that
 ///   adds its voices, from the sum of what its copies read. With no frame run,
-///   an old fade gives its held value. A new copy with nothing to read
-///   takes copy 0's start. Anything else starts from 0.
+///   an old fade gives its held value, for each copy that is summed too. A
+///   new copy with nothing to read takes copy 0's start. Anything else starts from 0.
 ///
 /// Copies values only, never pointers: `old` is sent back and freed after
 /// the swap. Runs on the audio thread: no allocation, one merge over two
@@ -581,12 +599,12 @@ pub(crate) fn take_state_from(new: &mut Schedule, old: &Schedule, frames: usize)
         let fade = &mut new.cable_fades[i as usize];
         let length = fade.ramp.length;
         fade.ramp = if fade.fresh {
-            let held = if frames == 0 {
+            let held = if fade.gathers {
+                last_read_by_all(old, key, frames)
+            } else if frames == 0 {
                 previous
                     .map(|previous| previous.held())
                     .or_else(|| last_read(old, key, frames))
-            } else if fade.gathers {
-                last_read_by_all(old, key, frames)
             } else {
                 last_read(old, key, frames)
             };

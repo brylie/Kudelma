@@ -70,6 +70,25 @@ impl Controller {
         self.connect(from, to)
     }
 
+    /// How many voices the module of `to` would run with a cable there from
+    /// `from`, in place of any cable it has. One cable can change the width of
+    /// modules before it too, so this works out the whole graph with it
+    /// (polyphony spec, rules 31 and 32). Changes nothing.
+    pub fn voices_with_cable(&self, from: OutputRef, to: InputRef) -> usize {
+        let mut graph = self.graph.clone();
+        graph.cables.insert(to, from);
+        let widths = crate::width::infer(&crate::link::wired(&graph));
+        widths.voices.get(&to.module).copied().unwrap_or(1)
+    }
+
+    /// True when `module` plays on the newest note of `source`, because no
+    /// gate ends that source's notes there (polyphony spec, rule 32).
+    pub fn follows_newest_of(&self, source: ModuleId, module: ModuleId) -> bool {
+        let graph = crate::link::wired(&self.graph);
+        let widths = crate::width::infer(&graph);
+        crate::width::newest::following(&graph, &widths.newest, source).contains(&module)
+    }
+
     /// Removes the cable on an input. Returns where it came from.
     pub fn disconnect(&mut self, to: InputRef) -> Result<Option<OutputRef>, KudelmaError> {
         self.check_input(to)?;
