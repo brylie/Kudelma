@@ -21,7 +21,7 @@ const NOTE: Note = Note {
 
 /// The example patch, with the chain's three mixes set.
 fn chain(mixes: [f32; 3], edit: impl FnOnce(&mut Patch)) -> Patch {
-    let mut patch = common::load_at_full_level("effect-chain.ron");
+    let mut patch = common::load_to_measure("effect-chain.ron");
     let instance = patch.modules.iter_mut().find(|m| m.id == 5).expect("the chain tile");
     for (n, mix) in mixes.iter().enumerate() {
         instance.params.insert(format!("effect {} mix", n + 1), (*mix).into());
@@ -158,7 +158,7 @@ fn an_emptied_slot_passes_its_input_through() {
 /// Effect chain).
 #[test]
 fn the_chain_at_its_defaults_keeps_its_input_level() {
-    let patch = common::load_at_full_level("effect-chain.ron");
+    let patch = common::load_to_measure("effect-chain.ron");
     let through = play(&patch, 512);
     let dry = play(&flat(&[]), 512);
     let window = 240..NOTE.off;

@@ -335,8 +335,7 @@ fn one_voice_returns_to_the_held_note_at_its_own_velocity() {
 /// it, as its help page says. At Unison 4 two notes sound at once. Three
 /// notes play, the second the softest, and the envelopes go back to Level: Quietest takes the second
 /// note's voice, and Oldest the first's. Audio Out adds the two pitches.
-#[test]
-fn a_voice_assigner_after_a_source_takes_the_quietest_voice() {
+fn takes_the_quietest_voice(source: &'static kudelma_core::ModuleDescriptor) {
     use kudelma_core::{EngineConfig, MidiEvent, ModuleDescriptor, OutputSafety, create_engine};
     use kudelma_modules::{env, io, level, midi, note, ui};
     const NOTES: [(u8, f32); 3] = [(0, 1.0), (4, 0.2), (7, 0.8)];
@@ -405,8 +404,18 @@ fn a_voice_assigner_after_a_source_takes_the_quietest_voice() {
         }
         (left[4_799] * 120.0).round() as i32
     };
-    for source in [&ui::KEYBOARD, &note::HOLD, &note::STRUM, &note::REPEAT] {
-        assert_eq!(sum(source, 1.0), 4 * 7, "{}: the first and the third", source.id);
-        assert_eq!(sum(source, 0.0), 4 * 11, "{}: the second and the third", source.id);
-    }
+    assert_eq!(sum(source, 1.0), 4 * 7, "{}: the first and the third", source.id);
+    assert_eq!(sum(source, 0.0), 4 * 11, "{}: the second and the third", source.id);
 }
+
+kudelma_test::in_cases!(
+    /// [`takes_the_quietest_voice`] after each source with no Quietest.
+    a_voice_assigner_after_a_source_takes_the_quietest_voice,
+    takes_the_quietest_voice,
+    {
+        keyboard = &kudelma_modules::ui::KEYBOARD,
+        note_hold = &kudelma_modules::note::HOLD,
+        strum = &kudelma_modules::note::STRUM,
+        note_repeat = &kudelma_modules::note::REPEAT,
+    }
+);

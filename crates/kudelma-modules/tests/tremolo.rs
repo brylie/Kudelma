@@ -49,7 +49,7 @@ enum Source {
 /// The built-in in `file`, fed `source`, with `params` set on its tile.
 /// Returns both sides of the audio output.
 fn run(file: &str, source: Source, params: &[(&str, f32)]) -> (Vec<f32>, Vec<f32>) {
-    let mut patch = common::load_at_full_level(file);
+    let mut patch = common::load_to_measure(file);
     patch.modules.retain(|m| [TILE, OUT, TRANSPORT].contains(&m.id));
     let tile = patch.modules.iter_mut().find(|m| m.id == TILE).expect("the tile");
     for &(name, value) in params {

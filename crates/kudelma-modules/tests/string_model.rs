@@ -5,7 +5,7 @@
 
 use crate::common;
 
-use common::{Note, SAMPLE_RATE, patch_path, render};
+use common::{Note, SAMPLE_RATE, render};
 use kudelma_core::{EngineConfig, OutputSafety, create_engine};
 use kudelma_patch::{Patch, PatchModulation};
 
@@ -14,7 +14,7 @@ const TILE: u32 = 5;
 
 /// The example patch with `params` set on the String model's tile.
 fn patch(params: &[(&str, f32)]) -> Patch {
-    let mut patch = common::load_patch(&patch_path("string-model.ron"));
+    let mut patch = common::load_one_voice("string-model.ron");
     let tile = patch.modules.iter_mut().find(|m| m.id == TILE).expect("the tile");
     for &(name, value) in params {
         tile.params.insert(name.into(), value.into());

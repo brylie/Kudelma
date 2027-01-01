@@ -30,7 +30,7 @@ const MIDDLE_C: f32 = 261.625_58;
 /// `modulator` and `carrier`. With `modulated` false the cable into the
 /// carrier's phase mod is pulled, so it plays alone.
 fn example(modulated: bool, modulator: &[(&str, f32)], carrier: &[(&str, f32)]) -> Patch {
-    let mut patch = common::load_at_full_level("fm-operator.ron");
+    let mut patch = common::load_to_measure("fm-operator.ron");
     if !modulated {
         patch.cables.retain(|c| c.to != (3, "phase mod".to_string()));
     }

@@ -98,62 +98,66 @@ pub(crate) fn delays_to_play(c: &Controller, cycle: ModuleId) -> usize {
 /// A1 A2, B1 B2 B1 B2, and again, two rounds of its loop for each. No cycle
 /// strikes a note after its last loop, no Play gate is 1 ms or shorter, and the
 /// one delay from an End to a Play is less than a new loop waits.
-#[test]
-fn cycles_take_turns_and_strike_no_note_twice() {
+fn cycles_take_turns(block: usize) {
     const BARS: usize = 18;
     let input = vec![0.0; BARS * BEAT];
-    for block in [77, 512] {
-        let build = |c: &mut Controller, _: ModuleId| {
-            let cycles = RefCell::new(Vec::new());
-            let plays = song_of(c, |c, (select, gate)| -> Port {
-                // The first note is on the beat, where a late Play would strike it.
-                let cycle = cycle(c, &[(0.0, 0.0, 0.25), (7.0, 0.5, 0.25)]);
-                c.connect_ports(select, gate, cycle, input!(NOTE_CYCLE, "play"))
-                    .unwrap();
-                cycles.borrow_mut().push(cycle);
-                (cycle, output!(NOTE_CYCLE, "end"))
-            });
-            short_bars(c);
-            let cycles = cycles.into_inner();
-            let gates = cycles.iter().map(|&c| (c, output!(NOTE_CYCLE, "gate")));
-            let mut outputs = plays;
-            outputs.extend(gates);
-            c.commit().unwrap();
-            assert_eq!(c.last_report().inserted_delays().count(), 0, "all delays are by hand");
-            for &cycle in &cycles {
-                assert_eq!(delays_to_play(c, cycle), 1);
-            }
-            outputs
-        };
-        let out = play_with(block, &input, build, &[], |_, _| {});
-        let (plays, gates) = out.split_at(4);
-        let turns: [&[usize]; 4] = [&[0, 4, 16], &[2, 6], &[8, 12], &[10, 14]];
-        for (number, starts) in turns.iter().enumerate() {
-            for (from, to) in spans(&plays[number]) {
-                assert!(to - from > TRIGGER, "loop {number}: Play is high from {from} to {to}");
-            }
-            // Four notes in the two rounds of a turn.
-            let near: Vec<usize> = rises(&gates[number])
-                .iter()
-                .map(|&frame| (frame + 20) * 2 / BEAT)
-                .collect();
-            let expected: Vec<usize> = starts.iter().flat_map(|bar| 2 * bar..2 * bar + 4).collect();
-            assert_eq!(
-                near,
-                expected,
-                "loop {number}, block {block}: {:?}",
-                rises(&gates[number])
-            );
+    let build = |c: &mut Controller, _: ModuleId| {
+        let cycles = RefCell::new(Vec::new());
+        let plays = song_of(c, |c, (select, gate)| -> Port {
+            // The first note is on the beat, where a late Play would strike it.
+            let cycle = cycle(c, &[(0.0, 0.0, 0.25), (7.0, 0.5, 0.25)]);
+            c.connect_ports(select, gate, cycle, input!(NOTE_CYCLE, "play"))
+                .unwrap();
+            cycles.borrow_mut().push(cycle);
+            (cycle, output!(NOTE_CYCLE, "end"))
+        });
+        short_bars(c);
+        let cycles = cycles.into_inner();
+        let gates = cycles.iter().map(|&c| (c, output!(NOTE_CYCLE, "gate")));
+        let mut outputs = plays;
+        outputs.extend(gates);
+        c.commit().unwrap();
+        assert_eq!(c.last_report().inserted_delays().count(), 0, "all delays are by hand");
+        for &cycle in &cycles {
+            assert_eq!(delays_to_play(c, cycle), 1);
         }
-        let high = |gate: &Vec<f32>, frame: usize| output_high(gate[frame]);
-        for frame in 0..input.len() {
-            assert!(
-                gates.iter().filter(|gate| high(gate, frame)).count() <= 1,
-                "frame {frame}"
-            );
+        outputs
+    };
+    let out = play_with(block, &input, build, &[], |_, _| {});
+    let (plays, gates) = out.split_at(4);
+    let turns: [&[usize]; 4] = [&[0, 4, 16], &[2, 6], &[8, 12], &[10, 14]];
+    for (number, starts) in turns.iter().enumerate() {
+        for (from, to) in spans(&plays[number]) {
+            assert!(to - from > TRIGGER, "loop {number}: Play is high from {from} to {to}");
         }
+        // Four notes in the two rounds of a turn.
+        let near: Vec<usize> = rises(&gates[number])
+            .iter()
+            .map(|&frame| (frame + 20) * 2 / BEAT)
+            .collect();
+        let expected: Vec<usize> = starts.iter().flat_map(|bar| 2 * bar..2 * bar + 4).collect();
+        assert_eq!(
+            near,
+            expected,
+            "loop {number}, block {block}: {:?}",
+            rises(&gates[number])
+        );
+    }
+    let high = |gate: &Vec<f32>, frame: usize| output_high(gate[frame]);
+    for frame in 0..input.len() {
+        assert!(
+            gates.iter().filter(|gate| high(gate, frame)).count() <= 1,
+            "frame {frame}"
+        );
     }
 }
+
+kudelma_test::in_cases!(
+    /// [`cycles_take_turns`] at two block sizes.
+    cycles_take_turns_and_strike_no_note_twice,
+    cycles_take_turns,
+    { blocks_of_77 = 77, blocks_of_512 = 512 }
+);
 
 /// The transport of the bench tests: 240 BPM, in bars of one beat.
 fn running() -> TransportSettings {
