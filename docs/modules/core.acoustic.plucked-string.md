@@ -33,7 +33,7 @@ A plucked string and the body it is tied to, calculated as you play: guitars, ha
 | **Technique** (`technique`) | Normal, Harmonic, or Snap | Normal | How the next pluck plays. Harmonic touches the middle of the string, and sounds an octave up. Snap lets go at the string's fastest. |
 | **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | What plucks next, from the flesh of a finger to a hard pick. 50% is the instrument's usual one. |
 | **Position** (`position`) | 0 to 1 (shown as 0% to 100%) | 50% | Where the next pluck is: 0% at the bridge, and 100% in the middle of the string. 50% is the instrument's usual place. |
-| **Ring** (`ring`) | 0.1 to 3, logarithmic | 1 | How long it rings: 1 is as the real instrument does, and 2 is twice as long. |
+| **Ring** (`ring`) | 0.1 to 3, logarithmic | 1 | At 1 the string rings for the model's usual time. At 2 it rings twice as long. |
 | **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | The hand on the strings. More of it takes the high partials first. |
 | **Body** (`body`) | 0 to 1 (shown as 0% to 100%) | 75% | From the string alone to the body alone, for the next pluck. |
 | **Let ring** (`let_ring`) | Off or On | On | On: a note rings out. Off: the string stops when the gate ends. |
@@ -57,7 +57,9 @@ A plucked string and the body it is tied to, calculated as you play: guitars, ha
 
 ## How it plays
 
-Choose this module to switch instruments between plucks. The six instruments also have their own modules. Nylon Guitar, Steel Guitar and Lute stop when you lift the key by default. Harp, Koto and Kora ring on.
+Choose this module to switch instruments between plucks. **Let ring** starts On here. Changing **Instrument** leaves that setting alone.
+
+In the individual modules, **Let ring** starts Off for Nylon Guitar, Steel Guitar and Lute, so lifting the key stops the note. It starts On for Harp, Koto and Kora.
 
 With a normal pluck, listen for a brief rub as the finger or pick leaves the string. Each release has its own sound. Turn **Body** down to hear the string alone.
 

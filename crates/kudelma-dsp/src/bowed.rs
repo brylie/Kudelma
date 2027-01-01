@@ -871,6 +871,9 @@ impl State {
         // The force for the same note at the usual settings bears the
         // same high-note correction. Take the ratio before that correction.
         if self.technique == Technique::Pizzicato {
+            // A pluck starts without the previous bow's colour, even
+            // before the smoother has had time to settle.
+            self.round = 0.0;
             self.target_round = 0.0;
         } else if bowed {
             let usual = Settings::usual(self.instrument);

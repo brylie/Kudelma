@@ -746,6 +746,27 @@ fn force_rounds_the_corner_without_changing_the_loop() {
     assert_eq!(bowed.state.target_round, 0.0);
 }
 
+/// A pluck bypasses the previous bow's colour from the first sample.
+/// The bridge mute still changes the sound.
+#[test]
+fn a_pluck_after_a_light_bow_keeps_only_the_mute() {
+    let mut bowed = Bowed::new(RATE, 1);
+    let mut settings = Settings::usual(Instrument::Violin);
+    settings.weight *= 0.5;
+    played(&mut bowed, &settings, 440.0, 4800);
+    assert!(bowed.state.round > 0.4);
+    settings.technique = Technique::Pizzicato;
+    let mut plain = bowed.clone();
+    plain.state.round = 0.0;
+    let mut muted = bowed.clone();
+    let attack = played(&mut bowed, &settings, 440.0, 512);
+    for (i, expected) in played(&mut plain, &settings, 440.0, 512).into_iter().enumerate() {
+        assert_eq!(attack[i].to_bits(), expected.to_bits(), "sample {i}");
+    }
+    settings.mute = 0.5;
+    assert_ne!(attack, played(&mut muted, &settings, 440.0, 512));
+}
+
 /// Following the arm between looks gives the same bow as working
 /// out the full stroke. Include lifts, new strokes and a moving arm.
 #[test]

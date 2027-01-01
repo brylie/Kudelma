@@ -32,7 +32,7 @@ A steel string on a large acoustic guitar. A hard pick brings out the high parti
 | **Technique** (`technique`) | Normal, Harmonic, or Snap | Normal | How the next pluck plays. Harmonic touches the middle of the string, and sounds an octave up. Snap lets go at the string's fastest. |
 | **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | What plucks next, from the flesh of a finger to a hard pick. 50% is the instrument's usual one. |
 | **Position** (`position`) | 0 to 1 (shown as 0% to 100%) | 50% | Where the next pluck is: 0% at the bridge, and 100% in the middle of the string. 50% is the instrument's usual place. |
-| **Ring** (`ring`) | 0.1 to 3, logarithmic | 1 | How long it rings: 1 is as the real instrument does, and 2 is twice as long. |
+| **Ring** (`ring`) | 0.1 to 3, logarithmic | 1 | At 1 the string rings for the model's usual time. At 2 it rings twice as long. |
 | **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | The hand on the strings. More of it takes the high partials first. |
 | **Body** (`body`) | 0 to 1 (shown as 0% to 100%) | 75% | From the string alone to the body alone, for the next pluck. |
 | **Let ring** (`let_ring`) | Off or On | Off | On: a note rings out. Off: the string stops when the gate ends. |
@@ -57,7 +57,7 @@ A steel string on a large acoustic guitar. A hard pick brings out the high parti
 
 Each key plucks one string. Use key velocity to shape the attack and **Pitch** to bend the ringing note.
 
-**Try this:** Alternate a bass note and a high chord. Leave the low note ringing under the chord.
+**Try this:** Hold a bass note while you play a high chord. Release the chord first and listen for the bass.
 
 ## Example patch
 
@@ -68,7 +68,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Steel Guitar with a wheel"),
     modules: [
-        PatchModule(id: 1, kind: "core.control.keyboard@1"),
+        PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"voices": 6}),
         PatchModule(id: 2, kind: "core.io.midi-controller@1", params: {"controller": 1}),
         PatchModule(id: 3, kind: "core.acoustic.steel-guitar@1", params: {"octave": -1.0}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

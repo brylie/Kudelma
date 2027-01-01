@@ -160,7 +160,7 @@ pub static PLUCKED_STRING: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "ring",
             label: "Ring",
-            description: "How long it rings: 1 is as the real instrument does, and 2 is twice as long.",
+            description: "At 1 the string rings for the model's usual time. At 2 it rings twice as long.",
             min: 0.1,
             max: 3.0,
             default: 1.0,
