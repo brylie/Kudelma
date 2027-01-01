@@ -20,16 +20,24 @@ struct Window {
     Window(Surface &s, KeySource source) : panel(s), keysFrom(source) {}
 
     void paint(HDC dc) {
+        uint32_t w = panel.cols(), h = panel.rows();
         BITMAPINFO bitmap{};
         bitmap.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-        bitmap.bmiHeader.biWidth = width;
-        bitmap.bmiHeader.biHeight = -LONG(height);
+        bitmap.bmiHeader.biWidth = LONG(w);
+        bitmap.bmiHeader.biHeight = -LONG(h);
         bitmap.bmiHeader.biPlanes = 1;
         bitmap.bmiHeader.biBitCount = 32;
         bitmap.bmiHeader.biCompression = BI_RGB;
         panel.refresh();
-        SetDIBitsToDevice(dc, 0, 0, width, height, 0, 0, 0, height, panel.pixels.data(),
+        SetDIBitsToDevice(dc, 0, 0, w, h, 0, 0, 0, h, panel.pixels,
                           &bitmap, DIB_RGB_COLORS);
+    }
+
+    /// Do not claim a host shortcut during dialog routing or key delivery.
+    bool acceptsKeys() const {
+        return keysFrom == KeySource::window &&
+               !((GetKeyState(VK_CONTROL) | GetKeyState(VK_MENU) | GetKeyState(VK_LWIN) |
+                  GetKeyState(VK_RWIN)) & 0x8000);
     }
 
     bool key(WPARAM code, bool shift) {
@@ -55,7 +63,7 @@ struct Window {
         auto &panel = self->panel;
         switch (msg) {
             case WM_GETDLGCODE: {
-                if (self->keysFrom == KeySource::host) return 0;
+                if (!self->acceptsKeys()) return 0;
                 bool back = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
                 int flags = DLGC_WANTARROWS;
                 if (!panel.atBoundary(back ? Key::previous : Key::next)) flags |= DLGC_WANTTAB;
@@ -63,7 +71,7 @@ struct Window {
                 return flags;
             }
             case WM_KEYDOWN:
-                if (self->keysFrom == KeySource::host || !self->key(w, (GetKeyState(VK_SHIFT) & 0x8000) != 0))
+                if (!self->acceptsKeys() || !self->key(w, (GetKeyState(VK_SHIFT) & 0x8000) != 0))
                     return DefWindowProcW(hwnd, msg, w, l);
                 break;
             case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
@@ -130,11 +138,26 @@ bool attachView(void *view, void *parent) {
     cls.style = CS_DBLCLKS;
     if (!RegisterClassW(&cls) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
     HWND child = CreateWindowExW(0, className, L"Kudelma Pianos", WS_CHILD | WS_TABSTOP,
-                                 0, 0, width, height, host, nullptr, module(), win);
+                                 0, 0, int(win->panel.cols()), int(win->panel.rows()), host, nullptr, module(), win);
     if (!child) return false;
     if (SetTimer(child, refreshTimer, 33, nullptr)) return true;
     DestroyWindow(child);
     return false;
+}
+
+/// SetWindowPos may send paint messages before it returns.
+bool scaleView(void *view, uint32_t scale) {
+    auto &win = *static_cast<Window *>(view);
+    auto previous = win.panel.scale;
+    win.panel.scale = scale;
+    if (!win.child) return true;
+    if (!SetWindowPos(win.child, nullptr, 0, 0, int(win.panel.cols()), int(win.panel.rows()),
+                      SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)) {
+        win.panel.scale = previous;
+        return false;
+    }
+    InvalidateRect(win.child, nullptr, FALSE);
+    return true;
 }
 
 void showView(void *view, bool visible) {

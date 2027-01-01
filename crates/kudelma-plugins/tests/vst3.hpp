@@ -63,23 +63,44 @@ struct Handler : Service<IComponentHandler>, Gestures {
     tresult PLUGIN_API restartComponent(int32) override { return kResultOk; }
 };
 
+/// The host retains the timer until removal and responds to scale requests.
+struct Frame final : IPlugFrame
 #ifdef __linux__
-/// The host retains the timer until removal. No real-time clock is needed.
-struct Frame final : IPlugFrame, Linux::IRunLoop {
+    , Linux::IRunLoop
+#endif
+{
     uint32 refs = 1;
+    Resize resize;
+#ifdef __linux__
     Linux::ITimerHandler *timer = nullptr;
+#endif
     tresult PLUGIN_API queryInterface(const TUID id, void **out) override {
         *out = nullptr;
+#ifdef __linux__
         if (!std::memcmp(id,Linux::IRunLoop_iid,sizeof(TUID))) {
             *out = static_cast<Linux::IRunLoop *>(this);
             addRef();
             return kResultOk;
         }
+#else
+        (void)id;
+#endif
         return kNoInterface;
     }
     uint32 PLUGIN_API addRef() override { return ++refs; }
     uint32 PLUGIN_API release() override { return --refs; }
-    tresult PLUGIN_API resizeView(IPlugView *,ViewRect *) override { return kResultFalse; }
+    tresult PLUGIN_API resizeView(IPlugView *caller, ViewRect *size) override {
+        ViewRect rect{};
+        REQUIRE(caller->getSize(&rect) == kResultOk && size);
+        // A host can suppress the onSize call when getSize already reports the target.
+        REQUIRE(size->getWidth() != rect.getWidth() && size->getHeight() != rect.getHeight());
+        if (!resize.request(size->getWidth(),size->getHeight())) return kResultFalse;
+        REQUIRE(caller->onSize(size) == kResultTrue);
+        REQUIRE(caller->getSize(&rect) == kResultOk);
+        REQUIRE(size->getWidth() == rect.getWidth() && size->getHeight() == rect.getHeight());
+        return kResultTrue;
+    }
+#ifdef __linux__
     tresult PLUGIN_API registerEventHandler(Linux::IEventHandler *,Linux::FileDescriptor) override {
         return kResultFalse;
     }
@@ -96,13 +117,14 @@ struct Frame final : IPlugFrame, Linux::IRunLoop {
         timer = nullptr;
         return kResultOk;
     }
-};
 #endif
+};
 
 /// Load the component and obtain all additional interfaces through FUnknown.
 struct VstHost : Handler {
-#ifdef __linux__
     Frame frame;
+    Resize &resize = frame.resize;
+#ifdef __linux__
     void tick() { REQUIRE(frame.timer); frame.timer->onTimer(); }
 #endif
     bool (*leave)();
@@ -288,21 +310,46 @@ struct VstHost : Handler {
         REQUIRE(std::abs(getValue(lid) - 0.54) < 0.00001);
     }
 
-    void open(void *parent) {
+#ifndef __OBJC__
+    /// Ask for the scale interface through the binary's public virtual table.
+    bool scale(double factor) {
+        void *out = nullptr;
+        REQUIRE(view->queryInterface(IPlugViewContentScaleSupport_iid,&out) == kResultOk && out);
+        auto content = static_cast<IPlugViewContentScaleSupport *>(out);
+        auto result = content->setContentScaleFactor(float(factor));
+        content->release();
+        return result == kResultTrue;
+    }
+#endif
+    void expectSize(uint32_t factor) {
+        ViewRect rect{};
+        REQUIRE(view->getSize(&rect) == kResultOk && rect.getWidth() == int32(width * factor) &&
+                rect.getHeight() == int32(height * factor));
+        REQUIRE(view->onSize(&rect) == kResultTrue);
+        ++rect.right;
+        REQUIRE(view->onSize(&rect) == kResultFalse);
+    }
+    void open(void *parent, uint32_t factor = 1) {
         view = controller->createView(ViewType::kEditor);
         REQUIRE(view);
         REQUIRE(view->onKeyDown(0, KEY_TAB, 0) == kResultFalse);
-        ViewRect rect{};
-        REQUIRE(view->getSize(&rect) == kResultOk && rect.getWidth() == int32(width) && rect.getHeight() == int32(height));
+        expectSize(1);
+        resize = {};
+#ifdef __OBJC__
+        REQUIRE(factor == 1);
+#else
+        REQUIRE(scale(factor) && !scale(1.5));
+        expectSize(factor);
+#endif
 #if defined(__linux__)
         auto type = kPlatformTypeX11EmbedWindowID;
         REQUIRE(view->attached(parent,type) == kResultFalse);
-        REQUIRE(view->setFrame(&frame) == kResultOk);
 #elif defined(_WIN32)
         auto type = kPlatformTypeHWND;
 #else
         auto type = kPlatformTypeNSView;
 #endif
+        REQUIRE(view->setFrame(&frame) == kResultOk && !resize.calls);
         REQUIRE(view->isPlatformTypeSupported(type) == kResultTrue);
         REQUIRE(view->attached(parent,type) == kResultOk);
     }
@@ -310,8 +357,9 @@ struct VstHost : Handler {
         REQUIRE(view->removed() == kResultOk);
         REQUIRE(view->onKeyDown(0, KEY_TAB, 0) == kResultFalse);
         REQUIRE(view->setFrame(nullptr) == kResultOk && view->release() == 0);
+        REQUIRE(frame.refs == 1);
 #ifdef __linux__
-        REQUIRE(!frame.timer && frame.refs == 1);
+        REQUIRE(!frame.timer);
 #endif
         view = nullptr;
     }

@@ -28,16 +28,12 @@ constexpr int16_t on = 1, off = 0, choke = 2;
 enum Param : uint32_t {
     model, voicing, lid, hammer, resonance, room, action, damper, soft, level, bypass, count
 };
-constexpr std::array<const char *, count> names{
-    "Piano", "Voicing", "Lid", "Hammer", "Resonance", "Room", "Action",
-    "Sustain", "Soft pedal", "Level", "Bypass"
-};
 constexpr char brand[] = "Kudelma";
 constexpr char product[] = "Kudelma Pianos";
 constexpr char version[] = KP_VERSION;
 constexpr char site[] = "https://github.com/brylie/Kudelma";
 constexpr uint32_t width = 832, height = 462;
-using Chunk = std::array<uint8_t, 8 + 8 * count>;
+using Step = int64_t (*)(void *, uint8_t *, int32_t);
 
 extern "C" {
 Shared *kp_new();
@@ -45,8 +41,11 @@ void kp_delete(Shared *);
 double kp_default(uint32_t);
 double kp_get(const Shared *, uint32_t);
 bool kp_set(const Shared *, uint32_t, double);
-bool kp_save(const Shared *, uint8_t *);
-bool kp_load(const Shared *, const uint8_t *);
+const char *kp_name(uint32_t);
+bool kp_stepped(uint32_t);
+bool kp_format(uint32_t, double, char *, uint32_t);
+bool kp_parse(uint32_t, const char *, double *);
+bool kp_stream(const Shared *, bool load, void *, Step);
 void kp_audition(const Shared *, uint32_t, float);
 void kp_panic(const Shared *);
 float kp_held(const Shared *, uint32_t);
@@ -70,59 +69,12 @@ void copy(C (&out)[N], Text text) {
     out[n] = 0;
 }
 
-/// The two selectable pairs and the bypass switch have one step each.
-constexpr bool discrete(uint32_t id) {
-    return id == model || id == voicing || id == bypass;
-}
-
-/// Name both positions of a switch. Hosts may use the names in menus.
-inline const char *choice(uint32_t id, bool second) {
-    if (id == model) return second ? "Upright" : "Concert Grand";
-    if (id == voicing) return second ? "Deep" : "Warm";
-    return second ? "On" : "Off";
-}
-
-/// Human-readable decimal percentages independent of the host locale.
-inline bool format(uint32_t id, double value, char *out, uint32_t size) {
-    if (id >= count || !out || !size || !std::isfinite(value)) return false;
-    int n = 0;
-    if (discrete(id)) {
-        n = std::snprintf(out, size, "%s", choice(id, value >= 0.5));
-    } else {
-        unsigned v = unsigned(std::round(std::clamp(value, 0., 1.) * 10000000.));
-        if (v % 100000 == 0) n = std::snprintf(out, size, "%u%%", v / 100000);
-        else {
-            char fraction[6];
-            std::snprintf(fraction, sizeof(fraction), "%05u", v % 100000);
-            for (int i = 4; i > 0 && fraction[i] == '0'; --i) fraction[i] = 0;
-            n = std::snprintf(out, size, "%u.%s%%", v / 100000, fraction);
-        }
-    }
-    return n >= 0 && uint32_t(n) < size;
-}
-
-/// Parse only a complete number or a choice published by this instrument.
-inline bool parse(uint32_t id, Text text, double &out) {
-    if (id >= count || text.empty()) return false;
-    if (discrete(id)) {
-        if (text == choice(id, false) || text == "0") out = 0;
-        else if (text == choice(id, true) || text == "1") out = 1;
-        else return false;
-        return true;
-    }
-    if (text.ends_with('%')) text.remove_suffix(1);
-    bool point = false, number = false;
-    double v = 0., place = 1.;
-    for (char c : text) {
-        if (c == '.' && !point) { point = true; continue; }
-        if (c < '0' || c > '9') return false;
-        number = true;
-        if (point) place *= 0.1;
-        v = (point ? v : 10 * v) + (c - '0') * place;
-    }
-    if (!number || v > 100.) return false;
-    out = v / 100.;
-    return true;
+/// Borrow a host operation only until the preset transfer returns.
+template<class F>
+bool transfer(const Shared *state, bool load, F step) {
+    return kp_stream(state, load, &step, [](void *ctx, uint8_t *bytes, int32_t n) -> int64_t {
+        return (*static_cast<F *>(ctx))(bytes, n);
+    });
 }
 
 /// Stable main-thread callbacks for the native editor.
@@ -140,19 +92,9 @@ struct Surface {
 
 /// VST3 hosts deliver keys through IPlugView. CLAP uses the child window.
 enum class KeySource { host, window };
-enum class Key { next, previous, less, more, minimum, maximum, press };
-
-/// Use the same steps on the native Mac sliders and the portable controls.
-inline double keyValue(Key action, Param id, double value, bool fine) {
-    switch (action) {
-        case Key::minimum: return 0;
-        case Key::maximum: return 1;
-        case Key::less: return value - (fine ? 0.002 : 0.02);
-        case Key::more: return value + (fine ? 0.002 : 0.02);
-        case Key::press: return id == damper || id == soft ? double(value == 0.) : kp_default(id);
-        default: return value;
-    }
-}
+enum class Key : uint32_t { next, previous, less, more, minimum, maximum, press };
+extern "C" double kp_key_value(Key, uint32_t, double, bool);
+extern "C" double kp_drag(double, double, double, bool);
 
 /// Native editor entry points. The caller keeps its surface alive until close.
 void *openView(Surface &, KeySource);
@@ -160,6 +102,19 @@ bool keyView(void *view, Key action, bool fine);
 void closeView(void *);
 bool attachView(void *view, void *parent);
 void showView(void *view, bool visible);
+#if defined(_WIN32) || defined(__linux__)
+bool scaleView(void *view, uint32_t scale);
+#endif
+
+/// The desktop editor has two native resolutions. AppKit works in points.
+struct ViewSize {
+    uint32_t factor = 1;
+    static bool supports(double scale) { return scale == 1. || scale == 2.; }
+    uint32_t cols() const { return width * factor; }
+    uint32_t rows() const { return height * factor; }
+    bool matches(uint32_t w, uint32_t h) const { return factor && w == cols() && h == rows(); }
+};
+
 #ifdef __linux__
 void pollView(void *view);
 #endif

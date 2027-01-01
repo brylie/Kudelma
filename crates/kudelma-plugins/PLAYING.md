@@ -48,9 +48,11 @@ For a first session, try **256 frames at 48 kHz**. A lower buffer gives a quicke
 
 ## Play and shape a note
 
+On Linux and Windows the editor follows a host scale of 100% or 200%. Other requests leave the current size in place. On Mac the system scales the editor.
+
 The native keyboard runs from A0 through C8. Press near the front of a white or black key for more force. Drag across the keys to play a run. Drag a dial up or right to increase it. Hold Shift to make smaller changes. Double-click to return one control to its starting point. Focus a control and use the arrow keys to adjust it.
 
-Click the name above a pedal to latch it, or drag its line to set the travel. The gold marker is your saved setting. A white dot shows a physical pedal pressed further. Raising your foot returns to the saved setting. For full physical control leave both sliders at zero.
+Click a pedal name to switch it fully on or off. A slight movement during the click leaves that setting in place. Start a drag on the line to set partial travel. The gold marker is your saved setting. A white dot shows a physical pedal pressed further. Raising your foot returns to the saved setting. For full physical control leave both sliders at zero.
 
 | MIDI input | Result |
 | --- | --- |

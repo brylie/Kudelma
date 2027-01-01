@@ -134,9 +134,29 @@ impl Shared {
             self.changed.store(true, Release);
         }
     }
+
+    /// Cancel pending taps too, including a press during host suspension.
+    pub(crate) fn silence(&self) {
+        for slot in &self.pending {
+            slot.store(0, Release);
+        }
+        self.panic.store(true, Release)
+    }
+
+    /// The editor reads velocity and pedal travel without borrowing the engine.
+    pub(crate) fn held(&self, key: usize) -> f32 {
+        self.keys
+            .get(key.wrapping_sub(FIRST))
+            .map_or(0., |v| f32::from_bits(v.load(Acquire)))
+    }
+
+    /// Effective travel includes both saved and live pedal positions.
+    pub(crate) fn pedal(&self, index: usize) -> f32 {
+        self.pedals.get(index).map_or(0., |v| f32::from_bits(v.load(Acquire)))
+    }
 }
 
 /// Model, voicing and bypass are the only switches in the saved state.
-fn stepped(id: usize) -> bool {
-    matches!(id, MODEL | VOICING | BYPASS)
+pub(crate) fn stepped(id: usize) -> bool {
+    crate::parameter::choices(id).is_some()
 }

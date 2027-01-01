@@ -57,7 +57,8 @@ struct Window {
                         XCB_EVENT_MASK_FOCUS_CHANGE | XCB_EVENT_MASK_STRUCTURE_NOTIFY;
         if (keysFrom == KeySource::window) mask |= XCB_EVENT_MASK_KEY_PRESS;
         auto request = xcb_create_window_checked(connection, depth, child, parent,
-            0, 0, width, height, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT, XCB_COPY_FROM_PARENT,
+            0, 0, uint16_t(panel.cols()), uint16_t(panel.rows()), 0,
+            XCB_WINDOW_CLASS_INPUT_OUTPUT, XCB_COPY_FROM_PARENT,
             XCB_CW_EVENT_MASK, &mask);
         if (auto error = xcb_request_check(connection, request)) {
             std::free(error);
@@ -85,12 +86,12 @@ struct Window {
 
     /// Keep each transfer below X11's ordinary request size.
     void paint() {
-        if (depth == 32) for (auto &pixel : panel.pixels) pixel |= 0xff000000;
-        for (uint32_t y = 0; y < height; y += 32) {
-            uint32_t rows = std::min(32u, height-y);
-            const auto *pixels = reinterpret_cast<const uint8_t *>(panel.pixels.data() + y*width);
-            xcb_put_image(connection, XCB_IMAGE_FORMAT_Z_PIXMAP, child, gc, width, rows, 0, y, 0,
-                          depth, rows*width*4, pixels);
+        uint32_t w = panel.cols(), h = panel.rows();
+        for (uint32_t y = 0; y < h; y += 32) {
+            uint32_t rows = std::min(32u, h - y);
+            const auto *pixels = reinterpret_cast<const uint8_t *>(panel.pixels + y * w);
+            xcb_put_image(connection, XCB_IMAGE_FORMAT_Z_PIXMAP, child, gc, w, rows, 0, y, 0,
+                          depth, rows * w * 4, pixels);
         }
         xcb_flush(connection);
     }
@@ -108,7 +109,11 @@ struct Window {
     }
 
     void key(const xcb_key_press_event_t &event) {
-        if (keysFrom != KeySource::window || modal) return;
+        // Leave shortcuts to the host. Shift is fine adjustment. Caps and Num
+        // Lock do not change the meaning of navigation keys.
+        constexpr auto shortcuts = XCB_MOD_MASK_CONTROL | XCB_MOD_MASK_1 | XCB_MOD_MASK_3 |
+                                   XCB_MOD_MASK_4 | XCB_MOD_MASK_5;
+        if (keysFrom != KeySource::window || modal || (event.state & shortcuts)) return;
         auto mapping = xcb_get_keyboard_mapping(connection, event.detail, 1);
         auto reply = xcb_get_keyboard_mapping_reply(connection, mapping, nullptr);
         if (!reply) return;
@@ -195,7 +200,15 @@ struct Window {
                         break;
                     }
                     case XCB_KEY_PRESS: key(*reinterpret_cast<xcb_key_press_event_t *>(event)); break;
-                    case XCB_UNMAP_NOTIFY: case XCB_FOCUS_OUT: panel.blur(); break;
+                    case XCB_UNMAP_NOTIFY: panel.blur(); break;
+                    case XCB_FOCUS_OUT: {
+                        // X11 also notifies the window under the pointer when
+                        // focus moves between other windows. A grab is temporary.
+                        auto &e = *reinterpret_cast<xcb_focus_out_event_t *>(event);
+                        if (e.detail != XCB_NOTIFY_DETAIL_POINTER && e.mode != XCB_NOTIFY_MODE_GRAB &&
+                            e.mode != XCB_NOTIFY_MODE_UNGRAB) panel.blur();
+                        break;
+                    }
                 }
             }
             std::free(event);
@@ -215,6 +228,21 @@ bool keyView(void *view, Key action, bool fine) {
 }
 bool attachView(void *view, void *parent) {
     return static_cast<Window *>(view)->attach(xcb_window_t(reinterpret_cast<uintptr_t>(parent)));
+}
+/// Change the child only after the host has accepted the new size.
+bool scaleView(void *view, uint32_t scale) {
+    auto &win = *static_cast<Window *>(view);
+    if (win.child) {
+        uint32_t size[] = {width * scale, height * scale};
+        auto request = xcb_configure_window_checked(win.connection, win.child,
+            XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT, size);
+        if (auto error = xcb_request_check(win.connection, request)) {
+            std::free(error);
+            return false;
+        }
+    }
+    win.panel.scale = scale;
+    return true;
 }
 void pollView(void *view) { static_cast<Window *>(view)->poll(); }
 void showView(void *view, bool visible) { static_cast<Window *>(view)->show(visible); }

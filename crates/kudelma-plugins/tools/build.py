@@ -168,21 +168,13 @@ def make_bundle(fmt, stage, flags, library, version):
 
 
 def native_editor(stage, flags):
-    """Compile the artwork and native child window once for both formats."""
-    run(
-        "cargo", "run", "--locked", "--offline", "-p", "kudelma-plugins",
-        "--example", "panel_assets", "--", stage / "assets.hpp",
-    )
-    objects = []
-    for name in ("panel", "windows" if WINDOWS else "x11"):
-        source = f"bridge/{name}.cpp"
-        if WINDOWS:
-            obj = compile_windows(flags, stage, source)
-        else:
-            obj = stage / (name + ".o")
-            run(*flags, "-I", stage, "-c", source, "-o", obj)
-        objects.append(obj)
-    return objects
+    """Compile the native child window once for both formats. Rust draws the panel."""
+    source = "bridge/windows.cpp" if WINDOWS else "bridge/x11.cpp"
+    if WINDOWS:
+        return compile_windows(flags, stage, source)
+    obj = stage / "x11.o"
+    run(*flags, "-c", source, "-o", obj)
+    return obj
 
 
 LINUX_LIBS = ["-lxcb", "-ldl", "-lpthread", "-lm"]
@@ -222,7 +214,7 @@ def make_native(fmt, stage, flags, library, version, editor):
         # The two adapters declare their own dllexport entry points. Keep
         # import libraries out of the bundle, even for the inner .vst3 file.
         link_windows(
-            flags, stage, f"bridge/{fmt}.cpp", executable, "/DLL", *editor, library,
+            flags, stage, f"bridge/{fmt}.cpp", executable, "/DLL", editor, library,
             "advapi32.lib", "bcrypt.lib", "dbghelp.lib", "kernel32.lib", "ntdll.lib",
             # Rust's standard library uses WaitOnAddress and WakeByAddress.
             "synchronization.lib", "ole32.lib", "shell32.lib", "userenv.lib", "ws2_32.lib",
@@ -240,7 +232,7 @@ def make_native(fmt, stage, flags, library, version, editor):
         # Rust's static archive can still contain the standard library's DWARF.
         if "-g" not in flags:
             link.append("-Wl,--strip-debug")
-        run(*flags, "-shared", f"bridge/{fmt}.cpp", *editor, library, *LINUX_LIBS, *link, "-o", executable)
+        run(*flags, "-shared", f"bridge/{fmt}.cpp", editor, library, *LINUX_LIBS, *link, "-o", executable)
     return bundle
 
 

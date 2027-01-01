@@ -156,9 +156,9 @@ void arc(CGFloat x, CGFloat y, CGFloat r, double amount, NSColor *ink) {
     return YES;
 }
 /// Match the ordinary up-arrow step.
-- (BOOL)accessibilityPerformIncrement { return [self adjust:self.doubleValue + 0.02]; }
+- (BOOL)accessibilityPerformIncrement { return [self adjust:kp_key_value(Key::more, uint32_t(self.tag), self.doubleValue, false)]; }
 /// Match the ordinary down-arrow step.
-- (BOOL)accessibilityPerformDecrement { return [self adjust:self.doubleValue - 0.02]; }
+- (BOOL)accessibilityPerformDecrement { return [self adjust:kp_key_value(Key::less, uint32_t(self.tag), self.doubleValue, false)]; }
 - (void)sendValue:(double)value {
     self.doubleValue = std::clamp(value, 0., 1.);
     if (_surface) _surface->edit(uint32_t(self.tag), self.doubleValue);
@@ -183,16 +183,20 @@ void arc(CGFloat x, CGFloat y, CGFloat r, double amount, NSColor *ink) {
         [self adjust:kp_default(uint32_t(self.tag))];
         return;
     }
+    if (self.isPedal && _down.y < 24) {
+        [self adjust:kp_key_value(Key::press, uint32_t(self.tag), _start, false)];
+        return;
+    }
     _dragging = YES;
     _surface->beginGesture(uint32_t(self.tag));
-    if (self.isPedal) [self sendValue:_down.y < 24 ? (_start > 0. ? 0. : 1.) : [self position:event]];
+    if (self.isPedal) [self sendValue:[self position:event]];
 }
 - (void)mouseDragged:(NSEvent *)event {
     if (!_dragging || !_surface) return;
     NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
-    double scale = event.modifierFlags & NSEventModifierFlagShift ? 1120. : 145.;
-    double delta = (_down.y - p.y + (p.x - _down.x) * 0.45) / scale;
-    [self sendValue:self.isPedal ? [self position:event] : _start + delta];
+    bool fine = event.modifierFlags & NSEventModifierFlagShift;
+    [self sendValue:self.isPedal ? [self position:event] :
+             kp_drag(_start, p.x - _down.x, _down.y - p.y, fine)];
     // Switching to fine adjustment in the middle of a drag must
     // change the slope from here without jumping back to the start.
     _start = self.doubleValue;
@@ -202,6 +206,11 @@ void arc(CGFloat x, CGFloat y, CGFloat r, double amount, NSColor *ink) {
 - (void)keyDown:(NSEvent *)event {
 #ifdef KP_CLAP
     if (!_surface) return;
+    if (event.modifierFlags & (NSEventModifierFlagControl | NSEventModifierFlagOption |
+                               NSEventModifierFlagCommand)) {
+        [self.nextResponder keyDown:event];
+        return;
+    }
     Key action;
     switch (event.keyCode) {
         case 123: case 125: action = Key::less; break;
@@ -212,7 +221,7 @@ void arc(CGFloat x, CGFloat y, CGFloat r, double amount, NSColor *ink) {
         default: [super keyDown:event]; return;
     }
     bool fine = event.modifierFlags & NSEventModifierFlagShift;
-    [self adjust:keyValue(action, Param(self.tag), self.doubleValue, fine)];
+    [self adjust:kp_key_value(action, Param(self.tag), self.doubleValue, fine)];
 #else
     [self.nextResponder keyDown:event];
 #endif
@@ -291,7 +300,7 @@ void arc(CGFloat x, CGFloat y, CGFloat r, double amount, NSColor *ink) {
 - (void)addTrim:(uint32_t)id frame:(NSRect)rect tip:(NSString *)tip {
     KPTrim *dial = [[KPTrim alloc] initWithFrame:rect];
     dial.surface = _surface; dial.tag = id;
-    dial.caption = @(names[id]); dial.minValue = 0.; dial.maxValue = 1.;
+    dial.caption = @(kp_name(id)); dial.minValue = 0.; dial.maxValue = 1.;
     dial.target = self; dial.action = @selector(valueChanged:);
     dial.doubleValue = kp_get(_surface->state, id);
     dial.toolTip = tip;
@@ -573,7 +582,7 @@ bool keyView(void *opaque, Key action, bool fine) {
     if (index == NSNotFound) return false;
     if ([responder isKindOfClass:KPTrim.class]) {
         KPTrim *dial = (KPTrim *)responder;
-        return [dial adjust:keyValue(action, Param(dial.tag), dial.doubleValue, fine)];
+        return [dial adjust:kp_key_value(action, Param(dial.tag), dial.doubleValue, fine)];
     }
     if (action != Key::press || ![responder isKindOfClass:KPButton.class]) return false;
     [(KPButton *)responder performClick:nil];

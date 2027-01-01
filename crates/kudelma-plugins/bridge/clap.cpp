@@ -56,6 +56,9 @@ struct PianoClap final : Instrument {
     const clap_host_t *host;
     const clap_host_params_t *parameters = nullptr;
     void *view = nullptr;
+    const clap_host_gui_t *hostGui = nullptr;
+    ViewSize size, requested{0};
+    bool embedded = false;
 #ifdef __linux__
     const clap_host_timer_support_t *timers = nullptr;
     clap_id timer = CLAP_INVALID_ID;
@@ -100,11 +103,46 @@ struct PianoClap final : Instrument {
 #endif
         closeView(view);
         view = nullptr;
+        size = {};
+        requested = {0};
+        embedded = false;
+    }
+
+    /// The host sizes its frame from get_size before set_parent. A later
+    /// monitor change needs the host's approval to resize that frame.
+    bool setScale(double scale) {
+#if defined(_WIN32) || defined(__linux__)
+        if (!view || requested.factor || !ViewSize::supports(scale)) return false;
+        if (size.factor == scale) return true;
+        if (embedded && (!hostGui || !hostGui->request_resize)) return false;
+        requested = {uint32_t(scale)};
+        // CLAP can accept the request without calling set_size.
+        bool ok = !embedded || hostGui->request_resize(host, requested.cols(), requested.rows());
+        if (ok && view) {
+            ok = scaleView(view, requested.factor);
+            if (ok) size = requested;
+            else if (embedded) hostGui->request_resize(host, size.cols(), size.rows());
+        }
+        requested = {0};
+        return ok && view;
+#else
+        (void)scale;
+        return false;
+#endif
+    }
+
+    /// Report the current size while the host considers a change.
+    bool dimensions(uint32_t *w, uint32_t *h) const {
+        if (!view || !w || !h) return false;
+        *w = size.cols();
+        *h = size.rows();
+        return true;
     }
 
     /// The host provides its extensions only after creation has returned.
     bool init() {
         if (host->get_extension) {
+            hostGui = static_cast<const clap_host_gui_t *>(host->get_extension(host, CLAP_EXT_GUI));
             parameters = static_cast<const clap_host_params_t *>(host->get_extension(host, CLAP_EXT_PARAMS));
 #ifdef __linux__
             timers = static_cast<const clap_host_timer_support_t *>(host->get_extension(host, CLAP_EXT_TIMER_SUPPORT));
@@ -319,9 +357,9 @@ const clap_plugin_params_t params{
         if (!info || i >= piano::count) return false;
         *info = {};
         info->id = i;
-        copy(info->name, names[i]);
+        copy(info->name, kp_name(i));
         info->flags = CLAP_PARAM_IS_AUTOMATABLE | CLAP_PARAM_REQUIRES_PROCESS;
-        if (discrete(i)) info->flags |= CLAP_PARAM_IS_STEPPED | CLAP_PARAM_IS_ENUM;
+        if (kp_stepped(i)) info->flags |= CLAP_PARAM_IS_STEPPED | CLAP_PARAM_IS_ENUM;
         if (i == bypass) info->flags |= CLAP_PARAM_IS_BYPASS;
         info->default_value = kp_default(i);
         info->max_value = 1.;
@@ -332,8 +370,8 @@ const clap_plugin_params_t params{
         *value = kp_get(self(p).state, id);
         return true;
     },
-    [](Plugin, clap_id id, double v, char *out, uint32_t size) { return format(id, v, out, size); },
-    [](Plugin, clap_id id, const char *text, double *v) { return text && v && parse(id, text, *v); },
+    [](Plugin, clap_id id, double v, char *out, uint32_t size) { return kp_format(id, v, out, size); },
+    [](Plugin, clap_id id, const char *text, double *v) { return kp_parse(id, text, v); },
     [](Plugin p, In in, Out out) {
         auto &x = self(p);
         x.send(out);
@@ -348,27 +386,17 @@ const clap_plugin_params_t params{
 /// Streams may return fewer bytes than requested or fail part way through.
 const clap_plugin_state_t statePort{
     [](Plugin p, const clap_ostream_t *out) {
-        Chunk b;
-        if (!out || !out->write || !kp_save(self(p).state, b.data())) return false;
-        for (size_t i = 0; i < b.size();) {
-            auto n = out->write(out, b.data() + i, b.size() - i);
-            if (n <= 0 || size_t(n) > b.size() - i) return false;
-            i += size_t(n);
-        }
-        return true;
+        return out && out->write && transfer(self(p).state, false, [out](uint8_t *data, int32_t n) {
+            return out->write(out, data, n);
+        });
     },
     [](Plugin p, const clap_istream_t *in) {
-        if (!in || !in->read) return false;
-        Chunk b;
-        for (size_t i = 0; i < b.size();) {
-            auto n = in->read(in, b.data() + i, b.size() - i);
-            if (n <= 0 || size_t(n) > b.size() - i) return false;
-            i += size_t(n);
-        }
         auto &x = self(p);
-        if (!kp_load(x.state, b.data())) return false;
-        if (x.parameters && x.parameters->rescan) x.parameters->rescan(x.host, CLAP_PARAM_RESCAN_VALUES);
-        return true;
+        bool ok = in && in->read && transfer(x.state, true, [in](uint8_t *data, int32_t n) {
+            return in->read(in, data, n);
+        });
+        if (ok && x.parameters && x.parameters->rescan) x.parameters->rescan(x.host, CLAP_PARAM_RESCAN_VALUES);
+        return ok;
     }
 };
 
@@ -399,25 +427,21 @@ const clap_plugin_gui_t gui{
         return x.createEditor();
     },
     [](Plugin p) { self(p).destroyEditor(); },
-    [](Plugin, double) { return false; },
-    [](Plugin p, uint32_t *w, uint32_t *h) {
-        if (!self(p).view || !w || !h) return false;
-        *w = width;
-        *h = height;
-        return true;
-    },
+    [](Plugin p, double scale) { return self(p).setScale(scale); },
+    [](Plugin p, uint32_t *w, uint32_t *h) { return self(p).dimensions(w, h); },
     [](Plugin) { return false; },
     [](Plugin, clap_gui_resize_hints_t *) { return false; },
-    [](Plugin, uint32_t *w, uint32_t *h) {
-        if (!w || !h) return false;
-        *w = width;
-        *h = height;
-        return true;
+    [](Plugin p, uint32_t *w, uint32_t *h) { return self(p).dimensions(w, h); },
+    [](Plugin p, uint32_t w, uint32_t h) {
+        auto &x = self(p);
+        return x.view && (x.size.matches(w,h) || x.requested.matches(w,h));
     },
-    [](Plugin, uint32_t w, uint32_t h) { return w == width && h == height; },
     [](Plugin p, const clap_window_t *parent) {
-        return self(p).view && parent && parent->api && Text(parent->api) == windowAPI &&
-               attachView(self(p).view, parentHandle(*parent));
+        auto &x = self(p);
+        if (!x.view || x.embedded || !parent || !parent->api || Text(parent->api) != windowAPI)
+            return false;
+        x.embedded = attachView(x.view, parentHandle(*parent));
+        return x.embedded;
     },
     [](Plugin, const clap_window_t *) { return false; },
     [](Plugin, const char *) {},

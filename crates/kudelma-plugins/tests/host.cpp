@@ -4,6 +4,7 @@
 #import <AppKit/AppKit.h>
 #elif defined(__linux__)
 #include <clap/ext/timer-support.h>
+#include <X11/keysym.h>
 #include <xcb/xcb.h>
 #else
 #include <windows.h>
@@ -12,11 +13,11 @@
 #ifndef _WIN32
 #include <dlfcn.h>
 #endif
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <chrono>
 #include <time.h>
-#include <numbers>
 #include <vector>
 #include <span>
 #include <string>
@@ -31,6 +32,9 @@
 #include <pluginterfaces/base/ibstream.h>
 #include <pluginterfaces/base/keycodes.h>
 #include <pluginterfaces/gui/iplugview.h>
+#if defined(_WIN32) || defined(__linux__)
+#include <pluginterfaces/gui/iplugviewcontentscalesupport.h>
+#endif
 #include <pluginterfaces/vst/ivstaudioprocessor.h>
 #include <pluginterfaces/vst/ivsteditcontroller.h>
 #include <pluginterfaces/vst/ivstevents.h>
@@ -43,6 +47,13 @@ using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Stereo = std::array<float,2>;
 using Sound = std::vector<Stereo>;
+
+/// The public metadata and preset size are checked independently of the plug-in.
+constexpr std::array<const char *, count> names{
+    "Piano", "Voicing", "Lid", "Hammer", "Resonance", "Room", "Action",
+    "Sustain", "Soft pedal", "Level", "Bypass"
+};
+using Chunk = std::array<uint8_t, 8 + 8 * count>;
 
 /// A failed check is a normal failing tool exit, even with NDEBUG.
 void check(bool valid, const char *description, int line) {
@@ -190,6 +201,17 @@ void callback(TimeSample *micros, Callback &&invoke) {
     micros->cpu = double(finish - cpu) * 0.001;
 }
 
+/// During resize the host can ask for the new size and can also refuse it.
+struct Resize {
+    bool allow = true;
+    unsigned calls = 0;
+    bool request(uint32_t w, uint32_t h) {
+        REQUIRE((w == width && h == height) || (w == 2 * width && h == 2 * height));
+        ++calls;
+        return allow;
+    }
+};
+
 #include "clap.hpp"
 #include "vst3.hpp"
 
@@ -228,7 +250,7 @@ Score study() {
         {6081,lift,108,0.,5},{14319,cc,64,0},{14888,strike,48,0.87,6},{17947,lift,48,0.,6}};
 }
 
-/// A short read, wrong version or NaN must never partly change a live preset.
+/// Exercise each real stream adapter. Rust checks every truncation and invalid value.
 template<class Host>
 void presets(Host &x, Chunk before) {
     x.set(model,1.);
@@ -238,13 +260,9 @@ void presets(Host &x, Chunk before) {
     x.set(level,0.7896);
     auto valid = x.save();
     REQUIRE(valid != before && x.load(before));
-    REQUIRE(!x.load(valid,0) && !x.load(valid,47) && !x.load(valid,valid.size() - 1));
-    REQUIRE(x.save() == before);
-    Chunk bad = valid;
+    REQUIRE(!x.load(valid,valid.size() - 1) && x.save() == before);
+    auto bad = valid;
     bad[4] = 9;
-    REQUIRE(!x.load(bad));
-    bad = valid;
-    std::fill_n(bad.end() - 8, 8, 0xff);
     REQUIRE(!x.load(bad) && x.save() == before);
     REQUIRE(x.load(valid) && x.save() == valid);
     REQUIRE(x.getValue(model) == 1. && x.getValue(damper) == 0.4321);
@@ -272,7 +290,7 @@ void parity(Clap &c,VstHost &v,Chunk initial) {
         REQUIRE(other.empty() || a != other);
         other = a;
         std::printf("%s: identical stereo, 32/64 bits, 1 to 4096 frames, RMS %.6f\n",
-                    choice(model,type), rms(a,0,a.size()));
+                    type ? "Upright" : "Concert Grand", rms(a,0,a.size()));
     }
     REQUIRE(c.load(initial) && v.load(initial));
 }
@@ -333,8 +351,8 @@ void performance(Clap &c,VstHost &v,Chunk initial) {
     std::puts("MIDI, pedal, bypass, release tokens, re-strikes and sample ramps passed.");
 }
 
-/// The ending pitch of the first blow must follow the wheel through a
-/// soft re-strike. Measure the fundamental in the mono sum after the move.
+/// Compare raw MIDI wheel events with VST3 automation across a soft repeat.
+/// The Rust performance test measures where the fading strings end up.
 void bendOverlap(Clap &c, VstHost &v, Chunk initial) {
     using enum Kind;
     Score motion{{0,strike,57,1.,1},{3840,cc,128,12288},{4800,strike,57,.08,2},{5280,cc,128,16383}};
@@ -342,29 +360,12 @@ void bendOverlap(Clap &c, VstHost &v, Chunk initial) {
         c.set(model, which);
         c.set(room, 0.);
         REQUIRE(v.load(c.save()));
-        for (int wheel : {8192, 12288}) {
-            motion[1].v = wheel;
-            Sound x = play(c, motion, 13920, 169);
-            REQUIRE(x == play(v, motion, 13920, 89));
-            auto amplitude = [&](double hz) {
-                double real = 0., imag = 0.;
-                constexpr double turn = 2. * std::numbers::pi;
-                constexpr size_t start = 5760;
-                for (size_t i = start; i < x.size(); ++i) {
-                    double taper = 1. - std::cos(turn * (i - start) / (x.size() - start));
-                    double sample = taper * (x[i][0] + x[i][1]);
-                    double phase = turn * i * hz / 48000.;
-                    real += std::cos(phase) * sample;
-                    imag += std::sin(phase) * sample;
-                }
-                return std::hypot(real, imag) / (x.size() - start);
-            };
-            double target = amplitude(246.94165);
-            double earlier = std::max(amplitude(220.), amplitude(233.08188));
-            REQUIRE(target > 0.001 && target > 7. * earlier);
-            std::printf("%s re-strike at wheel %d: target exceeds old pitches by %.1f dB.\n",
-                        choice(model, which), wheel, 20. * std::log10(target / earlier));
-        }
+        auto bent = play(c,motion,13920,169);
+        REQUIRE(bent == play(v,motion,13920,89));
+        motion[1].v = 8192;
+        auto straight = play(c,motion,13920,169);
+        REQUIRE(bent != straight && straight == play(v,motion,13920,89));
+        motion[1].v = 12288;
     }
     REQUIRE(c.load(initial) && v.load(initial));
 }
@@ -586,12 +587,21 @@ void editor(Host &x, NSString *folder, NSString *name, Chunk initial) {
     if constexpr (std::is_same_v<Host, VstHost>) {
         x.keyboard();
     } else {
-        for (int i = 0; i < 2; ++i) {
+        auto key = [&](unsigned short code, NSEventModifierFlags flags, bool repeat = false) {
             auto event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
-                  modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil
-                  characters:@"" charactersIgnoringModifiers:@"" isARepeat:i != 0 keyCode:126];
+                  modifierFlags:flags timestamp:0 windowNumber:window.windowNumber context:nil
+                  characters:@"" charactersIgnoringModifiers:@"" isARepeat:repeat keyCode:code];
             [dial keyDown:event];
-            x.flush(); x.verify(lid);
+            x.flush();
+        };
+        for (auto mask : {NSEventModifierFlagControl, NSEventModifierFlagOption, NSEventModifierFlagCommand}) {
+            key(123,mask); // Left
+            key(115,mask); // Home
+            REQUIRE(x.actions.empty() && x.getValue(lid) == 0.5);
+        }
+        for (int i = 0; i < 2; ++i) {
+            key(126,0,i != 0); // Up
+            x.verify(lid);
         }
     }
     REQUIRE(std::abs(x.getValue(lid) - 0.54) < 0.00001);
@@ -605,6 +615,15 @@ void editor(Host &x, NSString *folder, NSString *name, Chunk initial) {
     REQUIRE([dial accessibilityPerformDecrement]);
     x.flush(); x.verify(lid);
     REQUIRE(x.getValue(lid) == 0.5);
+    // The label toggles at mouse down. Even a forwarded drag cannot turn it
+    // into a track adjustment, and every toggle has one complete gesture.
+    for (int dx : {0, 1}) {
+        press(pedal,NSEventTypeLeftMouseDown,36,12);
+        press(pedal,NSEventTypeLeftMouseDragged,36 + dx,12);
+        press(pedal,NSEventTypeLeftMouseUp,36 + dx,12);
+        x.flush(); x.verify(damper);
+        REQUIRE(x.getValue(damper) == (dx == 0 ? 1. : 0.));
+    }
     press(pedal,NSEventTypeLeftMouseDown,NSMidX(pedal.bounds),33);
     press(pedal,NSEventTypeLeftMouseUp,NSMidX(pedal.bounds),33);
     x.flush();
@@ -670,7 +689,7 @@ void studyRender(Clap &c,VstHost &v,NSString *folder,Chunk initial) {
         auto data = [NSData dataWithBytes:a.data() length:a.size()*sizeof(Stereo)];
         REQUIRE([data writeToFile:file atomically:YES]);
         std::printf("First Light %s: %u frames match across formats, RMS %.6f\n",
-                    choice(model,type),length,rms(a,0,length));
+                    type ? "Upright" : "Concert Grand",length,rms(a,0,length));
     }
 }
 #else

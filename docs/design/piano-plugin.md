@@ -12,6 +12,7 @@ A player can use the lab's concert grand or upright in a recording session. Both
 - The 88 keys run from A0 to C8. The velocity of the blow changes the sound of the hammer. Pressing closer to the front of a key in the editor makes the blow stronger. Dragging plays successive keys.
 - Each key has one set of wires. Striking it again changes which note owns the key. An older note ID cannot release the new strike. A pitch wheel moves both the current blow and its fading predecessor, up to two semitones each way.
 - The sustain pedal (CC64) and the soft pedal (CC67) accept all 128 values. The further of the physical pedal and the saved control sets the travel. The editor shows both. The grand shifts the action and the upright shortens hammer travel.
+- A press on a pedal label toggles its saved position fully on or off. Only a press on the track starts a continuous pedal adjustment. Moving the pointer after a label press leaves the toggle intact.
 - Sostenuto (CC66) catches the keys down when the value reaches 64. Later strikes on other keys release as usual. A value below 64 releases the catch. All channels play one instrument.
 - All Sound Off (CC120) stops the instrument and its room. Reset All Controllers (CC121) clears live pedal and wheel positions. All Notes Off (CC123) lifts host keys. The pedals can still hold those notes.
 - The host and the editor can set the controls below. The dials between Voicing and Sustain trim the chosen sound around its centre. Double-click restores a starting value. Shift makes a drag finer. Keyboard arrows adjust the controls. The Mac editor also supports accessibility actions.
@@ -46,6 +47,10 @@ Each [release](releases.md#downloads) offers both native formats together in one
 
 Both formats use the same keyboard, controls and saved data on every system. The Linux and Windows editors draw the piano artwork, text and moving controls on the host's UI thread. The audio thread only shares control values, keys and pedal positions with the editor.
 
+On Linux and Windows, the editor measures 832 by 462 pixels at 100% and 1664 by 924 at 200%. The host chooses the scale. Other scale requests leave the current size in place. The Mac uses points and the screen's backing scale. Shift allows fine edits and backward tabbing. The editor leaves shortcuts with other modifiers to the host.
+
+Closing the editor or losing focus releases local keys and ends drags. A temporary X11 keyboard grab or a focus notification caused only by the pointer leaves the gesture intact.
+
 The host, the bundle properties and the VST3 class description report the numeric workspace version. The download name also includes any pre-release label. Updating the version leaves the instrument IDs, control IDs and saved state format alone.
 
 ## Acceptance
@@ -57,7 +62,9 @@ The host, the bundle properties and the VST3 class description report the numeri
 - [x] The processing path uses fixed storage. All 88 keys play at once with finite output and a release reaches silence within the reported tail.
 - [x] The headless release test loads both bundles, checks their versions and compares their output and saved controls without opening a window or an audio device.
 - [x] On Linux and Windows the release job loads the two formats from the unpacked download and exercises both editors, including closing one with a key down.
-- [x] A VST3 host can move focus with Tab and adjust a dial with its arrow keys. One press gives one change. The editor leaves host shortcuts alone.
+- [x] A VST3 host can move focus with Tab and adjust a dial with its arrow keys. One press gives one change. Both formats leave host shortcuts alone.
+- [x] A zero or one pixel move after a pedal label press preserves its value. A track drag still sets partial travel.
+- [x] The Linux and Windows editors paint and accept input at both host scales. On Linux, moving focus within the host and grabbing the keyboard leave a held gesture intact until a real focus loss or release.
 - [ ] Manual, in a Linux and a Windows DAW, rescan, play, automate a dial, save the project and reopen it in each format.
 
 ## Outside this instrument

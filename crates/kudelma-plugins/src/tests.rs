@@ -2,6 +2,7 @@
 use crate::{engine::*, state::*};
 
 mod api;
+mod parameter;
 mod performance;
 
 /// An incomplete or corrupt preset may never partly change the instrument.

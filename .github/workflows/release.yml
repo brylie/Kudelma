@@ -148,14 +148,12 @@ jobs:
           if ($title -ne $wanted) { exit 1 }
 
       # Verify the pinned MIT headers and run the test host before the
-      # signing keychain exists. The native build runs offline, so prime
-      # the graphics helper's development dependencies on Linux and Windows.
+      # signing keychain exists. The Rust tests also fetch all dependencies
+      # needed to build the native bundles offline.
       - name: Build and play Kudelma Pianos in CLAP and VST3
         run: |
           "$PYTHON" crates/kudelma-plugins/tools/headers.py --fetch
-          if [ "$RUNNER_OS" != macOS ]; then
-            cargo build --locked -p kudelma-plugins --example panel_assets
-          fi
+          cargo test --locked -p kudelma-plugins --lib
           "$PYTHON" crates/kudelma-plugins/tools/build.py --headless
 
       # Fills a temporary keychain with the Developer ID certificate and a
@@ -238,7 +236,7 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run -a "$PYTHON" scripts/package_pianos.py
+            KUDELMA_TEST_X11_FOCUS=1 xvfb-run -a -s "-screen 0 1920x1080x24" "$PYTHON" scripts/package_pianos.py
           else
             "$PYTHON" scripts/package_pianos.py
           fi
@@ -247,7 +245,7 @@ jobs:
       # the normal plug-ins and never needs the sanitizer runtime.
       - name: Check Linux piano adapters with ASan and UBSan
         if: github.event_name == 'workflow_dispatch' && matrix.os == 'linux'
-        run: xvfb-run -a "$PYTHON" crates/kudelma-plugins/tools/build.py --sanitize
+        run: KUDELMA_TEST_X11_FOCUS=1 xvfb-run -a -s "-screen 0 1920x1080x24" "$PYTHON" crates/kudelma-plugins/tools/build.py --sanitize
 
       # Installs the packed download into a temporary home, starts the app
       # from its menu entry on a virtual screen, and uninstalls it.

@@ -204,3 +204,52 @@ fn every_browser_voicing_matches_the_native_piano() {
         }
     }
 }
+
+/// Measure one frequency in a Hann window after the last pitch change.
+fn amplitude(signal: &[f64], hz: f64) -> f64 {
+    use std::f64::consts::TAU;
+    let (mut real, mut imag) = (0., 0.);
+    for (i, sample) in signal.iter().enumerate() {
+        let phase = TAU * i as f64;
+        let windowed = sample * (1. - (phase / signal.len() as f64).cos());
+        let (sin, cos) = (phase * hz / 48_000.).sin_cos();
+        real += windowed * cos;
+        imag += windowed * sin;
+    }
+    real.hypot(imag) / signal.len() as f64
+}
+
+/// A soft repeat leaves most energy in the old strings. Both blows must
+/// follow the final wheel move from A3 or A sharp to B3.
+#[test]
+fn the_pitch_wheel_moves_the_fading_blow_too() {
+    for piano in [0., 1.] {
+        let s = Shared::new();
+        s.set(MODEL, piano);
+        s.set(ROOM, 0.);
+        for wheel in [0.5, 0.5 + 2048. / 8191.] {
+            let mut e = Engine::new(48_000.);
+            let mut mono = Vec::new();
+            for frame in (0..13_920).step_by(480) {
+                kp_begin(&mut e, &s);
+                match frame {
+                    0 => kp_note(&mut e, &s, ON, 57, 0, 1, 1.),
+                    3840 => kp_controller(&mut e, &s, 128, wheel),
+                    4800 => kp_note(&mut e, &s, ON, 57, 0, 2, 0.08),
+                    5280 => kp_controller(&mut e, &s, 128, 1.),
+                    _ => {}
+                }
+                let audio = e.render(&s, 480);
+                if frame >= 5760 {
+                    mono.extend((0..480).map(|i| f64::from(audio[i] + audio[N + i])));
+                }
+            }
+            let target = amplitude(&mono, 246.94165);
+            let earlier = amplitude(&mono, 220.).max(amplitude(&mono, 233.08188));
+            assert!(
+                target > 0.001 && target > 7. * earlier,
+                "{piano} {wheel} {target} {earlier}"
+            );
+        }
+    }
+}

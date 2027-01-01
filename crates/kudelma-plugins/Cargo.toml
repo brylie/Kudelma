@@ -19,7 +19,9 @@ kudelma-lab.workspace = true
 
 [dev-dependencies]
 assert_no_alloc.workspace = true
-# The Linux and Windows build bakes artwork and type into the editor.
+
+# The panel embeds the finished pixels. Hosts need neither decoder.
+[build-dependencies]
 png.workspace = true
 swash.workspace = true
 

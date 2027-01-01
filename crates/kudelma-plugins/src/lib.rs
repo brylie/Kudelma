@@ -13,6 +13,10 @@ mod web;
 mod api;
 #[cfg(not(target_arch = "wasm32"))]
 mod engine;
+#[cfg(all(not(target_arch = "wasm32"), any(target_os = "linux", target_os = "windows", test)))]
+mod panel;
+#[cfg(not(target_arch = "wasm32"))]
+mod parameter;
 #[cfg(not(target_arch = "wasm32"))]
 mod rates;
 #[cfg(not(target_arch = "wasm32"))]

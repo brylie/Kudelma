@@ -7,6 +7,9 @@
 #include <pluginterfaces/base/ibstream.h>
 #include <pluginterfaces/base/keycodes.h>
 #include <pluginterfaces/gui/iplugview.h>
+#if defined(_WIN32) || defined(__linux__)
+#include <pluginterfaces/gui/iplugviewcontentscalesupport.h>
+#endif
 #include <pluginterfaces/vst/ivstaudioprocessor.h>
 #include <pluginterfaces/vst/ivsteditcontroller.h>
 #include <pluginterfaces/vst/ivstevents.h>
@@ -88,7 +91,13 @@ const auto platform = kPlatformTypeNSView;
 #endif
 
 /// One native attachment for one editor. It keeps the instrument alive.
-class View final : public IPlugView {
+class View final : public IPlugView
+#if defined(_WIN32) || defined(__linux__)
+    , public IPlugViewContentScaleSupport
+#endif
+{
+    ViewSize dimensions, requested{0};
+    IPlugFrame *hostFrame = nullptr;
     std::atomic<uint32> refs{1};
     Surface &surface;
     IEditController *owner;
@@ -134,12 +143,16 @@ public:
     Loop context;
 #endif
     View(Surface &s, IEditController *c) : surface(s), owner(c) { owner->addRef(); }
-    ~View() { removed(); owner->release(); }
+    ~View() { removed(); if (hostFrame) hostFrame->release(); owner->release(); }
     tresult PLUGIN_API queryInterface(const TUID iid, void **out) override {
         if (!out) return kInvalidArgument;
         *out = nullptr;
         if (equal(iid, FUnknown_iid) || equal(iid, IPlugView_iid))
             return give(out, static_cast<IPlugView *>(this));
+#if defined(_WIN32) || defined(__linux__)
+        if (equal(iid, IPlugViewContentScaleSupport_iid))
+            return give(out, static_cast<IPlugViewContentScaleSupport *>(this));
+#endif
         return kNoInterface;
     }
     uint32 PLUGIN_API addRef() override { return ++refs; }
@@ -158,6 +171,9 @@ public:
 #endif
         view = openView(surface, KeySource::host);
         if (!view) return kResultFalse;
+#if defined(_WIN32) || defined(__linux__)
+        if (!scaleView(view, dimensions.factor)) { removed(); return kResultFalse; }
+#endif
         if (!attachView(view, parent)) { removed(); return kResultFalse; }
 #ifdef __linux__
         if (!startTimer()) { removed(); return kResultFalse; }
@@ -203,29 +219,61 @@ public:
     }
     tresult PLUGIN_API getSize(ViewRect *size) override {
         if (!size) return kInvalidArgument;
-        *size = ViewRect(0, 0, width, height);
+        *size = ViewRect(0, 0, int32(dimensions.cols()), int32(dimensions.rows()));
         return kResultOk;
     }
+    /// Only onSize commits a live resize. Until then getSize reports the old child.
     tresult PLUGIN_API onSize(ViewRect *size) override {
-        return size && size->getWidth() == int32(width) && size->getHeight() == int32(height)
-            ? kResultTrue : kResultFalse;
+        if (!size) return kInvalidArgument;
+        if (dimensions.matches(size->getWidth(), size->getHeight())) return kResultTrue;
+#if defined(_WIN32) || defined(__linux__)
+        if (requested.matches(size->getWidth(), size->getHeight())) {
+            if (view && !scaleView(view, requested.factor)) return kResultFalse;
+            dimensions = requested;
+            return kResultTrue;
+        }
+#endif
+        return kResultFalse;
     }
     tresult PLUGIN_API onFocus(TBool focused) override {
         if (!focused) handled.fill(false);
         return kResultOk;
     }
+#if defined(_WIN32) || defined(__linux__)
+    /// Hosts can set the scale before providing a frame or attaching a child.
+    tresult PLUGIN_API setContentScaleFactor(ScaleFactor factor) override {
+        if (requested.factor || !ViewSize::supports(factor)) return kResultFalse;
+        if (dimensions.factor == factor) return kResultTrue;
+        if (!hostFrame) {
+            if (view) return kResultFalse;
+            dimensions = {uint32_t(factor)};
+            return kResultTrue;
+        }
+        requested = {uint32_t(factor)};
+        ViewRect rect(0, 0, int32(requested.cols()), int32(requested.rows()));
+        auto result = hostFrame->resizeView(this, &rect);
+        requested = {0};
+        return result == kResultTrue && dimensions.factor == factor ? kResultTrue : kResultFalse;
+    }
+#endif
     tresult PLUGIN_API setFrame(IPlugFrame *next) override {
+#if defined(_WIN32) || defined(__linux__)
+        replace(hostFrame, next);
+#else
+        (void)next;
+#endif
 #ifdef __linux__
         stopTimer();
         frame.query(next);
         if (view && next && !startTimer()) return kResultFalse;
-#else
-        (void)next;
 #endif
         return kResultOk;
     }
     tresult PLUGIN_API canResize() override { return kResultFalse; }
-    tresult PLUGIN_API checkSizeConstraint(ViewRect *rect) override { return getSize(rect); }
+    tresult PLUGIN_API checkSizeConstraint(ViewRect *rect) override {
+        if (rect && requested.matches(rect->getWidth(), rect->getHeight())) return kResultTrue;
+        return getSize(rect);
+    }
 };
 
 /// Extra parameter IDs are MIDI destinations only. They are never saved in a preset.
@@ -264,7 +312,7 @@ struct Lane {
     /// The previous block's last value lies at sample -1. Interpolate through
     /// consecutive points. Mapped MIDI data and switch changes are steps.
     bool ramp() const {
-        return id < piano::count && !discrete(id) && origin != target;
+        return id < piano::count && !kp_stepped(id) && origin != target;
     }
 };
 
@@ -373,30 +421,18 @@ public:
 
     /// The controller is part of this instance and has the same state chunk.
     tresult PLUGIN_API setComponentState(IBStream *stream) override { return setState(stream); }
-    tresult PLUGIN_API setState(IBStream *stream) override {
+    tresult PLUGIN_API setState(IBStream *stream) override { return preset(stream, true); }
+    tresult PLUGIN_API getState(IBStream *stream) override { return preset(stream, false); }
+
+    /// Convert a stream result to a count or an error.
+    tresult preset(IBStream *stream, bool load) {
         if (!stream) return kInvalidArgument;
-        Chunk b;
-        for (size_t i = 0; i < b.size();) {
-            int32 got = 0;
-            auto remaining = int32(b.size() - i);
-            if (stream->read(b.data() + i, remaining, &got) != kResultOk ||
-                got <= 0 || got > remaining) return kResultFalse;
-            i += got;
-        }
-        return kp_load(state, b.data()) ? kResultOk : kResultFalse;
-    }
-    tresult PLUGIN_API getState(IBStream *stream) override {
-        if (!stream) return kInvalidArgument;
-        Chunk b;
-        if (!kp_save(state, b.data())) return kResultFalse;
-        for (size_t i = 0; i < b.size();) {
-            int32 sent = 0;
-            auto remaining = int32(b.size() - i);
-            if (stream->write(b.data() + i, remaining, &sent) != kResultOk ||
-                sent <= 0 || sent > remaining) return kResultFalse;
-            i += sent;
-        }
-        return kResultOk;
+        bool ok = transfer(state, load, [stream, load](uint8_t *bytes, int32 n) {
+            int32 done = 0;
+            auto r = load ? stream->read(bytes, n, &done) : stream->write(bytes, n, &done);
+            return r == kResultOk ? done : -1;
+        });
+        return ok ? kResultOk : kResultFalse;
     }
 
     /// The first eleven parameters have the same IDs in both formats.
@@ -407,11 +443,11 @@ public:
         info = {};
         info.id = id;
         bool mapped = id >= piano::count;
-        const char *name = mapped ? mappings[id - piano::count].title : names[id];
+        const char *name = mapped ? mappings[id - piano::count].title : kp_name(id);
         copy(info.title, name);
         copy(info.shortTitle, name);
-        if (!discrete(id)) copy(info.units, "%");
-        info.stepCount = discrete(id) ? 1 : 0;
+        if (!kp_stepped(id)) copy(info.units, "%");
+        info.stepCount = kp_stepped(id) ? 1 : 0;
         info.defaultNormalizedValue = mapped ? getParamNormalized(id) : kp_default(id);
         info.flags = mapped ? ParameterInfo::kIsHidden | ParameterInfo::kIsReadOnly :
                               ParameterInfo::kCanAutomate;
@@ -422,7 +458,7 @@ public:
     tresult PLUGIN_API getParamStringByValue(ParamID id, ParamValue v, String128 text) override {
         if (!text || id >= total) return kInvalidArgument;
         char buf[64];
-        if (!format(id >= piano::count ? uint32(lid) : id, v, buf, sizeof(buf))) return kResultFalse;
+        if (!kp_format(id >= piano::count ? uint32(lid) : id, v, buf, sizeof(buf))) return kResultFalse;
         auto n = std::strlen(buf);
         if (n && buf[n - 1] == '%') buf[--n] = 0;
         std::copy_n(buf, n + 1, text);
@@ -438,13 +474,13 @@ public:
             ++n;
         }
         if (text[n]) return kResultFalse;
-        return parse(id >= piano::count ? uint32(lid) : id, buf, v) ? kResultTrue : kResultFalse;
+        return kp_parse(id >= piano::count ? uint32(lid) : id, buf, &v) ? kResultTrue : kResultFalse;
     }
     ParamValue PLUGIN_API normalizedParamToPlain(ParamID id, ParamValue v) override {
-        return discrete(id) ? std::round(v) : v * 100.;
+        return kp_stepped(id) ? std::round(v) : v * 100.;
     }
     ParamValue PLUGIN_API plainParamToNormalized(ParamID id, ParamValue v) override {
-        return std::clamp(discrete(id) ? std::round(v) : v / 100., 0., 1.);
+        return std::clamp(kp_stepped(id) ? std::round(v) : v / 100., 0., 1.);
     }
     ParamValue PLUGIN_API getParamNormalized(ParamID id) override {
         if (id >= piano::count)

@@ -16,7 +16,7 @@ Use [Kudelma's development tools](../../CONTRIBUTING.md#build-and-test). The nor
 - x86_64 Linux needs Clang, XCB and the X11 keysym headers. On Ubuntu install `clang libxcb1-dev x11proto-dev`. Use an X11 or XWayland session, or install `xvfb xauth` and run the test under `xvfb-run -a`.
 - x64 Windows needs the MSVC Rust toolchain and the Visual Studio Build Tools workload **Desktop development with C++**, including the Windows SDK. The build looks up the x64 compiler with `vswhere` or uses your x64 Native Tools prompt.
 
-The Linux and Windows build uses the workspace's `png` and `swash` crates to prepare the editor at build time. Run `cargo fetch --locked` once if your Cargo cache is empty.
+Cargo uses the workspace's `png` and `swash` crates at build time to prepare the Linux and Windows editor and its Rust tests. Run `cargo fetch --locked` once if your Cargo cache is empty.
 
 ```sh
 cargo test --locked -p kudelma-plugins
@@ -61,6 +61,14 @@ Only the headers named in [the manifest](interfaces/sources.sha256) go into the 
 ## Check a change
 
 `mise run plugins` exercises both formats in one process. It checks stereo output, event timing, pitch changes, all three pedals, preset streams, independent instances, the release tail and the editor. It writes the editor images and, on macOS, the study renders to `crates/kudelma-plugins/target/`. The host renders into memory and never opens an audio device.
+
+The Rust tests check parameter text, incomplete streams, pitch changes and panel gestures without a display or an SDK. The native host checks the exported interfaces and the operating system's input and drawing. On Linux and Windows it tests both 100% and 200% and a host that declines a size change.
+
+On Linux, use a private virtual screen for the focus test. It moves the pointer, changes input focus and briefly grabs the keyboard. Leave the variable unset on a shared display. This also gives the test enough space to capture the 200% editor.
+
+```sh
+KUDELMA_TEST_X11_FOCUS=1 xvfb-run -a -s "-screen 0 1920x1080x24" mise run plugins
+```
 
 On macOS, compare the WebAssembly and native performances with Node.js after both builds. The other commands below are independent checks. The sanitizer build on macOS or Linux stays in its own directory.
 

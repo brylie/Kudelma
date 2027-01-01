@@ -175,6 +175,18 @@ def needs_rust_jobs(paths):
     return False
 
 
+def needs_piano_host(paths):
+    """Cargo alone cannot compile the native plug-in adapters or open their windows."""
+    inputs = (
+        "crates/kudelma-plugins/",
+        "crates/kudelma-ui/fonts/inter/",
+        "scripts/package_pianos.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release.yml",
+    )
+    return not paths or any(matches(path, inputs) for path in paths)
+
+
 def reverse_closure(changed, depends_on):
     """The changed crates and every crate that depends on one, directly or not.
 
@@ -698,12 +710,13 @@ def main(argv=None):
     parser.add_argument("--all", action="store_true", help="run every test, with no selection")
     parser.add_argument("--explain", action="store_true", help="print what would run and why, and exit")
     parser.add_argument(
-        "--ci-jobs", action="store_true", help="print rust=true or rust=false, whether CI's Rust jobs must run, and exit"
+        "--ci-jobs", action="store_true", help="print whether CI needs the Rust jobs and the native piano host, then exit"
     )
     args = parser.parse_args(argv)
     if args.ci_jobs:
         paths = changed_files(os.environ.get("KUDELMA_TEST_BASE", "origin/main"))
         print("rust=%s" % ("true" if needs_rust_jobs(paths) else "false"))
+        print("pianos=%s" % ("true" if needs_piano_host(paths) else "false"))
         return 0
     if args.explain:
         for line in selection_from_repository(os.environ.get("KUDELMA_TEST_BASE", "origin/main")).describe():

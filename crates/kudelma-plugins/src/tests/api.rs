@@ -59,22 +59,22 @@ fn state_is_portable_and_invalid_inputs_do_not_change_it() {
         assert!(kp_set(&source, id, value));
         assert!(!kp_set(&source, id, f64::NAN));
     }
-    assert!(kp_save(&source, &mut chunk));
+    assert!(source.save(&mut chunk));
     assert_eq!(&chunk[..8], b"KDPI\x01\x00\x0b\x00");
     for (slot, &word) in chunk[8..].as_chunks::<8>().0.iter().enumerate() {
         assert_eq!(word, values[slot].to_le_bytes());
     }
-    assert!(kp_load(&dest, &chunk));
+    assert!(dest.load(&chunk));
     assert_eq!(dest.snapshot(), Some(values));
     for position in [0, 4, 6] {
         let mut bad = chunk;
         bad[position] ^= 1;
-        assert!(!kp_load(&dest, &bad));
+        assert!(!dest.load(&bad));
     }
     for (position, value) in [(BYPASS, 0.5_f64), (LID, -0.5), (LEVEL, 1.1), (ACTION, f64::INFINITY)] {
         let mut bad = chunk;
         bad[8..].as_chunks_mut::<8>().0[position] = value.to_le_bytes();
-        assert!(!kp_load(&dest, &bad));
+        assert!(!dest.load(&bad));
     }
     assert_eq!(dest.snapshot(), Some(values));
     assert!(!kp_set(&dest, u32::MAX, 1.));
@@ -114,4 +114,80 @@ fn bad_addresses_are_ignored() {
     assert!(!kp_alive(&e, u32::MAX, -1, -1));
     assert!(e.render(&s, N).iter().all(|x| *x == 0.));
     assert!(!kp_motion(&e));
+}
+
+/// A host that offers a short prefix, then reports end of stream or an error.
+struct Stream {
+    bytes: Chunk,
+    cursor: usize,
+    limit: usize,
+    loading: bool,
+    stopped: i64,
+}
+
+impl Stream {
+    /// Transfer at most seven bytes on each visit through the private ABI.
+    unsafe extern "C" fn step(ctx: *mut std::ffi::c_void, data: *mut u8, size: i32) -> i64 {
+        // SAFETY: transfer lends this fixture and the call supplies a separate,
+        // initialised slice of the preset for the duration of this step.
+        let (s, buf) = unsafe {
+            (
+                &mut *ctx.cast::<Self>(),
+                std::slice::from_raw_parts_mut(data, size as usize),
+            )
+        };
+        let n = 7.min(buf.len()).min(s.limit - s.cursor);
+        if n == 0 {
+            return s.stopped;
+        }
+        let bytes = &mut s.bytes[s.cursor..s.cursor + n];
+        if s.loading {
+            buf[..n].copy_from_slice(bytes);
+        } else {
+            bytes.copy_from_slice(&buf[..n]);
+        }
+        s.cursor += n;
+        n as i64
+    }
+
+    /// The callback is synchronous and the host retains the storage.
+    fn transfer(&mut self, s: &Shared, loading: bool) -> bool {
+        self.loading = loading;
+        self.cursor = 0;
+        // SAFETY: step sees only the live, exclusively borrowed fixture.
+        unsafe { kp_stream(s, loading, std::ptr::from_mut(self).cast(), Self::step) }
+    }
+}
+
+/// A failed, truncated or over-reported transfer never partly applies a preset.
+#[test]
+fn short_stream_transfers_are_atomic_at_every_byte() {
+    let source = Shared::new();
+    let dest = Shared::new();
+    source.set(MODEL, 1.);
+    source.set(LEVEL, 0.7896);
+    let mut stream = Stream {
+        bytes: [0; BYTES],
+        cursor: 0,
+        limit: BYTES,
+        loading: false,
+        stopped: 0,
+    };
+    assert!(stream.transfer(&source, false));
+    assert_eq!(stream.cursor, BYTES);
+    for stopped in [0, -1, i64::MAX] {
+        stream.stopped = stopped;
+        for limit in 0..BYTES {
+            stream.limit = limit;
+            assert!(!stream.transfer(&source, false));
+            assert!(!stream.transfer(&dest, true));
+            assert_eq!(dest.snapshot(), Some(DEFAULT));
+        }
+    }
+    stream.limit = BYTES;
+    assert!(stream.transfer(&dest, true));
+    assert_eq!(dest.snapshot(), source.snapshot());
+    stream.bytes[4] = 9;
+    assert!(!stream.transfer(&dest, true));
+    assert_eq!(dest.snapshot(), source.snapshot());
 }
