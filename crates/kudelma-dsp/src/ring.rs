@@ -163,6 +163,13 @@ impl<const N: usize> Ring<N> {
         self.gain[k] = gain;
     }
 
+    /// Keep a fraction of the motion without changing the next push.
+    pub(crate) fn attenuate(&mut self, gain: f32) {
+        for part in self.re.iter_mut().chain(&mut self.im) {
+            *part *= gain;
+        }
+    }
+
     /// Stops every mode.
     #[inline]
     pub fn stop(&mut self) {

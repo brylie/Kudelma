@@ -30,6 +30,13 @@ pub(super) fn change(module: &mut OldModule<'_>) {
     }
     module.remove("instrument", "Instrument");
     module.rename("pitch_drop", "sweep");
+    // Centre pan splits the former mono output equally between two sides.
+    module.fill("level", kudelma_dsp::decibels::db_to_gain(3.0));
+    match id {
+        "tom" => module.fill("sweep", 1.0),
+        "frame-drum" => module.fill("tune", 177.0),
+        _ => {}
+    }
     if id == "snare" {
         module.rename("snares", "noise");
         module.rename("snare_tension", "tension");

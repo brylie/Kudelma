@@ -58,7 +58,9 @@ Decay falls to silence in 5 ms to 12 s. Both use the Envelope module's one-shot
 curve at power 2. A held gate cannot extend or repeat the stroke. The envelope
 limits the whole sound including wires, wash and delayed hand contacts. The
 instrument can die away sooner. A stroke after silence starts with no old ring.
-Level scales the sound from silence to unity. Pan places it between the two
+Level scales the sound from silence to +6 dB, normally 0 dB. The upgrade
+sets it to +3 dB to offset the drop per channel at centre pan.
+Pan places it between the two
 sides of a stereo Out at equal power. The face shows the two stages with
 a dot for each playing voice. The knobs below the picture set the times.
 
@@ -109,10 +111,14 @@ in a module.
 2. **Hardness, Position, Stroke and Hoop act at the next stroke.** Pitch, Sweep, Damp and Ring follow the ringing skin.
 3. **The note is the pitch the drum settles on.** A hard stroke starts above it.
 4. **A stroke takes half of what rings first,** so a roll builds up a little and stays bounded.
+   Before the next attack, the ringing body keeps only the share still audible
+   through the envelope. A soft stroke cannot bring back a loud stroke that
+   has faded. The transition starts at the old level even when Attack takes
+   time. On paired drums this applies only to the head that is hit.
 5. **Stroke sets the touch on Djembe, Bongo and Tabla.** A slap is a hard hand near the rim, and a bass stroke is a soft one in the middle.
 6. **The gate's end does nothing.** Damp stops a drum.
 7. **Pitch is a switched input.** With no cable, each drum plays the note on Tune. *Why:* one number cannot be the usual note of a bass drum and of a hand drum, and a drum with no tuning cable has to sound like itself. A cable tunes it in the usual way, so a timpani plays a melody.
-8. **The hand drum is a mix of two measured drums,** so it carries no tradition's name.
+8. **Hand Drum combines two measurements.** The skin modes come from a doumbek and the air tone from a darbuka.
 9. **Ring and Damp do different jobs.** Ring sets the free decay. Damp takes energy from what is already ringing. On bass drum, a hand in place at the next stroke also weakens the lowest mode and brings out a thump near twice the note. Moving the hand after the blow never changes the pitch or brings back lost energy.
 10. **The same seed repeats the same performance.** It picks the fine detail of the snare wires, the upper ring of the bass drum, and how the strokes vary. Changing it leaves the skin ringing.
 11. **Variation is a player's hand.** Each stroke lands a little harder or softer, a little nearer the rim or the middle, and with a slightly harder or softer touch than the one before. At 100% the strength moves by up to 18% (about 1.5 dB), the place by up to 5% of the knob and the hardness by up to 10%, most often by less. The hardness moves the high tones most: two takes of one VCSL stroke differ by 2 to 4 dB in each third of an octave above 1 kHz, and much less below. The draws come from the seed. At 0% the same velocity gives the same touch. The noise stream continues. *Why:* a real player never strikes twice alike, and an exact repeat sounds like a machine. Velocity still sets the accent, so a programmed rhythm keeps its shape.
@@ -125,7 +131,7 @@ in a module.
 
 The low modes of the round skin each have a pitch, a level and a time to fall by 60 dB. A hard blow stretches the skin and raises these pitches together. See H. Fletcher and I. G. Bassett, "Some experiments with the bass drum", *JASA* 64(6), 1978, figure 1 and tables II and III, and S. Dahl, "Spectral changes in the tom-tom related to striking force", *TMH-QPSR* 38(1), 1997.
 
-On tom, bass drum and snare drum, a few short tones stand for clusters of higher modes. They follow the tuning cable but stay still during the fall. Sweeping each through the fall would give one clear sliding note where the recording has many close tones. The tom has a short strong mode at 1.75 times the note.
+On tom, bass drum and snare drum, a few short tones stand for clusters of higher modes. They follow the tuning cable but stay still during the fall. Sweeping each through the fall would give one clear sliding note where the recording has many close tones. The tom has a short strong mode at 1.84 times the note. It takes 0.46 s to fall by 60 dB at the usual tuning.
 
 On Tom, Timpani, Frame Drum, Hand Drum, Bongo and Tabla, four bands
 of contact noise follow the push. The higher bands fall away sooner.
@@ -159,11 +165,18 @@ The hoop and shell of the snare drum are 32 tones, drawn from 360 to 1400 Hz wit
 
 ### Strikes against recordings
 
-The fitted levels, times and mallet settings are our own fit to the left channel of these [VCSL](https://versilian-studios.com/vcsl/) 1.2.2-RC recordings (CC0), measured in 2026. A second take checks the fit where there is one. The labels for strength belong to the recordings. They give an order, not an exact velocity.
+The levels, times and mallet settings use CC0 recordings from
+[VCSL](https://versilian-studios.com/vcsl/) 1.2.2-RC and Karoryfer Big Rusty
+Drums. The [kit measurements](../research/2027-01-01-kit-voices.md) average
+the channels. The earlier [VCSL measurements](../research/2026-12-15-drums.md)
+use the left channel. A second take checks the fit where there is one. The labels for strength belong to the recordings. They give an order, not an exact velocity.
 
 | Drum | Takes used for the fit | What sets the numbers |
 |---|---|---|
-| Tom | Tom 1, high, stick, v2 to v4, rr1 | The short thump over the note and the change in the blow from soft to hard |
+| Tom | Karoryfer 14 inch tom, t14_vl6, first take | The second round mode, mallet and upper clusters at a tuning of 116 Hz |
+| Timpani | Timpani4_Hit_v4_rr1_Sum | The two lowest modes. At 172 Hz the main mode takes 1.45 s to fall by 60 dB. The lower mode at 0.81 times that frequency takes 0.51 s |
+| Frame Drum | HDrumL_Hit_v3_rr1_Sum | The 98 Hz tuning and the 1.94 s fall of the lowest mode. The ratios come from a smaller frame drum tuned to 177 Hz |
+| Hand Drum | Darbuka_1_hit_vl2_rr1 | The air tone near 144 Hz and its 1.74 s fall under a 313 Hz skin tone |
 | Bass drum, open | Bass Drum 2, ff, mf1, mp1 | The strength of the low modes, the spread of peaks in each octave and how the octaves die away |
 | Bass drum, hand on the skin | Bass Drum 1, v3, v5, v7, rr1 | The strong thump and the fall in level after it |
 | Snare drum | Snare Drum, Modern 1, HitSN v3, v6 and v9 and HitNS v2 and v6, rr1. Modern 3, HitSN v4, rr1 and rr2 | The skin with the wires off, then the delay, colour and decay of the rattle with the wires on, and how much faster the skin dies with them. The weight of the skin near 160 to 200 Hz |
@@ -194,4 +207,4 @@ The review tour compares Bass Drum 1 with Damp at 50% and Bass Drum 2 with Ring 
 
 ## Out of scope
 
-The sound of the shell alone (a cross-stick), brushes, rubbed drums, cymbals, and gongs. Sacred drums are not made.
+The sound of the shell alone (a cross-stick), brushes, rubbed drums and gongs. Sacred drums are not made.

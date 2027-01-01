@@ -815,6 +815,20 @@ impl Skin {
         self.reset(self.seed);
     }
 
+    /// Before another stroke, keep only the motion still audible through
+    /// the old envelope. The tension from stretching follows motion squared.
+    #[inline]
+    pub fn attenuate(&mut self, gain: f32) {
+        debug_assert!((0.0..=1.0).contains(&gain));
+        self.ring.attenuate(gain);
+        self.hoop.attenuate(gain);
+        self.wash.attenuate(gain);
+        self.rattle.attenuate(gain);
+        self.pull *= gain * gain;
+        self.swing *= gain;
+        self.highest *= gain;
+    }
+
     /// Starts the drum's noise again from `seed`, which is not 0. The skin
     /// rings on.
     #[inline]

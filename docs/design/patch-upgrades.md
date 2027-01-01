@@ -63,7 +63,7 @@ A sub-patch can be used more than once, and its copies share the data of the mod
 | 8, Chord Sequencer | It gets Hold shared notes, On, unless the file has a value for it. A new module has it Off. | Nothing: it plays as before |
 | 9, Wandering Particle | Glide is called Momentum, with its value, its range, and all that moves it or shows it. A name that a player gave it on a sub-patch stays. | Nothing: it plays as before |
 | 10, Escape-Time Fractal | It gets X 0 and Y 0, unless the file has a value for them. A new module starts at the set's edge ([living systems](living-systems.md)). | Nothing: it plays as before |
-| 11, Drum | The saved Instrument becomes a named [drum](drum.md), Tom if omitted. Pitch drop becomes Sweep. Only Snare keeps the wire controls as Noise and Tension. | Stereo, a fresh random stream and a one-shot envelope can change the sound. Instrument changes need separate voices. Copies with different choices use the same saved selection. |
+| 11, Drum | The saved Instrument becomes a named [drum](drum.md), Tom if omitted. Pitch drop becomes Sweep. An omitted Tom Sweep gets 1 and Frame Drum keeps 177 Hz. Level gets +3 dB for centre pan. Only Snare keeps the wire controls as Noise and Tension. | Stereo, a fresh random stream and a one-shot envelope can change the sound. Instrument changes need separate voices. Copies with different choices use the same saved selection. |
 
 - **A Velocity was in use** when it came from a cable and went somewhere, or when its steady 1 went to an input that is no `velocity`, or to an assignment.
 - **Pressure and Timbre sent 0,** so they are named only where an input does not read 0 on its own, or an assignment read them as Bipolar.

@@ -744,6 +744,25 @@ impl Cymbal {
         self.reset(self.seed);
     }
 
+    /// Before another stroke, keep the audible part of both plates, the
+    /// bell, and the motion that drives the wash. Leave the pedal in place.
+    #[inline]
+    pub fn attenuate(&mut self, gain: f32) {
+        debug_assert!((0.0..=1.0).contains(&gain));
+        self.low.attenuate(gain);
+        self.high.attenuate(gain);
+        self.bell.attenuate(gain);
+        self.click.last *= gain;
+        self.contact.level *= gain;
+        self.ringing *= gain;
+        self.high_ring *= gain;
+        self.high_most *= gain;
+        self.highest *= gain;
+        self.sizzle *= gain;
+        self.swing *= gain;
+        self.passing *= gain * gain;
+    }
+
     /// Starts the hiss again from `seed`, which is not 0. What rings goes on.
     #[inline]
     pub fn reseed(&mut self, seed: u32) {

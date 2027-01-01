@@ -32,7 +32,7 @@ A tom that bends down to its note after a hard strike.
 | **Tune** (`tune`) | 58 to 232 Hz, logarithmic | 116 Hz | The note of the skin with no cable in Pitch. |
 | **Attack** (`attack`) | 0, or 1 ms to 0.1 s, logarithmic | 0 s | Time to rise to full level. Zero lets the whole impact through. |
 | **Decay** (`decay`) | 0.005 to 12 s, logarithmic | 1 s | Time from full level to silence for the entire hit. The drum may fall silent sooner. |
-| **Level** (`level`) | 0 to 1 (shown as −∞ to 0.0 dB) | 0.0 dB | Volume of the complete hit. |
+| **Level** (`level`) | 0 to 1.9952623 (shown as −∞ to +6.0 dB) | 0.0 dB | Volume of the complete hit. |
 | **Pan** (`pan`) | -1 to 1 (shown as L 100% to R 100%) | Centre | Where the sound sits between left and right. Pan for a mono cable, balance for a stereo cable. |
 | **Variation** (`variation`) | 0 to 1 (shown as 0% to 100%) | 50% | How much the next hit can differ in touch and strength. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks a repeatable pattern of small differences between hits. |

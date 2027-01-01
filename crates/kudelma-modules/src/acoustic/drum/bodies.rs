@@ -81,6 +81,10 @@ impl Body for Head {
             rim.reseed(seed);
         }
     }
+    fn attenuate(&mut self, gain: f32) {
+        // Rim replaces the stick and its contact on every strike.
+        self.skin.attenuate(gain);
+    }
     fn silence(&mut self) {
         self.skin.silence();
         if let Some(rim) = &mut self.rim {
@@ -165,6 +169,9 @@ impl Body for Plate {
     fn reseed(&mut self, seed: u32) {
         self.plate.reseed(seed);
     }
+    fn attenuate(&mut self, gain: f32) {
+        self.plate.attenuate(gain);
+    }
     fn silence(&mut self) {
         self.plate.silence();
     }
@@ -185,6 +192,8 @@ impl Body for Plate {
 }
 
 impl Body for clap::Clap {
+    // A new clap replaces every pending contact and both noise levels.
+    fn attenuate(&mut self, _gain: f32) {}
     fn reseed(&mut self, seed: u32) {
         self.reseed(seed);
     }

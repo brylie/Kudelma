@@ -502,6 +502,7 @@ fn drums_become_named_voices() {
             assert_eq!(d.kind, format!("core.acoustic.{id}@1"));
             assert!(!d.params.contains_key("instrument"));
             assert_eq!(d.params["ring"], 1.5.into());
+            assert_eq!(d.params["level"], 1.412_537_6.into());
             assert_eq!(d.params.contains_key("noise"), id == "snare");
             assert_eq!(d.params.contains_key("tension"), id == "snare");
             assert!(notes(&p).join(" ").contains("stereo"));
@@ -510,6 +511,27 @@ fn drums_become_named_voices() {
     let mut p = patch(r#"subpatches:{"kit":(modules:[(id:1,kind:"core.acoustic.drum@1")])}"#);
     run(&mut p);
     assert_eq!(p.subpatches["kit"].modules[0].kind, "core.acoustic.tom@1");
+}
+
+/// Omitted skin settings keep their old values. An explicit pitch drop
+/// still wins, even for the implicit Tom.
+#[test]
+fn the_drum_upgrade_restores_only_missing_defaults() {
+    let mut p = patch(
+        r#"modules:[
+        (id:1,kind:"core.acoustic.drum@1"),
+        (id:2,kind:"core.acoustic.drum@1",params:{"pitch_drop":0.65}),
+        (id:3,kind:"core.acoustic.drum@1",params:{"instrument":"Frame drum"}),
+        (id:4,kind:"core.acoustic.drum@1",params:{"instrument":"Frame drum","pitch_drop":0.0})
+    ]"#,
+    );
+    run(&mut p);
+    let params = |i: usize| &p.modules[i].params;
+    assert_eq!(params(0)["sweep"], 1.0.into());
+    assert_eq!(params(1)["sweep"], 0.65.into());
+    assert_eq!(params(2)["tune"], 177.0.into());
+    assert_eq!(params(3)["tune"], 177.0.into());
+    assert_eq!(params(3)["sweep"], 0.0.into());
 }
 
 /// The outer choice wins and assignments follow the new drum's names.

@@ -36,10 +36,82 @@ trait Body: Copy + Send + 'static {
     }
     /// Start a fresh noise stream while ringing.
     fn reseed(&mut self, seed: u32);
+    /// Leave only the audible fraction of the previous hit before a new one.
+    fn attenuate(&mut self, gain: f32);
     /// Stop the previous hit completely.
     fn silence(&mut self);
     /// Render a sample, with a new hit only on the rising edge.
     fn play(&mut self, p: &[f32], cable: Option<f32>, hit: Option<Stroke>) -> f32;
+}
+
+/// Each head has its own envelope and a short correction for a slow
+/// attack. Retriggering the other head must leave both untouched.
+#[derive(Clone)]
+struct StrokeEnvelope {
+    env: envelope::Envelope,
+    last: f32,
+    offset: f32,
+    keep: f32,
+}
+
+impl StrokeEnvelope {
+    /// Let a discontinuity fall by 60 dB in one millisecond.
+    fn new(rate: f32) -> Self {
+        Self {
+            env: envelope::Envelope::new(rate),
+            last: 0.0,
+            offset: 0.0,
+            keep: kudelma_dsp::exact::exp(-kudelma_dsp::ring::LN_1000 / (0.001 * rate)),
+        }
+    }
+
+    /// Silence also clears any correction left by the last attack.
+    fn reset(&mut self) {
+        self.env.reset();
+        self.last = 0.0;
+        self.offset = 0.0;
+    }
+
+    /// Transfer the old envelope into the body before exciting it again.
+    /// A zero attack immediately plays that motion at unity. A slower attack
+    /// starts below unity, so ease out the extra drop from applying both gains.
+    fn tick(&mut self, body: &mut impl Body, p: &[f32], cable: Option<f32>, strike: Option<Stroke>) -> f32 {
+        let retrigger = strike.is_some() && self.env.level() > 0.0;
+        if retrigger {
+            body.attenuate(self.env.level());
+        }
+        let gain = self.env.tick(
+            strike.is_some(),
+            envelope::Settings {
+                delay: 0.0,
+                attack: p[ATTACK],
+                hold: 0.0,
+                decay: p[DECAY],
+                sustain: 0.0,
+                release: 0.0,
+                mode: envelope::Mode::Ad,
+                looping: false,
+                power: 2.0,
+            },
+        );
+        if self.env.ended() {
+            body.silence();
+            self.last = 0.0;
+            self.offset = 0.0;
+        } else if gain > 0.0 || strike.is_some() {
+            let sound = gain * body.play(p, cable, strike);
+            if retrigger && gain < 1.0 {
+                self.offset = self.last - sound;
+            }
+            self.last = sound + self.offset;
+            self.offset = if self.offset.abs() < 1e-9 {
+                0.0
+            } else {
+                self.offset * self.keep
+            };
+        }
+        self.last
+    }
 }
 
 /// One or two drums sharing the same panel and gate.
@@ -48,7 +120,7 @@ struct Player<B, const N: usize, const H: usize> {
     streams: &'static Streams,
     ports: [usize; 2],
     bodies: [B; H],
-    envelopes: [envelope::Envelope; H],
+    envelopes: [StrokeEnvelope; H],
     hand: Hand,
     gate: EdgeDetector,
     knobs: Knobs<N>,
@@ -66,7 +138,7 @@ impl<B: Body, const N: usize, const H: usize> Player<B, N, H> {
             streams,
             ports,
             bodies,
-            envelopes: core::array::from_fn(|_| envelope::Envelope::new(config.sample_rate)),
+            envelopes: core::array::from_fn(|_| StrokeEnvelope::new(config.sample_rate)),
             hand: Hand::new(streams.word(seed, 0, 1)),
             gate: EdgeDetector::new(),
             knobs: Knobs::new(d.params, core::array::from_fn(|i| i), config.sample_rate),
@@ -119,14 +191,14 @@ impl<B: Body, const N: usize, const H: usize> Module for Player<B, N, H> {
         for body in &mut self.bodies {
             body.silence();
         }
-        self.envelopes.iter_mut().for_each(envelope::Envelope::reset);
+        self.envelopes.iter_mut().for_each(StrokeEnvelope::reset);
         self.reseed(seed_from(self.knobs.knobs[SEED].value()), self.channel);
         self.last = 0;
     }
 
     fn displays(&self, values: &mut [f32]) {
         if let [level, place] = values {
-            let env = &self.envelopes[self.last];
+            let env = &self.envelopes[self.last].env;
             *level = env.level();
             *place = env.place(0.0, 0.0);
         }
@@ -171,25 +243,7 @@ impl<B: Body, const N: usize, const H: usize> Module for Player<B, N, H> {
             let mut sum = 0.0;
             for (j, (body, env)) in self.bodies.iter_mut().zip(&mut self.envelopes).enumerate() {
                 let strike = hit.filter(|_| self.last == j);
-                let gain = env.tick(
-                    strike.is_some(),
-                    envelope::Settings {
-                        delay: 0.0,
-                        attack: p[ATTACK],
-                        hold: 0.0,
-                        decay: p[DECAY],
-                        sustain: 0.0,
-                        release: 0.0,
-                        mode: envelope::Mode::Ad,
-                        looping: false,
-                        power: 2.0,
-                    },
-                );
-                if env.ended() {
-                    body.silence();
-                } else if gain > 0.0 || strike.is_some() {
-                    sum += gain * body.play(&p, cable.map(|x| x[i]), strike);
-                }
+                sum += env.tick(body, &p, cable.map(|x| x[i]), strike);
             }
             let (l, r) = blend::pan(p[PAN]);
             left[i] = sum * p[LEVEL] * l.max(0.0);

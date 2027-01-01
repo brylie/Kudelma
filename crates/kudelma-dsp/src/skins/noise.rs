@@ -59,6 +59,13 @@ impl Rattle {
         }
     }
 
+    /// Keep the noise filters running and lower the motion that drives them.
+    pub(super) fn attenuate(&mut self, gain: f32) {
+        self.thrown *= gain;
+        self.falling *= gain;
+        self.landing *= gain;
+    }
+
     /// Stills the wires. Their noise goes on from where it is.
     pub(super) fn rest(&mut self) {
         self.thrown = 0.0;
@@ -164,6 +171,13 @@ impl Wash {
     pub(super) fn new() -> Self {
         Self {
             bands: [Band::new(); BANDS.len()],
+        }
+    }
+
+    /// The filters colour unit noise. Only their output levels store the hit.
+    pub(super) fn attenuate(&mut self, gain: f32) {
+        for band in &mut self.bands {
+            band.level *= gain;
         }
     }
 

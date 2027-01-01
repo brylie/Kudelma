@@ -242,9 +242,18 @@ const fn decay(seconds: f32) -> ParamSpec {
     .smooth(GLIDE)
 }
 
-const VOLUME: ParamSpec = control("level", "Level", "Volume of the complete hit.", 0.0, 1.0, 1.0, "")
-    .decibels()
-    .smooth(GLIDE);
+/// Six decibels of headroom above the usual unity gain.
+const VOLUME: ParamSpec = control(
+    "level",
+    "Level",
+    "Volume of the complete hit.",
+    0.0,
+    1.995_262_3,
+    1.0,
+    "",
+)
+.decibels()
+.smooth(GLIDE);
 const TOUCH: ParamSpec = share(
     "variation",
     "Variation",

@@ -69,7 +69,7 @@ Patch(
         PatchModule(id: 21, kind: "core.fx.delay@2", params: {"mode": "Analog", "note": "1/8 dotted", "feedback": 0.2, "mix": 0.12, "spread": 0.2}, position: Some((3760.0, 2100.0))),
         PatchModule(id: 22, kind: "core.fx.dynamics@2", label: Some("Answer makes room"), params: {"mode": "Duck", "threshold": -24.0, "ratio": 4.0, "knee": 6.0, "range": 6.0, "attack": 0.002, "hold": 0.03, "release": 0.12}, position: Some((4600.0, 2100.0))),
         PatchModule(id: 23, kind: "core.gate.euclidean@1", label: Some("Four on the floor"), params: {"steps": 16.0, "hits": 4.0}, position: Some((3160.0, 700.0))),
-        PatchModule(id: 24, kind: "core.acoustic.kick@1", label: Some("Kick"), params: {"hardness": 0.4, "ring": 1.0}, position: Some((3560.0, 700.0))),
+        PatchModule(id: 24, kind: "core.acoustic.kick@1", label: Some("Kick"), params: {"level": 1.4125376, "hardness": 0.4, "ring": 1.0}, position: Some((3560.0, 700.0))),
         PatchModule(id: 25, kind: "core.distort.drive@2", label: Some("Kick drive"), params: {"mode": "Overdrive", "drive": 0.45, "low_cut": 20.0, "tone": 0.0, "match": "Off", "mix": 1.0, "output": 0.8}, position: Some((4060.0, 700.0))),
         PatchModule(id: 26, kind: "core.gate.chance@1", label: Some("How many hats"), params: {"chance": 0.0, "seed": 11.0}, position: Some((1500.0, 2940.0))),
         PatchModule(id: 27, kind: "core.osc.noise@1", params: {"seed": 5.0}, position: Some((4000.0, 2940.0))),
