@@ -1,6 +1,7 @@
 // The second player holds a low A from the start so you can hear the dam between notes.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "A line and its dam"),
     modules: [
         PatchModule(id: 1, kind: "core.control.keyboard@1"),

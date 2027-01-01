@@ -8,6 +8,7 @@
 // Play it with: kudelma play patch-library/patches/modulation.ron
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Modulation",
         description: "A saw voice whose filter is moved by an LFO and an envelope through modulation, not cables.",

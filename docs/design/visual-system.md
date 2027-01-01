@@ -423,8 +423,8 @@ A knob is a raised body in `surfaces.cap`, a value arc in the editable-value ora
 A cable's stroke uses its compiled output width (FR-CANVAS-12). At 100%
 zoom it is 2.4 units for a mono voice, 3.6 for a stereo voice, 4.8 for a
 mono bundle, and 6 for a stereo bundle. At distant zoom each has a minimum
-stroke in the same proportion. The inspector names the exact voice count
-and stereo sides. The dashed stroke continues to mark an inserted
+stroke in the same proportion. The inspector says whether a cable is
+polyphonic, and its stereo sides. The dashed stroke continues to mark an inserted
 one-sample delay, and the signal colours continue to show the port types.
 
 A cable is drawn as 128 straight segments. They are shorter toward both
@@ -1067,7 +1067,7 @@ For a selected module, the inspector shows signals and states in the role colour
 
 **The assignment chooser** ([#948](https://github.com/brylie/LoomDSP/issues/948)). One chooser, opened in the inspector under the button, with two lists, one above the other:
 
-1. **The parameter list:** the module's parameters that take a new assignment, in the inspector's order. They are the rows an output can be dropped on today: a parameter that shapes the graph, such as a voice count, is not listed, and nor is one whose control on the panel takes no modulation. On a sub-patch's tile, the list is its surface's rows, and the sources come from the tile's level ([sub-patches](sub-patches.md)). Each entry is the parameter's label, with its number of assignments when it has any ("Cutoff, 2 assignments").
+1. **The parameter list:** the module's parameters that take a new assignment, in the inspector's order. They are the rows an output can be dropped on today: a parameter that shapes the graph, such as a source's Mode, is not listed, and nor is one whose control on the panel takes no modulation. On a sub-patch's tile, the list is its surface's rows, and the sources come from the tile's level ([sub-patches](sub-patches.md)). Each entry is the parameter's label, with its number of assignments when it has any ("Cutoff, 2 assignments").
 2. **The source list:** every output at the current patch level, as [modulation](modulation.md) lists them, for the parameter chosen above. An output that already drives that parameter is listed greyed, said as unavailable with the description "Already modulates Cutoff" (the parameter's label), and cannot be picked. A greyed output can still be the highlighted one, and so is said as selected, as the APG's Listbox allows for a disabled option.
 
 Each list has a small caption above it, "Parameter" and "Source", in `SMALL_TEXT` and the quiet colour, and the listbox's accessible label is the same word. *Why:* a sighted player sees which list is which without the screen reader's words.

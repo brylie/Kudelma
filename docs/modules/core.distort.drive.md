@@ -71,9 +71,10 @@ A saw lead through Overdrive at +17 dB, with Low cut at 120 Hz. Play notes above
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Drive Lead"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.distort.drive@2", params: {"mode": "Overdrive", "drive": 0.55, "low_cut": 120.0}),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}),

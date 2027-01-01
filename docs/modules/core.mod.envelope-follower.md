@@ -66,12 +66,13 @@ The level of the audio input opens a filter on a saw played from MIDI. Depth and
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Envelope follower"),
     modules: [
         PatchModule(id: 1, kind: "core.io.audio-in@1"),
         PatchModule(id: 2, kind: "core.mod.envelope-follower@1", params: {"attack": 0.005, "release": 0.2}),
         PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.6}),
-        PatchModule(id: 4, kind: "core.io.midi-note@1"),
+        PatchModule(id: 4, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 6, kind: "core.filter.multimode@2", params: {"cutoff": 200.0, "resonance": 0.109482}),
         PatchModule(id: 7, kind: "core.io.audio-out@1"),

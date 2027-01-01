@@ -49,7 +49,7 @@ Use Voice spread where every voice of a bundle should get its own value from one
 
 - **Even** places the voices evenly from minus the amount to plus the amount. Voice 1 gets minus the amount and the last voice gets plus the amount. With an odd number of voices, the middle one stays where it is.
 - **Series** steps the voices from 0 up to the amount. Voice 1 stays where it is and the last voice gets the whole amount.
-- **Random** gives each voice a fixed share of the amount, from minus to plus, picked by the seed. The same seed gives the same shares every time the patch loads. Raising the voice count keeps the shares of the voices you already have, so they do not move.
+- **Random** gives each voice a fixed share of the amount, from minus to plus, picked by the seed. The same seed gives the same shares every time the patch loads.
 
 **Drift**, in Random, lets each voice's offset wander slowly around its place, by up to this share of the amount. At 30%, the default, the voices of a held chord beat against each other in a pattern that keeps changing, as players who are never quite in tune do. At 0 the offsets hold still. The wander moves to a new value about every 2 seconds and never steps. The seed picks it, so it is the same every time the patch plays. Even and Series have no Drift: they are for exact places, such as voices an octave apart or phases an eighth apart.
 
@@ -66,14 +66,15 @@ A stereo voice gets the same offset on both sides. For a wider sound, with the s
 
 ## Example patch
 
-Four voices from MIDI Note, each detuned by its own random amount of up to 6 cents. Play a chord to hear the voices drift apart.
+The notes of MIDI Note, each detuned by its own random amount of up to 6 cents. Play a chord to hear the notes drift apart.
 
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Detuned chord"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"voices": 4}),
+        PatchModule(id: 1, kind: "core.io.midi-note@1"),
         PatchModule(id: 2, kind: "core.voice.spread@1", params: {"mode": "Random", "amount": 0.0005}, ranges: {"amount": (-0.01, 0.01)}),
         PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"attack": 0.005, "release": 0.4}),

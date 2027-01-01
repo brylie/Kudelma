@@ -38,17 +38,15 @@ fn the_axis_is_bent_and_even_sided() {
 }
 
 /// A voice under its note stands left of the line with a bar to it, one over
-/// it right, and one that has arrived on it with no bar.
+/// it right. One that has arrived draws nothing.
 #[test]
 fn a_dot_is_where_its_voice_is() {
     let marks = marks(&layout(), &SlidesPicture::Rows(3), &live(&[-5.0, 0.0, 2.0]), &DARK);
-    assert_eq!(marks.len(), 5, "three dots and two bars");
-    let (left, width) = track(&layout());
-    let middle = left + width * 0.5;
+    assert_eq!(marks.len(), 4, "two dots and two bars");
+    let middle = layout().plot.center_x();
     let centre = |shape: &Shape| shape.rect()[0] + shape.rect()[2] * 0.5;
     assert!(centre(&marks[1]) < middle - 40.0);
-    assert!((centre(&marks[2]) - middle).abs() < 1e-3);
-    assert!(centre(&marks[4]) > middle + 20.0);
+    assert!(centre(&marks[3]) > middle + 20.0);
 }
 
 /// From one voice to 16, every row and dot stays in the plot, and no two dots
@@ -72,17 +70,19 @@ fn every_number_of_rows_fits() {
     }
 }
 
-/// Up to five rows have numbers, and the time stands under the line.
+/// The time stands under the line, between the two ends. No words say how
+/// many voices there are.
 #[test]
-fn five_rows_have_numbers() {
+fn the_time_stands_between_the_ends() {
     let texts = |count: usize| -> Vec<String> {
         let mut now = live(&[]);
         now.words = "5.0 s to go".to_string();
         let words = labels(&layout(), &SlidesPicture::Rows(count), Some(&now));
         words.into_iter().map(|word| word.text).collect()
     };
-    assert_eq!(texts(5)[..5], ["1", "2", "3", "4", "5"]);
-    assert_eq!(texts(6), ["low", "high", "5.0 s to go"]);
+    for count in [1, 5, 16] {
+        assert_eq!(texts(count), ["low", "high", "5.0 s to go"]);
+    }
 }
 
 /// The example has a line for each slide, no live dots, and says the time.

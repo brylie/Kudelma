@@ -18,12 +18,11 @@ pub(super) const NOTE_CYCLE: &[Case] = &[
 /// cells with a phrase that is next are the sheet's own.
 pub(super) const PHRASE_SEQUENCER: &[Case] = &[
     Case::of(
-        "64 bars, 256 rounds, 16 voices",
+        "64 bars, 256 rounds",
         &[
             ("length_a", Number(64.0)),
             ("stop_after", Choice("Rounds")),
             ("stop_count", Number(256.0)),
-            ("voices", Number(16.0)),
         ],
     )
     .played(),

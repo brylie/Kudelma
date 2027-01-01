@@ -114,9 +114,9 @@ pub(crate) fn canvas_nodes(
             // AccessKit's macOS adapter (0.27.2) does not pass it on.
             .action(Action::ShowContextMenu);
         let neighbours = ids.neighbours.get(&tile.id).filter(|text| !text.is_empty());
-        // A tile that runs as more than one voice says how many, as its
+        // A tile that runs as more than one voice says so, as its
         // header's POLY shows (visual-system.md, Module anatomy).
-        let voices = tile.voices.map(|voices| format!("{voices} voices."));
+        let voices = tile.voices.map(|_| "Polyphonic.".to_string());
         // A module whose face is not built yet says its spoken line after
         // its neighbours (canvas-accessibility.md, rule 19), and a module
         // with nothing to show says what it is (module-faces.md, A module

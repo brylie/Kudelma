@@ -15,6 +15,7 @@
 // Lean at 0 on the violins to hear what each one does.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "String Section in a Room",
         description: "Eight violins play four slow chords in a small room, and a keyboard plays violas beside them.",
@@ -28,7 +29,7 @@ Patch(
         PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"root1": 2.0}, data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }, position: Some((0.0, 560.0))),
-        PatchModule(id: 3, kind: "core.seq.chords@1", label: Some("Four chords"), params: {"hold_shared": "On", "voice_leading": "Off", "steps": 4.0, "voices": 3.0}, data: {
+        PatchModule(id: 3, kind: "core.seq.chords@1", label: Some("Four chords"), params: {"hold_shared": "On", "voice_leading": "Off", "steps": 4.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale3"),
                 1: Chord(root: Degree(6), shape: "scale3", inversion: 1),
@@ -37,7 +38,7 @@ Patch(
             })]),
         }, position: Some((520.0, 0.0))),
         PatchModule(id: 4, kind: "core.acoustic.string-section@1", label: Some("Violins"), params: {"instrument": "Violin", "technique": "Legato", "players": "8"}, position: Some((1520.0, 0.0))),
-        PatchModule(id: 5, kind: "core.io.midi-note@1", label: Some("Your keys"), params: {"voices": 4.0, "mode": "Oldest"}, position: Some((520.0, 900.0))),
+        PatchModule(id: 5, kind: "core.io.midi-note@1", label: Some("Your keys"), position: Some((520.0, 900.0))),
         PatchModule(id: 6, kind: "core.acoustic.string-section@1", label: Some("Violas"), params: {"technique": "Legato", "players": "6"}, position: Some((1520.0, 900.0))),
         PatchModule(id: 7, kind: "core.voice.merge@1", label: Some("Violin voices"), position: Some((2580.0, 0.0))),
         PatchModule(id: 8, kind: "core.voice.merge@1", label: Some("Viola voices"), position: Some((2580.0, 900.0))),

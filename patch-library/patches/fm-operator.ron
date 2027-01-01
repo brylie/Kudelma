@@ -7,6 +7,7 @@
 // the definition, as two inserted built-ins do.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "FM operator",
         description: "Two FM operators, a modulator into a carrier at a ratio of 1/1, for a brass-like tone that brightens as it grows.",

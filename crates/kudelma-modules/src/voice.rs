@@ -19,68 +19,54 @@ use kudelma_core::{
 use kudelma_dsp::random::Drift;
 use kudelma_rt::Smoothed;
 
-/// The `voices` parameter that the note sources share: how many output voices
-/// the module has, starting at `default`. It shapes the graph, so it is not
-/// modulated. Every source starts at 1 voice except Chord, the note effects that
-/// play several notes at once, Note Cycle, and Phrase Sequencer, at 8 (polyphony,
-/// rule 12).
-pub(crate) const fn voices_param(default: f32) -> ParamSpec {
-    ParamSpec {
-        name: "voices",
-        label: "Voices",
-        description: "Number of simultaneous voices.",
-        min: 1.0,
-        max: 16.0,
-        default,
-        unit: "",
-        options: ParamOptions::DEFAULT,
-    }
-    .integer()
-    .shapes_graph()
-}
-
-/// The `mode` parameter that the note sources share (polyphony spec, rule
-/// 20), starting at `default`, one of [`OLDEST`] and [`LEGATO`]. Its choices
-/// are filtered by the voice count (ADR-0030).
-pub(crate) const fn mode_param(default: f32) -> ParamSpec {
+/// The `mode` parameter that the note sources share (polyphony spec, rule 20):
+/// how notes meet. Poly has room for [`POLY_VOICES`] and the other two play one
+/// voice, so it shapes the graph and is not modulated. For a source with a
+/// `level` input, which Quietest reads.
+pub(crate) const fn mode_param() -> ParamSpec {
     ParamSpec {
         name: "mode",
         label: "Mode",
-        description: "How notes steal voices, or how a single voice articulates notes.",
+        description: "How notes meet: they sound together, or one plays at a time.",
         min: 0.0,
         max: 3.0,
-        default,
+        default: POLY,
         unit: "",
         options: ParamOptions::DEFAULT,
     }
     .integer()
-    .choices(&["Oldest", "Quietest", "Legato", "Retrigger"])
-    .choices_by_count("voices", 2)
+    .choices(&["Poly", "Quietest", "Legato", "Retrigger"])
+    .choice_notes(&[
+        "notes sound together",
+        "as Poly, and the quietest note gives way first",
+        "one note, and the envelope goes on",
+        "one note, and the envelope starts again",
+    ])
+    .voices_per_choice(&[POLY_VOICES, POLY_VOICES, 1, 1])
 }
 
 /// [`mode_param`] for a source with no `level` input, so no Quietest
-/// (polyphony spec, rule 20). Oldest is the only choice above one voice, so
-/// the list hides there. It starts at `default`, one of [`OLDEST`] and
-/// [`LEGATO_OF_THREE`].
-pub(crate) const fn mode_param_of_three(default: f32) -> ParamSpec {
+/// (polyphony spec, rule 20).
+pub(crate) const fn mode_param_of_three() -> ParamSpec {
     ParamSpec {
-        description: "How a single voice articulates notes. With more voices, the oldest note gives way.",
         max: 2.0,
-        ..mode_param(default)
+        ..mode_param()
     }
-    .choices(&["Oldest", "Legato", "Retrigger"])
-    .choices_by_count("voices", 1)
+    .choices(&["Poly", "Legato", "Retrigger"])
+    .choice_notes(&[
+        "notes sound together",
+        "one note, and the envelope goes on",
+        "one note, and the envelope starts again",
+    ])
+    .voices_per_choice(&[POLY_VOICES, 1, 1])
 }
 
-/// The `mode` value of Oldest: Chord's default.
-pub(crate) const OLDEST: f32 = 0.0;
+/// How many notes of one source can sound at once in Poly (polyphony spec, rule
+/// 12). The player never sees this number.
+pub(crate) const POLY_VOICES: u8 = 8;
 
-/// The `mode` value of Legato: the default of the sources that start at one
-/// voice.
-pub(crate) const LEGATO: f32 = 2.0;
-
-/// The value of Legato on [`mode_param_of_three`].
-pub(crate) const LEGATO_OF_THREE: f32 = 1.0;
+/// The `mode` value of Poly, the default of every source.
+pub(crate) const POLY: f32 = 0.0;
 
 /// [`allocator_mode`] for [`mode_param_of_three`].
 pub(crate) fn allocator_mode_of_three(value: usize) -> kudelma_dsp::voice::Mode {
@@ -92,8 +78,8 @@ pub(crate) fn allocator_mode_of_three(value: usize) -> kudelma_dsp::voice::Mode 
     }
 }
 
-/// Maps a stored `mode` choice to the allocator's mode. Stored values stay
-/// stable; the allocator falls back when a mode does not fit the voice count.
+/// Maps a `mode` choice to the allocator's mode. Poly is the allocator's
+/// Oldest: a ninth note takes the voice whose note started first.
 pub(crate) fn allocator_mode(value: usize) -> kudelma_dsp::voice::Mode {
     use kudelma_dsp::voice::Mode;
     match value {
@@ -188,7 +174,7 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "mode",
             label: "Mode",
-            description: "Sum or average all voices, or select the last, lowest, or highest playing voice.",
+            description: "Sum every voice, average the held notes, or follow the last, lowest, or highest one.",
             min: 0.0,
             max: 4.0,
             default: 0.0,
@@ -230,6 +216,9 @@ struct Merge {
     order: [u64; 16],
     clock: u64,
     selected: usize,
+    /// The voices Average takes, a bit each: those held now, or held last. 0
+    /// before the first note, which takes them all.
+    averaged: u16,
     mode: usize,
     previous_mode: Option<usize>,
     /// The `retrigger` switch as last set.
@@ -283,10 +272,14 @@ impl Module for Merge {
         let mode = io.param(Self::MODE);
         let retrigger = io.param(Self::RETRIGGER);
         let selected_removed = self.selected >= voices;
+        // With no gate cable nothing says which voices have a note, so the
+        // picture shows none.
+        let gated = io.is_connected(Self::GATE_IN);
         self.selected = self.selected.min(voices - 1);
         // Removed voices have no gate history if the bundle later grows again.
         self.gates[voices..].fill(GateReader::new());
         self.order[voices..].fill(0);
+        self.averaged &= u16::MAX >> (16 - voices);
         self.rows.set_count(voices);
         for frame in 0..io.frames() {
             let mode = mode.map_or(frame, self.mode, |value| value.round().clamp(0.0, 4.0) as usize);
@@ -295,6 +288,7 @@ impl Module for Merge {
             self.previous_mode = Some(mode);
             // Simultaneous rises share an age, so ties retain the lowest index.
             self.clock = self.clock.wrapping_add(1);
+            let mut held = 0;
             for voice in 0..voices {
                 let was_high = self.gates[voice].is_high();
                 let high = self.gates[voice].read(Self::gate(io, voice, frame));
@@ -302,11 +296,16 @@ impl Module for Merge {
                     edge = true;
                     if high {
                         self.order[voice] = self.clock;
+                    }
+                    if high && gated {
                         self.rows.start(voice, f32::NAN);
-                    } else {
-                        self.rows.end(voice);
                     }
                 }
+                self.rows.set_held(voice, high && gated);
+                held |= u16::from(high) << voice;
+            }
+            if held != 0 {
+                self.averaged = held;
             }
             if edge && mode >= 2 {
                 let mut picked = None;
@@ -332,14 +331,17 @@ impl Module for Merge {
                 _ => kudelma_core::Followed::One(self.selected),
             });
             for side in 0..sides {
-                let value = if mode <= 1 {
-                    let mut sum = 0.0;
-                    for voice in 0..voices {
-                        sum += io.voice_input(Self::IN, voice, side)[frame];
+                let read = |voice| io.voice_input(Self::IN, voice, side)[frame];
+                let value = match mode {
+                    0 => (0..voices).fold(0.0, |sum, voice| sum + read(voice)),
+                    1 => {
+                        let taken = |voice: &usize| self.averaged == 0 || self.averaged & (1 << voice) != 0;
+                        let (sum, count) = (0..voices)
+                            .filter(taken)
+                            .fold((0.0, 0.0), |(sum, count), voice| (sum + read(voice), count + 1.0));
+                        sum / count
                     }
-                    if mode == 1 { sum / voices as f32 } else { sum }
-                } else {
-                    io.voice_input(Self::IN, self.selected, side)[frame]
+                    _ => read(self.selected),
                 };
                 io.voice_output(Self::OUT, 0, side)[frame] = value;
             }
@@ -494,7 +496,7 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
             // here, where it does not push that row off its centre.
             Widget::face(4, 0, 0, 0, &SPLIT_FACE),
             Widget::number(4, 0, "first"),
-            Widget::readout_text(0, 4, 12, "voices", split_text).high(3).in_well(2),
+            Widget::readout_text(0, 4, 12, "voices", split_text).high(2).in_well(1),
         ],
     )
     .beside_ports(),
@@ -583,8 +585,8 @@ fn shown_split(read: &kudelma_core::PanelRead<'_>) -> Option<(usize, usize)> {
         .filter(|(first, voices)| *first > 0 && *voices > 0)
 }
 
-/// The two lines in Voice Split's well: how many voices come in, "In: 4
-/// voices", and which outputs carry which, "Out 1 and 2 carry 3 and 4".
+/// The line in Voice Split's well: which outputs carry which voices, "Out 1
+/// and 2 carry 3 and 4".
 fn split_text(read: &kudelma_core::PanelRead<'_>) -> String {
     let Some((first, voices)) = shown_split(read) else {
         return String::new();
@@ -592,13 +594,11 @@ fn split_text(read: &kudelma_core::PanelRead<'_>) -> String {
     let carried = (0..SPLIT_OUTPUTS)
         .filter(|&output| split_voice(first, voices, output).is_some())
         .count();
-    let s = if voices == 1 { "" } else { "s" };
-    let carried = match carried {
+    match carried {
         0 => "No voice on any output".to_string(),
         1 => format!("Out 1 carries {first}"),
         _ => format!("Out {} carry {}", run_words(1, carried), run_words(first, carried)),
-    };
-    format!("In: {voices} voice{s}\n{carried}")
+    }
 }
 
 /// State for `core.voice.split`: the knob's `first`, and what it shows.
@@ -1242,8 +1242,7 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
     inputs: &NOTE_INPUTS,
     outputs: &VOICE_OUTPUTS,
     params: &[
-        voices_param(1.0),
-        mode_param(LEGATO),
+        mode_param(),
         ParamSpec {
             name: "unison",
             label: "Unison",
@@ -1264,8 +1263,7 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::face(0, 0, 12, 5, &NOTES_FACE),
             Widget::select(0, 5, "mode"),
-            Widget::number(6, 5, "voices").wide(3),
-            Widget::number(9, 5, "unison").wide(3),
+            Widget::number(6, 5, "unison").wide(6),
             Widget::light(0, 0, "gate").beside("gate"),
         ],
     ),
@@ -1385,13 +1383,17 @@ impl Module for Assign {
         let capacity = io.output_width(Self::PITCH_OUT).voices.clamp(1, MAX_VOICES);
         self.reader.begin(io, Self::NOTE_INPUTS);
         let inputs = self.reader.inputs();
-        let mode = io.param(Self::MODE);
         let unison = io.param(Self::UNISON);
         for frame in 0..io.frames() {
-            let mode = mode.map_or(frame, self.mode, Self::mode_from);
             let unison = unison.map_or(frame, self.unison, Self::unison_from);
-            self.writer
-                .begin_frame(io, Some(Self::LEVEL_IN), capacity, allocator_mode(mode), unison, frame);
+            self.writer.begin_frame(
+                io,
+                Some(Self::LEVEL_IN),
+                capacity,
+                allocator_mode(self.mode),
+                unison,
+                frame,
+            );
             let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
             let allocator = self.writer.allocator();
             // Note-offs first, so an ending note frees its voice for a new one.

@@ -11,6 +11,7 @@
 // on the attack and mellow as it fades. Why: docs/learn/phase-modulation.md
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Phase mod",
         description: "Two sines locked in ratio: one moves where the other is read, which adds partials.",

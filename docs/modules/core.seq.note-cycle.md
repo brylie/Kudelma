@@ -34,8 +34,7 @@ Plays one phrase of stored notes, round and round or once.
 |---|---|---|---|
 | **Length** (`length`) | 1 bar to 64 bars, whole numbers | 2 bars | How long the phrase is, in bars. Notes past it stay in the phrase and are silent. |
 | **Loop** (`loop`) | Off or On | On | On, the phrase goes round while Play is high. Off, it plays once. |
-| **Voices** (`voices`) | 1 to 16, whole numbers | 8 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Oldest | How a single voice articulates notes. With more voices, the oldest note gives way. |
+| **Mode** (`mode`) | Poly, Legato, or Retrigger | Poly | How notes meet: they sound together, or one plays at a time. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks which notes with a chance below 100% play. The same seed plays the same way each time. |
 
 ## Panel
@@ -45,7 +44,7 @@ Plays one phrase of stored notes, round and round or once.
 - Note picture face
 - Number: **Length** (`length`)
 - Toggle: **Loop** (`loop`)
-- Number: **Voices** (`voices`)
+- Select: **Mode** (`mode`)
 - Light: **Gate** (`gate`): Lit while a note plays.
 - Light: **Ended** (`ended`): Flashes when the phrase comes to its end.
 
@@ -53,7 +52,7 @@ Plays one phrase of stored notes, round and round or once.
 
 ## When to use it
 
-Use it to play a melody, a bass line, or chords while your hands do something else. It holds one phrase of notes and plays it on up to 16 voices. A new one holds a two-bar tune, so you hear it as soon as it reaches a synth.
+Use it to play a melody, a bass line, or chords while your hands do something else. It holds one phrase of notes and plays it, chords too. A new one holds a two-bar tune, so you hear it as soon as it reaches a synth.
 
 - **With no cables,** it follows the song: the phrase starts at bar 1 and goes round.
 - **With a trigger in Play,** it plays the phrase once. With a gate and Loop on, it goes round while the gate is high. With Loop off, it plays to its end, also when the gate falls.
@@ -70,6 +69,7 @@ The phrase of a new Note Cycle on a soft saw, round and round.
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "One Phrase"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),

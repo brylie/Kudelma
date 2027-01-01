@@ -426,9 +426,12 @@ fn inspector_ports_are_one_line_each() {
         panic!("the Multimode Filter's rows");
     };
     let input = &rows.ports[0];
-    assert_eq!((input.label, input.details.as_str()), ("In", "audio, \u{2212}1 to 1"));
+    assert_eq!(
+        (input.label, input.details.as_str()),
+        ("In", "audio, \u{2212}1 to 1 \u{b7} Polyphonic")
+    );
     assert!(input.description.starts_with("The audio to filter."));
-    assert!(ui.text("audio, \u{2212}1 to 1").is_some());
+    assert!(ui.text("audio, \u{2212}1 to 1 \u{b7} Polyphonic").is_some());
     assert!(ui.text(&rows.kind).is_none(), "no raw type line");
 }
 

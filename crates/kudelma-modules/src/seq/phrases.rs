@@ -9,7 +9,7 @@ use super::note_cycle::phrase::PHRASE;
 use super::note_cycle::place::Gate;
 use super::voices::{Playing, Shown, Voices};
 use crate::rand::{Streams, seed_from, seed_param};
-use crate::voice::{VOICE_OUTPUTS, voices_param};
+use crate::voice::{VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
     BlockFlag, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, FaceDraw,
@@ -18,7 +18,7 @@ use kudelma_core::{
     PortSpec, ProcessContext, SignalType, Widget, data_index, input_index, output_index, param_index,
 };
 use kudelma_dsp::random::Rng;
-use kudelma_dsp::voice::{MAX_VOICES, Mode};
+use kudelma_dsp::voice::MAX_VOICES;
 use turns::{ChangeAt, Heard, PHRASES, Settings, StopAfter, Turns};
 
 mod count;
@@ -259,20 +259,7 @@ pub static PHRASE_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .shown_when("stop_after", &[1, 2]),
-        voices_param(8.0),
-        ParamSpec {
-            name: "mode",
-            label: "Mode",
-            description: "With one voice, whether a note that overlaps the last one is struck again. With more, the oldest note gives way.",
-            min: 0.0,
-            max: 2.0,
-            default: 0.0,
-            unit: "",
-            options: ParamOptions::DEFAULT,
-        }
-        .integer()
-        .choices(&["Oldest", "Legato", "Retrigger"])
-        .choices_by_count("voices", 1),
+        mode_param_of_three(),
         seed_param(
             "Picks what Random marks, and which notes with a chance below 100% play. The same seed plays the same way each time.",
         ),
@@ -297,19 +284,18 @@ pub static PHRASE_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
             Widget::face(0, 0, 27, 6, &FACE),
             Widget::letters(0, 6, "phrases"),
             // One place: the tile shows the length of the phrase that is edited.
-            Widget::number(0, 8, "length_a").wide(5),
-            Widget::number(0, 8, "length_b").wide(5),
-            Widget::number(0, 8, "length_c").wide(5),
-            Widget::number(0, 8, "length_d").wide(5),
-            Widget::number(0, 8, "length_e").wide(5),
-            Widget::number(0, 8, "length_f").wide(5),
-            Widget::number(0, 8, "length_g").wide(5),
-            Widget::number(0, 8, "length_h").wide(5),
-            Widget::select(5, 8, "change_at").wide(6),
-            Widget::toggle(12, 8, "keep_place"),
-            Widget::select(15, 8, "stop_after").wide(5),
-            Widget::number(20, 8, "stop_count").wide(4),
-            Widget::number(24, 8, "voices").wide(3),
+            Widget::number(0, 8, "length_a").wide(6),
+            Widget::number(0, 8, "length_b").wide(6),
+            Widget::number(0, 8, "length_c").wide(6),
+            Widget::number(0, 8, "length_d").wide(6),
+            Widget::number(0, 8, "length_e").wide(6),
+            Widget::number(0, 8, "length_f").wide(6),
+            Widget::number(0, 8, "length_g").wide(6),
+            Widget::number(0, 8, "length_h").wide(6),
+            Widget::select(6, 8, "change_at").wide(7),
+            Widget::toggle(14, 8, "keep_place"),
+            Widget::select(17, 8, "stop_after").wide(6),
+            Widget::number(23, 8, "stop_count").wide(4),
             Widget::light(0, 0, "gate").beside("gate"),
             Widget::light(0, 0, "started").beside("start"),
             Widget::light(0, 0, "finished").beside("done"),
@@ -523,16 +509,6 @@ impl PhraseSequencer {
     }
 }
 
-/// How the voices give way, for a value of `mode`. The allocator reads each one
-/// as Oldest with more than one voice, and Oldest as Legato with one.
-fn voice_mode(value: usize) -> Mode {
-    match value {
-        0 => Mode::Oldest,
-        2 => Mode::Retrigger,
-        _ => Mode::Legato,
-    }
-}
-
 impl Module for PhraseSequencer {
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let [pitch, ..] = Self::VOICE_OUTS;
@@ -542,13 +518,12 @@ impl Module for PhraseSequencer {
         let phase_cabled = has_cable(Self::BAR_PHASE_IN);
         let play_cabled = has_cable(Self::PLAY_IN);
         let select_cabled = has_cable(Self::SELECT_IN);
-        let [count, change_at, keep_place, stop, times, mode, seed] = [
+        let [count, change_at, keep_place, stop, times, seed] = [
             Self::COUNT,
             Self::CHANGE_AT,
             Self::KEEP_PLACE,
             Self::STOP_AFTER,
             Self::STOP_COUNT,
-            Self::MODE,
             Self::SEED,
         ]
         .map(|at| io.param(at));
@@ -600,8 +575,8 @@ impl Module for PhraseSequencer {
                 length: step.length,
                 play: step.play,
             };
-            let mode = voice_mode(mode.map_or(frame, base.mode, |value| choice(value, 2)));
-            self.voices.frame(capacity, mode, self.rate, playing);
+            self.voices
+                .frame(capacity, allocator_mode_of_three(base.mode), self.rate, playing);
             self.place = step.place as f32;
             if frame + 1 == io.frames() {
                 self.next = self.turns.coming(&set);

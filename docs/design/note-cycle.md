@@ -21,7 +21,7 @@ A module that plays one phrase of notes, by itself, from a trigger, or along a p
 | Inputs | `phase` (default own phase), `play` (gate, default high), `reset` (trigger, default the Transport's reset) |
 | Outputs | `pitch`, `gate`, `velocity` (bundles), `end` (trigger) |
 | ID | `core.seq.note-cycle` |
-| Parameters | `length`: 1 to 64 whole bars, default 2. `loop`: on (default), off. `voices`: 1 to 16, default 8. In the inspector: `mode`, with Legato and Retrigger at 1 voice, and hidden with more, where the oldest note gives way ([polyphony](polyphony.md#allocation), rule 20), and `seed`, for the chances |
+| Parameters | `length`: 1 to 64 whole bars, default 2. `loop`: on (default), off. In the inspector: `mode`: Poly (default), Legato, or Retrigger ([polyphony](polyphony.md#allocation), rule 20), and `seed`, for the chances |
 | Data | One clip of [notes](module-data.md#notes) |
 
 ## The tile

@@ -7,6 +7,7 @@
 // The app opens it and shows one level at a time (#51, slice 2).
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Nested subtractive",
         description: "The subtractive voice as three levels of sub-patch, a Voice holding a Filter.",

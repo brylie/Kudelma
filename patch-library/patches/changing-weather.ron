@@ -17,6 +17,7 @@
 // clouds, and hear the other tune take over.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Changing Weather",
         description: "A gentle tune in three-four time, with two Scenes. The first makes the sound clear and bright. Four bars later the second lets the tune wander. Listen for the light first, then for the new notes. Both go back the same way.",
@@ -42,7 +43,7 @@ Patch(
                 Steps(on: [0, 1, 2, 3, 4, 5], values: [0.9, 0.4, 0.6, 0.7, 0.5, 0.55]),
             ]),
         }, position: Some((420.0, 0.0))),
-        PatchModule(id: 8, kind: "core.voice.assign@1", params: {"voices": 3.0, "mode": "Oldest"}, position: Some((2580.0, 0.0))),
+        PatchModule(id: 8, kind: "core.voice.assign@1", position: Some((2580.0, 0.0))),
         PatchModule(id: 9, kind: "core.acoustic.bars@1", label: Some("Vibraphone"), params: {"instrument": "Vibraphone", "hardness": 0.15, "ring": 0.8}, position: Some((2900.0, 0.0))),
         PatchModule(id: 10, kind: "core.voice.merge@1", position: Some((3320.0, 0.0))),
         PatchModule(id: 11, kind: "core.filter.multimode@2", label: Some("Vibraphone filter"), params: {"cutoff": 700.0, "resonance": 0.1}, position: Some((3620.0, 0.0))),

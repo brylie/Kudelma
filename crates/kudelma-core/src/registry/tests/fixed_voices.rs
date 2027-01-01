@@ -77,17 +77,13 @@ fn the_registry_refuses_what_a_fixed_width_cannot_mean() {
         &[port("out", SignalType::Pitch).with_channels(Channels::FixedVoices(17))],
         &[],
     );
-    static WITH_VOICES: ModuleDescriptor = module(
-        &[],
-        &[FOUR],
-        &[param("voices", 1.0, 16.0, 4.0, "").integer().shapes_graph()],
-    );
+    static WITH_VOICES: ModuleDescriptor = module(&[], &[FOUR], &[param("voices", 1.0, 16.0, 4.0, "").counts_voices()]);
     static PER_CHANNEL: ModuleDescriptor = module(&[port("in", SignalType::Pitch)], &[FOUR], &[]);
     for (descriptor, words) in [
         (&ON_INPUT, "an input cannot be FixedVoices"),
         (&NONE, "a FixedVoices output has 1 to 16 voices"),
         (&TOO_MANY, "a FixedVoices output has 1 to 16 voices"),
-        (&WITH_VOICES, "it has no voices parameter"),
+        (&WITH_VOICES, "no parameter counts them"),
         (&PER_CHANNEL, "needs Voices or Downmix inputs"),
     ] {
         let reason = refused(descriptor);

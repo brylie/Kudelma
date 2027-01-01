@@ -11,6 +11,7 @@
 // into Modulator to replace the own sine, and it follows what it plays.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Ring Pad",
         description: "A pad with a slow Ring Modulator for tremolo and a fast one for a metallic ring.",

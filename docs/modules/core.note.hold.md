@@ -41,8 +41,7 @@ Sets or scales how long notes last, or keeps them sounding after the keys are re
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/4 | How long each note lasts, as a note length at the tempo when it starts. |
 | **Factor** (`factor`) | 1 to 8 | 2 | How many times longer than its key each note lasts. |
 | **Latch** (`latch`) | Off or On | Off | On: notes keep sounding after their keys are released, until the next key is pressed. |
-| **Voices** (`voices`) | 1 to 16, whole numbers | 8 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Oldest | How a single voice articulates notes. With more voices, the oldest note gives way. |
+| **Mode** (`mode`) | Poly, Legato, or Retrigger | Poly | How notes meet: they sound together, or one plays at a time. |
 
 ## Panel
 
@@ -54,7 +53,6 @@ Sets or scales how long notes last, or keeps them sounding after the keys are re
 - Knob: **Length** (`length`)
 - Select: **Note length** (`note`)
 - Knob: **Factor** (`factor`)
-- Number: **Voices** (`voices`)
 - Toggle: **Latch** (`latch`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
@@ -67,7 +65,7 @@ Put it between a note source and a synth to change how long notes last. It reads
 - **Hold** is a sustain pedal. Patch a MIDI controller on controller 64 to it, and released notes ring until the pedal comes up.
 - **Latch** keeps the notes of the last chord sounding after the hands leave the keys, until the next chord. Before an arpeggiator, it keeps a pattern going.
 - A key pressed again on a note that still sounds restarts that note instead of playing it twice.
-- With more notes than **Voices**, the oldest note gives way. A [Voice Assigner](core.voice.assign.md) after the module can take the quietest voice instead.
+- Eight notes can sound at once. A ninth takes the place of the one that started first. A [Voice Assigner](core.voice.assign.md) after the module can take the quietest voice instead.
 
 ## Example patch
 
@@ -76,6 +74,7 @@ Notes from a MIDI keyboard with a sustain pedal on controller 64, each held twic
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Pedal and long notes"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),

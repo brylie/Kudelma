@@ -18,6 +18,7 @@
 // the other tune take over.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Slow Shutters",
         description: "One Scene opens the filters on a slow harp line and a soft pad, then closes them again. Listen as the sound gets brighter: other notes slip into the harp's tune, and they leave again as it darkens.",
@@ -45,7 +46,7 @@ Patch(
         PatchModule(id: 7, kind: "core.pitch.quantise@1", position: Some((1820.0, -960.0))),
         PatchModule(id: 8, kind: "core.gate.chance@1", label: Some("How much of it"), params: {"chance": 0.0, "latch": "On", "seed": 19.0}, position: Some((1500.0, -480.0))),
         PatchModule(id: 9, kind: "core.route.selector@1", label: Some("Written or other"), params: {"mode": "Select", "count": 2.0, "fade": 0.0}, position: Some((2200.0, -700.0))),
-        PatchModule(id: 10, kind: "core.voice.assign@1", params: {"voices": 4.0, "mode": "Oldest"}, position: Some((2580.0, 0.0))),
+        PatchModule(id: 10, kind: "core.voice.assign@1", position: Some((2580.0, 0.0))),
         PatchModule(id: 11, kind: "core.acoustic.harp@1", label: Some("Harp"), params: {"hardness": 0.2, "ring": 1.2}, position: Some((2900.0, 0.0))),
         PatchModule(id: 12, kind: "core.voice.merge@1", position: Some((3320.0, 0.0))),
         PatchModule(id: 13, kind: "core.filter.multimode@2", label: Some("Harp filter"), params: {"cutoff": 600.0, "resonance": 0.1}, position: Some((3620.0, 0.0))),
@@ -53,7 +54,7 @@ Patch(
         PatchModule(id: 15, kind: "core.osc.oscillator@1", label: Some("Bass"), params: {"shape": "Triangle", "octave": -2.0}, position: Some((1500.0, 620.0))),
         PatchModule(id: 16, kind: "core.mod.envelope@1", label: Some("Bass level"), params: {"attack": 0.02, "decay": 1.1, "sustain": 0.35, "release": 0.5}, position: Some((1500.0, 1060.0))),
         PatchModule(id: 17, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((2100.0, 620.0))),
-        PatchModule(id: 18, kind: "core.seq.chords@1", label: Some("One chord in two bars"), params: {"division": 1.0, "steps": 8.0, "voices": 4.0, "octave": -1.0, "hold_shared": "On"}, data: {
+        PatchModule(id: 18, kind: "core.seq.chords@1", label: Some("One chord in two bars"), params: {"division": 1.0, "steps": 8.0, "octave": -1.0, "hold_shared": "On"}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale7"),
                 2: Chord(root: Degree(4), shape: "scale7"),

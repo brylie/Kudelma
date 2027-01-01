@@ -67,7 +67,7 @@ fn bundle_cable_and_inspector_use_compiled_voice_width() {
         model
             .ports
             .iter()
-            .any(|port| port.direction == "Output" && port.details.ends_with("8 voices"))
+            .any(|port| port.direction == "Output" && port.details.ends_with("Polyphonic"))
     );
 }
 

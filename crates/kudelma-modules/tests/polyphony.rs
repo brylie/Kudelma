@@ -17,6 +17,8 @@ mod mixers;
 mod narrow_cables;
 #[path = "polyphony/newest.rs"]
 mod newest;
+#[path = "polyphony/notes.rs"]
+mod notes;
 #[path = "polyphony/staged.rs"]
 mod staged;
 #[path = "polyphony/structural.rs"]
@@ -648,7 +650,6 @@ fn voice_level_feedback_delay_follows_the_declared_id_tie_break() {
             };
             let (note_gate, note_level) = (output!(midi::NOTE_IN, "gate"), input!(midi::NOTE_IN, "level"));
             let (envelope_gate, envelope_out) = (input!(env::ENVELOPE, "gate"), output!(env::ENVELOPE, "out"));
-            c.set(note, param!(midi::NOTE_IN, "voices"), 8.0).unwrap();
             c.set(note, param!(midi::NOTE_IN, "mode"), 1.0).unwrap();
             c.connect_ports(note, note_gate, envelope, envelope_gate).unwrap();
             c.connect_ports(envelope, envelope_out, note, note_level).unwrap();

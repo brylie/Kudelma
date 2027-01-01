@@ -73,8 +73,7 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
         },
     ],
     params: &[
-        crate::voice::voices_param(1.0),
-        crate::voice::mode_param(voice::LEGATO),
+        crate::voice::mode_param(),
         listen_param("The MIDI channel to listen to, from 1 to 16. 0 listens to all."),
         ParamSpec {
             name: "bend_range",
@@ -106,8 +105,7 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
         8,
         &[
             Widget::face(0, 0, 12, 5, &voice::NOTES_FACE),
-            Widget::select(1, 5, "mode"),
-            Widget::number(8, 5, "voices").wide(3),
+            Widget::select(3, 5, "mode"),
             Widget::light(0, 0, "gate").beside("gate"),
         ],
     ),
@@ -599,14 +597,12 @@ impl Module for NoteIn {
         let capacity = io.output_width(Self::PITCH).voices;
         let channel = io.param(Self::CHANNEL);
         let bend_range = io.param(Self::BEND_RANGE);
-        let mode = io.param(Self::MODE);
         let sustain = io.param(Self::SUSTAIN);
         let mut events = ctx.midi_indexed().peekable();
         let mut event_position = None;
         for frame in 0..io.frames() {
             let listen = channel.map_or(frame, self.channel, |v| v.round().clamp(0.0, 16.0) as u8);
             let range = bend_range.at_or(frame, self.bend_range);
-            let mode = mode.map_or(frame, self.mode, |v| v.round().clamp(0.0, 3.0) as usize);
             let sustain = sustain.map_or(frame, self.sustain, |v| v >= 0.5);
             // With the setting off, no pedal is down and nothing waits.
             if !sustain {
@@ -618,7 +614,7 @@ impl Module for NoteIn {
             let resized = self.allocator.voices().len() != capacity;
             let mut refresh = resized || self.previous_range != Some(range);
             self.allocator
-                .configure(capacity, crate::voice::allocator_mode(mode), 1);
+                .configure(capacity, crate::voice::allocator_mode(self.mode), 1);
             if resized {
                 self.retain_sounding_keys();
                 // Preserve the surviving output when crossing mono's last-note velocity rule.
@@ -676,7 +672,7 @@ impl Module for NoteIn {
         match index {
             Self::CHANNEL => self.channel = value.round() as u8,
             Self::BEND_RANGE => self.bend_range = value,
-            Self::MODE => self.mode = value.round() as usize,
+            Self::MODE => self.mode = value.round().clamp(0.0, 3.0) as usize,
             Self::SUSTAIN => self.sustain = value >= 0.5,
             _ => {}
         }

@@ -300,12 +300,9 @@ pub(crate) const FACES: Faces = Faces {
         cell: 20.0,
         gap: 4.0,
         row_gap: 8.0,
-        edge: 1.5,
         bar: 3.0,
         bar_gap: 1.5,
         ring: 2.0,
-        pad: 4.0,
-        name_gap: 3.0,
         text: hex(0x15171B),
     },
     stored: FaceStored {
@@ -328,7 +325,6 @@ pub(crate) const FACES: Faces = Faces {
         band: 6.0,
         dot: 10.0,
         edge: 1.0,
-        apart: 12.0,
     },
     copies: FaceCopies {
         pad: 12.0,
@@ -362,8 +358,6 @@ pub(crate) const FACES: Faces = Faces {
     slides: FaceSlides {
         pad: 8.0,
         row: 22.0,
-        named: 12.0,
-        names: 14.0,
         dot: 9.0,
         edge: 1.5,
         bar: 3.0,

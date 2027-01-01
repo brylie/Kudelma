@@ -142,7 +142,7 @@ fn check_ring(d: &ModuleDescriptor, widget: &WidgetView, cell: Rect, letters: &[
 fn no_focus_ring_covers_a_letter() {
     let mut rings = 0;
     let mut boxed_values = 0;
-    for (d, values, tile) in tiles(built_in(), default_and_eight_voices) {
+    for (d, values, tile) in tiles(built_in(), at_defaults) {
         let letters = letters_of(d, &values, &tile);
         boxed_values += check_boxed_values(d, &tile, &letters);
         for (index, widget) in tile.panel.widgets.iter().enumerate() {
@@ -173,7 +173,7 @@ fn a_band_controls_ring_clears_the_plot_and_its_neighbours() {
         a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
     };
     let mut checked = 0;
-    for (d, _, tile) in tiles(built_in(), default_and_eight_voices) {
+    for (d, _, tile) in tiles(built_in(), at_defaults) {
         let widgets = &tile.panel.widgets;
         let band: Vec<(usize, kudelma_ui_core::Rect)> = widgets
             .iter()
@@ -232,7 +232,7 @@ fn a_band_controls_ring_clears_the_plot_and_its_neighbours() {
 #[test]
 fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
     let style = &kudelma_style::DARK;
-    for (d, _, tile) in tiles(built_in(), default_and_eight_voices) {
+    for (d, _, tile) in tiles(built_in(), at_defaults) {
         for (index, widget) in tile.panel.widgets.iter().enumerate() {
             if widget.hidden || !matches!(widget.kind, K::Select { .. } | K::Number { .. }) {
                 continue;

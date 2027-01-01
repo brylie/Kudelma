@@ -130,7 +130,7 @@ pub use face::taps::{
 pub use face::time_trace::TimeTracePicture;
 pub use face::transfer::{TransferLive, TransferPicture};
 pub use face::value_bars::{ValueBarsLive, ValueBarsPicture};
-pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, VoicesPicture};
+pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoicesLive, VoicesPicture};
 pub use face::wave::{WavePicture, stack, stack::StackPicture};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView, Grip,

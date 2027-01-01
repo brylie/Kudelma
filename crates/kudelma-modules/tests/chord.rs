@@ -14,7 +14,7 @@ use kudelma_core::{
 use kudelma_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Step, TimeSignature};
 use kudelma_modules::note::CHORD_SEQUENCER;
 use kudelma_modules::pitch::SCALE;
-use kudelma_modules::{io, math, midi, note, phase, pitch, voice};
+use kudelma_modules::{io, math, note, phase, pitch, test_modules, voice};
 use kudelma_test::{Harness, Render, Signal};
 use std::sync::Arc;
 
@@ -315,25 +315,23 @@ fn every_cell_plays_what_its_words_name() {
     assert_eq!(played(&entries, 2), played(&entries, 1), "step 3 continues A minor");
 }
 
-/// Criterion 484: with `voices` 1 in Legato, G major to C major sounds C4,
+/// Criterion 484: in Legato, G major to C major sounds C4,
 /// the lowest note that arrived, since note-ons go from the highest.
 #[test]
 fn one_legato_voice_plays_the_bass() {
     let render = clocked(&[(0, named("G", "major")), (1, named("C", "major"))], &[10, 500])
-        .param(param!(CHORD_SEQUENCER, "voices"), 1.0)
         .param(param!(CHORD_SEQUENCER, "mode"), LEGATO)
         .check_block_sizes();
     assert_eq!(sounding(&render, 1, 400), [p(7, 0)]);
     assert_eq!(sounding(&render, 1, 600), [p(0, 0)]);
 }
 
-/// With `voices` 1 in Legato, C major 7 to E minor: C4 leaves and nothing
+/// In Legato, C major 7 to E minor: C4 leaves and nothing
 /// arrives, so the voice goes back to a held pitch, E4, legato, with its gate
 /// staying high.
 #[test]
 fn a_legato_voice_falls_back_to_a_held_pitch() {
     let render = clocked(&[(0, named("C", "maj7")), (1, named("E", "minor"))], &[10, 500])
-        .param(param!(CHORD_SEQUENCER, "voices"), 1.0)
         .param(param!(CHORD_SEQUENCER, "mode"), LEGATO)
         .check_block_sizes();
     assert_eq!(sounding(&render, 1, 400), [p(0, 0)]);
@@ -349,7 +347,7 @@ fn a_legato_voice_falls_back_to_a_held_pitch() {
 #[test]
 fn a_stolen_pitch_stays_silent_until_a_rise() {
     let render = clocked(&[(0, named("C", "7")), (1, named("G", "minor"))], &[10, 500])
-        .param(param!(CHORD_SEQUENCER, "voices"), 3.0)
+        .output_voices(3)
         .input(
             input!(CHORD_SEQUENCER, "gate"),
             Signal::from_fn(|f| if (800..820).contains(&f) { 0.0 } else { 1.0 }),
@@ -513,15 +511,19 @@ fn a_bundle_into_phase_is_read_from_voice_one() {
             output_safety: OutputSafety::Off,
             ..EngineConfig::with_sample_rate(1_000.0)
         };
-        let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), config);
+        let mut registry = kudelma_core::Registry::new();
+        kudelma_modules::register_all(&mut registry).unwrap();
+        test_modules::register(&mut registry).unwrap();
+        let mut parts = kudelma_core::create_engine(Arc::new(registry), config);
         let c = &mut parts.controller;
-        let notes = c.add_module(&midi::NOTE_IN).unwrap();
-        c.set(notes, param!(midi::NOTE_IN, "voices"), 4.0).unwrap();
+        let gates = c.add_module(&test_modules::VOICES).unwrap();
+        c.set(gates, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+        c.set(gates, param!(test_modules::VOICES, "value"), 0.0).unwrap();
         let spread = c.add_module(&voice::SPREAD).unwrap();
         common::set_wide(c, spread, param!(voice::SPREAD, "amount"), 0.4);
         c.connect_ports(
-            notes,
-            output!(midi::NOTE_IN, "gate"),
+            gates,
+            output!(test_modules::VOICES, "out"),
             spread,
             input!(voice::SPREAD, "in"),
         )
@@ -628,32 +630,26 @@ fn engine() -> EngineParts {
     parts
 }
 
-/// A Chord of `voices` voices over `entries`, its pitches summed by a Voice
-/// merge into the audio output.
-fn summed_chord(parts: &mut EngineParts, entries: &[(usize, ChordEntry)], voices: f32) -> ModuleId {
+/// A Chord over `entries`, the pitches that sound summed by a Voice merge
+/// into the audio output.
+fn summed_chord(parts: &mut EngineParts, entries: &[(usize, ChordEntry)]) -> ModuleId {
     let c = &mut parts.controller;
     let chord = c.add_module(&note::CHORD_SEQUENCER).unwrap();
     c.set(chord, param!(note::CHORD_SEQUENCER, "voice_leading"), 0.0)
         .unwrap();
     c.set(chord, param!(note::CHORD_SEQUENCER, "hold_shared"), 1.0).unwrap();
-    c.set(chord, param!(note::CHORD_SEQUENCER, "voices"), voices).unwrap();
     c.set_data(chord, data_index!(CHORD_SEQUENCER, "chords"), lane(entries))
         .unwrap();
+    let sounding = c.add_module(&math::MUL).unwrap();
+    for (from, to) in [
+        (output!(note::CHORD_SEQUENCER, "pitch"), input!(math::MUL, "a")),
+        (output!(note::CHORD_SEQUENCER, "gate"), input!(math::MUL, "b")),
+    ] {
+        c.connect_ports(chord, from, sounding, to).unwrap();
+    }
     let merge = c.add_module(&voice::MERGE).unwrap();
-    c.connect_ports(
-        chord,
-        output!(note::CHORD_SEQUENCER, "pitch"),
-        merge,
-        input!(voice::MERGE, "in"),
-    )
-    .unwrap();
-    c.connect_ports(
-        chord,
-        output!(note::CHORD_SEQUENCER, "gate"),
-        merge,
-        input!(voice::MERGE, "gate"),
-    )
-    .unwrap();
+    c.connect_ports(sounding, output!(math::MUL, "out"), merge, input!(voice::MERGE, "in"))
+        .unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
@@ -715,10 +711,9 @@ fn a_scale_step_follows_the_scale_at_its_entry() {
     let minor = [p(7, 0), p(10, 0), p(2, 1), p(5, 1)];
     let g7 = [p(7, 0), p(11, 0), p(2, 1), p(5, 1)];
     for block in [1, 77, 512] {
-        // A chord of `voices` notes on as many voices, so every voice sounds.
-        let run_on = |voices: f32, multiply: f32, entry: ChordEntry| {
+        let run = |multiply: f32, entry: ChordEntry| {
             let mut parts = engine();
-            let chord = summed_chord(&mut parts, &[(0, entry)], voices);
+            let chord = summed_chord(&mut parts, &[(0, entry)]);
             parts
                 .controller
                 .set(chord, param!(note::CHORD_SEQUENCER, "steps"), 1.0)
@@ -727,7 +722,6 @@ fn a_scale_step_follows_the_scale_at_its_entry() {
             parts.controller.commit().unwrap();
             common::render(&mut parts, 1_500, block, &[]).0
         };
-        let run = |multiply, entry| run_on(4.0, multiply, entry);
         let once = run(1.0, degree(5, "scale7"));
         // The trigger fires on the first frame too, and the first trigger
         // plays the first scale, so bar 1 is in C major.
@@ -747,14 +741,14 @@ fn a_scale_step_follows_the_scale_at_its_entry() {
         );
         let c_minor = [p(0, 0), p(3, 0), p(7, 0)];
         let c_major = [p(0, 0), p(4, 0), p(7, 0)];
-        let named_scale = run_on(3.0, 1.0, named("C", "scale3"));
+        let named_scale = run(1.0, named("C", "scale3"));
         assert!(near(named_scale[250], &c_major), "bar 1, a named scale3, block {block}");
         assert!(near(named_scale[750], &c_minor), "bar 2, a named scale3, block {block}");
         assert!(
             near(named_scale[1_250], &c_major),
             "bar 3, a named scale3, block {block}"
         );
-        let named_twice = run_on(3.0, 2.0, named("C", "scale3"));
+        let named_twice = run(2.0, named("C", "scale3"));
         for frame in [100, 400, 600, 900] {
             assert!(near(named_twice[frame], &c_major), "frame {frame}, block {block}");
         }
@@ -767,7 +761,7 @@ fn a_scale_step_follows_the_scale_at_its_entry() {
 #[test]
 fn a_tuning_change_waits_for_the_next_entry() {
     let mut parts = engine();
-    let chord = summed_chord(&mut parts, &[(0, named("C", "major"))], 3.0);
+    let chord = summed_chord(&mut parts, &[(0, named("C", "major"))]);
     let c = &mut parts.controller;
     c.set(chord, param!(note::CHORD_SEQUENCER, "steps"), 1.0).unwrap();
     let scale = c.add_module(&pitch::SCALE).unwrap();
@@ -797,7 +791,7 @@ fn a_tuning_change_waits_for_the_next_entry() {
 fn the_gate_light_names_its_state() {
     let light = |entries: &[(usize, ChordEntry)], running: bool, gate_cable: bool| {
         let mut parts = engine();
-        let chord = summed_chord(&mut parts, entries, 3.0);
+        let chord = summed_chord(&mut parts, entries);
         let c = &mut parts.controller;
         c.set_running(running).unwrap();
         if gate_cable {

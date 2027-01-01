@@ -198,53 +198,45 @@ fn merge_last_recognizes_readded_voices_after_count_edits() {
 /// Removing the chosen voice selects an active survivor; a still-valid choice stays held.
 #[test]
 fn merge_reselects_only_when_a_width_edit_removes_its_choice() {
-    for mode in [3.0, 4.0] {
-        let mut parts = engine();
-        let c = &mut parts.controller;
-        let source = c.add_module(&midi::NOTE_IN).unwrap();
-        let merge = c.add_module(&voice::MERGE).unwrap();
-        let out = c.add_module(&io::AUDIO_OUT).unwrap();
-        c.set(source, param!(midi::NOTE_IN, "voices"), 3.0).unwrap();
-        c.set(source, param!(midi::NOTE_IN, "bend_range"), 24.0).unwrap();
-        c.set(merge, param!(voice::MERGE, "mode"), mode).unwrap();
-        c.connect_ports(
-            source,
-            output!(midi::NOTE_IN, "pitch"),
-            merge,
-            input!(voice::MERGE, "in"),
-        )
-        .unwrap();
-        c.connect_ports(
-            source,
-            output!(midi::NOTE_IN, "gate"),
-            merge,
-            input!(voice::MERGE, "gate"),
-        )
-        .unwrap();
-        c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
-            .unwrap();
-        c.commit().unwrap();
-        render(&mut parts);
-        for (channel, note) in [(0, 72), (1, 60), (2, 84)] {
-            assert!(parts.midi.send(kudelma_core::MidiEvent::note_on(0, channel, note, 100)));
-        }
-        render(&mut parts);
-        if mode == 4.0 {
-            assert!(parts.midi.send(kudelma_core::MidiEvent::note_off(0, 1, 60)));
-        } else {
-            assert!(parts.midi.send(kudelma_core::MidiEvent::pitch_bend(0, 0, -8192)));
-        }
-        render(&mut parts);
-        parts
-            .controller
-            .set(source, param!(midi::NOTE_IN, "voices"), 2.0)
-            .unwrap();
-        let expected = if mode == 4.0 {
-            kudelma_core::signal::pitch::from_midi_note(72.0)
-        } else {
-            0.0
+    use kudelma_core::testing::{BundleLayout, run_bundles};
+    use kudelma_core::{ModuleConfig, ProcessContext, Width};
+    const FRAMES: usize = 64;
+    let call = |merge: &mut dyn kudelma_core::Module, values: &[f32]| {
+        let width = Width {
+            voices: values.len(),
+            sides: 1,
         };
-        assert_eq!(render(&mut parts), [expected; 512], "mode {mode}");
+        let inputs = BundleLayout::new(vec![width; voice::MERGE.inputs.len()]);
+        let mut channels = vec![vec![1.0; FRAMES]; inputs.channels()];
+        for (voice, value) in values.iter().enumerate() {
+            channels[inputs.index(input!(voice::MERGE, "in").index(), voice, 0)].fill(*value);
+        }
+        let outputs = BundleLayout::new(vec![Width { voices: 1, sides: 1 }; voice::MERGE.outputs.len()]);
+        let mut out = vec![vec![0.0; FRAMES]; outputs.channels()];
+        run_bundles(
+            merge,
+            &ProcessContext::new(48_000.0, FRAMES, &[]),
+            &inputs,
+            &channels.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+            &vec![true; voice::MERGE.inputs.len()],
+            &outputs,
+            &mut out.iter_mut().map(Vec::as_mut_slice).collect::<Vec<_>>(),
+        );
+        out[outputs.index(output!(voice::MERGE, "out").index(), 0, 0)].clone()
+    };
+    // Every gate is high. In Lowest the choice is voice 2, and it stays when
+    // voice 1 moves below it. In Highest it is voice 3, which goes.
+    for (mode, first, then, expected) in [
+        (3.0, [0.1, 0.0, 0.2], [-0.1, 0.0], 0.0),
+        (4.0, [0.1, 0.0, 0.2], [0.1, 0.0], 0.1),
+    ] {
+        let mut merge = voice::MERGE.role.factory().expect("a module")(&ModuleConfig {
+            sample_rate: 48_000.0,
+            max_block: FRAMES,
+        });
+        merge.set_param(param!(voice::MERGE, "mode").index(), mode);
+        call(&mut *merge, &first);
+        assert_eq!(call(&mut *merge, &then), [expected; FRAMES], "mode {mode}");
     }
 }
 
@@ -302,8 +294,6 @@ fn voice_assigner_releases_the_input_voices_a_narrower_cable_drops() {
     c.set(four, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
     c.set(four, param!(test_modules::VOICES, "value"), 1.0).unwrap();
     let assign = c.add_module(&voice::ASSIGN).unwrap();
-    c.set(assign, param!(voice::ASSIGN, "voices"), 8.0).unwrap();
-    c.set(assign, param!(voice::ASSIGN, "mode"), 0.0).unwrap();
     let merge = c.add_module(&voice::MERGE).unwrap();
     c.set(merge, param!(voice::MERGE, "mode"), 1.0).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();

@@ -45,8 +45,7 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 | **Scale steps** (`scale_steps`) | -7 to 7, whole numbers | 0 | How many notes of the scale each repeat moves from the one before. |
 | **Gate length** (`gate_length`) | 0.05 to 1 (shown as 5% to 100%) | 50% | How much of a gap each repeat lasts. |
 | **Scale** (`scale`) | Patch or Own | Patch | Patch: scale steps follow the patch's scale. Own: this module's own scale, over the patch tuning. |
-| **Voices** (`voices`) | 1 to 16, whole numbers | 8 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Oldest | How a single voice articulates notes. With more voices, the oldest note gives way. |
+| **Mode** (`mode`) | Poly, Legato, or Retrigger | Poly | How notes meet: they sound together, or one plays at a time. |
 
 ## Panel
 
@@ -58,7 +57,6 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 - Select: **Mode** (`mode`)
 - Number: **Repeats** (`repeats`)
 - Number: **Scale steps** (`scale_steps`)
-- Number: **Voices** (`voices`)
 - Knob: **Time** (`time`)
 - Select: **Note length** (`note`)
 - Knob: **Gate length** (`gate_length`)
@@ -75,7 +73,7 @@ Put it between a note source and a synth to repeat each note as new notes: an ec
 - **Time mode** sets the gap in seconds, or as a note length at the tempo.
 - **Scale steps** moves each copy along the scale from the one before, so 1 climbs a scale and −2 falls in thirds. It follows the patch scale, or the module's own with Scale set to Own in the inspector.
 - **Gate length** is how much of a gap each copy lasts.
-- Every copy is a note of its own on its own voice, so give it enough **Voices** for the copies that overlap. With too few, the oldest note gives way. A [Voice Assigner](core.voice.assign.md) after the module can take the quietest voice instead.
+- Every copy is a note of its own, and eight can sound at once. A ninth takes the place of the one that started first. A [Voice Assigner](core.voice.assign.md) after the module can take the quietest voice instead.
 
 ## Example patch
 
@@ -84,6 +82,7 @@ A bouncing ball: each note from the keyboard comes back eight times, faster each
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Bouncing notes"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),

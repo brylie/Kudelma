@@ -1,7 +1,7 @@
 //! The sequencer set's entries in the lists of `extreme.rs`.
 
 use super::super::*;
-use kudelma_core::input;
+use kudelma_core::{input, param};
 use kudelma_modules::seq;
 
 /// Why a played phrase differs after a huge value: it really moved.
@@ -17,17 +17,26 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(seq::PHRASE_SEQUENCER, "reset"), PHRASE_MOVES),
 ];
 
-/// The sequencer set's part of [`super::ALL_INPUT_EXCEPTIONS`].
+/// The sequencer set's part of [`super::ALL_INPUT_EXCEPTIONS`]. With one
+/// voice, in Legato and Retrigger, the next note brings each back on busy
+/// inputs.
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: seq::NOTE_CYCLE.id,
         inputs: Inputs::Any,
-        settings: &[],
+        settings: &[(param!(seq::NOTE_CYCLE, "mode"), 0.0)],
         reason: PHRASE_MOVES,
     },
     AllInputException {
         module: seq::PHRASE_SEQUENCER.id,
         inputs: Inputs::Playing,
+        settings: &[(param!(seq::PHRASE_SEQUENCER, "mode"), 0.0)],
+        reason: PHRASE_MOVES,
+    },
+    // On port defaults no next start comes, whatever the mode.
+    AllInputException {
+        module: seq::PHRASE_SEQUENCER.id,
+        inputs: Inputs::DefaultPlaying,
         settings: &[],
         reason: PHRASE_MOVES,
     },

@@ -4,6 +4,7 @@
 // which a test checks (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Cross-modulated pair",
         description: "MIDI Note plays the built-in Cross-modulated pair, a fifth apart with FM and sync, through an envelope.",

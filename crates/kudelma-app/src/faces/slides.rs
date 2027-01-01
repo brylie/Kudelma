@@ -127,21 +127,12 @@ fn tenths_up(seconds: f32) -> f32 {
     (seconds * 10.0 - 1e-3).ceil() / 10.0
 }
 
-/// What a screen reader hears of the voices now: "5 voices, 4 sliding. 7.5
-/// seconds to go."
-fn live_words(live: &SlidesLive, count: usize, sliding: usize) -> String {
-    let voices = if count == 1 {
-        "1 voice".to_string()
-    } else {
-        format!("{count} voices")
-    };
+/// What a screen reader hears of the voices now: "4 sliding. 7.5 seconds to
+/// go."
+fn live_words(live: &SlidesLive, sliding: usize) -> String {
     match sliding {
-        0 if count == 1 => format!("{voices}, there."),
-        0 => format!("{voices}, all there."),
-        _ => format!(
-            "{voices}, {sliding} sliding. {}.",
-            live.words.replace(" s ", " seconds ")
-        ),
+        0 => "All there.".to_string(),
+        _ => format!("{sliding} sliding. {}.", live.words.replace(" s ", " seconds ")),
     }
 }
 
@@ -157,7 +148,7 @@ pub(crate) fn line_now(
     let mut parts = value(d, face, draw, node, count).parts;
     parts.extend(count.map(|count| {
         let (live, sliding) = live((id, widget), face, draw, readings, count);
-        live_words(&live, count, sliding)
+        live_words(&live, sliding)
     }));
     parts.join(" ")
 }
@@ -176,7 +167,7 @@ pub(crate) fn fill(
     let mut said: Vec<String> = picture.parts[1..].to_vec();
     let now = count.map_or_else(SlidesLive::default, |count| {
         let (live, sliding) = live((id, index), face, draw, readings, count);
-        said.push(live_words(&live, count, sliding));
+        said.push(live_words(&live, sliding));
         live
     });
     said.push(super::PRESS_S.to_string());

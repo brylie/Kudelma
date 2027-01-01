@@ -37,12 +37,12 @@ fn clip(notes: &[(f32, f32, f32)]) -> SlotData {
     SlotData::Notes(Arc::new(clip))
 }
 
-/// Adds a Note Cycle of one voice, whose phrase of one bar is `notes`.
+/// Adds a Note Cycle in Legato, whose phrase of one bar is `notes`.
 fn cycle(c: &mut Controller, notes: &[(f32, f32, f32)]) -> ModuleId {
     let cycle = add(
         c,
         &NOTE_CYCLE,
-        &[(param!(NOTE_CYCLE, "length"), 1.0), (param!(NOTE_CYCLE, "voices"), 1.0)],
+        &[(param!(NOTE_CYCLE, "length"), 1.0), (param!(NOTE_CYCLE, "mode"), 1.0)],
     );
     c.set_data(cycle, data!(NOTE_CYCLE, "clip").index(), clip(notes))
         .unwrap();
@@ -168,7 +168,7 @@ fn running() -> TransportSettings {
 /// one voice each.
 fn bench(notes: &[(f32, f32, f32)], frames: usize) -> Harness {
     Harness::new(&NOTE_CYCLE)
-        .param(param!(NOTE_CYCLE, "voices"), 4.0)
+        .output_voices(4)
         .frames(frames)
         .transport(running())
         .param(param!(NOTE_CYCLE, "length"), 1.0)
@@ -483,7 +483,7 @@ fn chance_is_the_same_after_a_reset() {
             .frames(8 * BEAT)
             .transport(running())
             .param(param!(NOTE_CYCLE, "length"), 4.0)
-            .param(param!(NOTE_CYCLE, "voices"), 1.0)
+            .param(param!(NOTE_CYCLE, "mode"), 1.0)
             .param(param!(NOTE_CYCLE, "seed"), seed)
             .data(data!(NOTE_CYCLE, "clip"), SlotData::Notes(Arc::new(clip.0.clone())))
             .transport_reset_at(1.0)
@@ -517,7 +517,7 @@ fn a_new_cycle_plays_a_synth() {
 #[test]
 fn a_new_cycle_holds_two_bars() {
     let render = Harness::new(&NOTE_CYCLE)
-        .param(param!(NOTE_CYCLE, "voices"), 4.0)
+        .output_voices(4)
         .seconds(8.0)
         .transport(TransportSettings {
             running: true,
@@ -622,7 +622,7 @@ fn a_read_out_lights_the_notes_under_its_place() {
     let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), config);
     let c = &mut parts.controller;
     let id = cycle(c, &[(0.0, 0.0, 1.0), (7.0, 0.25, 0.25), (4.0, 0.5, 0.25)]);
-    c.set(id, param!(NOTE_CYCLE, "voices"), 8.0).unwrap();
+    c.set(id, param!(NOTE_CYCLE, "mode"), 0.0).unwrap();
     let value = param!(CONSTANT, "value");
     let [phase, play] = [0.1, 1.0].map(|start| add(c, &CONSTANT, &[(value, start)]));
     for (source, input) in [(phase, input!(NOTE_CYCLE, "phase")), (play, input!(NOTE_CYCLE, "play"))] {
@@ -792,11 +792,7 @@ fn a_heard_note_leaves_the_phrase_alone() {
         let input = vec![0.0; 8 * BEAT];
         let id = std::cell::Cell::new(None);
         let build = |c: &mut Controller, _: ModuleId| {
-            let cycle = add(
-                c,
-                &NOTE_CYCLE,
-                &[(param!(NOTE_CYCLE, "length"), 1.0), (param!(NOTE_CYCLE, "voices"), 4.0)],
-            );
+            let cycle = add(c, &NOTE_CYCLE, &[(param!(NOTE_CYCLE, "length"), 1.0)]);
             let notes = (0..8_u8).map(|index| Note {
                 pitch: 0.0,
                 start: f32::from(index) / 8.0,

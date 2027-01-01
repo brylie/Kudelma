@@ -657,6 +657,23 @@ fn check_opening_ports(descriptor: &ModuleDescriptor) -> Result<(), &'static str
     Ok(())
 }
 
+/// True for a parameter that counts no voices, and for one that gives 1 to 16
+/// for each of its values.
+fn counts_voices_well(param: &ParamSpec) -> bool {
+    use crate::VoiceCount;
+    let most = kudelma_dsp::voice::MAX_VOICES;
+    let Some(count) = param.options.voices else { return true };
+    param.options.integer
+        && param.options.shapes_graph
+        && match count {
+            VoiceCount::Value => param.min == 1.0 && param.max == most as f32,
+            VoiceCount::PerChoice(counts) => {
+                counts.len() == param.options.choices.len()
+                    && counts.iter().all(|&count| (1..=most).contains(&usize::from(count)))
+            }
+        }
+}
+
 /// The rules for ports that carry voices (polyphony spec, rules 3 to 5 and
 /// 12): where a fixed width may be and how wide, which modules may read or
 /// hand out voices, and the `voices` parameter that sets a `Voices` output's
@@ -678,13 +695,8 @@ fn check_voice_ports(descriptor: &ModuleDescriptor) -> Result<(), &'static str> 
     if fixed.clone().any(|voices| !(1..=16).contains(&voices)) {
         return Err("a FixedVoices output has 1 to 16 voices");
     }
-    if fixed.clone().next().is_some()
-        && descriptor
-            .params
-            .iter()
-            .any(|param| param.name == crate::shared_names::VOICES)
-    {
-        return Err("a module with a FixedVoices output hands out no voices, so it has no voices parameter");
+    if fixed.clone().next().is_some() && descriptor.voice_count().is_some() {
+        return Err("a module with a FixedVoices output hands out no voices, so no parameter counts them");
     }
     if descriptor.role.factory().is_none()
         && descriptor
@@ -696,15 +708,15 @@ fn check_voice_ports(descriptor: &ModuleDescriptor) -> Result<(), &'static str> 
         return Err("only DSP modules can own Voices ports");
     }
     if descriptor.outputs.iter().any(|port| port.channels == Channels::Voices)
-        && !descriptor.params.iter().any(|param| {
-            param.name == crate::shared_names::VOICES
-                && param.options.integer
-                && param.options.shapes_graph
-                && param.min == 1.0
-                && param.max == 16.0
-        })
+        && !(descriptor
+            .params
+            .iter()
+            .filter(|param| param.options.voices.is_some())
+            .count()
+            == 1
+            && descriptor.params.iter().all(counts_voices_well))
     {
-        return Err("a Voices output needs a graph-shaping integer voices parameter from 1 to 16");
+        return Err("a Voices output needs one graph-shaping parameter that gives it 1 to 16 voices");
     }
     if descriptor
         .inputs

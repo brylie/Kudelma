@@ -11,8 +11,8 @@ use crate::common;
 
 use common::{busy, every_setting, fed, in_part, in_parts, playing_short_bar, walk_value};
 use kudelma_core::{
-    Channels, Chord, ChordEntry, ChordRoot, ChordShape, InputKey, Lane, MidiEvent, ModuleDescriptor, NoteName,
-    OutputKey, ParamKey, Pattern, SlotData, Step, data, param,
+    Channels, Chord, ChordEntry, ChordRoot, ChordShape, InputKey, Lane, MidiEvent, ModuleDescriptor, ModuleRole,
+    NoteName, OutputKey, ParamKey, Pattern, SlotData, Step, data, param,
 };
 use kudelma_modules::{logic, note, phase, seq};
 use kudelma_test::{Harness, Render, Signal};
@@ -112,8 +112,6 @@ fn number(key: ParamKey, numbers: Numbers) -> Option<f32> {
     }
     match numbers {
         Numbers::Default => None,
-        // More than one voice, and fewer than the notes.
-        Numbers::Moved if key.name() == "voices" => Some(3.0),
         // At the same number as Divide, a count of cycles would not show.
         Numbers::Moved if key == param!(phase::SCALE, "multiply") => None,
         // A store that fills, and a span and a tile that end, within a case.
@@ -132,6 +130,9 @@ fn uncabled(descriptor: &'static ModuleDescriptor, case: Case) -> Harness {
         .voice(2, 3)
         .frames(FRAMES)
         .transport(playing_short_bar());
+    // Room for more than one note, and fewer than play, so one gives way.
+    let small = case.numbers == Numbers::Moved && matches!(descriptor.role, ModuleRole::Notes(_));
+    let harness = if small { harness.output_voices(3) } else { harness };
     let harness = fed(harness, descriptor, 1).midi(messages());
     let harness = if descriptor.id == note::CHORD_SEQUENCER.id {
         harness.data(data!(note::CHORD_SEQUENCER, "chords"), chords())

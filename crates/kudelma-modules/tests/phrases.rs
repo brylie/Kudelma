@@ -76,20 +76,20 @@ fn bench(phrases: &[(Clip, f32)], frames: usize) -> Harness {
     let tile = Harness::new(&TILE)
         .frames(frames)
         .transport(running())
-        .param(param!(TILE, "voices"), 4.0)
+        .output_voices(4)
         .param(param!(TILE, "phrases"), phrases.len() as f32);
     phrases.iter().enumerate().fold(tile, |tile, (at, &(notes, bars))| {
         tile.param(LENGTHS[at], bars).data(CLIPS[at], clip(notes))
     })
 }
 
-/// Adds a Phrase Sequencer of 1 voice to a patch, as [`bench`].
+/// Adds a Phrase Sequencer in Legato to a patch, as [`bench`].
 fn tile(c: &mut Controller, phrases: &[(Clip, f32)]) -> ModuleId {
     let count = phrases.len() as f32;
     let tile = add(
         c,
         &TILE,
-        &[(param!(TILE, "voices"), 1.0), (param!(TILE, "phrases"), count)],
+        &[(param!(TILE, "mode"), 1.0), (param!(TILE, "phrases"), count)],
     );
     for (at, &(notes, bars)) in phrases.iter().enumerate() {
         c.set(tile, LENGTHS[at], bars).unwrap();

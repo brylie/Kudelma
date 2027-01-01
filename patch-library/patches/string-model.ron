@@ -5,6 +5,7 @@
 // which a test checks (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "String model",
         description: "MIDI Note plucks the built-in String model at each note's pitch.",

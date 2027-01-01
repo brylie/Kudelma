@@ -95,7 +95,7 @@ pub(crate) fn words(state: &ChainState, voices: u32) -> ChainWords {
         None => String::new(),
     };
     let readout = if voices > 1 && !readout.is_empty() {
-        format!("{readout} · voice 1 of {voices}")
+        format!("{readout} · voice 1")
     } else {
         readout
     };

@@ -596,10 +596,6 @@ fn a_polyphonic_ring_says_voice_1() {
     let note = app.session.controller.add_module(&midi::NOTE_IN).unwrap();
     app.session
         .controller
-        .set(note, param!(midi::NOTE_IN, "voices"), 3.0)
-        .unwrap();
-    app.session
-        .controller
         .connect_named(note, "pitch", shift, "phase")
         .unwrap();
     app.commit();

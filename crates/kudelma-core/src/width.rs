@@ -149,14 +149,9 @@ pub(crate) fn would_open(graph: &Graph, module: ModuleId, param: usize, value: f
 )]
 fn outputs(graph: &Graph, widths: &Widths, id: ModuleId, opening: bool) -> Vec<Width> {
     let node = graph.node(id).expect("queued modules exist");
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "edge: the copy count, on any module that has one (ADR-0080)"
-    )]
-    let declared = node
-        .descriptor
-        .param_index(crate::shared_names::VOICES)
-        .map_or(1, |i| node.params[i].round().clamp(1.0, 16.0) as usize);
+    let declared = node.descriptor.voice_count().map_or(1, |(index, count)| {
+        count.voices(&node.descriptor.params[index], node.params[index])
+    });
     let bundle_sides = if bundles(node.descriptor) {
         node.descriptor
             .inputs

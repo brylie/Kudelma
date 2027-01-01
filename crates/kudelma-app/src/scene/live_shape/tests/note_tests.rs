@@ -112,8 +112,6 @@ fn the_arpeggiator_follows_the_keys() {
     let mut p = Preview::of(&ARPEGGIATOR);
     let c = &mut p.parts.controller;
     let keys = c.add_module(&NOTE_IN).unwrap();
-    // Room for both keys: it starts with one voice.
-    c.set(keys, param!(NOTE_IN, "voices"), 4.0).unwrap();
     c.connect_ports(keys, output!(NOTE_IN, "pitch"), p.id, input!(ARPEGGIATOR, "pitch"))
         .unwrap();
     c.connect_ports(keys, output!(NOTE_IN, "gate"), p.id, input!(ARPEGGIATOR, "gate"))

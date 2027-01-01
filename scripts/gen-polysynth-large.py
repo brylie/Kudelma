@@ -36,7 +36,7 @@ HEADER = """\
 //
 // How it is laid out. Each chain is one row, left to right in the order the
 // signal flows, and module IDs follow that order:
-// - Row 1: MIDI Note (1) and Voice Assigner (2), both at 8 voices, and an
+// - Row 1: MIDI Note (1) and Voice Assigner (2), both in Poly, and an
 //   Add that puts the shared vibrato on each voice's pitch.
 // - Rows 2 to 5: the four layers, saw, pulse, triangle, and sine. Each has
 //   its own detune (Voice Spread), phase, oscillator, a slow LFO on a Depth and Offset
@@ -55,7 +55,7 @@ HEADER = """\
 //   a Depth and Offset to vibrato's range, and the patch Transport. Each fixed depth
 //   or offset is a Depth and Offset (ADR-0072).
 // Every module from the Voice Assigner to Voice Merge runs once per voice.
-// Hover over an output in a layer to see "8 voices".
+// Hover over an output in a layer to see "Polyphonic".
 //
 // MIDI Note into a Voice Assigner is here so the benchmark measures the
 // assigner. It is not a pattern to copy: MIDI Note already gives each note
@@ -102,9 +102,9 @@ class Patch:
 
     def ron(self):
         """The patch as RON text."""
-        lines = [HEADER.rstrip("\n"), "Patch(", "    version: 1,", "    metadata: Metadata(",
+        lines = [HEADER.rstrip("\n"), "Patch(", "    version: 1,", "    upgrades: 21,", "    metadata: Metadata(",
                  '        name: "Layered polysynth (benchmark)",',
-                 '        description: "An eight-voice polysynth with four layers and an effect chain, used to measure the engine.",',
+                 '        description: "A polysynth with four layers and an effect chain, used to measure the engine.",',
                  '        authors: ["Kudelma contributors"],', '        tags: ["polyphonic", "benchmark"],',
                  '        license: "CC0-1.0",', "    ),",
                  "    modules: ["]
@@ -187,9 +187,9 @@ MASTER_GAIN = 0.3
 def build():
     """The layered polysynth, in signal order."""
     p = Patch()
-    note = p.add(0, 0, "core.io.midi-note", {"voices": 8.0, "mode": "Oldest"}, comment="8 voices, Oldest mode.")
-    assign = p.add(0, 1, "core.voice.assign", {"voices": 8.0, "mode": "Oldest", "unison": 1.0},
-                   comment="8 voices, Oldest mode: measured here, not a pattern to copy.")
+    note = p.add(0, 0, "core.io.midi-note", {}, comment="Poly: each key has its own voice.")
+    assign = p.add(0, 1, "core.voice.assign", {"unison": 1.0},
+                   comment="Poly: measured here, not a pattern to copy.")
     for port in ["pitch", "gate", "velocity", "pressure", "timbre"]:
         p.cable(note, port, assign, port)
     vibrato_pitch = p.add(0, 2, "core.math.add", comment="Each voice's pitch with the shared vibrato.")

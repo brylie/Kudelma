@@ -11,6 +11,7 @@ mod escape_time;
 mod note_ports;
 mod old_module;
 mod phase_warp;
+mod voices;
 mod wandering_particle;
 
 use crate::Patch;
@@ -43,6 +44,16 @@ const STEPS: &[Step] = &[
         title: "Drum",
         change: drums::change,
     },
+    voices::STEPS[0],
+    voices::STEPS[1],
+    voices::STEPS[2],
+    voices::STEPS[3],
+    voices::STEPS[4],
+    voices::STEPS[5],
+    voices::STEPS[6],
+    voices::STEPS[7],
+    voices::STEPS[8],
+    voices::STEPS[9],
 ];
 
 /// One change of one kind of module.

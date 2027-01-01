@@ -495,7 +495,6 @@ fn lean_of_eight_voices(seed: f32) -> f64 {
     let c = &mut parts.controller;
     // No note comes in, so all eight voices rest at one pitch.
     let note = c.add_module(&NOTE_IN).unwrap();
-    c.set(note, param!(NOTE_IN, "voices"), 8.0).unwrap();
     let oscillator = c.add_module(&OSCILLATOR).unwrap();
     for (knob, value) in [
         (param!(OSCILLATOR, "unison"), 7.0),

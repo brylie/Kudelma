@@ -109,18 +109,9 @@ fn built_in() -> impl Iterator<Item = &'static ModuleDescriptor> {
     modules.into_iter()
 }
 
-/// Every built-in module's parameter values at their defaults, and again at
-/// eight voices where it has a voice count, which changes its choices.
-fn default_and_eight_voices(d: &kudelma_core::ModuleDescriptor) -> Vec<Vec<f32>> {
-    let defaults: Vec<f32> = d.params.iter().map(|p| p.default).collect();
-    match d.param_index("voices") {
-        Some(voices) => {
-            let mut eight = defaults.clone();
-            eight[voices] = 8.0;
-            vec![defaults, eight]
-        }
-        None => vec![defaults],
-    }
+/// A module's parameter values at their defaults, as the one case of it.
+fn at_defaults(d: &kudelma_core::ModuleDescriptor) -> Vec<Vec<f32>> {
+    vec![d.params.iter().map(|p| p.default).collect()]
 }
 
 /// How far a line's letters reach above the middle of the line, below it

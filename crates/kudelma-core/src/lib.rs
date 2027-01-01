@@ -229,6 +229,7 @@ pub use descriptor::Tempo;
 pub use descriptor::TextSpec;
 pub use descriptor::TraceScale;
 pub use descriptor::Undocumented;
+pub use descriptor::VoiceCount;
 pub use descriptor::WAVETABLE_FRAME;
 pub use descriptor::Widget;
 pub use descriptor::WidgetKind;

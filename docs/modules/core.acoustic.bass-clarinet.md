@@ -69,9 +69,10 @@ Play E2 on the on-screen keyboard. Move **Brightness** by hand or with the MIDI 
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "A low E"),
     modules: [
-        PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"octave": -2}),
+        PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"mode": "Legato", "octave": -2}),
         PatchModule(id: 2, kind: "core.io.midi-controller@1", params: {"controller": 1}),
         PatchModule(id: 3, kind: "core.acoustic.bass-clarinet@1"),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

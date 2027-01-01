@@ -10,10 +10,10 @@ fn gate(on: usize, off: usize) -> Signal {
 }
 
 /// The assigner at `voices` output voices in `mode`.
-fn assigner(voices: f32, mode: f32) -> Harness {
+fn assigner(voices: usize, mode: f32) -> Harness {
     Harness::new(&ASSIGN)
         .frames(1024)
-        .param(param!(ASSIGN, "voices"), voices)
+        .output_voices(voices)
         .param(param!(ASSIGN, "mode"), mode)
 }
 
@@ -51,7 +51,7 @@ fn rises(render: &Render, voices: usize) -> usize {
 /// voice, so release tails overlap, and a released voice holds its pitch.
 #[test]
 fn a_mono_sequence_rotates_over_eight_voices() {
-    let render = assigner(8.0, 0.0)
+    let render = assigner(8, 0.0)
         .input(input!(ASSIGN, "pitch"), Signal::from_fn(|f| (f / 100) as f32 * 0.01))
         .input(
             input!(ASSIGN, "gate"),
@@ -75,7 +75,7 @@ fn a_mono_sequence_rotates_over_eight_voices() {
 /// pressure on the input voice reaches both output voices.
 #[test]
 fn unison_takes_and_releases_voices_together() {
-    let render = assigner(8.0, 0.0)
+    let render = assigner(8, 0.0)
         .param(param!(ASSIGN, "unison"), 2.0)
         .input(input!(ASSIGN, "pitch"), Signal::constant(0.1))
         .input(input!(ASSIGN, "gate"), gate(100, 400))
@@ -101,7 +101,7 @@ fn unison_takes_and_releases_voices_together() {
 /// with no retrigger.
 #[test]
 fn a_held_gate_follows_its_pitch_without_a_retrigger() {
-    let render = assigner(8.0, 0.0)
+    let render = assigner(8, 0.0)
         .input(input!(ASSIGN, "pitch"), Signal::from_fn(|f| f as f32 * 0.0001))
         .input(input!(ASSIGN, "gate"), gate(100, 900))
         .check_block_sizes();
@@ -114,7 +114,7 @@ fn a_held_gate_follows_its_pitch_without_a_retrigger() {
 /// Two input voices on one pitch are two notes on two output voices.
 #[test]
 fn two_input_voices_on_one_pitch_are_two_notes() {
-    let render = assigner(8.0, 0.0)
+    let render = assigner(8, 0.0)
         .bundle_input(
             input!(ASSIGN, "pitch"),
             vec![Signal::constant(0.1), Signal::constant(0.1)],
@@ -128,7 +128,7 @@ fn two_input_voices_on_one_pitch_are_two_notes() {
 /// the two voices left over stay free.
 #[test]
 fn unison_three_on_eight_voices_steals_whole_groups() {
-    let render = assigner(8.0, 0.0)
+    let render = assigner(8, 0.0)
         .param(param!(ASSIGN, "unison"), 3.0)
         .bundle_input(
             input!(ASSIGN, "pitch"),
@@ -146,7 +146,7 @@ fn unison_three_on_eight_voices_steals_whole_groups() {
 /// Five held notes into 4 voices, the fifth at frame 300, with voice 3 (not
 /// the oldest) the quietest on `level`.
 fn quietest(level: bool) -> Render {
-    let mut h = assigner(4.0, 1.0)
+    let mut h = assigner(4, 1.0)
         .bundle_input(
             input!(ASSIGN, "pitch"),
             (0..5).map(|v| Signal::constant(v as f32 * 0.1)).collect(),
@@ -179,7 +179,7 @@ fn quietest_steals_by_level_and_falls_back_to_oldest() {
 /// A 4-voice pitch bundle with a mono gate is a 4-note chord on one edge.
 #[test]
 fn a_pitch_bundle_with_a_mono_gate_plays_a_chord() {
-    let render = assigner(8.0, 0.0)
+    let render = assigner(8, 0.0)
         .bundle_input(
             input!(ASSIGN, "pitch"),
             (0..4).map(|v| Signal::constant(v as f32 * 0.1)).collect(),
@@ -193,7 +193,7 @@ fn a_pitch_bundle_with_a_mono_gate_plays_a_chord() {
 /// With no cable on `gate`, nothing plays.
 #[test]
 fn nothing_plays_without_a_gate_cable() {
-    let render = assigner(8.0, 0.0)
+    let render = assigner(8, 0.0)
         .bundle_input(
             input!(ASSIGN, "pitch"),
             (0..4).map(|v| Signal::constant(v as f32 * 0.1)).collect(),
@@ -207,7 +207,7 @@ fn nothing_plays_without_a_gate_cable() {
 /// notes sound.
 #[test]
 fn sixteen_input_voices_steal_into_four() {
-    let render = assigner(4.0, 0.0)
+    let render = assigner(4, 0.0)
         .bundle_input(
             input!(ASSIGN, "pitch"),
             (0..16).map(|v| Signal::constant(v as f32 * 0.01)).collect(),
@@ -225,7 +225,7 @@ fn sixteen_input_voices_steal_into_four() {
 /// voice frees, until its input gate rises again.
 #[test]
 fn a_stolen_note_stays_silent_until_its_gate_rises_again() {
-    let render = assigner(2.0, 0.0)
+    let render = assigner(2, 0.0)
         .bundle_input(
             input!(ASSIGN, "pitch"),
             vec![Signal::constant(0.1), Signal::constant(0.2), Signal::constant(0.3)],
@@ -253,7 +253,7 @@ fn a_stolen_note_stays_silent_until_its_gate_rises_again() {
 /// oldest.
 #[test]
 fn note_offs_come_before_note_ons_on_one_frame() {
-    let render = assigner(2.0, 0.0)
+    let render = assigner(2, 0.0)
         .bundle_input(
             input!(ASSIGN, "pitch"),
             vec![Signal::constant(0.1), Signal::constant(0.2), Signal::constant(0.3)],
@@ -271,7 +271,7 @@ fn note_offs_come_before_note_ons_on_one_frame() {
 /// stick: the released voice holds the last finite pitch.
 #[test]
 fn a_non_finite_pitch_does_not_stick_after_the_note_off() {
-    let render = assigner(8.0, 0.0)
+    let render = assigner(8, 0.0)
         .input(
             input!(ASSIGN, "pitch"),
             Signal::from_fn(|f| match f {
@@ -290,7 +290,7 @@ fn a_non_finite_pitch_does_not_stick_after_the_note_off() {
 /// running state.
 #[test]
 fn the_harness_checks_recovery_and_copied_state() {
-    let h = assigner(8.0, 0.0)
+    let h = assigner(8, 0.0)
         .frames(4096)
         .param(param!(ASSIGN, "unison"), 2.0)
         .input(input!(ASSIGN, "pitch"), Signal::from_fn(|f| (f / 100) as f32 * 0.01))
@@ -308,7 +308,7 @@ fn the_harness_checks_recovery_and_copied_state() {
 /// last note-on as on Note input (polyphony.md, Voice assigner, At one voice).
 #[test]
 fn one_voice_returns_to_the_held_note_at_its_own_velocity() {
-    let render = assigner(1.0, 2.0)
+    let render = assigner(1, 2.0)
         .bundle_input(
             input!(ASSIGN, "pitch"),
             vec![Signal::constant(0.1), Signal::constant(0.2)],
@@ -332,8 +332,8 @@ fn one_voice_returns_to_the_held_note_at_its_own_velocity() {
 }
 
 /// A source with no Quietest of its own gets it from a Voice Assigner after
-/// it, as its help page says. Three notes play into two voices, the second
-/// the softest, and the envelopes go back to Level: Quietest takes the second
+/// it, as its help page says. At Unison 4 two notes sound at once. Three
+/// notes play, the second the softest, and the envelopes go back to Level: Quietest takes the second
 /// note's voice, and Oldest the first's. Audio Out adds the two pitches.
 #[test]
 fn a_voice_assigner_after_a_source_takes_the_quietest_voice() {
@@ -353,15 +353,12 @@ fn a_voice_assigner_after_a_source_takes_the_quietest_voice() {
             module.output_keys().find(|key| key.name() == name).unwrap()
         };
         let from = c.add_module(source).unwrap();
-        let voices = source.param_keys().find(|key| key.name() == "voices").unwrap();
-        c.set(from, voices, 8.0).unwrap();
         if source.id == note::REPEAT.id {
             // The first copy comes after the last note.
             c.set(from, param!(note::REPEAT, "time"), 1.0).unwrap();
         }
         if source.id != ui::KEYBOARD.id {
             let keys = c.add_module(&midi::NOTE_IN).unwrap();
-            c.set(keys, param!(midi::NOTE_IN, "voices"), 8.0).unwrap();
             for name in ["pitch", "gate", "velocity"] {
                 let input = source.input_keys().find(|key| key.name() == name).unwrap();
                 c.connect_ports(keys, out_of(&midi::NOTE_IN, name), from, input)
@@ -369,7 +366,7 @@ fn a_voice_assigner_after_a_source_takes_the_quietest_voice() {
             }
         }
         let assign = c.add_module(&ASSIGN).unwrap();
-        c.set(assign, param!(ASSIGN, "voices"), 2.0).unwrap();
+        c.set(assign, param!(ASSIGN, "unison"), 4.0).unwrap();
         c.set(assign, param!(ASSIGN, "mode"), mode).unwrap();
         for name in ["pitch", "gate", "velocity"] {
             let input = ASSIGN.input_keys().find(|key| key.name() == name).unwrap();
@@ -409,7 +406,7 @@ fn a_voice_assigner_after_a_source_takes_the_quietest_voice() {
         (left[4_799] * 120.0).round() as i32
     };
     for source in [&ui::KEYBOARD, &note::HOLD, &note::STRUM, &note::REPEAT] {
-        assert_eq!(sum(source, 1.0), 7, "{}: the first and the third", source.id);
-        assert_eq!(sum(source, 0.0), 11, "{}: the second and the third", source.id);
+        assert_eq!(sum(source, 1.0), 4 * 7, "{}: the first and the third", source.id);
+        assert_eq!(sum(source, 0.0), 4 * 11, "{}: the second and the third", source.id);
     }
 }

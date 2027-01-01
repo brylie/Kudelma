@@ -414,20 +414,15 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
     }
 }
 
-/// Voice assigner at 8 voices and `unison` 2, fed by an 8-voice Note input,
-/// with more notes than voices so stealing runs, and a count edit from 8 to
-/// 4, never allocates on the audio thread. The shared suite runs it only at
-/// its default of one voice.
+/// Voice assigner at `unison` 2, fed by a Note input, with more notes than
+/// voices so stealing runs, and a change from Poly to Legato, never allocates
+/// on the audio thread.
 #[test]
 fn voice_assigner_never_allocates_at_eight_voices() {
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
     let note = c.add_module(&midi::NOTE_IN).unwrap();
-    c.set(note, param!(midi::NOTE_IN, "voices"), 8.0).unwrap();
-    c.set(note, param!(midi::NOTE_IN, "mode"), 0.0).unwrap();
     let assign = c.add_module(&voice::ASSIGN).unwrap();
-    c.set(assign, param!(voice::ASSIGN, "voices"), 8.0).unwrap();
-    c.set(assign, param!(voice::ASSIGN, "mode"), 0.0).unwrap();
     c.set(assign, param!(voice::ASSIGN, "unison"), 2.0).unwrap();
     let saw = c.add_module(&osc::OSCILLATOR).unwrap();
     c.set(saw, param!(osc::OSCILLATOR, "shape"), 2.0).unwrap(); // Saw
@@ -467,7 +462,7 @@ fn voice_assigner_never_allocates_at_eight_voices() {
         if i == 20 {
             parts
                 .controller
-                .set(assign, param!(voice::ASSIGN, "voices"), 4.0)
+                .set(assign, param!(voice::ASSIGN, "mode"), 2.0)
                 .unwrap();
             parts.controller.commit().unwrap();
         }
@@ -956,7 +951,6 @@ fn chord_changes_never_allocate() {
     let player = c.add_module(&note::CHORD_SEQUENCER).unwrap();
     c.set(player, param!(note::CHORD_SEQUENCER, "division"), 64.0).unwrap();
     c.set(player, param!(note::CHORD_SEQUENCER, "steps"), 6.0).unwrap();
-    c.set(player, param!(note::CHORD_SEQUENCER, "voices"), 3.0).unwrap();
     let index = data_index!(note::CHORD_SEQUENCER, "chords");
     c.set_data(player, index, lane(0)).unwrap();
     let merge = c.add_module(&voice::MERGE).unwrap();
@@ -1053,29 +1047,25 @@ fn sequencer_lanes_never_allocate() {
 }
 
 /// The four note sources with many keys and full lists never allocate on the
-/// audio thread: a 16-voice Note input holds up to 16 keys at once and moves
+/// audio thread: a Note input holds up to eight notes at once and moves
 /// through 48 pitches, with a burst of 16 keys on one frame every 50 calls,
 /// so the Arpeggiator sorts a full set over four octaves, Strum spreads
-/// 16-note chords, Note repeat fills its list with Echo copies,
+/// eight-note chords, Note repeat fills its list with Echo copies,
 /// and Note hold fills its 32-note list with ten-second notes.
 #[test]
 fn note_sources_never_allocate_with_full_lists() {
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
     let note = c.add_module(&midi::NOTE_IN).unwrap();
-    c.set(note, param!(midi::NOTE_IN, "voices"), 16.0).unwrap();
     let arp = c.add_module(&note::ARPEGGIATOR).unwrap();
     c.set(arp, param!(note::ARPEGGIATOR, "octaves"), 4.0).unwrap();
     c.set(arp, param!(note::ARPEGGIATOR, "pattern"), 2.0).unwrap();
     let strum = c.add_module(&note::STRUM).unwrap();
-    c.set(strum, param!(note::STRUM, "voices"), 16.0).unwrap();
     c.set(strum, param!(note::STRUM, "direction"), 3.0).unwrap();
     let repeat = c.add_module(&note::REPEAT).unwrap();
-    c.set(repeat, param!(note::REPEAT, "voices"), 16.0).unwrap();
     c.set(repeat, param!(note::REPEAT, "repeats"), 16.0).unwrap();
     c.set(repeat, param!(note::REPEAT, "time"), 0.001).unwrap();
     let hold = c.add_module(&note::HOLD).unwrap();
-    c.set(hold, param!(note::HOLD, "voices"), 16.0).unwrap();
     c.set(hold, param!(note::HOLD, "length_mode"), 1.0).unwrap();
     c.set(hold, param!(note::HOLD, "length"), 10.0).unwrap();
     let notes = [

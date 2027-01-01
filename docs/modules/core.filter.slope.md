@@ -67,9 +67,10 @@ A saw through a 48 dB low-pass, with a slow LFO sweeping the cutoff one and a ha
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Steep Sweep"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.filter.slope@1", params: {"slope": "48 dB/oct", "cutoff": 800}),
         PatchModule(id: 4, kind: "core.mod.lfo@1", params: {"rate": 0.2}),

@@ -110,6 +110,18 @@ struct LevelMut<'a> {
 }
 
 impl LevelMut<'_> {
+    /// Takes out every assignment, MIDI mapping, and control of a Scene that
+    /// moves `setting`. Gives whether there was one.
+    fn stop_moving(&mut self, setting: &Setting) -> bool {
+        let before = self.movers();
+        self.modulation.retain(|a| !setting.is(&a.target));
+        self.midi.retain(|m| !setting.is(&m.target));
+        for scene in self.scenes.iter_mut() {
+            scene.controls.retain(|control| !setting.is(&control.target));
+        }
+        self.movers() < before
+    }
+
     /// How many assignments, MIDI mappings, and controls of Scenes it has.
     fn movers(&self) -> usize {
         let in_scenes: usize = self.scenes.iter().map(|scene| scene.controls.len()).sum();
@@ -279,16 +291,25 @@ impl<'a> OldModule<'a> {
     /// `name`. Gives whether it had it somewhere.
     pub(crate) fn replace_choice(&mut self, name: &str, old: &str, new: &str) -> bool {
         let mut had = false;
+        self.change_values(name, |value| {
+            if *value == SavedValue::from(old) {
+                *value = SavedValue::from(new);
+                had = true;
+            }
+        });
+        had
+    }
+
+    /// Runs `change` on each value that the file has of setting `name`.
+    pub(crate) fn change_values(&mut self, name: &str, mut change: impl FnMut(&mut SavedValue)) {
         for setting in self.places_of(name) {
             let value = self
                 .values_mut(&setting.at)
                 .and_then(|values| values.params.get_mut(&setting.name));
-            if let Some(value) = value.filter(|value| **value == SavedValue::from(old)) {
-                *value = SavedValue::from(new);
-                had = true;
+            if let Some(value) = value {
+                change(value);
             }
         }
-        had
     }
 
     /// Gives the module itself `value` for setting `name` when the file has
@@ -359,13 +380,7 @@ impl<'a> OldModule<'a> {
             let Some(mut level) = self.level_mut(&setting.at.level) else {
                 continue;
             };
-            let movers = level.movers();
-            level.modulation.retain(|a| !setting.is(&a.target));
-            level.midi.retain(|m| !setting.is(&m.target));
-            for scene in level.scenes.iter_mut() {
-                scene.controls.retain(|control| !setting.is(&control.target));
-            }
-            used |= level.movers() < movers || !shown.is_empty();
+            used |= level.stop_moving(&setting) || !shown.is_empty();
             level.exposed.retain(|exposed| !setting.is_shown_by(exposed));
             for name in &shown {
                 if let Some(panel) = &mut level.panel {
@@ -381,6 +396,25 @@ impl<'a> OldModule<'a> {
                 "has no {label} setting now, so what moved it or showed it was left out."
             ));
         }
+    }
+
+    /// Takes out all that moves setting `name`, and keeps its value and what
+    /// shows it. Gives whether something moved it.
+    pub(crate) fn hold_still(&mut self, name: &str) -> bool {
+        let mut moved = false;
+        for setting in self.places_of(name) {
+            let shown: Vec<String> = self.shown_by(&setting).map(|exposed| exposed.name.clone()).collect();
+            let Some(mut level) = self.level_mut(&setting.at.level) else {
+                continue;
+            };
+            moved |= level.stop_moving(&setting);
+            if let Some(spread) = &mut level.spread {
+                for name in &shown {
+                    moved |= spread.remove(name).is_some_and(|amount| amount > 0.0);
+                }
+            }
+        }
+        moved
     }
 
     /// Whether the file has data for the slot `name`.

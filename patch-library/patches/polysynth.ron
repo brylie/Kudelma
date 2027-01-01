@@ -1,12 +1,12 @@
-// An 8-voice polysynth built from primitives (docs/design/polyphony.md,
+// A polysynth built from primitives (docs/design/polyphony.md,
 // "A keyboard into an 8-voice synth"). In the module browser the modules are
 // MIDI Note, Voice Spread, Phase Generator, Saw, LFO, Depth and Offset, Multimode Filter, Envelope,
 // Amplifier, Voice Merge, and Audio Out.
 //
-// MIDI Note gives each held key its own voice, up to 8, in Oldest mode: a
+// MIDI Note gives each held key its own voice. Eight can sound at once: a
 // ninth key takes the voice whose note started first. Every module after it
 // runs once per voice. Hover over an output in the voice chain to see
-// "8 voices".
+// "Polyphonic".
 //
 // To hear a chord, play a MIDI keyboard. With no hardware on macOS or Linux,
 // run `kudelma midi-port "Kudelma Pad"` in a terminal, before or after starting
@@ -53,7 +53,7 @@
 // play fewer notes, raise the Amplifier's gain.
 //
 // Audio Out already sums the voices of a cable. Voice Merge is here to make
-// that fold visible, and so you can change it: Average, or one voice only.
+// that fold visible, and so you can change it: Last, for one voice only.
 //
 // Trying Quietest. Cable the Envelope's out to MIDI Note's level, and set
 // MIDI Note's mode to Quietest, so a new key takes the voice that has faded
@@ -62,16 +62,17 @@
 // 1-sample delay (dashed)", and the dashed cable is the one into level.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Polysynth",
-        description: "An eight-voice saw synth built from primitives, with a filter and an envelope on each voice.",
+        description: "A polyphonic saw synth built from primitives, with a filter and an envelope on each voice.",
         authors: ["Kudelma contributors"],
         tags: ["polyphonic", "subtractive"],
         license: "CC0-1.0",
     ),
     modules: [
-        // 8 voices, Oldest mode.
-        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"voices": 8.0, "mode": "Oldest"}),
+        // Poly: each key has its own voice.
+        PatchModule(id: 1, kind: "core.io.midi-note@1"),
         // Random mode, default seed, about +/-3.6 cents.
         PatchModule(
             id: 2,
@@ -90,7 +91,7 @@ Patch(
             kind: "core.mod.envelope@1",
             params: {"attack": 0.25, "decay": 0.6, "sustain": 0.8, "release": 1.2, "curve": 0.0},
         ),
-        // Gain 0.1 leaves headroom for 8 voices (see above).
+        // Gain 0.1 leaves headroom for 8 notes (see above).
         PatchModule(id: 9, kind: "core.level.amplifier@1", params: {"gain": 0.1}),
         // Sum.
         PatchModule(id: 10, kind: "core.voice.merge@1"),

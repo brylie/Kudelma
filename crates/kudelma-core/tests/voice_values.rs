@@ -112,8 +112,7 @@ static VOICES: ModuleDescriptor = ModuleDescriptor {
         unit: "",
         options: ParamOptions::DEFAULT,
     }
-    .integer()
-    .shapes_graph()],
+    .counts_voices()],
     role: ModuleRole::Dsp(|_| Box::new(Silent)),
     displays: &[],
     ..VOICER

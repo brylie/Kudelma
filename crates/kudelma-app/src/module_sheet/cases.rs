@@ -97,8 +97,6 @@ pub(super) struct Case {
     pub(super) new_notes: Option<f32>,
     /// The MIDI messages the case plays.
     pub(super) midi: Option<midi::Played>,
-    /// True to open the face's hover text.
-    pub(super) face_hover: bool,
     /// Drawn as with the system's increased-contrast setting on.
     pub(super) more_contrast: bool,
     /// What a Scene stores, and what was done with it.
@@ -136,7 +134,6 @@ impl Case {
             chord: None,
             new_notes: None,
             midi: None,
-            face_hover: false,
             more_contrast: false,
             scenes: None,
             data: None,
@@ -178,12 +175,6 @@ impl Case {
     /// The case played with these MIDI messages.
     const fn sent(mut self, played: midi::Played) -> Self {
         self.midi = Some(played);
-        self
-    }
-
-    /// The case with the pointer on the face and its hover text open.
-    const fn face_hovered(mut self) -> Self {
-        self.face_hover = true;
         self
     }
 

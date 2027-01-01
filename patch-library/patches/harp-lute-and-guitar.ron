@@ -14,6 +14,7 @@
 // string at its fastest.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Harp, lute, and guitar",
         description: "A harp breaks the chords, a guitar strums them, and a lute sings over both. Every string is calculated as it is plucked.",
@@ -28,7 +29,7 @@ Patch(
         PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"root1": 7.0}, data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }, position: Some((0.0, 520.0))),
-        PatchModule(id: 3, kind: "core.seq.chords@1", label: Some("Four chords"), params: {"hold_shared": "On", "voice_leading": "Off", "octave": -1.0, "voices": 4.0}, data: {
+        PatchModule(id: 3, kind: "core.seq.chords@1", label: Some("Four chords"), params: {"hold_shared": "On", "voice_leading": "Off", "octave": -1.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale3"),
                 1: Chord(root: Degree(6), shape: "scale3"),
@@ -37,7 +38,7 @@ Patch(
             })]),
         }, position: Some((520.0, 680.0))),
         PatchModule(id: 4, kind: "core.clock.clock@2", label: Some("Strum on each half"), params: {"note": "1/2", "width": 0.9}, position: Some((0.0, 1020.0))),
-        PatchModule(id: 5, kind: "core.seq.chords@1", label: Some("The same, struck again"), params: {"hold_shared": "On", "voice_leading": "Off", "octave": -1.0, "voices": 4.0}, data: {
+        PatchModule(id: 5, kind: "core.seq.chords@1", label: Some("The same, struck again"), params: {"hold_shared": "On", "voice_leading": "Off", "octave": -1.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale3"),
                 1: Chord(root: Degree(6), shape: "scale3"),
@@ -45,8 +46,8 @@ Patch(
                 3: Chord(root: Degree(5), shape: "scale3"),
             })]),
         }, position: Some((520.0, 0.0))),
-        PatchModule(id: 6, kind: "core.note.arpeggiator@1", params: {"octaves": 3.0, "pattern": "Up and down", "division": 16.0, "voices": 8.0, "mode": "Oldest"}, position: Some((980.0, 500.0))),
-        PatchModule(id: 7, kind: "core.note.strum@1", params: {"time": 0.028, "direction": "Alternate", "voices": 4.0}, position: Some((980.0, 0.0))),
+        PatchModule(id: 6, kind: "core.note.arpeggiator@1", params: {"octaves": 3.0, "pattern": "Up and down", "division": 16.0}, position: Some((980.0, 500.0))),
+        PatchModule(id: 7, kind: "core.note.strum@1", params: {"time": 0.028, "direction": "Alternate"}, position: Some((980.0, 0.0))),
         PatchModule(id: 8, kind: "core.seq.melody-chain@1", label: Some("Lute line"), params: {"style": "Song", "steps": 4.0, "lowest": 2.0, "span": 17.0, "seed": 12.0}, position: Some((1440.0, 960.0))),
         PatchModule(id: 9, kind: "core.mod.lfo@1", label: Some("Harp hand"), params: {"rate": 0.07}, position: Some((980.0, 1140.0))),
         PatchModule(id: 10, kind: "core.acoustic.harp@1", label: Some("Harp"), position: Some((1440.0, 500.0))),

@@ -67,8 +67,7 @@ static NUMBERED: ModuleDescriptor = ModuleDescriptor {
         unit: "",
         options: ParamOptions::DEFAULT,
     }
-    .integer()
-    .shapes_graph()],
+    .counts_voices()],
     role: ModuleRole::Dsp(|_| Box::new(Numbered)),
     panel: Panel::new(3, 2, &[]),
     displays: &[],

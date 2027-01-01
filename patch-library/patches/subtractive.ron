@@ -3,6 +3,7 @@
 // The tiles have places of their own, so that no cable runs behind one.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Subtractive",
         description: "A classic subtractive voice: a saw, a resonant low-pass filter with its own envelope, and an amplifier.",

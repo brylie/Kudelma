@@ -6,6 +6,7 @@
 // abstractions).
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Vibrato",
         description: "A sine voice with the built-in Vibrato. Hold a note, then move the mod wheel to hear it.",

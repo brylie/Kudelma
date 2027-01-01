@@ -14,7 +14,7 @@ const FRAMES: usize = 1024;
 fn play(voices: usize, events: impl IntoIterator<Item = MidiEvent>) -> Render {
     Harness::new(&NOTE_IN)
         .frames(FRAMES)
-        .param(param!(NOTE_IN, "voices"), voices as f32)
+        .output_voices(voices)
         .midi(events)
         .check_block_sizes()
 }
@@ -208,7 +208,7 @@ fn a_long_run_with_the_pedal_down_plays_every_key() {
             .chain([pedal(900, 0, 0)]);
         let render = Harness::new(&NOTE_IN)
             .frames(FRAMES)
-            .param(param!(NOTE_IN, "voices"), voices as f32)
+            .output_voices(voices)
             .param(param!(NOTE_IN, "mode"), mode)
             .midi(events)
             .check_block_sizes();
@@ -315,7 +315,7 @@ fn a_manager_channel_acts_on_its_members() {
 fn the_setting_off_ignores_the_pedal() {
     let render = Harness::new(&NOTE_IN)
         .frames(FRAMES)
-        .param(param!(NOTE_IN, "voices"), 4.0)
+        .output_voices(4)
         .param(param!(NOTE_IN, "sustain"), 0.0)
         .midi([
             MidiEvent::note_on(10, 0, 60, 100),
@@ -331,7 +331,7 @@ fn the_setting_off_ignores_the_pedal() {
 fn turning_the_setting_off_ends_the_waiting_notes() {
     let render = Harness::new(&NOTE_IN)
         .frames(FRAMES)
-        .param(param!(NOTE_IN, "voices"), 4.0)
+        .output_voices(4)
         .param_at(300.0 / 48_000.0, param!(NOTE_IN, "sustain"), 0.0)
         .midi([
             MidiEvent::note_on(10, 0, 60, 100),

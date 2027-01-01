@@ -83,9 +83,10 @@ A held saw that ducks on each note, with an envelope as the key.
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Ducked Saw"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "decay": 0.3}),
         PatchModule(id: 4, kind: "core.fx.dynamics@2", params: {"mode": "Duck", "threshold": -30, "range": 18, "release": 0.2}),

@@ -408,7 +408,6 @@ fn polyphonic_midi_and_merge_never_allocate() {
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
     let note = c.add_module(&midi::NOTE_IN).unwrap();
-    c.set(note, param!(midi::NOTE_IN, "voices"), 8.0).unwrap();
     c.open_midi_input(kudelma_core::MidiInputId(1)).unwrap();
     let merge = c.add_module(&voice::MERGE).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();

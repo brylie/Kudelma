@@ -20,12 +20,16 @@ enum Shape {
     Moved,
 }
 
-/// Adds `shape` to an engine whose MIDI Note has `voices` voices.
-fn build(shape: Shape, voices: u16) -> (EngineParts, [ModuleId; 3]) {
+/// Two places in MIDI Note's Mode list.
+const POLY: f32 = 0.0;
+const LEGATO: f32 = 2.0;
+
+/// Adds `shape` to an engine whose MIDI Note is in `mode`.
+fn build(shape: Shape, mode: f32) -> (EngineParts, [ModuleId; 3]) {
     let mut parts = engine();
     let c = &mut parts.controller;
     let keys = c.add_module(&midi::NOTE_IN).unwrap();
-    c.set(keys, param!(midi::NOTE_IN, "voices"), f32::from(voices)).unwrap();
+    c.set(keys, param!(midi::NOTE_IN, "mode"), mode).unwrap();
     let osc = c.add_module(&osc::OSCILLATOR).unwrap();
     let amp = c.add_module(&level::AMP).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
@@ -67,10 +71,10 @@ fn keys() -> Vec<Note> {
 #[test]
 fn a_chain_that_nothing_ends_plays_as_one_voice_does() {
     for shape in [Shape::Hum, Shape::Touch, Shape::Moved] {
-        let wanted = render_with(&mut build(shape, 1).0, 14_000, 512, &keys(), |_, _| {});
+        let wanted = render_with(&mut build(shape, LEGATO).0, 14_000, 512, &keys(), |_, _| {});
         assert!(wanted.0.iter().any(|x| x.abs() > 0.1), "{shape:?} sounds");
         for block in [1, 77, 512] {
-            let got = render_with(&mut build(shape, 8).0, 14_000, block, &keys(), |_, _| {});
+            let got = render_with(&mut build(shape, POLY).0, 14_000, block, &keys(), |_, _| {});
             let differ = wanted
                 .0
                 .iter()
@@ -103,7 +107,7 @@ fn voices(parts: &EngineParts, module: ModuleId, key: OutputKey) -> usize {
 /// makes the chain one again.
 #[test]
 fn a_gate_takes_the_chain_apart() {
-    let (mut parts, [keys, osc, amp]) = build(Shape::Hum, 8);
+    let (mut parts, [keys, osc, amp]) = build(Shape::Hum, POLY);
     assert_eq!(voices(&parts, osc, OSC_OUT), 1);
     let env = add_gate(&mut parts.controller, keys, amp);
     parts.controller.commit().unwrap();
@@ -125,7 +129,7 @@ fn a_gate_plugged_in_or_out_makes_no_click() {
     let slope = |hz: f32| LEVEL * std::f32::consts::TAU * hz / 48_000.0;
     let steepest = slope(261.63) + slope(329.63) + 2.0 * LEVEL / 240.0;
     for (name, gate_first) in [("plug", false), ("unplug", true)] {
-        let (mut parts, [keys, _, amp]) = build(Shape::Hum, 8);
+        let (mut parts, [keys, _, amp]) = build(Shape::Hum, POLY);
         let gain = param!(level::AMP, "gain");
         parts.controller.set(amp, gain, LEVEL).unwrap();
         let mut env = None;
@@ -160,8 +164,8 @@ fn a_gate_plugged_in_or_out_makes_no_click() {
 /// then named and read on each frame too, at every block size.
 #[test]
 fn a_source_in_a_feedback_loop_names_its_newest_voice_on_its_frame() {
-    let play = |count: u16, block: usize| {
-        let (mut parts, [source, osc, _]) = build(Shape::Hum, count);
+    let play = |mode: f32, block: usize| {
+        let (mut parts, [source, osc, _]) = build(Shape::Hum, mode);
         let c = &mut parts.controller;
         let env = c.add_module(&env::ENVELOPE).unwrap();
         c.connect_ports(source, GATE, env, input!(env::ENVELOPE, "gate"))
@@ -174,10 +178,10 @@ fn a_source_in_a_feedback_loop_names_its_newest_voice_on_its_frame() {
         assert_eq!(voices(&parts, osc, OSC_OUT), 1);
         render_with(&mut parts, 14_000, block, &keys(), |_, _| {}).0
     };
-    let wanted = play(1, 512);
+    let wanted = play(LEGATO, 512);
     assert!(wanted.iter().any(|x| x.abs() > 0.1), "it sounds");
     for block in [1, 77, 512] {
-        assert!(wanted == play(8, block), "in blocks of {block}");
+        assert!(wanted == play(POLY, block), "in blocks of {block}");
     }
 }
 
@@ -197,8 +201,6 @@ fn every_source_names_its_newest_voice() {
         let mut parts = engine();
         let c = &mut parts.controller;
         let source = c.add_module(descriptor).unwrap();
-        let count = descriptor.param_keys().find(|key| key.spec().name == "voices").unwrap();
-        c.set(source, count, 8.0).unwrap();
         let osc = c.add_module(&osc::OSCILLATOR).unwrap();
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
         let from = kudelma_core::OutputRef {
@@ -219,16 +221,12 @@ fn every_source_names_its_newest_voice() {
 /// Key track asks two questions before it patches a note (filters.md, rule 7).
 /// One: whose newest note does a module play on? Two: how many voices would a
 /// module run with one more cable? Here the cable stops the Mixer adding, so
-/// the Amplifier after it goes from one voice to four. Asking changes nothing.
+/// the Amplifier after it goes from one voice to eight. Asking changes nothing.
 #[test]
 fn a_cable_can_be_asked_about_before_it_is_made() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let [keys, others] = [(); 2].map(|()| {
-        let keys = c.add_module(&midi::NOTE_IN).unwrap();
-        c.set(keys, param!(midi::NOTE_IN, "voices"), 4.0).unwrap();
-        keys
-    });
+    let [keys, others] = [(); 2].map(|()| c.add_module(&midi::NOTE_IN).unwrap());
     let harp = c.add_module(&test_modules::VOICES).unwrap();
     c.set(harp, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
     let osc = c.add_module(&osc::OSCILLATOR).unwrap();
@@ -260,9 +258,9 @@ fn a_cable_can_be_asked_about_before_it_is_made() {
     );
     let heard = c.output(amp, output!(level::AMP, "out")).unwrap();
     assert_eq!(c.last_report().width(heard).voices, 1, "the Mixer adds");
-    assert_eq!(c.voices_with_cable(from, to), 4);
+    assert_eq!(c.voices_with_cable(from, to), 8);
     assert!(!c.has_uncommitted_changes(), "asking makes no cable");
     c.connect(from, to).unwrap();
     c.commit().unwrap();
-    assert_eq!(c.last_report().width(heard).voices, 4, "and so it is");
+    assert_eq!(c.last_report().width(heard).voices, 8, "and so it is");
 }

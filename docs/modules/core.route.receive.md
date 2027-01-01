@@ -50,12 +50,13 @@ One note's pitch, sent by name to a sine and a saw that have no cable from it. B
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Named Links",
         license: "CC0-1.0",
     ),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.route.send@1", data: {"name": Text("pitch")}),
         PatchModule(id: 3, kind: "core.route.receive@1", data: {"name": Text("pitch")}),
         PatchModule(id: 4, kind: "core.route.receive@1", data: {"name": Text("pitch")}),

@@ -40,8 +40,7 @@ Plays a row of chords from its own lane, as notes on several voices, and moves e
 | **Spread** (`spread`) | 0 to 3, whole numbers | 0 | How far the notes open up over the octaves, for steps with no spread of their own. |
 | **Voice leading** (`voice_leading`) | Off or On | On | On: each chord after the first takes the inversion and octave that move its notes least from the chord before it in the lane. |
 | **Hold shared notes** (`hold_shared`) | Off or On | Off | Off: every note of a new chord is struck. On: a note that two chords share sounds on and is not struck again. |
-| **Voices** (`voices`) | 1 to 16, whole numbers | 8 | With fewer voices than notes, the oldest note is stolen first, often the 7th. |
-| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Oldest | How a single voice articulates notes. With more voices, the oldest note gives way. |
+| **Mode** (`mode`) | Poly, Legato, or Retrigger | Poly | How notes meet: they sound together, or one plays at a time. |
 | **Scale** (`scale`) | Patch or Own | Patch | Patch: scale steps and scale chords follow the patch's scale; Own: this module's own scale. |
 | **Scale root** (`root`) | 0 to 63, whole numbers | 0 | The note the own scale starts on, where Scale step 1 sits. |
 
@@ -57,7 +56,6 @@ Plays a row of chords from its own lane, as notes on several voices, and moves e
 - Select: **Source** (`read`)
 - Number: **Division** (`division`)
 - Number: **Steps** (`steps`)
-- Number: **Voices** (`voices`)
 - Number: **Octave** (`octave`)
 - Number: **Invert** (`inversion`)
 - Select: **Mode** (`mode`)
@@ -80,17 +78,18 @@ Put it in front of a synth in place of MIDI Note, and it plays a row of chords o
 - **Voice leading**, on for a new module, picks each chord's inversion so its notes move as little as they can from the chord before it in the lane. Notes two chords share stay, and the others move by small steps, so chords written by name connect smoothly with no inversions worked out by hand. The first chord of the lane keeps its own inversion, and every chord stays within half an octave of it, so a long row does not drift up or down. A step with its own inversion keeps it. Turn Voice leading off to play every chord as written.
 - **Hold shared notes** is Off for a new module: a step with a chord strikes every note of it, also when the same chord stands on two steps. An empty step goes on with no new strike. This is right for plucks, bells, and every envelope that fades. Turn it On for a pad or strings: a note that two chords share then sounds on, and only the others change.
 - **Invert** and **Spread** voice every step that has no voicing of its own; with Voice leading on, Invert reaches only the first chord. Invert moves the lowest notes up an octave; Spread, in the inspector, opens the chord over more octaves. **Octave** moves every chord.
-- **Voices** defaults to 8. With fewer voices than notes, the oldest note gives way. For a choice of which one gives way, put a [Voice Assigner](core.voice.assign.md) after it. At 1 voice, **Mode** picks Legato or Retrigger. With Hold shared notes Off it plays the lowest note of each chord, and Legato keeps the gate high from chord to chord. With it On, the note that arrived last plays, and the gate falls for a moment between chords that share no note.
+- **Mode** is Poly for chords: every note of the chord sounds. Legato and Retrigger play one note at a time. With Hold shared notes Off that is the lowest note of each chord, and Legato keeps the gate high from chord to chord. With it On, the note that arrived last plays, and the gate falls for a moment between chords that share no note.
 - **Velocity**: the row holds none, so each note plays at full velocity. For another one, cable a velocity straight to the module that plays the notes.
 - **A stolen note**, with Hold shared notes On, stays silent until the next gate, or until it leaves the chord and comes back.
 
 ## Example patch
 
-A progression of C, A minor, F, and G7, one chord a bar, into a saw synth. The chords are written in root position, and Voice leading inverts them to keep the notes each shares with the one before. Hold shared notes is On, so those notes sound on. [Chord sequencer](../../patch-library/patches/chord-sequencer.ron) plays the same progression into the 8-voice synth of the polysynth example.
+A progression of C, A minor, F, and G7, one chord a bar, into a saw synth. The chords are written in root position, and Voice leading inverts them to keep the notes each shares with the one before. Hold shared notes is On, so those notes sound on. [Chord sequencer](../../patch-library/patches/chord-sequencer.ron) plays the same progression into the synth of the polysynth example.
 
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Four chords"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),

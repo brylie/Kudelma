@@ -28,7 +28,7 @@
 
 use crate::pitch::{own_bits, own_scale_slot, scale_param};
 use crate::steps::{Enter, Input, LaneEntry, Source, StepReader};
-use crate::voice::{OLDEST, UNUSED_PITCH, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
+use crate::voice::{UNUSED_PITCH, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three};
 use kudelma_core::scale::{Scale, Tuning};
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
@@ -205,11 +205,7 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
             0.0,
         )
         .choices(&["Off", "On"]),
-        ParamSpec {
-            description: "With fewer voices than notes, the oldest note is stolen first, often the 7th.",
-            ..voices_param(8.0)
-        },
-        mode_param_of_three(OLDEST),
+        mode_param_of_three(),
         scale_param("Patch: scale steps and scale chords follow the patch's scale; Own: this module's own scale."),
         whole(
             "root",
@@ -237,13 +233,11 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
             Widget::chord_field(0, 9, "chords", ChordField::Inversion).wide(15),
             Widget::light(15, 9, "gate"),
             Widget::select(0, 12, "read"),
-            Widget::number(6, 12, "division").wide(4),
-            Widget::number(10, 12, "steps").wide(4),
-            Widget::number(14, 12, "voices").wide(4),
-            Widget::number(0, 15, "octave").wide(4),
-            Widget::number(4, 15, "inversion").wide(4),
+            Widget::number(6, 12, "division").wide(6),
+            Widget::number(12, 12, "steps").wide(6),
+            Widget::number(0, 15, "octave").wide(6),
+            Widget::number(6, 15, "inversion").wide(6),
             // Spread is in the inspector (p2-modules.md, Chord Sequencer).
-            // Mode shows at one voice only.
             Widget::select(12, 15, "mode"),
             Widget::toggle(0, 18, "voice_leading").wide(8),
             Widget::toggle(8, 18, "hold_shared").wide(10),
@@ -656,7 +650,6 @@ impl Module for ChordPlayer {
             spread,
             voice_leading,
             hold_shared,
-            mode,
             root,
         ] = [
             Self::READ,
@@ -667,7 +660,6 @@ impl Module for ChordPlayer {
             Self::SPREAD,
             Self::VOICE_LEADING,
             Self::HOLD_SHARED,
-            Self::MODE,
             Self::ROOT,
         ]
         .map(|index| io.param(index));
@@ -676,8 +668,8 @@ impl Module for ChordPlayer {
             let at = |param: kudelma_core::Param<'_>, index: usize, base: i32| {
                 param.map_or(i, base, |value| Self::whole(index, value))
             };
-            let mode = at(mode, Self::MODE, self.mode as i32) as usize;
-            self.allocator.configure(capacity, allocator_mode_of_three(mode), 1);
+            self.allocator
+                .configure(capacity, allocator_mode_of_three(self.mode), 1);
             self.allocator.begin_frame(None);
 
             // The step entry.

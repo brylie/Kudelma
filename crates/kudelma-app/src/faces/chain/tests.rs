@@ -52,7 +52,7 @@ fn playing_names_the_next_notes_by_chance() {
     state.cents[..4].copy_from_slice(&[0, 200, 400, 700]);
     state.chances[..4].copy_from_slice(&[300, 150, 540, 10]);
     let words = words(&state, 4);
-    assert_eq!(words.readout, "D4, next: E4 54%, C4 30%, D4 15% · voice 1 of 4");
+    assert_eq!(words.readout, "D4, next: E4 54%, C4 30%, D4 15% · voice 1");
     assert!(words.picture.dots[1].now);
     let bright: Vec<_> = words.picture.arcs.iter().filter(|a| a.bright).map(|a| a.to).collect();
     assert_eq!(bright, [0, 1, 2]);

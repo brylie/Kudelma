@@ -2672,7 +2672,7 @@ fn a_voice_count_edit_recompiles_and_undo_redo_follow() {
         ui.app().session.scene.module(source.0).unwrap().outputs[0]
             .hover
             .description
-            .contains("2 voices")
+            .contains("Polyphonic")
     );
     ui.send(Message::Undo);
     assert_eq!(width(&ui), 1);

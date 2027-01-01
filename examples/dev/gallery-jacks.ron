@@ -6,6 +6,7 @@
 // play.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Gallery jacks",
         license: "CC0-1.0",

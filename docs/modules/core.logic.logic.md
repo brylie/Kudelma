@@ -57,10 +57,11 @@ Combines two gate signals with an And operation to trigger an envelope only when
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Coincidence Gate"),
     modules: [
         PatchModule(id: 1, kind: "core.control.button@1", params: {"mode": "Toggle", "on": "On"}),
-        PatchModule(id: 2, kind: "core.io.midi-note@1"),
+        PatchModule(id: 2, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 3, kind: "core.logic.logic@1", params: {"mode": "And", "invert": "Off"}),
         PatchModule(id: 4, kind: "core.mod.envelope@1"),
         PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Sine")),

@@ -115,8 +115,7 @@ pub static VOICES: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .integer()
-        .shapes_graph(),
+        .counts_voices(),
         param("value", -1.0, 1.0, 0.01, "").signed(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(VoiceSource { value: 0.01 })),

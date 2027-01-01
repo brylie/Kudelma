@@ -3,9 +3,15 @@
 //
 // The chords change every 4 bars at 50 BPM, which is about 19 seconds: A minor
 // 7, F major 9, D minor 9, E minor 7, and round again. Each row of the two
-// sequencers is one singer, who only ever moves to a near note. Nothing
-// strikes again at a change: every voice slides from its old note to its new
-// one. A longer way takes longer, so the singers arrive one after another.
+// sequencers only ever moves to a near note. Four of the five voices sing the
+// bass row together, and the fifth sings the row above it. The glimmers pick
+// from all four upper rows, so the rest of the chord is only ever far away.
+//
+// Nothing strikes again at a change: every voice slides from its old note to
+// its new one. A longer way takes longer, so they do not arrive together.
+//
+// One cable carries the singers. Voice Spread gives each voice of the Voice
+// Assigner a number, which picks its row, and Compare lets the first five sing.
 //
 // Glide makes the slides. Same speed at 30 seconds an octave takes 5 seconds
 // for a whole tone.
@@ -20,6 +26,7 @@
 // darker whole, and Chance for more or fewer glimmers.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Slow glass tide",
         description: "Five voices drift between slow chords, from dark to bright and back, with quiet glimmers far behind them.",
@@ -30,10 +37,12 @@ Patch(
         featured: true,
     ),
     modules: [
-        // One cable with five voices
-        PatchModule(id: 1, kind: "core.voice.assign@1", label: Some("Five voices"), params: {"voices": 5.0, "mode": "Oldest"}, position: Some((1485.0, -465.0))),
+        // One cable, and who sings
+        PatchModule(id: 1, kind: "core.voice.assign@1", label: Some("One cable"), position: Some((1485.0, -465.0))),
         PatchModule(id: 2, kind: "core.voice.spread@1", label: Some("A number each"), params: {"mode": "Series", "amount": 0.9}, ranges: {"amount": (-1.0, 1.0)}, position: Some((1860.0, -465.0))),
-        PatchModule(id: 3, kind: "core.route.selector@1", label: Some("Each voice its singer"), params: {"mode": "Select", "count": 5.0, "fade": 0.0}, position: Some((2265.0, -465.0))),
+        PatchModule(id: 3, kind: "core.route.selector@1", label: Some("Each voice its row"), params: {"mode": "Select", "count": 2.0, "fade": 0.0}, position: Some((2265.0, -465.0))),
+        PatchModule(id: 34, kind: "core.logic.compare@1", label: Some("Five singers"), params: {"mode": "Below", "threshold": 0.58}, position: Some((2265.0, -1005.0))),
+        PatchModule(id: 35, kind: "core.level.amplifier@1", label: Some("Closed on the rest"), position: Some((4005.0, -465.0))),
         // Dark and bright, narrow and wide: three slow waves of 37, 23, and 53 seconds
         PatchModule(id: 4, kind: "core.mod.lfo@1", label: Some("Dark and bright"), params: {"rate": 0.027, "amount": 0.12, "start": 0.75}, position: Some((3120.0, 165.0))),
         PatchModule(id: 5, kind: "core.mod.lfo@1", label: Some("A smaller wave"), params: {"rate": 0.0435, "amount": 0.035}, position: Some((2655.0, 165.0))),
@@ -41,7 +50,7 @@ Patch(
         // Time and the chords
         PatchModule(id: 7, kind: "core.clock.transport@1", params: {"tempo": 50.0}, position: Some((0.0, 0.0))),
         PatchModule(id: 8, kind: "core.clock.divide@1", label: Some("Every fourth bar"), params: {"division": 4.0}, position: Some((420.0, 0.0))),
-        PatchModule(id: 9, kind: "core.seq.lanes@1", label: Some("Four upper singers"), params: {"type1": "Pitch", "type2": "Pitch", "type3": "Pitch", "type4": "Pitch", "steps1": 4.0, "steps2": 4.0, "steps3": 4.0, "steps4": 4.0, "read": "Clock", "length": 1.0}, data: {
+        PatchModule(id: 9, kind: "core.seq.lanes@1", label: Some("Four upper rows"), params: {"type1": "Pitch", "type2": "Pitch", "type3": "Pitch", "type4": "Pitch", "steps1": 4.0, "steps2": 4.0, "steps3": 4.0, "steps4": 4.0, "read": "Clock", "length": 1.0}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 1, 2, 3], values: [0.3750, 0.2917, 0.2083, 0.2917]),
                 Steps(on: [0, 1, 2, 3], values: [0.5000, 0.3750, 0.3750, 0.4583]),
@@ -49,7 +58,7 @@ Patch(
                 Steps(on: [0, 1, 2, 3], values: [0.7917, 0.6667, 0.6667, 0.7917]),
             ]),
         }, position: Some((780.0, 585.0))),
-        PatchModule(id: 10, kind: "core.seq.lanes@1", label: Some("Bass singer"), params: {"type1": "Pitch", "type2": "Gate", "type3": "Gate", "steps1": 4.0, "steps2": 4.0, "steps3": 4.0, "steps4": 4.0, "read": "Clock", "length": 1.0}, data: {
+        PatchModule(id: 10, kind: "core.seq.lanes@1", label: Some("Bass row"), params: {"type1": "Pitch", "type2": "Gate", "type3": "Gate", "steps1": 4.0, "steps2": 4.0, "steps3": 4.0, "steps4": 4.0, "read": "Clock", "length": 1.0}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 1, 2, 3], values: [0.3750, 0.2083, 0.0833, 0.1667]),
             ]),
@@ -62,9 +71,9 @@ Patch(
         // The slow slide: 30 seconds an octave
         PatchModule(id: 16, kind: "core.pitch.glide@1", params: {"each_slide": "Same speed", "one_octave": 30.0}, position: Some((2685.0, -465.0))),
         // Glimmers: single high notes of the chord, only in a long reverb
-        PatchModule(id: 17, kind: "core.route.selector@1", label: Some("Picks a singer"), params: {"mode": "Random", "count": 4.0, "fade": 0.0, "seed": 5.0}, position: Some((2265.0, 705.0))),
+        PatchModule(id: 17, kind: "core.route.selector@1", label: Some("Picks a row"), params: {"mode": "Random", "count": 4.0, "fade": 0.0, "seed": 5.0}, position: Some((2265.0, 705.0))),
         PatchModule(id: 18, kind: "core.note.variation@1", label: Some("Sometimes, a little late"), params: {"chance": 0.4, "delay": 0.25, "velocity": 0.6, "seed": 3.0}, position: Some((2595.0, 705.0))),
-        PatchModule(id: 19, kind: "core.voice.assign@1", label: Some("Lets them overlap"), params: {"voices": 6.0, "mode": "Oldest"}, position: Some((3075.0, 705.0))),
+        PatchModule(id: 19, kind: "core.voice.assign@1", label: Some("Lets them overlap"), position: Some((3075.0, 705.0))),
         PatchModule(id: 20, kind: "core.osc.oscillator@1", label: Some("Glimmer"), params: {"shape": "Sine", "octave": 3.0, "unison": 2.0, "detune": 5.0}, position: Some((3420.0, 705.0))),
         PatchModule(id: 21, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.25, "decay": 3.0, "curve": 0.5}, position: Some((3420.0, 1275.0))),
         PatchModule(id: 22, kind: "core.level.amplifier@1", params: {"gain": 0.05}, position: Some((3945.0, 705.0))),
@@ -72,15 +81,15 @@ Patch(
         PatchModule(id: 24, kind: "core.voice.merge@1", position: Some((4545.0, 705.0))),
         PatchModule(id: 25, kind: "core.fx.reverb@2", label: Some("Far away"), params: {"mode": "Cloud", "size": 1.0, "decay": 12.0, "pre_delay": 0.08, "damping": 0.45, "mix": 1.0}, position: Some((4875.0, 705.0))),
         // The space
-        PatchModule(id: 26, kind: "core.fx.reverb@2", label: Some("Hall"), params: {"mode": "Hall", "size": 0.9, "decay": 8.0, "damping": 0.55, "mix": 0.42}, position: Some((4875.0, -465.0))),
-        PatchModule(id: 27, kind: "core.mix.stereo@1", position: Some((5415.0, -465.0))),
-        PatchModule(id: 28, kind: "core.io.audio-out@1", position: Some((5865.0, -465.0))),
+        PatchModule(id: 26, kind: "core.fx.reverb@2", label: Some("Hall"), params: {"mode": "Hall", "size": 0.9, "decay": 8.0, "damping": 0.55, "mix": 0.42}, position: Some((5295.0, -465.0))),
+        PatchModule(id: 27, kind: "core.mix.stereo@1", position: Some((5835.0, -465.0))),
+        PatchModule(id: 28, kind: "core.io.audio-out@1", position: Some((6285.0, -465.0))),
         // The sound of the chord
         PatchModule(id: 29, kind: "core.osc.oscillator@1", params: {"shape": "Saw", "unison": 7.0, "stereo": 0.5}, position: Some((3165.0, -465.0))),
         PatchModule(id: 30, kind: "core.filter.multimode@2", params: {"cutoff": 1000.0, "resonance": 0.12}, position: Some((3600.0, -465.0))),
-        PatchModule(id: 31, kind: "core.voice.merge@1", position: Some((4005.0, -465.0))),
+        PatchModule(id: 31, kind: "core.voice.merge@1", position: Some((4425.0, -465.0))),
         PatchModule(id: 32, kind: "core.mod.envelope@1", label: Some("Fade in"), params: {"attack": 6.0, "decay": 1.0, "sustain": 1.0, "release": 6.0, "curve": 0.0}, position: Some((3900.0, 60.0))),
-        PatchModule(id: 33, kind: "core.level.amplifier@1", params: {"gain": 0.07}, position: Some((4425.0, -465.0))),
+        PatchModule(id: 33, kind: "core.level.amplifier@1", params: {"gain": 0.07}, position: Some((4845.0, -465.0))),
     ],
     cables: [
         PatchCable(from: (3, "out"), to: (16, "pitch")),
@@ -93,16 +102,16 @@ Patch(
         PatchCable(from: (9, "value2"), to: (13, "in")),
         PatchCable(from: (9, "value3"), to: (14, "in")),
         PatchCable(from: (9, "value4"), to: (15, "in")),
-        PatchCable(from: (1, "pitch"), to: (2, "in")),
+        PatchCable(from: (1, "gate"), to: (2, "in")),
         PatchCable(from: (2, "out"), to: (3, "select")),
         PatchCable(from: (11, "out"), to: (3, "in1")),
         PatchCable(from: (12, "out"), to: (3, "in2")),
-        PatchCable(from: (13, "out"), to: (3, "in3")),
-        PatchCable(from: (14, "out"), to: (3, "in4")),
-        PatchCable(from: (15, "out"), to: (3, "in5")),
         PatchCable(from: (29, "out"), to: (30, "in")),
         PatchCable(from: (4, "out"), to: (30, "cutoff")),
-        PatchCable(from: (30, "low_pass"), to: (31, "in")),
+        PatchCable(from: (2, "out"), to: (34, "a")),
+        PatchCable(from: (34, "gate"), to: (35, "level")),
+        PatchCable(from: (30, "low_pass"), to: (35, "in")),
+        PatchCable(from: (35, "out"), to: (31, "in")),
         PatchCable(from: (31, "out"), to: (33, "in")),
         PatchCable(from: (7, "playing"), to: (32, "gate")),
         PatchCable(from: (32, "out"), to: (33, "level")),

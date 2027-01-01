@@ -4,6 +4,7 @@
 // (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Auto-pan",
         description: "A saw voice through the built-in Auto-pan.",

@@ -13,6 +13,7 @@
 // Try this: set Stop count to 2 on one part, and it plays twice as long.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Two parts that take turns",
         description: "A synth part and a harp part take turns, four bars each. Each part says itself when it is done.",

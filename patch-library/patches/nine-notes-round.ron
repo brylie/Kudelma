@@ -7,6 +7,7 @@
 // The Synth voice is the built-in one, as in synth-voice.ron.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Nine Notes Round",
         description: "A Note Cycle plays a two-bar phrase, round and round, on the built-in Synth voice.",

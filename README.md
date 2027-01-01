@@ -67,7 +67,7 @@ Kudelma is in **open beta**. You can already:
 - **Choose from more than 150 modules.** Oscillators, filters, effects, envelopes, mixing, note and chord tools, logic, and maths. Each has a [help page](docs/modules/README.md).
 - **Play calculated instruments.** Plucked strings, string sections, bars and bells, drums, a hi-hat, and shakers, with no recordings.
 - **Let a patch play itself** with clocks, sequencers, Euclidean rhythms, Melody Chain melodies, chaotic systems, and fractals.
-- **Play it.** Use a MIDI keyboard with up to 16 voices, or click **Hold note** if you have none. MIDI learn connects your controller's knobs.
+- **Play it.** Use a MIDI keyboard, and play chords, or click **Hold note** if you have none. MIDI learn connects your controller's knobs.
 - **Modulate any parameter.** Assign any output to a knob, and watch the range arc and the live value move.
 - **Build your own parts.** Pack modules into a sub-patch, give it a front panel, and use it again.
 - **Start from a patch** in the [patch library](https://brylie.github.io/Kudelma/library/), and listen to it in the browser first.
