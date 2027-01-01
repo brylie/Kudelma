@@ -84,7 +84,7 @@ pub static KEYBOARD: ModuleDescriptor = ModuleDescriptor {
         key_hold("key11", "Key 11", "Held while the A sharp key is pressed. Never saved."),
         key_hold("key12", "Key 12", "Held while the B key is pressed. Never saved."),
     ],
-    role: ModuleRole::Dsp(|config| Box::new(Keyboard::new(config.sample_rate))),
+    role: ModuleRole::Notes(|config| Box::new(Keyboard::new(config.sample_rate))),
     // The keys first, one unit in from each side, then the row that changes
     // how they play. Voices and Mode are in the inspector: they are set once
     // per patch (note-effects.md, Keyboard).

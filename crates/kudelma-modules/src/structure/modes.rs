@@ -120,7 +120,7 @@ pub static SUM: ModuleDescriptor = ModuleDescriptor {
         options: ParamOptions::DEFAULT,
     }
     .smooth(MODE_FADE_SECONDS)],
-    role: ModuleRole::Dsp(|config| {
+    role: ModuleRole::Blend(|config| {
         Box::new(Sum {
             gain: Smoothed::new(1.0, config.sample_rate, MODE_FADE_SECONDS),
         })

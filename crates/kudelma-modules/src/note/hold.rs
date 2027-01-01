@@ -114,7 +114,7 @@ pub static HOLD: ModuleDescriptor = ModuleDescriptor {
         voices_param(8.0),
         mode_param_of_three(OLDEST),
     ],
-    role: ModuleRole::Dsp(|config| Box::new(Hold::new(config))),
+    role: ModuleRole::Notes(|config| Box::new(Hold::new(config))),
     panel: Panel::new(16, 10, &[
             Widget::face(0, 0, 16, 4, &picture::HOLD_FACE),
             Widget::select(0, 4, "length_mode").wide(8),

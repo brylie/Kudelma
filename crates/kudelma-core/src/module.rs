@@ -406,6 +406,9 @@ pub struct PortIo<'a> {
     bundles: &'a [BundlePort],
     connected: u64,
     defaulted: u64,
+    /// Where a source writes its newest voice ([`PortIo::set_newest`]). Null
+    /// when nothing follows it.
+    newest: *mut f32,
     /// Outputs nothing reads ([`PortIo::is_read`]).
     unread: u64,
     /// The module's data, one value per data slot of its descriptor. The
@@ -462,6 +465,7 @@ impl<'a> PortIo<'a> {
             connected,
             defaulted: !connected,
             unread: 0,
+            newest: std::ptr::null_mut(),
             data: &[],
             offset,
             frames,
@@ -486,6 +490,46 @@ impl<'a> PortIo<'a> {
     pub(crate) fn with_unread(mut self, unread: u64) -> Self {
         self.unread = unread;
         self
+    }
+
+    /// Supplies the buffer for the newest voice, or null.
+    pub(crate) fn with_newest(mut self, newest: *mut f32) -> Self {
+        self.newest = newest;
+        self
+    }
+
+    /// Forgets the newest voice of each frame, so a source that does not name
+    /// it shows in the tests ([`Self::names_newest`]).
+    pub(crate) fn forget_newest(&mut self) {
+        for frame in 0..self.frames {
+            if !self.newest.is_null() {
+                // SAFETY: as in `set_newest`.
+                unsafe { *self.newest.add(self.offset + frame) = f32::NAN };
+            }
+        }
+    }
+
+    /// True when nothing follows the newest voice, or every frame names it.
+    pub(crate) fn names_newest(&self) -> bool {
+        self.newest.is_null()
+            || (0..self.frames).all(|frame| {
+                // SAFETY: as in `set_newest`, for a read.
+                unsafe { !(*self.newest.add(self.offset + frame)).is_nan() }
+            })
+    }
+
+    /// Says which voice has the newest note on `frame`, for a module that
+    /// runs as one on a source's notes. Every source of voices calls it for
+    /// each frame, beside the voices it writes.
+    #[inline]
+    pub fn set_newest(&mut self, frame: usize, voice: usize) {
+        assert!(frame < self.frames, "frame out of range");
+        if !self.newest.is_null() {
+            // SAFETY: the compiler gives the source a buffer of its own of
+            // `max_block` floats, `offset + frames` stays inside it, and
+            // nothing reads it while the source runs.
+            unsafe { *self.newest.add(self.offset + frame) = voice as f32 };
+        }
     }
 
     /// False when nothing reads output `index`: no cable, no assignment, and

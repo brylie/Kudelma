@@ -164,7 +164,7 @@ pub static ARPEGGIATOR: ModuleDescriptor = ModuleDescriptor {
         voices_param(1.0),
         mode_param_of_three(LEGATO_OF_THREE),
     ],
-    role: ModuleRole::Dsp(|config| Box::new(Arpeggiator::new(config))),
+    role: ModuleRole::Notes(|config| Box::new(Arpeggiator::new(config))),
     panel: Panel::new(
         18,
         15,

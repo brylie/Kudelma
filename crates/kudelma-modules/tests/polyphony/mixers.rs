@@ -3,7 +3,9 @@
 //! voices stay apart after the mixer keeps them.
 
 use super::*;
-use kudelma_core::{Controller, InputKey, InputRef, ModuleRole, OutputKey, input_index};
+use kudelma_core::{Controller, InputKey, ModuleDescriptor, ModuleRole, OutputKey};
+use kudelma_modules::structure::modes;
+use std::collections::BTreeSet;
 
 /// The value of the one-voice sound in these tests.
 const DRUM: f32 = 0.2;
@@ -281,39 +283,145 @@ fn a_feedback_loop_follows_its_mixer() {
     }
 }
 
+/// Plays three blocks and checks that the output goes from `last` to `want`
+/// with no jump and without leaving the two. Returns where it ends.
+#[track_caller]
+fn glides(parts: &mut EngineParts, mut last: f32, want: f32, what: &str) -> f32 {
+    let (low, high) = (last.min(want) - 1e-4, last.max(want) + 1e-4);
+    let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
+    for _ in 0..3 {
+        parts.engine.process(&mut left, &mut right);
+        for value in left {
+            // The fade is 5 ms, so one step is at most a few hundredths of
+            // the change. A lost or doubled voice would be 0.01 or more.
+            assert!((value - last).abs() < 0.005, "{what}: {last} to {value}");
+            assert!((low..high).contains(&value), "{what}: {value} is from {low} to {high}");
+            last = value;
+        }
+    }
+    assert!((last - want).abs() < 1e-5, "{what}: {last} is {want}");
+    last
+}
+
 /// Plugging the drum in while the instrument plays joins its voices with no
-/// jump: the sound already there goes on, and the drum fades in.
+/// jump: the sound already there goes on, and the drum fades in. The same
+/// holds for a blend of two sounds.
 #[test]
 fn plugging_in_a_one_voice_sound_makes_no_jump() {
-    let mut parts = engine();
-    let c = &mut parts.controller;
-    let (harp, drum) = (source(c, VOICES, 0.01), source(c, 1, DRUM));
-    let mixer = c.add_module(&mix::MIXER).unwrap();
-    c.connect_ports(harp, SOURCE_OUT, mixer, IN1).unwrap();
-    play(c, mixer, MIX_OUT);
-    c.commit().unwrap();
-    plays(&mut parts, HARP);
-    let mut last = HARP;
-    for plugged in [true, false] {
+    let mixer = Blend {
+        module: &mix::MIXER,
+        a: IN1,
+        b: IN2,
+        out: MIX_OUT,
+        gain: 1.0,
+    };
+    for Blend {
+        module,
+        a,
+        b,
+        out,
+        gain,
+    } in [mixer].into_iter().chain(BLENDS)
+    {
+        let mut parts = engine();
         let c = &mut parts.controller;
-        if plugged {
-            c.connect_ports(drum, SOURCE_OUT, mixer, IN2).unwrap();
-        } else {
-            let port = input_index!(mix::MIXER, "in2");
-            c.disconnect(InputRef { module: mixer, port }).unwrap();
-        }
+        let (harp, drum) = (source(c, VOICES, 0.01), source(c, 1, DRUM));
+        let (harp, drum) = (as_sound(c, harp), as_sound(c, drum));
+        let blend = c.add_module(module).unwrap();
+        c.connect_ports(harp, AMP_OUT, blend, a).unwrap();
+        play(c, blend, out);
         c.commit().unwrap();
-        let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
-        for _ in 0..3 {
-            parts.engine.process(&mut left, &mut right);
-            for value in left {
-                // The fade is 5 ms, so one step is at most a few hundredths
-                // of the drum. A lost or doubled voice would be 0.01 or more.
-                assert!((value - last).abs() < 0.005, "{last} to {value}, plugged in: {plugged}");
-                last = value;
+        plays(&mut parts, HARP * gain);
+        let mut last = HARP * gain;
+        for plugged in [true, false] {
+            let c = &mut parts.controller;
+            if plugged {
+                c.connect_ports(drum, AMP_OUT, blend, b).unwrap();
+            } else {
+                let port = c.input(blend, b).unwrap();
+                c.disconnect(port).unwrap();
+            }
+            c.commit().unwrap();
+            let want = if plugged { HARP + DRUM } else { HARP };
+            last = glides(
+                &mut parts,
+                last,
+                want * gain,
+                &format!("{}, plugged in: {plugged}", module.name),
+            );
+        }
+    }
+}
+
+/// A drum's cable in place of a second instrument makes the mixer start
+/// adding. Every voice of the instrument that leaves fades out, not only its
+/// first, on both sides of a Stereo Mixer too.
+#[test]
+fn a_one_voice_sound_in_place_of_an_instrument_makes_no_jump() {
+    let stereo = [input!(mix::STEREO_MIXER, "in1"), input!(mix::STEREO_MIXER, "in2")];
+    let out = output!(mix::STEREO_MIXER, "out");
+    // A centred mono input is 3 dB down on each side (p1-modules.md).
+    let side = std::f32::consts::FRAC_1_SQRT_2;
+    for (module, [a, b], out, gain) in [
+        (&mix::MIXER, [IN1, IN2], MIX_OUT, 1.0),
+        (&mix::STEREO_MIXER, stereo, out, side),
+    ] {
+        let mut parts = engine();
+        let c = &mut parts.controller;
+        let (harp, flutes, drum) = (source(c, VOICES, 0.01), source(c, VOICES, 0.05), source(c, 1, DRUM));
+        let mixer = c.add_module(module).unwrap();
+        c.connect_ports(harp, SOURCE_OUT, mixer, a).unwrap();
+        c.connect_ports(flutes, SOURCE_OUT, mixer, b).unwrap();
+        play(c, mixer, out);
+        c.commit().unwrap();
+        // The flutes play 0.05, 0.06, 0.07, and 0.08.
+        let both = (HARP + 0.26) * gain;
+        plays(&mut parts, both);
+        let c = &mut parts.controller;
+        c.connect_ports(drum, SOURCE_OUT, mixer, b).unwrap();
+        c.commit().unwrap();
+        assert_eq!(voices(&parts, mixer, out), 1);
+        glides(&mut parts, both, (HARP + DRUM) * gain, module.name);
+    }
+}
+
+/// A control cable in place of the drum gives a blend its copies back, and
+/// the drum's cable takes them away. The instrument goes on through both.
+#[test]
+fn a_blend_that_stops_or_starts_adding_makes_no_jump() {
+    for control in [0.0, DRUM] {
+        for Blend {
+            module,
+            a,
+            b,
+            out,
+            gain,
+        } in BLENDS
+        {
+            let mut parts = engine();
+            let c = &mut parts.controller;
+            let (harp, drum) = (source(c, VOICES, 0.01), source(c, 1, DRUM));
+            let (harp, drum, lfo) = (as_sound(c, harp), as_sound(c, drum), source(c, 1, control));
+            let blend = c.add_module(module).unwrap();
+            c.connect_ports(harp, AMP_OUT, blend, a).unwrap();
+            c.connect_ports(drum, AMP_OUT, blend, b).unwrap();
+            play(c, blend, out);
+            c.commit().unwrap();
+            let once = (HARP + DRUM) * gain;
+            plays(&mut parts, once);
+            let mut last = once;
+            for (from, key, copies, want) in [
+                (lfo, SOURCE_OUT, 4, (HARP + 4.0 * control) * gain),
+                (drum, AMP_OUT, 1, once),
+            ] {
+                let c = &mut parts.controller;
+                c.connect_ports(from, key, blend, b).unwrap();
+                c.commit().unwrap();
+                assert_eq!(voices(&parts, blend, out), copies);
+                let what = format!("{} to {copies} voices, control {control}", module.name);
+                last = glides(&mut parts, last, want, &what);
             }
         }
-        assert!((last - if plugged { HARP + DRUM } else { HARP }).abs() < 1e-5);
     }
 }
 
@@ -413,16 +521,164 @@ fn the_built_in_instruments_keep_their_voices_apart() {
     }
 }
 
-/// Only the two mixers add voices: Add and Crossfade often carry pitch and
-/// control signals, and keep a copy for each voice.
+/// The two mixers always add voices. Add, Crossfade, and the Sum of a layer
+/// do so only between sounds, since they often carry pitch and control.
 #[test]
-fn only_the_two_mixers_add_voices() {
+fn these_modules_can_add_voices() {
     let mut registry = Registry::new();
     register_all(&mut registry).unwrap();
-    let ids: Vec<&str> = registry
-        .iter()
-        .filter(|descriptor| matches!(descriptor.role, ModuleRole::Mixer(_)))
-        .map(|descriptor| descriptor.id)
-        .collect();
-    assert_eq!(ids, [mix::MIXER.id, mix::STEREO_MIXER.id]);
+    let with = |wanted: fn(&ModuleRole) -> bool| -> BTreeSet<&str> {
+        let found = registry.iter().filter(|descriptor| wanted(&descriptor.role));
+        found.map(|descriptor| descriptor.id).collect()
+    };
+    let mixers = with(|role| matches!(role, ModuleRole::Mixer(_)));
+    assert_eq!(mixers, BTreeSet::from([mix::MIXER.id, mix::STEREO_MIXER.id]));
+    let blends = with(|role| matches!(role, ModuleRole::Blend(_)));
+    assert_eq!(blends, BTreeSet::from([math::ADD.id, mix::CROSSFADE.id, modes::SUM.id]));
+}
+
+/// The ports of a module that blends two signals, for the tests below.
+struct Blend {
+    module: &'static ModuleDescriptor,
+    a: InputKey,
+    b: InputKey,
+    out: OutputKey,
+    /// How much of each input it plays with its parameters at their defaults.
+    gain: f32,
+}
+
+/// Add, Crossfade, and the Sum that a layered sub-patch gets.
+const BLENDS: [Blend; 3] = [
+    Blend {
+        module: &math::ADD,
+        a: input!(math::ADD, "a"),
+        b: input!(math::ADD, "b"),
+        out: output!(math::ADD, "out"),
+        gain: 1.0,
+    },
+    Blend {
+        module: &mix::CROSSFADE,
+        a: input!(mix::CROSSFADE, "a"),
+        b: input!(mix::CROSSFADE, "b"),
+        out: output!(mix::CROSSFADE, "out"),
+        gain: 0.5,
+    },
+    Blend {
+        module: &modes::SUM,
+        a: input!(modes::SUM, "in1"),
+        b: input!(modes::SUM, "in2"),
+        out: output!(modes::SUM, "out"),
+        gain: 1.0,
+    },
+];
+
+/// Passes `from` through an Amplifier, whose output is a sound.
+fn as_sound(c: &mut Controller, from: ModuleId) -> ModuleId {
+    let amp = c.add_module(&level::AMP).unwrap();
+    c.connect_ports(from, SOURCE_OUT, amp, AMP_IN).unwrap();
+    amp
+}
+
+/// A drum beside a harp plays once through each blend, and through an Add
+/// after it, whose input says nothing of what it carries.
+#[test]
+fn a_blend_of_sounds_adds_their_voices() {
+    for Blend {
+        module,
+        a,
+        b,
+        out,
+        gain,
+    } in BLENDS
+    {
+        let mut parts = engine();
+        let c = &mut parts.controller;
+        let (harp, drum) = (source(c, VOICES, 0.01), source(c, 1, DRUM));
+        let (harp, drum) = (as_sound(c, harp), as_sound(c, drum));
+        let blend = c.add_module(module).unwrap();
+        c.connect_ports(harp, AMP_OUT, blend, a).unwrap();
+        c.connect_ports(drum, AMP_OUT, blend, b).unwrap();
+        // The harp again, beside the one voice of the blend.
+        let add = c.add_module(&math::ADD).unwrap();
+        c.connect_ports(blend, out, add, input!(math::ADD, "a")).unwrap();
+        c.connect_ports(harp, AMP_OUT, add, input!(math::ADD, "b")).unwrap();
+        play(c, add, output!(math::ADD, "out"));
+        c.commit().unwrap();
+        let name = module.name;
+        assert_eq!(voices(&parts, blend, out), 1, "{name}");
+        assert_eq!(voices(&parts, add, output!(math::ADD, "out")), 1, "{name}");
+        for _ in 0..4 {
+            render(&mut parts);
+        }
+        plays(&mut parts, (HARP + DRUM) * gain + HARP);
+    }
+}
+
+/// An LFO added to the pitch of every voice reaches every voice: with one
+/// cable that is not a sound, a blend keeps its copies. So does a blend after
+/// it that a sound joins.
+#[test]
+fn a_blend_with_a_control_signal_keeps_the_voices_apart() {
+    for Blend { module, a, b, out, .. } in BLENDS {
+        for sounds in [[false, false], [false, true], [true, false]] {
+            let mut parts = engine();
+            let c = &mut parts.controller;
+            let (many, one) = (source(c, VOICES, 0.01), source(c, 1, DRUM));
+            let blend = c.add_module(module).unwrap();
+            for (from, sound, to) in [(many, sounds[0], a), (one, sounds[1], b)] {
+                let (from, key) = if sound {
+                    (as_sound(c, from), AMP_OUT)
+                } else {
+                    (from, SOURCE_OUT)
+                };
+                c.connect_ports(from, key, blend, to).unwrap();
+            }
+            let (next, hum) = (c.add_module(module).unwrap(), c.add_module(&mix::MIXER).unwrap());
+            c.connect_ports(blend, out, next, a).unwrap();
+            c.connect_ports(next, out, hum, IN1).unwrap();
+            let single = as_sound(c, one);
+            c.connect_ports(single, AMP_OUT, next, b).unwrap();
+            play(c, hum, MIX_OUT);
+            c.commit().unwrap();
+            let name = module.name;
+            assert_eq!(voices(&parts, blend, out), 4, "{name}, sounds {sounds:?}");
+            assert_eq!(voices(&parts, next, out), 4, "{name} after it, sounds {sounds:?}");
+        }
+    }
+}
+
+/// Blends in a loop with only sounds going in are sounds, and the walk ends.
+#[test]
+fn blends_in_a_loop_add_voices_when_only_sounds_go_in() {
+    for harp_is_sound in [true, false] {
+        let mut parts = engine();
+        let c = &mut parts.controller;
+        let (harp, drum) = (source(c, VOICES, 0.01), source(c, 1, DRUM));
+        let drum = as_sound(c, drum);
+        let (harp, harp_out) = if harp_is_sound {
+            (as_sound(c, harp), AMP_OUT)
+        } else {
+            (harp, SOURCE_OUT)
+        };
+        let fade = c.add_module(&mix::CROSSFADE).unwrap();
+        let add = c.add_module(&math::ADD).unwrap();
+        let [first, second] = [input!(math::ADD, "a"), input!(math::ADD, "b")];
+        // Half the harp and half the sum go into the Crossfade, which comes
+        // back into the sum beside the drum.
+        c.connect_ports(harp, harp_out, fade, input!(mix::CROSSFADE, "a"))
+            .unwrap();
+        c.connect_ports(add, output!(math::ADD, "out"), fade, input!(mix::CROSSFADE, "b"))
+            .unwrap();
+        c.connect_ports(fade, output!(mix::CROSSFADE, "out"), add, first)
+            .unwrap();
+        c.connect_ports(drum, AMP_OUT, add, second).unwrap();
+        play(c, add, output!(math::ADD, "out"));
+        c.commit().unwrap();
+        let out = voices(&parts, add, output!(math::ADD, "out"));
+        assert_eq!(out, if harp_is_sound { 1 } else { 4 });
+        if harp_is_sound {
+            // s = (HARP + s) / 2 + DRUM.
+            plays(&mut parts, HARP + 2.0 * DRUM);
+        }
+    }
 }

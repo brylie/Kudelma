@@ -149,6 +149,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Multiply `core.math.multiply` | `a × b` | 1 |
 | Divide `core.math.divide` | `a ÷ b`, or 0 while `b` is within 1e-9 of zero | 1 |
 
+- **Add between two sounds** adds voices as the Mixer does, so a one-voice sound beside an instrument keeps its level. With a pitch or a control signal it runs per voice ([polyphony](polyphony.md#mixers-that-add-voices), rule 33).
 - **Each does its arithmetic and nothing else.** A fixed scale or offset is Depth and Offset, below. Loudness is the Amplifier. A parameter's depth is its [modulation assignment](modulation.md). *Why:* a gain or an offset inside an arithmetic module would be a second copy of each of these, and it leads patches to use Multiply for loudness.
 - `a` with no cable reads 0, so each module is useful with one cable: Multiply with only `a` passes it, and Add with only `a` passes it.
 - A result of finite inputs that overflows holds at the largest finite value (rule 7). Divide's guard near zero keeps infinity off the cable: a guard, not a scale.
@@ -214,6 +215,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - **Equal power:** `out = a × cos(mix × π/2) + b × sin(mix × π/2)`. **Linear:** `a × (1 - mix) + b × mix`.
 - *Why Linear by default:* most crossfades blend a sound with its own processed copy: a dry sound and an effect, or a tremolo's depth. Two related signals add in amplitude, so Linear keeps their level, and equal power rises by up to 3 dB in the middle. At mix 0 and 1 both laws pass a cable unchanged.
 - *When equal power is right:* two unrelated sounds, or a dry sound and a long echo, add in power, so a linear blend dips by 3 dB in the middle.
+- **Voices.** Between two sounds it adds voices as the Mixer does, so a one-voice sound beside an instrument keeps its level. With a control signal it runs per voice ([polyphony](polyphony.md#mixers-that-add-voices), rule 33).
 
 ### Clamp `core.level.clamp`
 

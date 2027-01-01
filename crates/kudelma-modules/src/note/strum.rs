@@ -75,7 +75,7 @@ pub static STRUM: ModuleDescriptor = ModuleDescriptor {
         voices_param(8.0),
         mode_param_of_three(OLDEST),
     ],
-    role: ModuleRole::Dsp(|config| Box::new(Strum::new(config))),
+    role: ModuleRole::Notes(|config| Box::new(Strum::new(config))),
     panel: Panel::new(12, 12, &[
             Widget::face(0, 0, 12, 6, &picture::STRUM_FACE),
             Widget::select(0, 6, "direction"),

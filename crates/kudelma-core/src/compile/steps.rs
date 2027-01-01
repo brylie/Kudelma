@@ -173,6 +173,8 @@ impl Plan {
         match role {
             ModuleRole::Dsp(_)
             | ModuleRole::Mixer(_)
+            | ModuleRole::Blend(_)
+            | ModuleRole::Notes(_)
             | ModuleRole::Transport { .. }
             | ModuleRole::Scale { .. }
             | ModuleRole::Scene { .. }
@@ -212,6 +214,8 @@ impl Plan {
             match layout.nodes[v].descriptor.role {
                 ModuleRole::Dsp(_)
                 | ModuleRole::Mixer(_)
+                | ModuleRole::Blend(_)
+                | ModuleRole::Notes(_)
                 | ModuleRole::Transport { .. }
                 | ModuleRole::Scale { .. }
                 | ModuleRole::Scene { .. }

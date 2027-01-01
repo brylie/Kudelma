@@ -9,8 +9,7 @@ use crate::names::ModuleNames;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 mod adding;
-
-pub(crate) use adding::is_mixer;
+pub(crate) mod newest;
 
 /// Voice count and stereo side count of an output cable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,9 +53,16 @@ pub(crate) struct Widths {
     pub voices: BTreeMap<ModuleId, usize>,
     /// Width of every output.
     pub outputs: BTreeMap<OutputRef, Width>,
+    /// The modules that only add sounds: the mixers, and each blend that
+    /// carries nothing else (polyphony.md, rules 31 and 33).
+    pub mixers: BTreeSet<ModuleId>,
     /// The mixers that run as one and add the voices of their inputs
     /// (polyphony.md, rule 31).
     pub adding: BTreeSet<ModuleId>,
+    /// The modules that run as one and follow the newest note of a source.
+    pub newest: BTreeSet<ModuleId>,
+    /// Those modules, and every module after them.
+    pub following: BTreeSet<ModuleId>,
     /// Number of modules handled by the work queue.
     pub visited: usize,
 }
@@ -194,28 +200,33 @@ fn outputs(graph: &Graph, widths: &Widths, id: ModuleId, opening: bool) -> Vec<W
 /// width from such controls alone, and a module copied only the first time is
 /// copied by them alone.
 pub(crate) fn infer(graph: &Graph) -> Widths {
-    let mut widths = infer_with(graph, true, &adding::adding(graph, true));
+    let newest = newest::newest(graph);
+    let mixers = adding::mixers(graph);
+    let mut widths = infer_with(graph, true, &newest, &adding::adding(graph, true, &newest, &mixers));
+    widths.following = newest::following(graph, &newest);
     let any_opened = graph
         .nodes()
         .any(|(id, node)| (0..node.descriptor.outputs.len()).any(|port| opens(graph, id, port)));
     if any_opened {
-        let closed = infer_with(graph, false, &adding::adding(graph, false));
+        let closed = infer_with(graph, false, &newest, &adding::adding(graph, false, &newest, &mixers));
         let outputs = widths.stereo_outputs.difference(&closed.stereo_outputs);
         widths.opened_outputs = outputs.copied().collect();
         widths.opened_copies = widths.per_channel.difference(&closed.per_channel).copied().collect();
     }
+    widths.mixers = mixers;
     widths
 }
 
 /// The widths, with the outputs that a control opens as they are, or with
 /// `opening` false, as if none were open. The mixers in `adding` run as one.
-fn infer_with(graph: &Graph, opening: bool, adding: &BTreeSet<ModuleId>) -> Widths {
+fn infer_with(graph: &Graph, opening: bool, newest: &BTreeSet<ModuleId>, adding: &BTreeSet<ModuleId>) -> Widths {
     let mut leaving: BTreeMap<ModuleId, Vec<(usize, InputRef)>> = BTreeMap::new();
     for (from, to) in graph.cables() {
         leaving.entry(from.module).or_default().push((from.port, to));
     }
     let mut widths = Widths {
         adding: adding.clone(),
+        newest: newest.clone(),
         ..Widths::default()
     };
     for (id, node) in graph.nodes() {
@@ -252,6 +263,7 @@ fn infer_with(graph: &Graph, opening: bool, adding: &BTreeSet<ModuleId>) -> Widt
             let mut changed = false;
             if !bundles(target.descriptor)
                 && !adding.contains(&to.module)
+                && !newest.contains(&to.module)
                 && !matches!(
                     target.descriptor.role,
                     ModuleRole::AudioOutput(_) | ModuleRole::Scale { .. } | ModuleRole::Scene { .. }

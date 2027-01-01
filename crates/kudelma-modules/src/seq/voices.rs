@@ -128,6 +128,7 @@ impl Voices {
     /// Says whether any voice holds a note.
     pub fn write(&self, io: &mut PortIo<'_>, [pitch, gate, velocity]: [usize; 3], frame: usize) -> bool {
         let mut lit = false;
+        io.set_newest(frame, self.allocator.newest());
         for (voice, state) in self.allocator.voices().iter().enumerate() {
             let note = state.note;
             lit |= state.gate;

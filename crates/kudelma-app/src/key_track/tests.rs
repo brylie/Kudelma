@@ -3,7 +3,7 @@ use crate::ui_test::Ui;
 use crate::{App, Loaded, Source};
 use kudelma_core::{EngineConfig, InputRef, ModuleDescriptor, ModuleId, OutputRef};
 use kudelma_modules::filter::key_track::tracks;
-use kudelma_modules::{filter, io, level, lfo, midi, mix, osc, pitch, structure, voice};
+use kudelma_modules::{env, filter, io, level, lfo, midi, mix, osc, pitch, structure, voice};
 use kudelma_patch::{Patch, SUBPATCH_KIND};
 
 /// The filter in every patch here.
@@ -255,28 +255,42 @@ fn patching_pitch_by_hand_turns_it_on() {
     assert_eq!(feeds(&ui, filter, "pitch"), None);
 }
 
-/// A chord's cable carries every voice, so the filter runs one copy for each.
+/// A chord's cable carries every voice, so the filter runs one copy for each
+/// once a gate ends the notes. With no gate the saw follows the newest note,
+/// and so does the filter: one copy (polyphony spec, rule 32).
 /// A sound that is one voice of it already has no note: the filter would
 /// play it once for each voice.
 #[test]
 fn a_chord_keeps_its_voices() {
     let four = ", params: { \"voices\": 4.0 }";
     let note = (1, &midi::NOTE_IN, four);
-    let cables = [((1, "pitch"), (2, "pitch")), ((2, "out"), (FILTER, "in"))];
-    let mut ui = open(None, &patch_level(&[note, SAW, SVF], &cables));
-    press(&mut ui);
     let filter = ModuleId(FILTER);
-    assert_eq!(feeds(&ui, filter, "pitch"), Some((1, "pitch")));
-    let report = ui.app().session.controller.last_report();
+    let voices = |tiles: &[Tile<'_>], cables: &[Cable<'_>]| {
+        let mut ui = open(None, &patch_level(tiles, cables));
+        press(&mut ui);
+        assert_eq!(feeds(&ui, filter, "pitch"), Some((1, "pitch")));
+        let report = ui.app().session.controller.last_report();
+        let out = OutputRef {
+            module: filter,
+            port: 0,
+        };
+        report.width(out).voices
+    };
+    let (envelope, amplifier) = ((5, &env::ENVELOPE, ""), (6, &level::AMP, ""));
+    let gated = [
+        ((1, "pitch"), (2, "pitch")),
+        ((1, "gate"), (5, "gate")),
+        ((5, "out"), (6, "level")),
+        ((2, "out"), (6, "in")),
+        ((6, "out"), (FILTER, "in")),
+    ];
     assert_eq!(
-        report
-            .width(OutputRef {
-                module: filter,
-                port: 0
-            })
-            .voices,
-        4
+        voices(&[note, SAW, envelope, amplifier, SVF], &gated),
+        4,
+        "ended by a gate"
     );
+    let open_chain = [((1, "pitch"), (2, "pitch")), ((2, "out"), (FILTER, "in"))];
+    assert_eq!(voices(&[note, SAW, SVF], &open_chain), 1, "the newest note");
 
     let split = (3, &voice::SPLIT, "");
     let cables = [

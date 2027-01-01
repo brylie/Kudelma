@@ -223,13 +223,11 @@ impl<'l, 'a> Builder<'l, 'a> {
                     // Taken after the push, from the box where it stays.
                     let ptr = self.schedule._buffers.last_mut().expect("just pushed").as_mut_ptr();
                     self.fade_buffers.insert(key, ptr);
-                    self.schedule.cable_fades.push(InputFade::new(
-                        key,
-                        (fresh, fallback(ch, copies)),
-                        self.fades.length,
-                        target,
-                        ptr,
-                    ));
+                    let gathers = self.layout.widths.adding.contains(&input.module);
+                    self.schedule.cable_fades.push(
+                        InputFade::new(key, (fresh, fallback(ch, copies)), self.fades.length, target, ptr)
+                            .gathering(gathers),
+                    );
                     self.fresh += usize::from(fresh);
                     ptr as *const f32
                 }
@@ -266,8 +264,10 @@ impl<'l, 'a> Builder<'l, 'a> {
         let constant = self.constant_of(input, ch);
         // A mixer's new copies are added to its first, so a sound that fades
         // in all of them from copy 0 would play once for each
-        // (polyphony.md, rule 31).
-        let copies = copies && !crate::width::is_mixer(self.layout.nodes[self.layout.index(input.module)].descriptor);
+        // (polyphony.md, rule 31). That holds too where the module added its
+        // voices until now.
+        let copies =
+            copies && !self.layout.widths.mixers.contains(&input.module) && !self.fades.added.contains(&input.module);
         (self.read_through_fade((input, ch, copies), target, constant), connected)
     }
 
@@ -281,6 +281,7 @@ impl<'l, 'a> Builder<'l, 'a> {
             kind: spec.kind,
             left: self.ptr(spec.left),
             right: self.ptr(spec.right),
+            selector: spec.selector.map_or(std::ptr::null(), |buffer| self.ptr(buffer)),
             output: self.ptr(spec.output),
         }
     }
@@ -397,6 +398,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                 .scale
                 .as_ref()
                 .is_some_and(|scale| scale.followers.binary_search(&v).is_ok()),
+            newest: (self.inputs.newest.get(&v)).map_or(std::ptr::null_mut(), |&buffer| self.ptrs[buffer]),
         });
         self.op_of_node[v][ch] = (s.ops.len() - 1) as u32;
         self.op_of_node[v][ch]

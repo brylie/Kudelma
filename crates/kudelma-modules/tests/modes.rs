@@ -8,11 +8,12 @@
 use crate::common;
 
 use common::{SAMPLE_RATE, render, render_with};
-use kudelma_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, create_engine, param};
+use kudelma_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Registry, create_engine, param};
 use kudelma_dsp::blend;
-use kudelma_modules::{math, structure};
+use kudelma_modules::{math, structure, test_modules};
 use kudelma_patch::flatten::{ADDED_STEP, COPY_STEP, MEMBER_STEP};
 use kudelma_patch::{FlatIds, ModulePath, Patch};
+use std::sync::Arc;
 
 /// Frames a select fade takes at 48 kHz.
 const FADE: usize = 480;
@@ -24,7 +25,10 @@ fn load(text: &str) -> (EngineParts, FlatIds) {
         output_safety: OutputSafety::Off,
         ..EngineConfig::with_sample_rate(SAMPLE_RATE)
     };
-    let mut parts = create_engine(kudelma_modules::registry(), config);
+    let mut registry = Registry::new();
+    kudelma_modules::register_all(&mut registry).expect("the modules register");
+    test_modules::register(&mut registry).expect("the test modules register");
+    let mut parts = create_engine(Arc::new(registry), config);
     let mut ids = FlatIds::new();
     Patch::from_ron(text)
         .expect("the patch parses")
@@ -152,6 +156,36 @@ fn audio_member(key: &str, value: f32) -> String {
             r#"cables: [PatchCable(from: (1, "out"), to: (2, "in"))],"#,
             r#"cables: [PatchCable(from: (1, "out"), to: (3, "a")), PatchCable(from: (3, "out"), to: (2, "in"))],"#,
         )
+}
+
+/// A layer of an instrument with four voices and a one-voice drum plays the
+/// drum once (polyphony.md, rule 33): the layer is the two members added.
+/// Where a member is a control signal, every voice gets it.
+#[test]
+fn a_layer_plays_a_one_voice_member_once() {
+    let harp = |key: &str| {
+        format!(
+            r#""{key}": SubPatch(
+            metadata: Metadata(name: "Harp"),
+            modules: [
+                PatchModule(id: 1, kind: "{}@1", params: {{"voices": 4.0, "value": 0.01}}),
+                PatchModule(id: 2, kind: "core.level.amplifier@1"),
+                PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (2, "in")),
+                PatchCable(from: (2, "out"), to: (3, "in")),
+            ],
+        ),"#,
+            test_modules::VOICES.id
+        )
+    };
+    for (drum, want) in [(audio_member("b", 0.2), 0.3), (constant_member("b", 0.2), 0.9)] {
+        let layer = patch(&two_members("Layer"), &format!("{}{drum}", harp("a")), "");
+        let (left, _) = render(&mut load(&layer).0, 4_800, 64, &[]);
+        let last = left[4_799];
+        assert!((last - want).abs() < 1e-5, "{last} is {want}");
+    }
 }
 
 /// A select of 0.5 and -0.25, at Member 1: audio (through a multiplier),

@@ -71,6 +71,9 @@ pub(crate) struct Wiring {
     reads: BTreeSet<u64>,
     /// The mixers the editor added.
     mixers: BTreeMap<ModuleId, Mixer>,
+    /// The modules that ran as one and added their voices (polyphony.md,
+    /// rule 31).
+    adding: BTreeSet<ModuleId>,
     /// Every assignment: source, target, and parameter.
     assignments: BTreeMap<AssignmentId, (OutputRef, ModuleId, usize)>,
 }
@@ -312,6 +315,9 @@ pub(crate) struct FadePlan {
     leaving: BTreeMap<(ModuleId, usize), BTreeMap<AssignmentId, bool>>,
     /// Contributions carried by fill key.
     carried_contributions: BTreeSet<(FillKey, AssignmentId)>,
+    /// The modules that added their voices in the last schedule. Copy 0 read
+    /// every voice there, so no new copy starts from what it read.
+    pub(super) added: BTreeSet<ModuleId>,
     /// Fade length in frames.
     pub(super) length: u32,
 }
@@ -337,6 +343,7 @@ impl FadePlan {
         length: u32,
     ) -> Self {
         let mut plan = Self::none(length);
+        plan.added.clone_from(&previous.adding);
         let graph = layout.graph;
         let new_mixers: BTreeMap<ModuleId, Mixer> = graph
             .nodes
@@ -654,6 +661,7 @@ impl Wiring {
                 .iter()
                 .filter_map(|(&id, node)| Some((id, mixer_of(graph, id, node)?)))
                 .collect(),
+            adding: layout.widths.adding.clone(),
             assignments: graph
                 .assignments
                 .iter()

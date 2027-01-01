@@ -96,7 +96,7 @@ pub static ADD: ModuleDescriptor = ModuleDescriptor {
         channels: Channels::PerChannel,
     }],
     params: &[],
-    role: ModuleRole::Dsp(|_| Box::new(Add)),
+    role: ModuleRole::Blend(|_| Box::new(Add)),
     panel: Panel::new(11, 3, &[Widget::face(0, 0, 11, 3, &ADD_FACE)]),
     displays: &[],
     data: &[],

@@ -8,9 +8,7 @@ const FADE: usize = 480;
 
 /// A new module of `descriptor` at 48 kHz.
 fn create(descriptor: &ModuleDescriptor) -> Box<dyn Module> {
-    let ModuleRole::Dsp(create) = descriptor.role else {
-        unreachable!()
-    };
+    let create = descriptor.role.factory().expect("a module with an instance");
     create(&ModuleConfig {
         sample_rate: RATE,
         max_block: 4_800,

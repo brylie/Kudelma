@@ -126,7 +126,7 @@ pub static NOTE_CYCLE: ModuleDescriptor = ModuleDescriptor {
         mode_param_of_three(OLDEST),
         seed_param("Picks which notes with a chance below 100% play. The same seed plays the same way each time."),
     ],
-    role: ModuleRole::Dsp(|config| Box::new(NoteCycle::new(config))),
+    role: ModuleRole::Notes(|config| Box::new(NoteCycle::new(config))),
     panel: Panel::new(
         18,
         9,

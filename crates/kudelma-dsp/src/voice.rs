@@ -184,6 +184,22 @@ impl Allocator {
         &self.voices[..self.capacity]
     }
 
+    /// The zero-based voice with the newest note: of the notes still held, the
+    /// one that started last, and with none held, the one let go last. That is
+    /// the pitch that one voice would play, which goes back to a held key.
+    /// The first of its voices in unison. 0 before the first note.
+    #[inline]
+    pub fn newest(&self) -> usize {
+        let order = |voice: &Voice| (voice.held, if voice.held { voice.started } else { voice.freed });
+        let mut best = 0;
+        for (i, voice) in self.voices().iter().enumerate().skip(1) {
+            if order(voice) > order(&self.voices[best]) {
+                best = i;
+            }
+        }
+        best
+    }
+
     /// Zero-based indices of every held voice belonging to `id`.
     #[inline]
     pub fn voices_for(&self, id: NoteId) -> impl Iterator<Item = usize> + '_ {

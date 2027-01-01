@@ -6,7 +6,7 @@ use kudelma_core::{MidiEvent, ModuleConfig};
 /// note-off (#106).
 #[test]
 fn display_shows_a_held_note() {
-    let ModuleRole::Dsp(create) = NOTE_IN.role else {
+    let ModuleRole::Notes(create) = NOTE_IN.role else {
         unreachable!()
     };
     let mut note_in = create(&ModuleConfig {
@@ -236,7 +236,7 @@ fn controller_channel_and_number() {
 /// next block is dark (telemetry.md, Gate values).
 #[test]
 fn a_short_note_lights_the_lamp_in_a_feedback_loop() {
-    let ModuleRole::Dsp(create) = NOTE_IN.role else {
+    let ModuleRole::Notes(create) = NOTE_IN.role else {
         unreachable!()
     };
     let mut note_in = create(&ModuleConfig {
@@ -277,7 +277,7 @@ fn a_short_note_lights_the_lamp_in_a_feedback_loop() {
 /// (panic.md, What panic keeps; polyphony.md, The sustain pedal).
 #[test]
 fn a_reset_lifts_the_pedal() {
-    let ModuleRole::Dsp(create) = NOTE_IN.role else {
+    let ModuleRole::Notes(create) = NOTE_IN.role else {
         unreachable!()
     };
     let mut note_in = create(&ModuleConfig {

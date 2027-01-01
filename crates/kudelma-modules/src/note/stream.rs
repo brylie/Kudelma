@@ -212,6 +212,7 @@ impl NoteWriter {
     /// Writes the outputs of every voice for `frame`. A voice that never
     /// had a note writes what Note input writes for one.
     pub(crate) fn write(&self, io: &mut PortIo<'_>, outputs: NotePorts, frame: usize) {
+        io.set_newest(frame, self.allocator.newest());
         for (voice, state) in self.allocator.voices().iter().enumerate() {
             let note = state.note;
             io.voice_output(outputs.pitch, voice, 0)[frame] = note.map_or(UNUSED_PITCH, |note| note.pitch);

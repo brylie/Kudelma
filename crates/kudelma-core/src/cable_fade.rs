@@ -338,6 +338,10 @@ pub(crate) struct InputFade {
     /// for a new copy of a module. `None` starts from 0, as a new voice
     /// does where voices are summed (the audio output, a bundle input).
     fallback: Option<u16>,
+    /// True on a module that runs as one and adds its voices: a fresh fade
+    /// starts from the sum of what all the module's copies read, since all
+    /// of them were heard (polyphony.md, rule 31).
+    gathers: bool,
     /// Set at the swap while the held value is still to be found.
     pending: bool,
     target: *const f32,
@@ -364,10 +368,17 @@ impl InputFade {
             ramp: Ramp::finished(length),
             fresh,
             fallback,
+            gathers: false,
             pending: false,
             target,
             buffer,
         }
+    }
+
+    /// The same fade, which starts from the sum of every old copy's input.
+    pub(crate) fn gathering(mut self, gathers: bool) -> Self {
+        self.gathers = gathers;
+        self
     }
 
     /// The buffer the reader reads.
@@ -529,12 +540,25 @@ fn last_read(old: &Schedule, key: u64, frames: usize) -> Option<f32> {
     last_sample(read.ptr, frames).or(read.constant)
 }
 
+/// The sum of what every copy of a module read last on the input and the side
+/// of `key`, in voice order. `None` when none of them read anything.
+fn last_read_by_all(old: &Schedule, key: u64, frames: usize) -> Option<f32> {
+    let first = old.reads.partition_point(|read| read.key < key);
+    old.reads[first..]
+        .iter()
+        .take_while(|read| read.key >> 16 == key >> 16)
+        .filter(|read| key_channel(read.key) % 2 == key_channel(key) % 2)
+        .filter_map(|read| last_sample(read.ptr, frames).or(read.constant))
+        .reduce(|sum, value| sum + value)
+}
+
 /// Fills in the held value of each fade and contribution ramp of `new` from
 /// `old`, whose last block was `frames` frames long (0 when it never ran).
 ///
 /// - A carried fade goes on with the old fade's held value and position, or
 ///   starts finished when the old one had none or had ended.
-/// - A fresh fade starts from what the input read last. With no frame run,
+/// - A fresh fade starts from what the input read last, or on a module that
+///   adds its voices, from the sum of what its copies read. With no frame run,
 ///   an old fade gives its held value. A new copy with nothing to read
 ///   takes copy 0's start. Anything else starts from 0.
 ///
@@ -561,6 +585,8 @@ pub(crate) fn take_state_from(new: &mut Schedule, old: &Schedule, frames: usize)
                 previous
                     .map(|previous| previous.held())
                     .or_else(|| last_read(old, key, frames))
+            } else if fade.gathers {
+                last_read_by_all(old, key, frames)
             } else {
                 last_read(old, key, frames)
             };

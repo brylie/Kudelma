@@ -221,7 +221,7 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
         )
         .shown_when("scale", &[1]),
     ],
-    role: ModuleRole::Dsp(|_| Box::new(ChordPlayer::new())),
+    role: ModuleRole::Notes(|_| Box::new(ChordPlayer::new())),
     // Counts are Numbers (module audit A-30), in the three columns of the
     // row above; Octave, an amount, is a knob. The chords grid is below.
     panel: Panel::new(18, 21, &[
@@ -766,6 +766,7 @@ impl Module for ChordPlayer {
             }
 
             // The outputs.
+            io.set_newest(i, self.allocator.newest());
             for (voice, state) in self.allocator.voices().iter().enumerate() {
                 let note = state.note;
                 io.voice_output(Self::PITCH_OUT, voice, 0)[i] = note.map_or(UNUSED_PITCH, |note| note.pitch);

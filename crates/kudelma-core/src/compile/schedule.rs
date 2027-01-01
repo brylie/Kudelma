@@ -33,6 +33,9 @@ pub(crate) struct ModuleOp {
     /// [`Schedule::active_scale`]. The follow edge runs it after the Scale
     /// and tuning module (scale-and-tuning.md).
     pub follows_scale: bool,
+    /// Where a source writes its newest voice for each frame. Null when no
+    /// chain follows it.
+    pub newest: *mut f32,
 }
 
 /// How a downmix makes one channel from two (stereo spec, rule 11), or one
@@ -49,6 +52,9 @@ pub(crate) enum DownmixKind {
     /// `left + right`, for two voices that a mixer adds. Finite voices hold
     /// at the largest finite value (ADR-0037).
     Add,
+    /// `right` while the selector says this voice, and otherwise `left`, for
+    /// a chain that follows the newest note.
+    Newest(u8),
 }
 
 impl DownmixKind {
@@ -69,6 +75,7 @@ impl DownmixKind {
             Self::Max => left.max(right),
             Self::Add if left.is_finite() && right.is_finite() => crate::signal::hold_finite(left + right),
             Self::Add => left + right,
+            Self::Newest(_) => left,
             // Two equal sides are what a mono cable gives, with no
             // rounding (stereo spec, rule 32).
             Self::Phase if left == right => left,
@@ -90,6 +97,8 @@ pub(crate) struct DownmixOp {
     pub kind: DownmixKind,
     pub left: *const f32,
     pub right: *const f32,
+    /// The newest voice of each frame, for [`DownmixKind::Newest`].
+    pub selector: *const f32,
     pub output: *mut f32,
 }
 

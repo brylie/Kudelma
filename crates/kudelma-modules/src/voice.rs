@@ -1257,7 +1257,7 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .shown_when("mode", &[0, 1]),
     ],
-    role: ModuleRole::Dsp(|_| Box::new(Assign::default())),
+    role: ModuleRole::Notes(|_| Box::new(Assign::default())),
     panel: Panel::new(
         12,
         8,

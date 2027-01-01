@@ -105,6 +105,8 @@ pub(super) struct DownmixSpec {
     pub(super) kind: DownmixKind,
     pub(super) left: usize,
     pub(super) right: usize,
+    /// The buffer with the newest voice, for [`DownmixKind::Newest`].
+    pub(super) selector: Option<usize>,
     pub(super) output: usize,
 }
 
@@ -122,6 +124,11 @@ pub(super) struct Inputs {
     /// The buffer with the voices of an input added together, by side, on a
     /// mixer that adds voices (polyphony.md, rule 31).
     pub(super) added: BTreeMap<(InputRef, usize), usize>,
+    /// The buffer with the newest note's value of a source's output, for each
+    /// module that runs as one on it.
+    picked: BTreeMap<(usize, OutputRef), usize>,
+    /// The buffer that each followed source writes its newest voice to.
+    pub(super) newest: BTreeMap<usize, usize>,
     /// One buffer per distinct default that an unconnected input reads.
     pub(super) defaults: BTreeMap<DefaultKey, usize>,
 }
@@ -144,8 +151,11 @@ impl Inputs {
             output_downmixes: Vec::new(),
             downmixed: BTreeMap::new(),
             added: BTreeMap::new(),
+            picked: BTreeMap::new(),
+            newest: BTreeMap::new(),
             defaults: BTreeMap::new(),
         };
+        inputs.add_newest(layout, compiled, buffers);
         inputs.add_fills(layout, compiled, plan, live, fades, buffers);
         inputs.add_voices(layout, plan, buffers);
         inputs.add_downmixes(layout, plan, buffers);
@@ -192,7 +202,9 @@ impl Inputs {
                     .iter()
                     .map(|&i| {
                         let assignment = &compiled[i];
-                        let buffer = if !layout.reads_downmix(node, assignment.source) {
+                        let buffer = if let Some(&newest) = self.picked.get(&(node, assignment.source)) {
+                            newest
+                        } else if !layout.reads_downmix(node, assignment.source) {
                             plan.assignment_buffer(layout, assignment, layout.copy_channel(node, ch))
                         } else {
                             // A stereo source into a module that runs as one
@@ -207,6 +219,7 @@ impl Inputs {
                                     kind: DownmixKind::Mean,
                                     left,
                                     right,
+                                    selector: None,
                                     output,
                                 });
                                 output
@@ -217,6 +230,42 @@ impl Inputs {
                     .collect();
                 self.fills_of[node][ch].push(FillSpec { param, buffer, sources });
             }
+        }
+    }
+
+    /// A module that follows the newest note reads one value for each frame:
+    /// that of the voice its source names. The source names it in a buffer of
+    /// its own, which it writes when it runs, before every module it feeds.
+    /// No such module leads back to the source, so none reads it too early.
+    fn add_newest(&mut self, layout: &Layout, compiled: &[CompiledAssignment], buffers: &mut Buffers) {
+        let cables = (layout.graph.cables()).map(|(from, to)| (from, layout.index_of.get(&to.module).copied()));
+        let moved = compiled.iter().map(|a| (a.source, Some(a.target_node)));
+        for (from, v) in cables.chain(moved) {
+            let Some(v) = v.filter(|&v| layout.widths.newest.contains(&layout.ids[v])) else {
+                continue;
+            };
+            let voices = layout.widths.outputs[&from].voices;
+            if voices == 1
+                || self.picked.contains_key(&(v, from))
+                || !crate::width::newest::is_value(layout.graph, from)
+            {
+                continue;
+            }
+            let source = layout.index(from.module);
+            let selector = *self.newest.entry(source).or_insert_with(|| buffers.add());
+            let mut value = layout.channel_buffer(from, 0);
+            for voice in 1..voices {
+                let output = buffers.add();
+                self.downmixes[v].push(DownmixSpec {
+                    kind: DownmixKind::Newest(voice as u8),
+                    left: value,
+                    right: layout.channel_buffer(from, voice * 2),
+                    selector: Some(selector),
+                    output,
+                });
+                value = output;
+            }
+            self.picked.insert((v, from), value);
         }
     }
 
@@ -246,6 +295,7 @@ impl Inputs {
                             kind: DownmixKind::Add,
                             left: sum,
                             right: voice,
+                            selector: None,
                             output,
                         });
                         sum = output;
@@ -260,11 +310,16 @@ impl Inputs {
     /// where its mixer adds them, and otherwise the cable's own.
     /// `None` when unconnected.
     pub(super) fn buffer(&self, layout: &Layout, plan: &Plan, input: InputRef, ch: usize) -> Option<usize> {
+        let picked = || {
+            let from = layout.graph.source_of(input)?;
+            self.picked.get(&(layout.index(input.module), from)).copied()
+        };
         // A mono cable carries the same sum on both sides.
         self.added
             .get(&(input, ch % 2))
             .or_else(|| self.added.get(&(input, 0)))
             .copied()
+            .or_else(picked)
             .or_else(|| plan.input_buffer(layout, input, ch))
     }
 
@@ -306,11 +361,14 @@ impl Inputs {
                         kind: DownmixKind::of(spec.signal),
                         left,
                         right,
+                        selector: None,
                         output,
                     };
                     match layout.nodes[v].descriptor.role {
                         ModuleRole::Dsp(_)
                         | ModuleRole::Mixer(_)
+                        | ModuleRole::Blend(_)
+                        | ModuleRole::Notes(_)
                         | ModuleRole::Transport { .. }
                         | ModuleRole::Scale { .. }
                         | ModuleRole::Scene { .. }

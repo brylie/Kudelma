@@ -15,6 +15,8 @@ mod key_track;
 mod mixers;
 #[path = "polyphony/narrow_cables.rs"]
 mod narrow_cables;
+#[path = "polyphony/newest.rs"]
+mod newest;
 #[path = "polyphony/staged.rs"]
 mod staged;
 #[path = "polyphony/structural.rs"]

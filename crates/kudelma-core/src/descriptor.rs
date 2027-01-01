@@ -97,6 +97,14 @@ pub enum ModuleRole {
     /// one voice meets several, it can run as one and add the voices
     /// (polyphony.md, rule 31).
     Mixer(ModuleFactory),
+    /// A normal module that adds its inputs, whatever they carry. It is a
+    /// mixer while each of its cables carries a sound (polyphony.md, rule 33).
+    Blend(ModuleFactory),
+    /// Gives each note a voice: its `Voices` outputs carry the notes' pitch,
+    /// gate, and other values. It names the newest voice on every frame
+    /// ([`PortIo::set_newest`](crate::PortIo::set_newest)), for a chain that
+    /// no gate ends (`docs/design/polyphony.md`, rule 32).
+    Notes(ModuleFactory),
     /// The patch's clock controls and signals, backed by a DSP module.
     Transport {
         /// Creates the Transport module.
@@ -165,6 +173,8 @@ impl ModuleRole {
         match self {
             Self::Dsp(create)
             | Self::Mixer(create)
+            | Self::Blend(create)
+            | Self::Notes(create)
             | Self::Transport { create, .. }
             | Self::Scale { create, .. }
             | Self::Scene { create, .. }
@@ -231,6 +241,8 @@ impl std::fmt::Debug for ModuleRole {
         match self {
             ModuleRole::Dsp(_) => f.write_str("Dsp"),
             ModuleRole::Mixer(_) => f.write_str("Mixer"),
+            ModuleRole::Blend(_) => f.write_str("Blend"),
+            ModuleRole::Notes(_) => f.write_str("Notes"),
             ModuleRole::Transport { .. } => f.write_str("Transport"),
             ModuleRole::Scale { .. } => f.write_str("Scale"),
             ModuleRole::Scene { .. } => f.write_str("Scene"),

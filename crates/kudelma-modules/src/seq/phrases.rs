@@ -289,7 +289,7 @@ pub static PHRASE_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .transient(),
     ],
-    role: ModuleRole::Dsp(|config| Box::new(PhraseSequencer::new(config))),
+    role: ModuleRole::Notes(|config| Box::new(PhraseSequencer::new(config))),
     panel: Panel::new(
         27,
         11,

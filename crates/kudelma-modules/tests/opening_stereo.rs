@@ -382,7 +382,11 @@ in_parts!(
     |part| {
         let mut different = Vec::new();
         let modules = ALL.iter().copied().filter(|d| {
-            matches!(d.role, ModuleRole::Dsp(_) | ModuleRole::Mixer(_)) && !d.inputs.is_empty() && !d.outputs.is_empty()
+            matches!(
+                d.role,
+                ModuleRole::Dsp(_) | ModuleRole::Mixer(_) | ModuleRole::Blend(_) | ModuleRole::Notes(_)
+            ) && !d.inputs.is_empty()
+                && !d.outputs.is_empty()
         });
         for descriptor in in_part(modules, part) {
             for walked in [false, true] {

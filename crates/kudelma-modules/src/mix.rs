@@ -586,7 +586,7 @@ pub static CROSSFADE: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["Equal power", "Linear"]),
     ],
-    role: ModuleRole::Dsp(|config| {
+    role: ModuleRole::Blend(|config| {
         Box::new(Crossfade {
             mix: Smoothed::new(
                 0.5,

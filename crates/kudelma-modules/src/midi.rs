@@ -100,7 +100,7 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["Off", "On"]),
     ],
-    role: ModuleRole::Dsp(|_| Box::new(NoteIn::default())),
+    role: ModuleRole::Notes(|_| Box::new(NoteIn::default())),
     panel: Panel::new(
         12,
         8,
@@ -658,6 +658,7 @@ impl Module for NoteIn {
                 self.refresh(ctx, event_position, range);
             }
             self.previous_range = Some(range);
+            io.set_newest(frame, self.allocator.newest());
             for (voice, state) in self.allocator.voices().iter().enumerate() {
                 let note = state.note;
                 io.voice_output(Self::PITCH, voice, 0)[frame] = note.map_or(voice::UNUSED_PITCH, |note| note.pitch);

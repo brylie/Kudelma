@@ -121,6 +121,9 @@ pub struct CompileReport {
     pub stereo_outputs: BTreeSet<OutputRef>,
     /// Voice count and stereo sides of every output.
     pub widths: BTreeMap<OutputRef, Width>,
+    /// Modules whose sound follows the newest note of a source, because no
+    /// gate ends its notes (polyphony spec, rule 32).
+    pub following_newest: BTreeSet<ModuleId>,
     /// Input channels and modulation contributions planned to start a 5 ms
     /// fade at this swap, because their cable or assignment changed (live
     /// patching spec, rule 9). 0 on the first schedule after a load. The
@@ -470,6 +473,7 @@ pub(crate) fn compile_with_fades(
         per_channel: layout.widths.per_channel.clone(),
         stereo_outputs: layout.widths.stereo_outputs.clone(),
         widths: layout.widths.outputs.clone(),
+        following_newest: layout.widths.following.clone(),
         cable_fades: 0,
     };
     let (schedule, fresh) = Builder::new(

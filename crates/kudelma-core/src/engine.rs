@@ -8,7 +8,8 @@
 
 use crate::cable_fade::InputFade;
 use crate::compile::{
-    AssignmentRuntime, DownmixOp, ModSource, ModuleOp, OutputOp, ParamFill, Schedule, Step, partner, partners,
+    AssignmentRuntime, DownmixKind, DownmixOp, ModSource, ModuleOp, OutputOp, ParamFill, Schedule, Step, partner,
+    partners,
 };
 use crate::descriptor::{MAX_DISPLAYS, MAX_VOICE_VALUES, Polarity};
 use crate::display::DisplayTable;
@@ -1325,9 +1326,17 @@ impl Engine {
                     )
                     .with_defaults(op.defaulted)
                     .with_unread(op.unread)
+                    .with_newest(op.newest)
                     .with_data(&data[op.slot as usize])
                 };
+                if cfg!(debug_assertions) {
+                    io.forget_newest();
+                }
                 module.process(&ctx, &mut io);
+                debug_assert!(
+                    io.names_newest(),
+                    "a source of voices names its newest voice on every frame"
+                );
                 if cfg!(debug_assertions) {
                     io.spoil_unread();
                 }
@@ -1440,6 +1449,15 @@ fn run_downmix(downmix: &DownmixOp, offset: usize, len: usize) {
             std::slice::from_raw_parts_mut(downmix.output.add(offset), len),
         )
     };
+    if let DownmixKind::Newest(voice) = downmix.kind {
+        // SAFETY: as for the channels above. The source of the voices wrote
+        // it in this call, as its cable puts it before this module.
+        let selector = unsafe { std::slice::from_raw_parts(downmix.selector.add(offset), len) };
+        for (((out, &l), &r), &newest) in output.iter_mut().zip(left).zip(right).zip(selector) {
+            *out = if newest == f32::from(voice) { r } else { l };
+        }
+        return;
+    }
     for ((out, &l), &r) in output.iter_mut().zip(left).zip(right) {
         *out = downmix.kind.apply(l, r);
     }
