@@ -108,6 +108,7 @@ mod string_model;
 mod strum;
 mod subpatches;
 mod sustain_pedal;
+mod sweep_settings;
 mod sync;
 mod synth_voice;
 mod tours;

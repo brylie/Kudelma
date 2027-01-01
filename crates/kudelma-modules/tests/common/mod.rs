@@ -207,6 +207,11 @@ const BUSY_HZ: [f32; 17] = [
 /// one signal on every input, a routing module gives the same output whichever
 /// input it picks, so a wrong pick does not show.
 pub fn busy_each(harness: Harness, descriptor: &'static ModuleDescriptor) -> Harness {
+    wave_each(harness, descriptor, busy)
+}
+
+/// `wave` on every input of `descriptor`, each at its own frequency in hertz.
+pub fn wave_each(harness: Harness, descriptor: &'static ModuleDescriptor, wave: fn(f32) -> Signal) -> Harness {
     assert!(
         descriptor.inputs.len() <= BUSY_HZ.len(),
         "{} has more inputs than BUSY_HZ has frequencies",
@@ -214,9 +219,9 @@ pub fn busy_each(harness: Harness, descriptor: &'static ModuleDescriptor) -> Har
     );
     descriptor.input_keys().zip(BUSY_HZ).fold(harness, |h, (port, hz)| {
         if port.spec().channels == kudelma_core::Channels::Voices {
-            h.bundle_input(port, (0..8).map(|voice| busy(hz + voice as f32 * 2.3)).collect())
+            h.bundle_input(port, (0..8).map(|voice| wave(hz + voice as f32 * 2.3)).collect())
         } else {
-            h.input(port, busy(hz))
+            h.input(port, wave(hz))
         }
     })
 }
@@ -606,13 +611,41 @@ pub fn failure(id: &str, check: impl FnOnce()) -> Option<String> {
     })
 }
 
-/// The settings a sweep runs a module in: its baseline, `None`, then each of
-/// [`choice_options`].
+/// How many choice parameters with the same list make a table, such as State
+/// Machine's moves: one rule, repeated in every cell.
+pub const TABLE: usize = 4;
+
+/// The settings a sweep runs a module in: its baseline, `None`, then the
+/// [`choice_options`] that can change something the sweep has not run
+/// (module-test-harness.md, "Each choice runs separately"). It leaves out:
+///
+/// - an option of a parameter that is hidden at the baseline, as it renders
+///   the baseline again (`sweep_settings::a_hidden_option_repeats_the_baseline`);
+/// - in a table ([`TABLE`]), most options of each cell after the first. The
+///   first cell shown runs every option, and each other cell one of them, a
+///   different one from cell to cell.
 pub fn settings(
     descriptor: &'static ModuleDescriptor,
     baseline: impl Fn(&ParamSpec) -> f32,
 ) -> impl Iterator<Item = Option<(kudelma_core::ParamKey, f32)>> {
-    std::iter::once(None).chain(choice_options(descriptor, baseline).into_iter().map(Some))
+    let values: Vec<f32> = descriptor.params.iter().map(&baseline).collect();
+    let mut shown = choice_options(descriptor, baseline);
+    shown.retain(|(key, _)| descriptor.is_shown(key.index(), &values));
+    let list = |key: kudelma_core::ParamKey| key.spec().options.choices;
+    let mut keys: Vec<kudelma_core::ParamKey> = shown.iter().map(|&(key, _)| key).collect();
+    keys.dedup();
+    let kept = keys.iter().flat_map(|&key| {
+        let options: Vec<_> = shown.iter().copied().filter(|&(of, _)| of == key).collect();
+        let like: Vec<_> = keys.iter().filter(|&&other| list(other) == list(key)).collect();
+        let cell = like.iter().position(|&&other| other == key).unwrap_or(0);
+        if like.len() < TABLE || cell == 0 {
+            options
+        } else {
+            vec![options[cell % options.len()]]
+        }
+    });
+    let kept: Vec<_> = kept.map(Some).collect();
+    std::iter::once(None).chain(kept)
 }
 
 /// Runs `check` on the harness `build` makes for `descriptor`, in one of its
@@ -652,6 +685,15 @@ where
     assert_eq!(split, all, "the parts together are not the whole list");
     all.dedup();
     assert_eq!(split.len(), all.len(), "two cases are alike");
+}
+
+/// True for a module with a reset input.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: finds every module with a `reset` input, a name many share (ADR-0080)"
+)]
+pub fn has_reset_input(descriptor: &ModuleDescriptor) -> bool {
+    descriptor.input_index("reset").is_some()
 }
 
 /// Busy inputs at their usual frequencies, with reset inputs left on defaults.

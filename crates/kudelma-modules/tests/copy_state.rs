@@ -9,8 +9,8 @@ use crate::common;
 
 use common::transport_readers::follows_transport;
 use common::{
-    SEEDED_SIDES_TOGETHER, WRAP_FRAME, assert_plays, busy_each, busy_without_reset, dsp_modules, fed, in_part,
-    in_parts, playing_short_bar, pulses, selector, setting_failure, settings, walk_value, walked_modules,
+    SEEDED_SIDES_TOGETHER, WRAP_FRAME, assert_plays, busy_each, busy_without_reset, dsp_modules, fed, has_reset_input,
+    in_part, in_parts, playing_short_bar, pulses, selector, setting_failure, settings, walk_value, walked_modules,
 };
 use kudelma_core::{MidiEvent, ModuleDescriptor, ModuleRole, TransportSettings, input, output, param};
 use kudelma_modules::{clock, filter, gate, osc, route, time, transport};
@@ -104,14 +104,10 @@ in_parts!(
 );
 
 /// The modules that [`check_busy_copies`] runs.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "edge: finds every module with a `reset` input, a name many share (ADR-0080)"
-)]
 fn busy_modules(reset_busy: bool, repeatable: bool) -> impl Iterator<Item = &'static ModuleDescriptor> {
     walked_modules()
         .filter(move |d| seeded(d) == repeatable)
-        .filter(move |d| reset_busy || d.input_index("reset").is_some())
+        .filter(move |d| reset_busy || has_reset_input(d))
 }
 
 /// Runs every option of every module, retaining strict continuation for seeded

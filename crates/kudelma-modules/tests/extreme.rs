@@ -6,7 +6,7 @@
 
 use crate::common;
 
-use common::transport_readers::follows_transport;
+use common::transport_readers::plays_differently;
 use common::{assert_parts_hold_each_case_once, dsp_modules, failure, in_part, in_parts, settings};
 use kudelma_core::{InputKey, ModuleDescriptor, ParamKey, TransportSettings, input, output, param, param_index};
 use kudelma_modules::{ALL, acoustic, distort, fx, gate, level, math, mix, note, osc, phase, seq, time};
@@ -298,11 +298,11 @@ fn finite_only(descriptor: &ModuleDescriptor) -> bool {
     FINITE_ONLY.iter().any(|(input, _)| input.is_of(descriptor))
 }
 
-/// The DSP modules. On a playing transport, only those that follow it: any
-/// other renders as it does stopped, which the stopped sweep checks
-/// (module-test-harness.md, "Playing runs").
-fn playing_modules(running: bool) -> impl Iterator<Item = &'static ModuleDescriptor> {
-    dsp_modules().filter(move |descriptor| !running || follows_transport(descriptor))
+/// The DSP modules. On a playing transport, only those that can play
+/// otherwise there, on a busy signal if `busy`: any other renders as it does
+/// in the stopped sweep (module-test-harness.md, "Playing runs").
+fn playing_modules(running: bool, busy: bool) -> impl Iterator<Item = &'static ModuleDescriptor> {
+    dsp_modules().filter(move |descriptor| !running || plays_differently(descriptor, busy))
 }
 
 /// Every input of every DSP module in part `part` ([`in_part`]), on
@@ -311,7 +311,7 @@ fn playing_modules(running: bool) -> impl Iterator<Item = &'static ModuleDescrip
 /// exception stays bounded, and any other recovers. Panics with all that fail, not only the first.
 fn check_all(part: usize, running: bool, busy: bool) {
     let mut failed = Vec::new();
-    for descriptor in in_part(playing_modules(running), part) {
+    for descriptor in in_part(playing_modules(running, busy), part) {
         let harness = harness(descriptor, running, busy);
         if finite_only(descriptor) {
             failed.extend(failure(descriptor.id, || harness.check_extreme_finite()));
@@ -366,7 +366,7 @@ in_parts!(
 /// other recovers. Panics with all that fail.
 fn check_all_at_once(part: usize, running: bool, busy: bool) {
     let mut failed = Vec::new();
-    let runs = playing_modules(running).flat_map(|descriptor| {
+    let runs = playing_modules(running, busy).flat_map(|descriptor| {
         let runs = Run::each(descriptor, running, busy).into_iter();
         runs.map(move |run| (descriptor, run))
     });
@@ -450,6 +450,7 @@ fn check_exceptions_needed(part: usize) {
             .unwrap_or_else(|| panic!("{} is not a module", entry.module));
         let excused: Vec<Run> = RUNS
             .into_iter()
+            .filter(|&(running, busy)| !running || plays_differently(descriptor, busy))
             .flat_map(|(running, busy)| Run::each(descriptor, running, busy))
             .filter(|run| !run.holds() && entry.excuses(run))
             .collect();

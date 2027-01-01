@@ -77,14 +77,31 @@ fn reads_transport(default: PortDefault) -> bool {
 }
 
 /// True when `descriptor` can render differently on a playing transport than
-/// on a stopped one: it is the Transport, it is in [`READERS`], or one of its
-/// inputs has a transport port default. The playing sweeps run these
+/// on a stopped one: it reads the transport itself, or one of its inputs has
+/// a transport port default. The playing sweeps on port defaults run these
 /// modules only.
 pub fn follows_transport(descriptor: &ModuleDescriptor) -> bool {
+    reads_transport_itself(descriptor) || descriptor.inputs.iter().any(|port| reads_transport(port.default))
+}
+
+/// True when `descriptor` still sees the transport with a cable in every
+/// input: it is the Transport, or it is in [`READERS`]. The playing sweeps on
+/// busy inputs run these modules only, as a cable replaces a port default
+/// (`sweep_settings::a_cable_in_every_input_hides_the_transport`).
+pub fn reads_transport_itself(descriptor: &ModuleDescriptor) -> bool {
     matches!(descriptor.role, ModuleRole::Transport { .. })
         || READERS
             .iter()
             .flat_map(|(_, modules)| modules.iter())
             .any(|(_, module)| module.id == descriptor.id)
-        || descriptor.inputs.iter().any(|port| reads_transport(port.default))
+}
+
+/// True when a playing run of `descriptor` can differ from its stopped run,
+/// with a cable in every input if `busy` and on port defaults if not.
+pub fn plays_differently(descriptor: &ModuleDescriptor, busy: bool) -> bool {
+    if busy {
+        reads_transport_itself(descriptor)
+    } else {
+        follows_transport(descriptor)
+    }
 }
