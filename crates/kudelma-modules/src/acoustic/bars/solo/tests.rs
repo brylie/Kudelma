@@ -114,3 +114,100 @@ fn extreme_triggers_leave_only_the_expected_note() {
         assert_eq!(sound(f32::MIN, f32::MAX), sound(-1.0, 1.0));
     }
 }
+
+/// A solo bar has the same outline and strike point as its family setting.
+/// The motor vane shows the mean opening over its full cycle.
+#[test]
+fn the_picture_follows_the_mallet_and_the_vane() {
+    for (d, instrument) in [
+        (&MARIMBA, Instrument::Marimba),
+        (&XYLOPHONE, Instrument::Xylophone),
+        (&VIBRAPHONE, Instrument::Vibraphone),
+        (&GLOCKENSPIEL, Instrument::Glockenspiel),
+    ] {
+        let (_, face) = d.face().unwrap();
+        let FaceDraw::Body {
+            shape, place, words, ..
+        } = face.draws
+        else {
+            panic!("{} needs a body", d.id);
+        };
+        let mut p: Vec<_> = d.params.iter().map(|spec| spec.default).collect();
+        assert_eq!(shape(&p), BodyShape::Struck(look(instrument, 1.0)));
+        assert_eq!(words(&p), BodyWords::Time("Rings"));
+        for (position, point) in [(0.0, 0.0), (0.5, 0.25), (1.0, 0.5)] {
+            p[POSITION] = position;
+            assert_eq!(place(&p), point);
+        }
+        if instrument == Instrument::Vibraphone {
+            p[DEPTH] = 0.8;
+            let BodyShape::Struck(bar) = shape(&p) else {
+                panic!("a metal bar");
+            };
+            assert!(matches!(
+                bar.under,
+                UnderBar::Tube {
+                    open: 60,
+                    shaft: true,
+                    ..
+                }
+            ));
+        }
+    }
+}
+
+/// Both bell faces draw the same pairs. Turning Beats to zero stops
+/// the pairs without changing which modes belong to the tube.
+#[test]
+fn the_tube_picture_keeps_the_pairs_when_beating_stops() {
+    let (_, face) = TUBULAR_BELLS.face().unwrap();
+    let FaceDraw::Body {
+        shape,
+        place,
+        words,
+        tones: Some(tube),
+        ..
+    } = face.draws
+    else {
+        panic!("a tube with its modes");
+    };
+    let mut p: Vec<_> = TUBULAR_BELLS.params.iter().map(|spec| spec.default).collect();
+    assert_eq!(shape(&p), BodyShape::Tube);
+    assert_eq!(place(&p), 0.0);
+    assert_eq!(words(&p), BodyWords::Time("Rings"));
+    let mut family: Vec<_> = BELLS.params.iter().map(|spec| spec.default).collect();
+    for beats in [0.0, 2.0] {
+        p[BEATS] = beats;
+        family[param_index!(BELLS, "beats")] = beats;
+        let drawn = (tube.tones)(&p);
+        assert_eq!(drawn, bell_tones(&family));
+        let pairs = drawn.iter().filter_map(|tone| tone.beat).collect::<Vec<_>>();
+        assert!(!pairs.is_empty());
+        assert!(pairs.iter().all(|&beat| (beat > 0.0) == (beats > 0.0)));
+    }
+}
+
+/// The readout shows the longer solo bar lifetime and falls with Ring.
+/// A different instrument cannot inherit that note during a swap.
+#[test]
+fn the_solo_ring_readout_follows_the_sounding_bar() {
+    let mut voice = make(&MARIMBA, &[]);
+    let gate = held(1, 512);
+    let pitch = vec![0.0; gate.len()];
+    let velocity = vec![1.0; gate.len()];
+    play(&mut *voice, 64, &[&pitch, &gate, &velocity], 1);
+    let mut display = [0.0; 2];
+    voice.displays(&mut display);
+    let [swing, time] = display;
+    assert!(swing > 0.0 && swing <= 1.0);
+    let ordinary = Settings::usual(Instrument::Marimba, pitch::REFERENCE_HZ).rings();
+    assert!((time - 2.0 * ordinary).abs() < 1e-4);
+    voice.set_param(RING, 0.5);
+    assert!(voice.param_glide(RING).is_some());
+    let low = vec![0.0; 24000];
+    play(&mut *voice, 128, &[&low, &low, &low], 1);
+    voice.displays(&mut display);
+    assert!((display[1] - ordinary).abs() < 1e-3);
+    assert!(!make(&XYLOPHONE, &[]).copy_state_from(&*voice));
+    assert!(!make(&VIBRAPHONE, &[]).copy_state_from(&*voice));
+}
