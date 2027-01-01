@@ -162,7 +162,7 @@ pub use input::{
 };
 pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
 pub use input::{FarPlace, FarTile, FarTiles};
-pub use input::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer, JoinPair};
+pub use input::{INSERT_ZOOM, JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer, JoinPair};
 pub use input::{ZoomKey, zoom_key};
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};

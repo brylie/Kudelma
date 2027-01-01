@@ -17,13 +17,13 @@ The source goes into the module, and the module goes into the old destination. T
 
 ## While a tile is dragged
 
-1. **A tile is on a cable** when the cable runs under it, at least one grid step inside its edge. Only a part of the cable that can be seen counts, so a cable behind another tile does not. Of several cables that fit, the one nearest to the pointer wins. *Why the tile and not the pointer:* the player puts the module on the cable, and should not have to aim with one point of it. *Why one step:* a tile that only touches a cable is beside it.
-2. **The preview shows the result:** dashed cables from the source to the module and from the module to the destination, in the cable's own colour, as Join draws them. The cable that goes is faint. A round dashed ring is round each port that gets a new cable. Nothing changes in the sound until the tile is let go.
+1. **A tile is on a cable** when the cable runs under any part of it, its title bar and its edges too. Only a part of the cable that can be seen counts, so a cable behind another tile does not. Of several cables that fit, the one nearest to the pointer wins. *Why the tile and not the pointer:* the player puts the module on the cable, and should not have to aim with one point of it. *Why the title bar too:* that is where the player holds the tile, so it is what they aim at the cable.
+2. **The preview shows the result:** dashed cables from the source to the module and from the module to the destination, in the cable's own colour, as Join draws them. The cable that goes is faint. A round dashed ring is round each port that gets a new cable. The dashed cables and the rings are drawn over the pictures and controls of the tiles. *Why:* the held tile often covers the cable and both of its ends, and the player must still see the path. Nothing changes in the sound until the tile is let go.
 3. **Only a tile with free ports.** The ports that would be used, on both sides, have no cable, and the output drives no control. Cables in its other ports do not matter. *Why:* a player who tidies a patch moves tiles that are wired, often across cables. Such a move must never change the sound.
 4. **The cable wins over the magnet.** While a tile is on a cable that fits, Join's cables do not show, and no Join button comes after. Off the cable, the magnet is as before. *Why:* one drag offers one thing, and the cable under the tile is the nearer one.
 5. **A drag of several tiles** offers nothing, as with the magnet.
 6. **Where nothing fits, nothing shows and nothing is said.** The drop is a plain move.
-7. **Not below 54% zoom,** where the names of the ports cannot be read, as for Join.
+7. **At every zoom that shows tiles with their ports,** down to the edge of the far steps, 34% ([zoom](zoom.md)). Shift+J has the same limit. *Why this differs from Join,* which stops at 54%, where the names of the ports cannot be read: here the player has already chosen the cable, the preview shows the path, and the words of Shift+J name the ports.
 
 ## Letting go
 
@@ -62,7 +62,7 @@ The ends of the cable stay what they are: a cable from Band-pass stays on Band-p
 
 27. **On Shift+J and each arrow:** "Oscillator Out to Amplifier In, 1 of 3: through In and Low-pass".
 28. **After inserting,** by pointer or keys, once: "Inserted Multimode Filter between Oscillator Out and Amplifier In". Nothing is said during a drag, as for the magnet.
-29. **Shift+J with no cable that fits:** "No cable to insert on". Below 54%: "Zoom in to insert on a cable".
+29. **Shift+J with no cable that fits:** "No cable to insert on". In the far steps: "Zoom in to insert on a cable".
 
 ## Out of scope
 
@@ -83,7 +83,8 @@ The tests are in `crates/kudelma-app/src/join/insert/tests.rs`, unless a line sa
 - [x] A module that does not fit only moves, with nothing shown or said (`a_module_that_does_not_fit_only_moves`). Several tiles go into nothing (`two_tiles_go_into_nothing`).
 - [x] A module with a cable in the input or from the output that would be used is not rewired (`a_wired_module_is_left_alone`, and `a_wired_port_is_never_used` in `kudelma-core`).
 - [x] A cable that changed during the drag stays as it is (`a_cable_that_went_is_not_made_again`).
-- [x] Below 54% nothing is offered, and Shift+J says so (`zoomed_out_nothing_goes_in`).
+- [x] A tile held by its title bar, with the pointer on the cable, goes into it: a long cable (`a_title_bar_on_a_long_cable_is_enough`), a short one (`a_title_bar_on_a_short_cable_is_enough`), and one between tiles that stand nearer than the held tile is wide (`a_tile_wider_than_the_gap_goes_in_by_its_title`).
+- [x] Just above the edge of the far steps, a drag and Shift+J are offered (`a_drag_is_offered_at_every_zoom_that_shows_tiles`, `the_keys_are_offered_at_every_zoom_that_shows_tiles`). Below it nothing is offered, and Shift+J says so (`zoomed_out_nothing_goes_in`).
 - [x] The parts of a note go through an Arpeggiator together, as one choice (`the_parts_of_a_note_go_through_together`).
 - [x] The marks fit the modules that shape one signal, and no others (`a_cable_takes_the_modules_that_pass_its_signal`, `a_module_that_plays_notes_needs_the_pitch_and_the_gate` in `kudelma-modules`).
 - [x] By keys alone: Shift+J, Right, Enter. Each choice has its words, the tile stays, and Escape leaves no step (`keys_choose_a_cable_and_insert`). The tile's menu does the same (`the_tile_menu_asks_too_and_nothing_is_said_plainly`).

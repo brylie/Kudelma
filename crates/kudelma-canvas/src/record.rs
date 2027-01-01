@@ -171,6 +171,7 @@ impl CanvasFrame {
         for (name, cables) in [
             ("overlay.lit", &self.overlay.lit),
             ("overlay.cables", &self.overlay.cables),
+            ("overlay.path", &self.overlay.path),
             ("overlay.line_ends", &self.overlay.line_ends),
         ] {
             if !cables.is_empty() {

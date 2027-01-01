@@ -4,6 +4,7 @@
 //! (`kudelma-canvas`, `input/join/insert.rs`).
 
 use super::*;
+use kudelma_canvas::INSERT_ZOOM;
 use kudelma_core::{Carried, ModuleDescriptor, SignalType, Through, through_ports};
 use kudelma_ui_core::{Point, Vector};
 
@@ -214,7 +215,7 @@ impl App {
         let camera = self.session.cameras.get(&self.session.level);
         if let Some(why) = self.session.hierarchy.level_refusal(&self.session.level) {
             self.alerts.warn(why);
-        } else if camera.is_some_and(|camera| camera.zoom < JOIN_ZOOM) {
+        } else if camera.is_some_and(|camera| camera.zoom < INSERT_ZOOM) {
             self.alerts.announce(ZOOM_IN);
         } else if self.session.selection.len() > 1 {
             self.alerts.announce(NO_CABLE);

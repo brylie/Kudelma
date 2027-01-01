@@ -630,6 +630,9 @@ pub struct Overlay {
     /// Cables of a gesture, in front of the tiles and under the ports: the
     /// one being dragged, and the ones Join offers.
     pub cables: Vec<Cable>,
+    /// The path through a tile that goes into a cable, over its picture and
+    /// controls: the held tile covers the cable and its ends.
+    pub path: Vec<Cable>,
     /// The part of each assignment's line on its target tile, over the tile
     /// and under its face and controls, so it ends at the control's edge.
     pub line_ends: Vec<Cable>,
@@ -675,6 +678,7 @@ struct OverlayBuffers {
     edges: OverlayPart,
     lit: OverlayPart,
     cables: OverlayPart,
+    path: OverlayPart,
     line_ends: OverlayPart,
     arcs: OverlayPart,
     shapes: OverlayPart,
@@ -688,6 +692,7 @@ impl OverlayBuffers {
             edges: OverlayPart::new(device, "kudelma-canvas edges under ports"),
             lit: OverlayPart::new(device, "kudelma-canvas lit cables behind tiles"),
             cables: OverlayPart::new(device, "kudelma-canvas overlay cables"),
+            path: OverlayPart::new(device, "kudelma-canvas path over controls"),
             line_ends: OverlayPart::new(device, "kudelma-canvas ends of assignment lines"),
             arcs: OverlayPart::new(device, "kudelma-canvas overlay arcs"),
             shapes: OverlayPart::new(device, "kudelma-canvas overlay shapes"),
@@ -701,6 +706,7 @@ impl OverlayBuffers {
             self.edges.upload(device, queue, &overlay.edges),
             self.lit.upload(device, queue, &overlay.lit),
             self.cables.upload(device, queue, &overlay.cables),
+            self.path.upload(device, queue, &overlay.path),
             self.line_ends.upload(device, queue, &overlay.line_ends),
             self.arcs.upload(device, queue, &overlay.arcs),
             self.shapes.upload(device, queue, &overlay.shapes),
@@ -1292,6 +1298,12 @@ impl CanvasRenderer {
             (&self.shapes, &self.data_over, 4, 0..data_over),
             (&self.shapes, &self.trace_fills, 4, 0..fills),
             (&self.traces, &self.trace_segments, 4, 0..traces),
+            (
+                &self.cables,
+                &self.overlay.path.buffer,
+                CABLE_VERTICES,
+                0..self.overlay.path.buffer.len(),
+            ),
             (
                 &self.arcs,
                 &self.overlay.arcs.buffer,

@@ -112,10 +112,11 @@ fn hold_over(ui: &mut Ui, id: u32, at: Point) {
     }
 }
 
-/// Holds the filter over the cable from the Oscillator to the Amplifier.
+/// Holds the filter by its title bar on the cable from the Oscillator to
+/// the Amplifier.
 fn hold_over_the_cable(ui: &mut Ui) {
     let at = middle_of_cable(ui, input(2, 0));
-    hold_over(ui, 4, at);
+    aim_title_at(ui, 4, at);
 }
 
 /// What letting go would do, as the canvas has it.
@@ -330,12 +331,12 @@ fn two_tiles_go_into_nothing() {
     assert_eq!(cables(&ui), before);
 }
 
-/// Below 54% the names of the ports cannot be read, so nothing is offered
+/// In the far steps a tile is an icon with no ports, so nothing is offered
 /// (rule 7), and the keys say why (rule 29).
 #[test]
 fn zoomed_out_nothing_goes_in() {
     let mut ui = voice_with_a_filter();
-    ui.zoom_canvas(0.5);
+    ui.zoom_canvas(kudelma_canvas::INSERT_ZOOM * 0.97);
     ui.centre_on(4);
     let before = cables(&ui);
     hold_over_the_cable(&mut ui);
@@ -351,12 +352,22 @@ fn zoomed_out_nothing_goes_in() {
 /// tile only moves (rule 13).
 #[test]
 fn a_cable_that_went_is_not_made_again() {
-    let mut ui = voice_with_a_filter();
-    hold_over_the_cable(&mut ui);
+    let mut ui = open(
+        &[
+            (&osc::OSCILLATOR, 0.0, 0.0),
+            (&level::AMP, 840.0, 0.0),
+            (&filter::SVF, 400.0, 300.0),
+        ],
+        &[((1, "out"), (2, "in"))],
+    );
+    ui.centre_on(3);
+    let at = middle_of_cable(&ui, input(2, 0));
+    aim_title_at(&mut ui, 3, at);
+    assert_eq!(preview(&ui).len(), 2);
     ui.app_mut().canvas_event(CanvasEvent::Disconnect(input(2, 0)));
     ui.release();
     ui.redraw();
-    assert_eq!(cables(&ui), [((1, 0), (3, 0))]);
+    assert!(cables(&ui).is_empty());
 }
 
 /// The pitch and the gate of a note go through an Arpeggiator together,
@@ -570,26 +581,36 @@ fn a_flick_past_the_cable_goes_into_nothing() {
 }
 
 /// With two cables under the tile, the one nearest to the pointer shows,
-/// and it is the one the tile goes into (rule 1).
+/// and it is the one the tile goes into (rule 1). Here the cable to the
+/// Scope runs above the one to the Amplifier.
 #[test]
 fn of_two_cables_the_nearest_to_the_pointer_wins() {
-    // The cable to the Scope runs above the one to the Amplifier, so a
-    // tile held by its header is nearer to it.
-    let mut ui = open(
-        &[
-            (&osc::OSCILLATOR, 0.0, 0.0),
-            (&level::AMP, 840.0, 0.0),
-            (&display::SCOPE, 840.0, -400.0),
-            (&filter::SVF, 400.0, 300.0),
-        ],
-        &[((1, "out"), (2, "in")), ((1, "out"), (3, "in"))],
-    );
-    ui.centre_on(4);
-    hold_over_the_cable(&mut ui);
+    let two_cables = || {
+        let mut ui = open(
+            &[
+                (&osc::OSCILLATOR, 0.0, 0.0),
+                (&level::AMP, 840.0, 0.0),
+                (&display::SCOPE, 840.0, -400.0),
+                (&filter::SVF, 400.0, 300.0),
+            ],
+            &[((1, "out"), (2, "in")), ((1, "out"), (3, "in"))],
+        );
+        ui.centre_on(4);
+        ui
+    };
+    // Held with its middle on the lower cable, its title bar, and so the
+    // pointer, is nearer to the upper one.
+    let mut ui = two_cables();
+    let at = middle_of_cable(&ui, input(2, 0));
+    hold_over(&mut ui, 4, at);
     assert_eq!(preview(&ui)[1].to, 3);
     ui.release();
     ui.redraw();
     assert_eq!(cables(&ui), [((1, 0), (2, 0)), ((1, 0), (4, 0)), ((4, 0), (3, 0))]);
+    // With the pointer on the lower cable, that one wins.
+    let mut ui = two_cables();
+    hold_over_the_cable(&mut ui);
+    assert_eq!(preview(&ui)[1].to, 2);
 }
 
 /// Where another tile covers the cable, the player does not see it there,
@@ -667,4 +688,117 @@ fn a_cable_from_a_sub_patch_port_takes_a_module() {
     assert!(new.iter().any(|(from, into)| from.0 == id && *into == old.1), "{new:?}");
     undo(&mut ui);
     assert_eq!(cables(&ui), before);
+}
+
+/// Holds tile `id` by its title bar, with the pointer exactly on `at`, as a
+/// player does who aims the title at the cable.
+fn aim_title_at(ui: &mut Ui, id: u32, at: Point) {
+    let bounds = ui.app().session.scene.module(id).unwrap().bounds();
+    let from = Point::new(bounds.x + 0.4 * bounds.width, bounds.y + 12.0);
+    let by = (at - from) * ui.canvas().camera.zoom;
+    let from = ui.canvas().to_window(from);
+    ui.move_to(from);
+    ui.press();
+    for step in 1..=8 {
+        ui.move_to(from + by * (step as f32 / 8.0));
+        ui.redraw();
+    }
+}
+
+/// The Subtractive patch with a Delay, tile 50, below it: what a player has
+/// after adding one.
+fn subtractive_with_a_delay() -> Ui {
+    let delay = kudelma_modules::fx::delay::DELAY.kind();
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../patch-library/patches/subtractive.ron"
+    );
+    let text = std::fs::read_to_string(path).unwrap();
+    let added =
+        format!("modules: [PatchModule(id: 50, kind: \"{delay}\", label: None, position: Some((1400.0, 1000.0))),");
+    let mut ui = Ui::with_app(crate::tests::app_with_text(&text.replacen("modules: [", &added, 1)));
+    ui.resize(1440.0, 900.0);
+    ui.zoom_canvas(kudelma_canvas::DEFAULT_ZOOM);
+    ui.centre_on(50);
+    ui
+}
+
+/// Aims the Delay's title bar at the cable into `to`, and lets go: it goes
+/// into that cable.
+fn goes_into_by_its_title(to: PortRef) {
+    let mut ui = subtractive_with_a_delay();
+    let before = cables(&ui);
+    let old = *before.iter().find(|(_, into)| *into == (to.module, to.index)).unwrap();
+    let at = middle_of_cable(&ui, to);
+    aim_title_at(&mut ui, 50, at);
+    assert_eq!(preview(&ui).len(), 2);
+    ui.release();
+    ui.redraw();
+    let made = cables(&ui);
+    assert!(!made.contains(&old));
+    assert!(
+        made.contains(&(old.0, (50, 0))) && made.contains(&((50, 0), old.1)),
+        "{made:?}"
+    );
+}
+
+/// A tile held by its title bar goes into the cable that the pointer is on,
+/// though the cable then runs under its top edge (rule 1). The cable from
+/// the Saw to the filter is long.
+#[test]
+fn a_title_bar_on_a_long_cable_is_enough() {
+    goes_into_by_its_title(input(4, 0));
+}
+
+/// The same between the Amplifier and Audio Out, which stand nearer to each
+/// other than the Delay is wide (rule 1).
+#[test]
+fn a_tile_wider_than_the_gap_goes_in_by_its_title() {
+    goes_into_by_its_title(input(9, 0));
+}
+
+/// The same with a narrow tile between two near tiles, where the cable is
+/// short (rule 1).
+#[test]
+fn a_title_bar_on_a_short_cable_is_enough() {
+    let mut ui = open(
+        &[
+            (&osc::OSCILLATOR, 0.0, 0.0),
+            (&level::AMP, 300.0, 0.0),
+            (&filter::SVF, 100.0, 500.0),
+        ],
+        &[((1, "out"), (2, "in"))],
+    );
+    ui.centre_on(3);
+    let at = middle_of_cable(&ui, input(2, 0));
+    aim_title_at(&mut ui, 3, at);
+    assert_eq!(preview(&ui).len(), 2);
+}
+
+/// A drag is offered as far out as tiles are drawn with their ports (rule 7).
+#[test]
+fn a_drag_is_offered_at_every_zoom_that_shows_tiles() {
+    let mut ui = voice_with_a_filter();
+    ui.zoom_canvas(kudelma_canvas::INSERT_ZOOM * 1.03);
+    ui.centre_on(4);
+    hold_over_the_cable(&mut ui);
+    assert_eq!(preview(&ui).len(), 2);
+    ui.release();
+    ui.redraw();
+    assert!(said(&ui).starts_with("Inserted"), "{}", said(&ui));
+}
+
+/// Shift+J is offered as far out as a drag is, since its words name the
+/// ports (rule 7), and its offer stays there until it is used.
+#[test]
+fn the_keys_are_offered_at_every_zoom_that_shows_tiles() {
+    let mut ui = voice_with_a_filter();
+    ui.zoom_canvas(kudelma_canvas::INSERT_ZOOM * 1.03);
+    ui.centre_on(4);
+    select(&mut ui, &[4]);
+    press_shift_j(&mut ui);
+    assert!(said(&ui).contains("through In and Low-pass"), "{}", said(&ui));
+    ui.tap(Key::Enter, Modifiers::NONE);
+    ui.redraw();
+    assert!(said(&ui).starts_with("Inserted"), "{}", said(&ui));
 }

@@ -9,6 +9,12 @@
 use super::*;
 use crate::scene::{CableView, cable_points};
 
+/// The least zoom at which a tile can go into a cable: the edge of the far
+/// steps, below which a tile is an icon with no ports. It is less than
+/// [`JOIN_ZOOM`], since the player chooses the cable and the preview shows
+/// the path (insert-on-cable.md, rule 7).
+pub const INSERT_ZOOM: f32 = DARK.detail_zooms().far;
+
 /// Says how the cables would run if a module went into the cable that ends at
 /// an input: into the module, and on from it. Empty when it does not fit.
 type InsertCheck<'a> = Box<dyn Fn(u32, PortRef) -> Vec<JoinPair> + 'a>;
@@ -67,6 +73,17 @@ fn around(a: Rect, b: Rect) -> Rect {
     let corner = Point::new(a.x.min(b.x), a.y.min(b.y));
     let far = Point::new((a.x + a.width).max(b.x + b.width), (a.y + a.height).max(b.y + b.height));
     Rect::new(corner, Size::new(far.x - corner.x, far.y - corner.y))
+}
+
+/// The same line with points no more than a grid step apart, so that a short
+/// part of a long cable under a tile's corner is not missed.
+fn close_together(points: impl Iterator<Item = Point>) -> impl Iterator<Item = Point> {
+    let mut last = None;
+    points.flat_map(move |point| {
+        let from = last.replace(point).unwrap_or(point);
+        let parts = (from.distance(point) / GRID).ceil().max(1.0) as usize;
+        (1..=parts).map(move |part| from + (point - from) * (part as f32 / parts as f32))
+    })
 }
 
 impl<'a> CanvasModel<'a> {
@@ -163,8 +180,7 @@ impl CanvasModel<'_> {
             .is_some_and(|now| now.pairs == offer.pairs)
     }
 
-    /// The points along `cable`, close enough that none of them is further
-    /// from the next than a tile is wide.
+    /// The points along `cable`, at the ends of the segments it is drawn as.
     fn points_of(&self, cable: &CableView) -> Option<impl Iterator<Item = Point> + use<>> {
         let ends = (
             self.scene.port_position(source(cable))?,
@@ -174,11 +190,10 @@ impl CanvasModel<'_> {
     }
 
     /// The cable that `tile` lies on with its corner at `at`, if it fits
-    /// into one: the nearest to `pointer` of those that run under it a grid
-    /// step inside its edge. Where another tile covers a cable, the player
-    /// does not see it, so that part does not count.
+    /// into one: the nearest to `pointer` of those that run under any part
+    /// of it, its title bar and edges too. Where another tile covers a
+    /// cable, the player does not see it, so that part does not count.
     fn cable_under(&self, tile: u32, at: Rect, pointer: Point) -> Option<JoinOffer> {
-        let inside = at.expand(-GRID);
         let covers: Vec<Rect> = (self.scene.modules().iter())
             .filter(|other| other.id != tile)
             .map(crate::ModuleView::bounds)
@@ -187,9 +202,8 @@ impl CanvasModel<'_> {
         let mut near: Vec<(f32, PortRef)> = (self.scene.cables().iter())
             .filter(|cable| cable.from.0 != tile && cable.to.0 != tile)
             .filter_map(|cable| {
-                let seen = self
-                    .points_of(cable)?
-                    .filter(|point| inside.contains(*point) && !covers.iter().any(|cover| cover.contains(*point)));
+                let seen = close_together(self.points_of(cable)?)
+                    .filter(|point| at.contains(*point) && !covers.iter().any(|cover| cover.contains(*point)));
                 let apart = seen.map(|point| point.distance(pointer)).min_by(f32::total_cmp)?;
                 Some((apart, target(cable)))
             })
@@ -205,7 +219,7 @@ impl CanvasModel<'_> {
         let held = match &state.interaction {
             Interaction::Moving {
                 ids, start, applied, ..
-            } if state.camera.zoom >= JOIN_ZOOM => {
+            } if state.camera.zoom >= INSERT_ZOOM => {
                 let tile = (state.tile_drag.as_ref()).and_then(|drag| drag.held(*applied));
                 match ids.as_slice() {
                     &[id] => tile.map(|tile| (id, tile, *start + *applied)),
@@ -359,9 +373,7 @@ impl CanvasModel<'_> {
                 // Both cables have the colour of the old one, or the
                 // module's own where it sends another kind.
                 if let Some(port) = self.scene.port(output) {
-                    overlay
-                        .cables
-                        .push(Cable::new(from, to, p.signal(port.signal), true, p));
+                    overlay.path.push(Cable::new(from, to, p.signal(port.signal), true, p));
                 }
                 for (port, at) in [(output, from), (input, to)] {
                     let Some(view) = self.scene.port(port) else { continue };

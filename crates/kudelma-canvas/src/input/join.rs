@@ -13,6 +13,7 @@ use std::cmp::Ordering;
 
 mod insert;
 mod magnet;
+pub use insert::INSERT_ZOOM;
 use insert::{InsertAsk, Over};
 use magnet::{Dropped, Pull};
 
@@ -762,6 +763,7 @@ impl CanvasModel<'_> {
             }
         }
         let near = match shown.by {
+            OpenedBy::Keys if shown.offer.on_cable.is_some() => state.camera.zoom >= INSERT_ZOOM,
             OpenedBy::Keys => state.camera.zoom >= JOIN_ZOOM,
             // A wheel that moved no view has scrolled a step grid.
             OpenedBy::Drop(at) => state.camera.zoom >= JOIN_ZOOM && self.stands(at) && (moved || !wheel),
