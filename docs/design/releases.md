@@ -186,11 +186,11 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 - [ ] Given all six signing secrets and a published release, then both macOS disk images and the app pass `codesign --verify`, `stapler validate` and `spctl --assess`. The Downloads section says which files are signed.
 - [ ] Given no signing secrets, when the workflow runs, then it notes that the build is unsigned, and the Downloads section says so.
 - [ ] Given only some signing secrets, when the workflow runs, then the macOS build fails and names the missing ones.
-- [ ] Given a manual run, when it ends, then artifacts exist, the app is unsigned, and there is no attestation and no change to a release.
+- [x] A manual run builds artifacts for all three systems. The Mac artifact includes both images, with ad hoc signatures on the app and plug-ins. The run makes no attestation and changes no release.
 - [x] The piano image contains both formats and installation instructions. Missing bundles, incorrect versions or invalid signatures stop packaging (`scripts/tests/test_package_pianos.py` and the read-only mount check).
 - [ ] Manual, with a signed release on a second Mac, copy each format from the image to its user folder and open both pianos in a host.
 - [ ] Given a re-run of a published release, then the files and the Downloads section are replaced, and the notes above it are kept.
-- [ ] Given a built binary, when the smoke test runs, then it exits with code 0 on each system.
+- [x] Given a built binary, when the smoke test runs, then it exits with code 0 on each system.
 - [x] Given `fnox.toml` and the release workflow, then they name the same six CI signing secrets (`scripts/tests/test_release_version.py`).
 - [ ] Manual, on each system: download the release, check the checksum, install and open the app as the getting-started guide says, play `subtractive.ron` with a MIDI keyboard or **Hold note**, and hear sound.
 - [ ] Manual: the macOS disk image opens as the install window, with the app on the left, Applications on the right, and the background between them; dragging the app to Applications installs it.

@@ -1,6 +1,6 @@
 # Kudelma Pianos
 
-- **Status** Agreed.
+- **Status** Implemented for Apple Silicon Macs.
 - **Scope** One stereo instrument in CLAP and VST3 on Apple Silicon Macs. An offline browser player uses the same keyboard.
 - **Decisions** [Host interfaces](../adr/0122-direct-host-interfaces-for-the-piano.md), [distribution](../adr/0123-release-the-fixed-piano-instrument.md)
 - **Related** [Instrument lab](instrument-lab.md), [physical instruments](physical-instruments.md) and [dependency policy](../adr/0006-dependency-and-licence-policy.md).

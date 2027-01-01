@@ -5,9 +5,10 @@
 On macOS 13 or later, download `Kudelma-Pianos-...-macos-arm64.dmg` from [GitHub Releases](https://github.com/brylie/Kudelma/releases). The release notes say whether the image is signed and notarised. Your host may block unsigned copies.
 
 1. Quit your recording software. Open the piano disk image.
-2. In Finder, choose **Go > Go to Folder**. Enter `~/Library/Audio/Plug-Ins/` and create any missing folders.
-3. Copy **Kudelma Pianos.clap** into `CLAP` or **Kudelma Pianos.vst3** into `VST3`. Both formats contain both pianos. You can install either or both.
-4. Eject the image. Reopen your recording software, rescan plug-ins if needed and choose **Kudelma Pianos** on a stereo instrument track.
+2. In Finder, choose **Go > Go to Folder**, enter `~/Library/` and press Return.
+3. Open `Audio`, then `Plug-Ins`, then `CLAP` or `VST3`. At each step, if the folder is missing, choose **File > New Folder**, give it that name and open it.
+4. Copy **Kudelma Pianos.clap** into `CLAP` or **Kudelma Pianos.vst3** into `VST3`. Both formats contain both pianos. You can install either or both.
+5. Eject the image. Reopen your recording software, rescan plug-ins if needed and choose **Kudelma Pianos** on a stereo instrument track.
 
 To uninstall a format, quit the host and remove the copy you made. Saved sessions that use it need that format to play.
 
