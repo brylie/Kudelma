@@ -40,9 +40,10 @@ Where each acoustic instrument stands: built or not, compared with a recording o
 
 Specification: [bars and bells](../design/bars-and-bells.md).
 
-The listening decisions below apply to Bars and Bells. The five solo
-modules have a [separate comparison](../research/2027-01-01-vcsl-survey.md)
-and still need a listening decision.
+The listening decisions below apply to Bars and Bells. The solo
+modules still need a listening decision. See the comparisons for the
+[first five](../research/2027-01-01-vcsl-survey.md) and for
+[Hand Chimes, Tubular Glockenspiel and Balafon](../research/2027-01-01-chimes-and-balafon.md).
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|

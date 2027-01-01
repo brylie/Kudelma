@@ -16,6 +16,9 @@ pub(super) const SWITCHED: &[(InputKey, &str)] = &[
     (input!(acoustic::VIBRAPHONE, "pitch"), MALLET),
     (input!(acoustic::GLOCKENSPIEL, "pitch"), MALLET),
     (input!(acoustic::TUBULAR_BELLS, "pitch"), MALLET),
+    (input!(acoustic::HAND_CHIMES, "pitch"), MALLET),
+    (input!(acoustic::TUBULAR_GLOCKENSPIEL, "pitch"), MALLET),
+    (input!(acoustic::BALAFON, "pitch"), MALLET),
     (
         input!(acoustic::CYMBAL, "pedal"),
         "with no cable the Pedal knob is the foot, so a moved knob opens the plates (cymbal.md, Ports)",

@@ -3,7 +3,18 @@ use super::*;
 use crate::acoustic::playing::{self, held, make, play, size};
 use kudelma_core::testing::{run, run_assigned};
 
-const SOLOS: &[&ModuleDescriptor] = &[&MARIMBA, &XYLOPHONE, &VIBRAPHONE, &GLOCKENSPIEL, &TUBULAR_BELLS];
+const RING: usize = param_index!(MARIMBA, "ring");
+const DAMP: usize = param_index!(MARIMBA, "damp");
+const SOLOS: &[&ModuleDescriptor] = &[
+    &MARIMBA,
+    &XYLOPHONE,
+    &VIBRAPHONE,
+    &GLOCKENSPIEL,
+    &TUBULAR_BELLS,
+    &HAND_CHIMES,
+    &TUBULAR_GLOCKENSPIEL,
+    &BALAFON,
+];
 
 /// Give the module one trigger. Leave Pitch open unless the note is cabled.
 fn stroke(d: &ModuleDescriptor, params: &[(usize, f32)], hz: Option<f32>, velocity: f32) -> Vec<f32> {
@@ -28,6 +39,15 @@ fn stroke(d: &ModuleDescriptor, params: &[(usize, f32)], hz: Option<f32>, veloci
 #[test]
 fn tune_velocity_and_mix_work_on_every_voice() {
     for d in SOLOS {
+        let (level, pan, damp) = if d.id == HAND_CHIMES.id {
+            (
+                param_index!(HAND_CHIMES, "level"),
+                param_index!(HAND_CHIMES, "pan"),
+                param_index!(HAND_CHIMES, "damp"),
+            )
+        } else {
+            (param_index!(MARIMBA, "level"), param_index!(MARIMBA, "pan"), DAMP)
+        };
         let min = d.params[TUNE].min;
         let max = d.params[TUNE].max;
         let low = stroke(d, &[(TUNE, min)], None, 1.0);
@@ -39,12 +59,12 @@ fn tune_velocity_and_mix_work_on_every_voice() {
         assert!(size(&stroke(d, &[], Some(880.0), 0.3)) < size(&hit));
         for quiet in [
             stroke(d, &[], None, 0.0),
-            stroke(d, &[(LEVEL, 0.0)], None, 1.0),
-            stroke(d, &[(PAN, 1.0)], None, 1.0),
+            stroke(d, &[(level, 0.0)], None, 1.0),
+            stroke(d, &[(pan, 1.0)], None, 1.0),
         ] {
             assert!(size(&quiet) < 1e-6);
         }
-        let pressed = stroke(d, &[(DAMP, 1.0)], Some(880.0), 1.0);
+        let pressed = stroke(d, &[(damp, 1.0)], Some(880.0), 1.0);
         assert!(size(&pressed[6000..]) < 0.05 * size(&hit[6000..]));
     }
 }
@@ -124,6 +144,8 @@ fn the_picture_follows_the_mallet_and_the_vane() {
         (&XYLOPHONE, Instrument::Xylophone),
         (&VIBRAPHONE, Instrument::Vibraphone),
         (&GLOCKENSPIEL, Instrument::Glockenspiel),
+        (&TUBULAR_GLOCKENSPIEL, Instrument::TubularGlockenspiel),
+        (&BALAFON, Instrument::Balafon),
     ] {
         let (_, face) = d.face().unwrap();
         let FaceDraw::Body {
@@ -210,4 +232,53 @@ fn the_solo_ring_readout_follows_the_sounding_bar() {
     assert!((display[1] - ordinary).abs() < 1e-3);
     assert!(!make(&XYLOPHONE, &[]).copy_state_from(&*voice));
     assert!(!make(&VIBRAPHONE, &[]).copy_state_from(&*voice));
+}
+
+/// The clapper always meets the same tip, even when the contact gets harder.
+#[test]
+fn the_chime_shows_a_fixed_strike() {
+    let (_, face) = HAND_CHIMES.face().unwrap();
+    let FaceDraw::Body {
+        shape, place, words, ..
+    } = face.draws
+    else {
+        panic!("the chime needs a tine");
+    };
+    assert_eq!(face.shows, &["hardness"]);
+    let mut p: Vec<_> = HAND_CHIMES.params.iter().map(|spec| spec.default).collect();
+    for hardness in [0.0, 1.0] {
+        p[HARDNESS] = hardness;
+        assert_eq!(shape(&p), BodyShape::Tine);
+        assert_eq!(place(&p), 0.96);
+        assert_eq!(words(&p), BodyWords::Time("Rings"));
+    }
+}
+
+/// A beater change under a held gate waits until the next blow.
+#[test]
+fn a_cable_can_choose_each_balafon_mallet() {
+    let mut gate = held(1000, 12000);
+    gate[6000] = 1.0;
+    let hit = |next| {
+        let mut voice = make(&BALAFON, &[]);
+        let mut result = vec![0.0; gate.len()];
+        let mut choice = vec![0.0; gate.len()];
+        choice[128..].fill(next);
+        run_assigned(
+            &mut *voice,
+            playing::RATE,
+            &[&vec![0.1; gate.len()], &gate, &vec![1.0; gate.len()]],
+            &[true; 3],
+            &mut [&mut result],
+            &[(MALLET, &choice)],
+        );
+        result
+    };
+    let [soft, rubber, hard] = [0.0, 1.0, 2.0].map(hit);
+    assert_eq!(&soft[..6000], &hard[..6000]);
+    assert_eq!(&soft[..6000], &rubber[..6000]);
+    assert_ne!(soft, rubber);
+    assert_ne!(hard, rubber);
+    assert_ne!(hard, soft);
+    assert_eq!(rubber, hit(1.0));
 }

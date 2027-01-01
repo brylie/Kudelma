@@ -9,17 +9,23 @@ type Bar = Struck<false>;
 /// Bells.
 type Bell = Struck<true>;
 
-/// The two modules share the eight instruments, each on one of them.
+/// The original eight appear in exactly one family selector. The
+/// three instruments with their own controls are only available solo.
 #[test]
-fn every_instrument_is_on_one_module() {
+fn every_instrument_has_one_place_in_the_catalogue() {
+    let solo_only = [
+        Instrument::HandChimes,
+        Instrument::TubularGlockenspiel,
+        Instrument::Balafon,
+    ];
+    assert_eq!(BAR_INSTRUMENTS.len() + BELL_INSTRUMENTS.len(), 8);
     for instrument in Instrument::ALL {
-        let on = [BAR_INSTRUMENTS, BELL_INSTRUMENTS]
+        let on = [BAR_INSTRUMENTS, BELL_INSTRUMENTS, &solo_only]
             .iter()
             .map(|list| list.iter().filter(|&&own| own == instrument).count())
             .sum::<usize>();
         assert_eq!(on, 1, "{instrument:?}");
     }
-    assert_eq!(BAR_INSTRUMENTS.len() + BELL_INSTRUMENTS.len(), Instrument::ALL.len());
 }
 
 /// Each module's list of choices names its instruments, in order.

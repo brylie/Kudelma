@@ -236,3 +236,13 @@ fn moved_controls_do_not_click() {
         }
     }
 }
+
+/// The lab uses the same three beaters and starts with rubber.
+#[test]
+fn a_harder_balafon_beater_brings_out_the_upper_modes() {
+    let hit = |set: &[(&str, f32)]| played("balafon", 523.25, 1.0, [0.1, 0.3], set);
+    let [soft, rubber, hard] = [0.0, 1.0, 2.0].map(|m| hit(&[("mallet", m)]));
+    assert_eq!(rubber, hit(&[]));
+    assert!(bright(&soft) < bright(&rubber));
+    assert!(bright(&rubber) < bright(&hard));
+}

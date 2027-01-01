@@ -377,3 +377,36 @@ fn the_high_tube_loses_its_strike_sooner() {
     // The F5 recording has a peak near 2759 Hz.
     assert!(level_at(RATE, &hit, 2759.0) > level_at(RATE, &hit, 2860.0) + 10.0);
 }
+
+/// The low chime swells after the clapper hits. The short metal tube
+/// speaks at once and sheds its second mode before the pitch dies away.
+#[test]
+fn the_fork_and_the_free_tube_have_different_attacks() {
+    let chime = Settings::usual(Instrument::HandChimes, 261.63);
+    let note = play(&mut Solid::solo(RATE), &chime, Some(1.0), true, 8640);
+    // Compare equal 40 ms windows because level_at sums the window.
+    let rise = level_at(RATE, &note[3360..5280], chime.hz) - level_at(RATE, &note[..1920], chime.hz);
+    assert!((4.0..10.0).contains(&rise), "{rise} dB");
+    let tube = Settings::usual(Instrument::TubularGlockenspiel, 1568.0);
+    let note = play(&mut Solid::solo(RATE), &tube, Some(1.0), true, 24000);
+    let balance = |x: &[f32]| level_at(RATE, x, 2.74 * tube.hz) - level_at(RATE, x, tube.hz);
+    let attack = balance(&note[..1920]);
+    assert!((-19.0..-8.0).contains(&attack), "{attack} dB");
+    assert!(balance(&note[12000..]) < attack - 12.0);
+}
+
+/// VCSL's long keys start with a strong upper mode. On short keys
+/// the pitch itself leads. Compare each mode to its own fundamental.
+#[test]
+fn the_balafon_changes_register_and_beater() {
+    let balance = |hz, beater| {
+        let mut s = Settings::usual(Instrument::Balafon, hz);
+        s.hardness = balafon_hardness(beater, 0.5);
+        let x = play(&mut Solid::solo(RATE), &s, Some(1.0), true, 1920);
+        level_at(RATE, &x, hz * BALAFON.partials[1].ratio_at(hz)) - level_at(RATE, &x, hz)
+    };
+    let [soft, rubber, hard] = [0.0, 1.0, 2.0].map(|m| balance(277.18, m));
+    assert!(soft + 3.0 < rubber && rubber < hard, "{soft} {rubber} {hard}");
+    assert!(rubber > 12.0);
+    assert!(balance(1046.5, 1.0) < -10.0);
+}

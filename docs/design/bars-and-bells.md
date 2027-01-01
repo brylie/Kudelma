@@ -1,6 +1,6 @@
 # Bars and Bells Specification
 
-Five solo modules and two family modules calculate struck solids as they are played. **Bars** plays bars and tines: marimba, vibraphone, glockenspiel, kalimba, and more. **Bells** plays a tubular bell and a singing bowl.
+Eight solo modules and two family modules calculate struck solids as they are played. **Bars** plays bars and tines: marimba, vibraphone, glockenspiel, kalimba, and more. **Bells** plays a tubular bell and a singing bowl.
 
 - **Kind:** living specification.
 - **Status:** Implemented. Agreed by Brylie, 2026-12-16. Solo modules agreed by Brylie, 2027-01-01.
@@ -111,9 +111,11 @@ Length is a share of the plot's width, and thickness of its height. Both, and th
 
 ## Solo instruments
 
-Marimba, Xylophone, Vibraphone, Glockenspiel and Tubular Bells each have a
+Marimba, Xylophone, Vibraphone, Glockenspiel, Tubular Bells, Hand Chimes,
+Tubular Glockenspiel and Balafon each have a
 module in Acoustic. Their IDs use the prefix `core.acoustic.` and the names
-`marimba`, `xylophone`, `vibraphone`, `glockenspiel` and `tubular-bells`.
+`marimba`, `xylophone`, `vibraphone`, `glockenspiel`, `tubular-bells`,
+`hand-chimes`, `tubular-glockenspiel` and `balafon`.
 Bars and Bells keep their controls and mono output for patches that change
 instruments.
 
@@ -128,7 +130,10 @@ Tune sets the note in Hz when Pitch is unplugged. Its range follows the
 lab keys. Marimba runs from C2 to C7 and starts at C4. Xylophone runs
 from F4 to C8 and starts at C5. Vibraphone runs from F3 to F6 and starts
 at C4. Glockenspiel runs from G5 to C8 and starts at C6. Tubular Bells
-runs from C4 to F5 and starts at C4. A cable replaces Tune and can play
+runs from C4 to F5 and starts at C4. Hand Chimes runs from C4 to C7
+and starts at C5. Tubular Glockenspiel runs from G6 to A7 and starts
+at C7. Balafon runs from C♯4 to F6 and starts at C5.
+A cable replaces Tune and can play
 outside these ranges. Octave shifts either source.
 
 Tubular Bells has Beats in place of Position. The mallet strikes near
@@ -142,6 +147,28 @@ Level starts at 0 dB and runs from silence to +6 dB. Pan starts in
 the centre and uses equal power. Out carries both channels. The family
 modules keep their original response. For the listening comparison see
 [the recording survey](../research/2027-01-01-vcsl-survey.md).
+
+### Hand Chimes, Tubular Glockenspiel and Balafon
+
+Hand Chimes has a fixed clapper. Hardness changes the contact and
+there is no Position control. The fork excites a tube. The tap gives
+way to one strong note, with a slower rise on the larger chimes.
+The face shows one tine of the fork and the point where the clapper hits.
+
+Tubular Glockenspiel has Position. The mallet strikes a short free
+tube. Its strongest bending mode gives the note. There is no Beats
+control. The face shows the uncut metal bar in side view.
+
+Balafon has Position and a Mallet choice. Rubber is the default.
+Soft, Rubber and Hard set the contact time of the next blow. Hardness
+adjusts it within each choice. A cable assigned to Mallet can change
+the beater between strokes. The face shows the wooden key. The model
+draws on a modern pitched instrument. The patch supplies the tuning.
+The upper bending modes vary with the size of the key. A short group
+of harmonics suggests the buzz of the gourd.
+
+The [comparison with 100 strikes](../research/2027-01-01-chimes-and-balafon.md)
+gives the mode ratios, rise times and listening examples.
 
 ### Loss in the solo bars
 

@@ -24,6 +24,12 @@ Every mode has places that stand still. Hit a bar there, and that mode gets noth
 
 A mallet touches the bar for a short time, perhaps a thousandth of a second. A mode that swings many times while the mallet is still there gets pushed both ways, and the pushes cancel. So a soft mallet, which stays longer, wakes only the low modes. A hard one is off at once and wakes the high ones too. A faster strike is also a shorter one. That is why a loud note is brighter, and why **Hardness** and **Velocity** both change the colour.
 
+## When the air joins in
+
+On [Hand Chimes](../modules/core.acoustic.hand-chimes.md) a clapper hits a fork. The air in a tube takes a few swings to build up a strong note. Try middle C and listen for the low tone swelling after the tap. A [Balafon](../modules/core.acoustic.balafon.md) has gourds below its wooden keys. The air in each gourd reinforces the note. A thin membrane can buzz along with it.
+
+On [Tubular Glockenspiel](../modules/core.acoustic.tubular-glockenspiel.md) the mallet strikes the tube itself. The metal bends like a bar, so where you strike it changes the sound.
+
 ## Pairs that beat
 
 No bell is perfectly round. So a mode is really two, a little apart, and they drift in and out of step. You hear a slow swell, the beat. That is the **Beats** control.

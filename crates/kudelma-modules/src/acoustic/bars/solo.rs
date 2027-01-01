@@ -9,25 +9,31 @@ use kudelma_dsp::{blend, oscillator::sine, phase::Phasor};
 mod panels;
 pub use panels::*;
 
-/// The controls that all five panels have in the same order. Only the
-/// vibraphone adds the last two. The panels check this layout at compile time.
+/// The first two controls are common. Only bars have Position.
 const TUNE: usize = param_index!(MARIMBA, "tune");
 const HARDNESS: usize = param_index!(MARIMBA, "hardness");
 const POSITION: usize = param_index!(MARIMBA, "position");
 const BEATS: usize = param_index!(TUBULAR_BELLS, "beats");
-const RING: usize = param_index!(MARIMBA, "ring");
-const DAMP: usize = param_index!(MARIMBA, "damp");
-const LEVEL: usize = param_index!(MARIMBA, "level");
-const PAN: usize = param_index!(MARIMBA, "pan");
-const LET_RING: usize = param_index!(MARIMBA, "let_ring");
-const SHIFT: usize = param_index!(MARIMBA, "octave");
+const MALLET: usize = param_index!(BALAFON, "mallet");
 const RATE: usize = param_index!(VIBRAPHONE, "rate");
 const DEPTH: usize = param_index!(VIBRAPHONE, "depth");
+
+/// The clapper has no Position control. Resolve the following indices
+/// from each panel once, so a missing knob cannot move a neighbour.
+struct Controls {
+    ring: usize,
+    damp: usize,
+    level: usize,
+    pan: usize,
+    let_ring: usize,
+    octave: usize,
+}
 
 /// One sounding note, including the motor that turns between strikes.
 #[derive(Clone)]
 struct Solo<const N: usize> {
     descriptor: &'static ModuleDescriptor,
+    controls: &'static Controls,
     settings: Settings,
     rate: f32,
     motor: Phasor,
@@ -38,9 +44,10 @@ struct Solo<const N: usize> {
 
 impl<const N: usize> Solo<N> {
     /// A silent voice with its tube open.
-    fn new(d: &'static ModuleDescriptor, instrument: Instrument, rate: f32) -> Self {
+    fn new(d: &'static ModuleDescriptor, instrument: Instrument, rate: f32, controls: &'static Controls) -> Self {
         Self {
             descriptor: d,
+            controls,
             settings: Settings::usual(instrument, d.params[TUNE].default),
             rate,
             motor: Phasor::new(),
@@ -113,28 +120,32 @@ impl<const N: usize> Module for Solo<N> {
                 *v = params[j].map_or(i, *v, |x| bounded(&d.params[j], x));
             }
             let strike = (self.gate.rising(gate[i]) && strength(velocity[i]) > 0.0).then(|| {
-                let octave = p[SHIFT].round();
+                let octave = p[self.controls.octave].round();
                 self.settings.hz = if pitched {
                     note(shifted(pitch[i], octave), self.settings.hz)
                 } else {
                     hz_shifted(p[TUNE], octave)
                 };
-                self.settings.hardness = p[HARDNESS];
+                self.settings.hardness = if self.settings.instrument == Instrument::Balafon {
+                    kudelma_dsp::solids::balafon_hardness(p[MALLET], p[HARDNESS])
+                } else {
+                    p[HARDNESS]
+                };
                 if self.settings.instrument.has_place() {
                     self.settings.place = p[POSITION];
                 }
                 strength(velocity[i])
             });
-            self.settings.ring = p[RING];
-            self.settings.damp = p[DAMP];
+            self.settings.ring = p[self.controls.ring];
+            self.settings.damp = p[self.controls.damp];
             match self.settings.instrument {
                 Instrument::Vibraphone => self.settings.resonator = self.opening(&p),
                 Instrument::TubularBells => self.settings.beats = p[BEATS],
                 _ => {}
             }
-            let free = p[LET_RING] >= 0.5 || self.gate.is_high();
-            let y = self.solid.tick(&self.settings, strike, free) * p[LEVEL];
-            let (l, r) = blend::pan(p[PAN]);
+            let free = p[self.controls.let_ring] >= 0.5 || self.gate.is_high();
+            let y = self.solid.tick(&self.settings, strike, free) * p[self.controls.level];
+            let (l, r) = blend::pan(p[self.controls.pan]);
             left[i] = l.max(0.0) * y;
             right[i] = r * y;
         }

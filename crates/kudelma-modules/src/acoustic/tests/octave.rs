@@ -4,10 +4,10 @@
 
 use super::super::playing::{RATE, make};
 use super::super::{
-    ALTO_SAX, BARITONE_SAX, BARS, BASS_CLARINET, BASSOON, BELLS, BOWED_STRING, CELLO, CLARINET, DOUBLE_BASS, DUDUK,
-    ERHU, FLUTE, GLOCKENSPIEL, HARP, HORN, KORA, KOTO, LUTE, MARIMBA, NYLON_GUITAR, OBOE, OCARINA, PAN_FLUTE, PICCOLO,
-    PLUCKED_STRING, SOPRANO_RECORDER, SOPRANO_SAX, STEEL_GUITAR, STRING_SECTION, TENOR_SAX, TOM, TROMBONE, TRUMPET,
-    TUBA, TUBULAR_BELLS, VIBRAPHONE, VIOLA, VIOLA_DA_GAMBA, VIOLIN, XYLOPHONE,
+    ALTO_SAX, BALAFON, BARITONE_SAX, BARS, BASS_CLARINET, BASSOON, BELLS, BOWED_STRING, CELLO, CLARINET, DOUBLE_BASS,
+    DUDUK, ERHU, FLUTE, GLOCKENSPIEL, HAND_CHIMES, HARP, HORN, KORA, KOTO, LUTE, MARIMBA, NYLON_GUITAR, OBOE, OCARINA,
+    PAN_FLUTE, PICCOLO, PLUCKED_STRING, SOPRANO_RECORDER, SOPRANO_SAX, STEEL_GUITAR, STRING_SECTION, TENOR_SAX, TOM,
+    TROMBONE, TRUMPET, TUBA, TUBULAR_BELLS, TUBULAR_GLOCKENSPIEL, VIBRAPHONE, VIOLA, VIOLA_DA_GAMBA, VIOLIN, XYLOPHONE,
 };
 use kudelma_analysis::tone;
 use kudelma_core::signal::pitch;
@@ -15,7 +15,7 @@ use kudelma_core::testing::run;
 use kudelma_core::{Module, ModuleDescriptor, PortDefault, param_index};
 
 /// Every module with Octave.
-const PITCHED: [&ModuleDescriptor; 41] = [
+const PITCHED: [&ModuleDescriptor; 44] = [
     &BARS,
     &BELLS,
     &MARIMBA,
@@ -23,6 +23,9 @@ const PITCHED: [&ModuleDescriptor; 41] = [
     &VIBRAPHONE,
     &GLOCKENSPIEL,
     &TUBULAR_BELLS,
+    &HAND_CHIMES,
+    &TUBULAR_GLOCKENSPIEL,
+    &BALAFON,
     &PLUCKED_STRING,
     &NYLON_GUITAR,
     &STEEL_GUITAR,
@@ -68,6 +71,9 @@ const OCTAVES: [usize; PITCHED.len()] = [
     param_index!(VIBRAPHONE, "octave"),
     param_index!(GLOCKENSPIEL, "octave"),
     param_index!(TUBULAR_BELLS, "octave"),
+    param_index!(HAND_CHIMES, "octave"),
+    param_index!(TUBULAR_GLOCKENSPIEL, "octave"),
+    param_index!(BALAFON, "octave"),
     param_index!(PLUCKED_STRING, "octave"),
     param_index!(NYLON_GUITAR, "octave"),
     param_index!(STEEL_GUITAR, "octave"),

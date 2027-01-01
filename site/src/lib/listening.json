@@ -1,5 +1,6 @@
 {
   "core.acoustic.alto-sax": "Raise [Subtone] to hear more air as the bright edge softens. Turn [Reed opening] a little further up and listen for the change in tone.",
+  "core.acoustic.balafon": "Move [Position] away from the middle and raise [Hardness]. Listen for the upper tones on the low keys.",
   "core.acoustic.baritone-sax": "Listen to the changing colour of the low notes. Raise [Jaw vibrato] for a more regular pulse and try a wider [Reed opening].",
   "core.acoustic.bars": "Listen for the shimmer after each vibraphone strike. Raise [Damp] until only the tap remains, then ease it back.",
   "core.acoustic.bass-clarinet": "Listen for the reedy sound above the low note that starts each phrase. Turn [Brightness] down to hear the bass more clearly, then up to bring out that higher sound.",
@@ -42,6 +43,7 @@
   "core.acoustic.cello": "Keep [Speed] above zero and increase it slowly. Listen for the note growing brighter as the bow speeds up.",
   "core.acoustic.double-bass": "Turn [Hair] down to hear the low note more clearly. Bring it up again to follow the scrape of the bow.",
   "core.acoustic.erhu": "Ease [Weight] down on a high note and listen for a softer edge as the bow pressure falls.",
+  "core.acoustic.hand-chimes": "Follow the low note as it swells after the tap. Raise [Hardness] to bring the tap forward. Touch [Damp] to stop the ring.",
   "core.acoustic.harp": "Move [Position] towards the middle of the string and listen for a rounder attack.",
   "core.acoustic.kora": "Raise [Damp] to shorten the overlap between notes. Listen for the small finger sound at each attack.",
   "core.acoustic.koto": "Raise [Hardness] to bring out the pick. Listen for the short attack over the longer ring.",
@@ -204,6 +206,7 @@
   "core.acoustic.glockenspiel": "Raise [Hardness] and listen for the bright start. Turn [Ring] down to shorten the steel note.",
   "core.acoustic.marimba": "Move [Position] from the middle towards the end. Raise [Hardness] to hear more of the short upper tones.",
   "core.acoustic.tubular-bells": "Listen for the slow pulse as the strike fades. Turn [Beats] down to zero, then up towards 2 Hz.",
+  "core.acoustic.tubular-glockenspiel": "Move [Position] from the middle towards the end. Raise [Ring] to hear the note that lasts after the bright attack.",
   "core.acoustic.vibraphone": "Raise [Ring] and listen for the motor pulsing through the tail. Lower [Hardness] to soften the tap.",
   "core.acoustic.xylophone": "Lower [Hardness] on the short notes. Raise [Ring] to hear the pitch after the tap."
 }

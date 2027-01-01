@@ -1,0 +1,18 @@
+# The same six keys by hand and with modulation.
+instrument = hand-chimes
+seconds = 14.2
+note = 0.0 0.77 261.63 0.35
+note = 0.85 0.77 523.25 0.65
+note = 1.7 0.77 1046.5 0.95
+note = 2.55 0.77 2093 0.5
+note = 3.4 0.77 523.25 0.75
+note = 4.25 0.77 261.63 1
+instrument = hand-chimes
+lfo = hardness 0.6 0.4
+random = ring 5 0.3
+note = 7.1 0.77 261.63 0.35
+note = 7.95 0.77 523.25 0.65
+note = 8.8 0.77 1046.5 0.95
+note = 9.65 0.77 2093 0.5
+note = 10.5 0.77 523.25 0.75
+note = 11.35 0.77 261.63 1

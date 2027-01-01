@@ -27,6 +27,7 @@ type Row = (&'static ModuleDescriptor, &'static [&'static str]);
 pub(crate) static WORDS: &[Row] = &[
     // keep-sorted start
     (&crate::acoustic::ALTO_SAX, &["woodwind", "single reed", "subtone", "wind instrument", "physical model"]),
+    (&crate::acoustic::BALAFON, &["wood", "gourd", "mallet", "percussion", "physical model"]),
     (&crate::acoustic::BARITONE_SAX, &["woodwind", "single reed", "bari sax", "wind instrument", "physical model"]),
     (&crate::acoustic::BARS, &["xylophone", "glockenspiel", "mallet", "percussion", "physical model"]),
     (&crate::acoustic::BASSOON, &["woodwind", "fagotto", "wind instrument", "physical model"]),
@@ -47,6 +48,7 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::acoustic::FLUTE, &["woodwind", "concert flute", "air jet", "wind instrument", "physical model"]),
     (&crate::acoustic::FRAME_DRUM, &["percussion", "membrane", "physical model"]),
     (&crate::acoustic::GLOCKENSPIEL, &["steel", "mallet", "percussion", "physical model"]),
+    (&crate::acoustic::HAND_CHIMES, &["fork", "clapper", "mallet", "percussion", "physical model"]),
     (&crate::acoustic::HAND_DRUM, &["percussion", "membrane", "physical model"]),
     (&crate::acoustic::HARP, &["strings", "plucked string", "physical model"]),
     (&crate::acoustic::HAT, &["percussion", "drum", "hi-hat", "hihat", "cymbal", "physical model"]),
@@ -78,6 +80,7 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::acoustic::TRUMPET, &["brass", "half valve", "straight mute", "cup mute", "wind instrument", "physical model"]),
     (&crate::acoustic::TUBA, &["brass", "contrabass", "pedal tone", "wind instrument", "physical model"]),
     (&crate::acoustic::TUBULAR_BELLS, &["chimes", "mallet", "percussion", "physical model"]),
+    (&crate::acoustic::TUBULAR_GLOCKENSPIEL, &["steel", "chimes", "mallet", "percussion", "physical model"]),
     (&crate::acoustic::VIBRAPHONE, &["vibes", "mallet", "percussion", "physical model"]),
     (&crate::acoustic::VIOLA, &["strings", "bowed string", "physical model"]),
     (&crate::acoustic::VIOLA_DA_GAMBA, &["strings", "bowed string", "physical model"]),
