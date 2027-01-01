@@ -1,4 +1,4 @@
-"""Prepare the exact MIT interface headers used by the local macOS build."""
+"""Prepare the exact MIT interface headers used by the native builds."""
 
 import argparse
 import hashlib
@@ -35,7 +35,7 @@ def fetch(temp, repo, revision):
 
     def read(path):
         """Read a header or licence at the pinned revision."""
-        return subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=folder)
+        return subprocess.check_output(["git", "show", f"{revision}:{Path(path).as_posix()}"], cwd=folder)
 
     return read
 

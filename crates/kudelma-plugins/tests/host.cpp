@@ -1,15 +1,28 @@
 // End-to-end tests exercise the exported entry points of both actual bundles.
 // The host links no Kudelma rendering code and reads no installed plug-ins.
+#ifdef __OBJC__
 #import <AppKit/AppKit.h>
+#elif defined(__linux__)
+#include <clap/ext/timer-support.h>
+#include <X11/keysym.h>
+#include <xcb/xcb.h>
+#else
+#include <windows.h>
+#endif
 #include "piano.hpp"
+#ifndef _WIN32
 #include <dlfcn.h>
+#endif
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <chrono>
 #include <time.h>
-#include <numbers>
 #include <vector>
 #include <span>
 #include <string>
 #include <limits>
+#include <type_traits>
 #include <clap/entry.h>
 #include <clap/factory/plugin-factory.h>
 #include <clap/ext/gui.h>
@@ -17,7 +30,11 @@
 #include <clap/ext/state.h>
 #include <clap/ext/tail.h>
 #include <pluginterfaces/base/ibstream.h>
+#include <pluginterfaces/base/keycodes.h>
 #include <pluginterfaces/gui/iplugview.h>
+#if defined(_WIN32) || defined(__linux__)
+#include <pluginterfaces/gui/iplugviewcontentscalesupport.h>
+#endif
 #include <pluginterfaces/vst/ivstaudioprocessor.h>
 #include <pluginterfaces/vst/ivsteditcontroller.h>
 #include <pluginterfaces/vst/ivstevents.h>
@@ -30,6 +47,13 @@ using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Stereo = std::array<float,2>;
 using Sound = std::vector<Stereo>;
+
+/// The public metadata and preset size are checked independently of the plug-in.
+constexpr std::array<const char *, count> names{
+    "Piano", "Voicing", "Lid", "Hammer", "Resonance", "Room", "Action",
+    "Sustain", "Soft pedal", "Level", "Bypass"
+};
+using Chunk = std::array<uint8_t, 8 + 8 * count>;
 
 /// A failed check is a normal failing tool exit, even with NDEBUG.
 void check(bool valid, const char *description, int line) {
@@ -78,12 +102,56 @@ template<class T> struct Bus {
 };
 
 /// Resolve the exact local bundle without a host scan or installation.
-void *library(const char *package) {
-    std::string file = std::string(package) + "/Contents/MacOS/" + product;
+void *library(const char *package, bool vst3) {
+    std::filesystem::path file = package;
+#if defined(_WIN32)
+    if (vst3) file /= "Contents/x86_64-win/Kudelma Pianos.vst3";
+    auto h = LoadLibraryW(file.c_str());
+    if (!h) std::fprintf(stderr, "LoadLibrary failed with error %lu\n", GetLastError());
+#else
+#ifdef __linux__
+    if (vst3) file /= "Contents/x86_64-linux/Kudelma Pianos.so";
+#else
+    (void)vst3;
+    file /= "Contents/MacOS/Kudelma Pianos";
+#endif
     auto h = dlopen(file.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!h) std::fprintf(stderr, "%s\n", dlerror());
+#endif
     REQUIRE(h);
     return h;
+}
+
+void *symbol(void *h, const char *name) {
+#ifdef _WIN32
+    return reinterpret_cast<void *>(GetProcAddress(static_cast<HMODULE>(h), name));
+#else
+    return dlsym(h, name);
+#endif
+}
+
+void unload(void *h) {
+#ifdef _WIN32
+    REQUIRE(FreeLibrary(static_cast<HMODULE>(h)));
+#else
+    REQUIRE(dlclose(h) == 0);
+#endif
+}
+
+/// Read the CPU time of the calling thread only.
+uint64_t threadNanos() {
+#ifdef _WIN32
+    FILETIME created{}, exited{}, kernel{}, user{};
+    REQUIRE(GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel, &user));
+    auto ticks = [](FILETIME t) { return (uint64_t(t.dwHighDateTime) << 32) + t.dwLowDateTime; };
+    return (ticks(kernel) + ticks(user)) * 100;
+#elif defined(__linux__)
+    timespec t{};
+    REQUIRE(clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t) == 0);
+    return uint64_t(t.tv_sec) * 1000000000 + t.tv_nsec;
+#else
+    return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
+#endif
 }
 
 /// Capture changes initiated by the editor and ask the host to rescan on load.
@@ -124,14 +192,25 @@ void callback(TimeSample *micros, Callback &&invoke) {
         return;
     }
     using Clock = std::chrono::steady_clock;
-    const auto cpu = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
+    const auto cpu = threadNanos();
     const auto start = Clock::now();
     invoke();
     micros->elapsed = std::chrono::duration<double, std::micro>(Clock::now() - start).count();
-    const auto finish = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
+    const auto finish = threadNanos();
     REQUIRE(cpu != 0 && finish >= cpu);
     micros->cpu = double(finish - cpu) * 0.001;
 }
+
+/// During resize the host can ask for the new size and can also refuse it.
+struct Resize {
+    bool allow = true;
+    unsigned calls = 0;
+    bool request(uint32_t w, uint32_t h) {
+        REQUIRE((w == width && h == height) || (w == 2 * width && h == 2 * height));
+        ++calls;
+        return allow;
+    }
+};
 
 #include "clap.hpp"
 #include "vst3.hpp"
@@ -171,7 +250,7 @@ Score study() {
         {6081,lift,108,0.,5},{14319,cc,64,0},{14888,strike,48,0.87,6},{17947,lift,48,0.,6}};
 }
 
-/// A short read, wrong version or NaN must never partly change a live preset.
+/// Exercise each real stream adapter. Rust checks every truncation and invalid value.
 template<class Host>
 void presets(Host &x, Chunk before) {
     x.set(model,1.);
@@ -181,13 +260,9 @@ void presets(Host &x, Chunk before) {
     x.set(level,0.7896);
     auto valid = x.save();
     REQUIRE(valid != before && x.load(before));
-    REQUIRE(!x.load(valid,0) && !x.load(valid,47) && !x.load(valid,valid.size() - 1));
-    REQUIRE(x.save() == before);
-    Chunk bad = valid;
+    REQUIRE(!x.load(valid,valid.size() - 1) && x.save() == before);
+    auto bad = valid;
     bad[4] = 9;
-    REQUIRE(!x.load(bad));
-    bad = valid;
-    std::fill_n(bad.end() - 8, 8, 0xff);
     REQUIRE(!x.load(bad) && x.save() == before);
     REQUIRE(x.load(valid) && x.save() == valid);
     REQUIRE(x.getValue(model) == 1. && x.getValue(damper) == 0.4321);
@@ -215,7 +290,7 @@ void parity(Clap &c,VstHost &v,Chunk initial) {
         REQUIRE(other.empty() || a != other);
         other = a;
         std::printf("%s: identical stereo, 32/64 bits, 1 to 4096 frames, RMS %.6f\n",
-                    choice(model,type), rms(a,0,a.size()));
+                    type ? "Upright" : "Concert Grand", rms(a,0,a.size()));
     }
     REQUIRE(c.load(initial) && v.load(initial));
 }
@@ -276,8 +351,8 @@ void performance(Clap &c,VstHost &v,Chunk initial) {
     std::puts("MIDI, pedal, bypass, release tokens, re-strikes and sample ramps passed.");
 }
 
-/// The ending pitch of the first blow must follow the wheel through a
-/// soft re-strike. Measure the fundamental in the mono sum after the move.
+/// Compare raw MIDI wheel events with VST3 automation across a soft repeat.
+/// The Rust performance test measures where the fading strings end up.
 void bendOverlap(Clap &c, VstHost &v, Chunk initial) {
     using enum Kind;
     Score motion{{0,strike,57,1.,1},{3840,cc,128,12288},{4800,strike,57,.08,2},{5280,cc,128,16383}};
@@ -285,29 +360,12 @@ void bendOverlap(Clap &c, VstHost &v, Chunk initial) {
         c.set(model, which);
         c.set(room, 0.);
         REQUIRE(v.load(c.save()));
-        for (int wheel : {8192, 12288}) {
-            motion[1].v = wheel;
-            Sound x = play(c, motion, 13920, 169);
-            REQUIRE(x == play(v, motion, 13920, 89));
-            auto amplitude = [&](double hz) {
-                double real = 0., imag = 0.;
-                constexpr double turn = 2. * std::numbers::pi;
-                constexpr size_t start = 5760;
-                for (size_t i = start; i < x.size(); ++i) {
-                    double taper = 1. - std::cos(turn * (i - start) / (x.size() - start));
-                    double sample = taper * (x[i][0] + x[i][1]);
-                    double phase = turn * i * hz / 48000.;
-                    real += std::cos(phase) * sample;
-                    imag += std::sin(phase) * sample;
-                }
-                return std::hypot(real, imag) / (x.size() - start);
-            };
-            double target = amplitude(246.94165);
-            double earlier = std::max(amplitude(220.), amplitude(233.08188));
-            REQUIRE(target > 0.001 && target > 7. * earlier);
-            std::printf("%s re-strike at wheel %d: target exceeds old pitches by %.1f dB.\n",
-                        choice(model, which), wheel, 20. * std::log10(target / earlier));
-        }
+        auto bent = play(c,motion,13920,169);
+        REQUIRE(bent == play(v,motion,13920,89));
+        motion[1].v = 8192;
+        auto straight = play(c,motion,13920,169);
+        REQUIRE(bent != straight && straight == play(v,motion,13920,89));
+        motion[1].v = 12288;
     }
     REQUIRE(c.load(initial) && v.load(initial));
 }
@@ -456,6 +514,7 @@ void finalRelease(Clap &c, VstHost &v, Chunk initial) {
     v.reset();
 }
 
+#ifdef __OBJC__
 /// Render the editor in an off-screen window owned by this test process.
 void capture(NSView *view, NSString *folder, NSString *stem) {
     auto bitmap = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
@@ -479,7 +538,7 @@ void editor(Host &x, NSString *folder, NSString *name, Chunk initial) {
                           styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
     window.releasedWhenClosed = NO;
     auto parent = window.contentView;
-    x.open(parent);
+    x.open((__bridge void *)parent);
     REQUIRE(parent.subviews.count == 1);
     NSView *view = parent.subviews.firstObject;
     REQUIRE(!view.hidden && view.subviews.count >= 15);
@@ -525,12 +584,25 @@ void editor(Host &x, NSString *folder, NSString *name, Chunk initial) {
     x.flush(); x.verify(lid);
     REQUIRE(x.getValue(lid) == 0.5);
     // Repeated keyboard changes also work between two display updates.
-    for (int i = 0; i < 2; ++i) {
-        auto event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
-              modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil
-              characters:@"" charactersIgnoringModifiers:@"" isARepeat:i != 0 keyCode:126];
-        [dial keyDown:event];
-        x.flush(); x.verify(lid);
+    if constexpr (std::is_same_v<Host, VstHost>) {
+        x.keyboard();
+    } else {
+        auto key = [&](unsigned short code, NSEventModifierFlags flags, bool repeat = false) {
+            auto event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+                  modifierFlags:flags timestamp:0 windowNumber:window.windowNumber context:nil
+                  characters:@"" charactersIgnoringModifiers:@"" isARepeat:repeat keyCode:code];
+            [dial keyDown:event];
+            x.flush();
+        };
+        for (auto mask : {NSEventModifierFlagControl, NSEventModifierFlagOption, NSEventModifierFlagCommand}) {
+            key(123,mask); // Left
+            key(115,mask); // Home
+            REQUIRE(x.actions.empty() && x.getValue(lid) == 0.5);
+        }
+        for (int i = 0; i < 2; ++i) {
+            key(126,0,i != 0); // Up
+            x.verify(lid);
+        }
     }
     REQUIRE(std::abs(x.getValue(lid) - 0.54) < 0.00001);
     press(dial,NSEventTypeLeftMouseDown,50,45,0,2);
@@ -543,6 +615,15 @@ void editor(Host &x, NSString *folder, NSString *name, Chunk initial) {
     REQUIRE([dial accessibilityPerformDecrement]);
     x.flush(); x.verify(lid);
     REQUIRE(x.getValue(lid) == 0.5);
+    // The label toggles at mouse down. Even a forwarded drag cannot turn it
+    // into a track adjustment, and every toggle has one complete gesture.
+    for (int dx : {0, 1}) {
+        press(pedal,NSEventTypeLeftMouseDown,36,12);
+        press(pedal,NSEventTypeLeftMouseDragged,36 + dx,12);
+        press(pedal,NSEventTypeLeftMouseUp,36 + dx,12);
+        x.flush(); x.verify(damper);
+        REQUIRE(x.getValue(damper) == (dx == 0 ? 1. : 0.));
+    }
     press(pedal,NSEventTypeLeftMouseDown,NSMidX(pedal.bounds),33);
     press(pedal,NSEventTypeLeftMouseUp,NSMidX(pedal.bounds),33);
     x.flush();
@@ -568,7 +649,7 @@ void editor(Host &x, NSString *folder, NSString *name, Chunk initial) {
     capture(view,folder,[name stringByAppendingString:@"-upright"]);
     x.close();
     REQUIRE(!parent.subviews.count);
-    x.open(parent);
+    x.open((__bridge void *)parent);
     REQUIRE(parent.subviews.count == 1);
     auto tail = play(x,{},4096,128,false);
     REQUIRE(rms(tail,0,4000) > 0.0005 && x.getValue(model) == 1.);
@@ -608,26 +689,34 @@ void studyRender(Clap &c,VstHost &v,NSString *folder,Chunk initial) {
         auto data = [NSData dataWithBytes:a.data() length:a.size()*sizeof(Stereo)];
         REQUIRE([data writeToFile:file atomically:YES]);
         std::printf("First Light %s: %u frames match across formats, RMS %.6f\n",
-                    choice(model,type),length,rms(a,0,length));
+                    type ? "Upright" : "Concert Grand",length,rms(a,0,length));
     }
 }
+#else
+#include "native_editor.hpp"
+#endif
 } // namespace
 
 #include "timing.hpp"
 
 /// No DAW settings, audio devices or MIDI devices are opened by the test.
 int main(int argc, char **argv) {
-    @autoreleasepool {
+#ifdef __OBJC__
+    @autoreleasepool
+#endif
+    {
         const bool headless = argc == 5 && Text(argv[4]) == "--headless";
         const bool measure = argc == 5 && Text(argv[4]) == "--timings";
         REQUIRE(argc == 4 || headless || measure);
-        std::setbuf(stdout,nullptr);
+        std::setvbuf(stdout, nullptr, _IONBF, BUFSIZ);
+#ifdef __OBJC__
         if (!headless) {
             [NSApplication.sharedApplication setActivationPolicy:NSApplicationActivationPolicyProhibited];
         }
-        auto ch = library(argv[1]);
-        auto vh = library(argv[2]);
         NSString *folder = @(argv[3]);
+#endif
+        auto ch = library(argv[1], false);
+        auto vh = library(argv[2], true);
         {
             Clap c(ch,argv[1]); VstHost v(vh,argv[2]);
             auto initial = c.save();
@@ -649,10 +738,17 @@ int main(int argc, char **argv) {
             hiddenTails(c,v,initial);
             finalRelease(c,v,initial);
             if (!headless) {
+#ifdef __OBJC__
                 editor(c,folder,@"clap",initial);
                 editor(v,folder,@"vst3",initial);
+#else
+                editor(c, argv[3], "clap", initial);
+                editor(v, argv[3], "vst3", initial);
+#endif
             }
+#ifdef __OBJC__
             studyRender(c,v,folder,initial);
+#endif
             if (measure) {
                 for (uint32_t frames : {128u, 256u, 512u}) {
                     timings(c, "CLAP", initial, frames);
@@ -660,8 +756,8 @@ int main(int argc, char **argv) {
                 }
             }
         }
-        dlclose(vh);
-        dlclose(ch);
+        unload(vh);
+        unload(ch);
         std::puts("Both bundles passed.");
     }
     return 0;

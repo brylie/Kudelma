@@ -106,7 +106,7 @@ Run these commands from the workspace root. The [plug-in guide](../../crates/kud
 cargo test -p kudelma-plugins  # Rust host and keyboard tests on any development machine
 mise run piano-player          # self-contained browser player
 mise run plugins-sdk           # once per worktree, fetch and verify the official headers
-mise run plugins               # build and test both local bundles on an Apple Silicon Mac
+mise run plugins               # build and test CLAP and VST3 on macOS, Linux or Windows
 ```
 
 The player and bundles go in `crates/kudelma-plugins/target/dist/`. These commands leave installed instruments alone.

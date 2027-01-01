@@ -87,6 +87,18 @@ The CLAP and VST3 adapters own opaque pointers to Rust state. The host can creat
 
 The native entry points in `api.rs` are private to the adapters. Each adapter copies both planes before the next engine call. CLAP tracks a released note through its decay. VST3 interpolates continuous parameter points and applies switches and MIDI at the requested frame. Both report a 52-second tail to allow for low strings and the room. A muted fader leaves those sounds running.
 
+The native compilers read the official interface declarations and implement the host calls. Rust owns parameter labels, decimal conversion and control steps. The adapters pass a short read or write operation to `kp_stream`. It finishes the transfer in a fixed buffer. A failed read leaves the instrument alone.
+
+Only the host UI thread owns editor windows. The Mac editor uses AppKit and shares dial and pedal adjustments with Rust. Linux and Windows share the layout, input and drawing in `src/panel.rs` and `src/panel/`. The panel returns the edits for an input event before the adapter calls the host. A host that immediately calls back into the editor cannot interrupt a mutable borrow. Losing focus or closing the window releases the local key and ends an open drag.
+
+`build.rs` decodes the artwork and draws Inter glyphs at both sizes in Cargo's build directory. Each desktop panel keeps one pixel buffer and redraws when a visible value or the host scale changes. The artwork and masks link into each instrument so the CLAP file can move on its own.
+
+The host can request 100% or 200% on Linux and Windows. CLAP can accept the new size in `request_resize` without calling `set_size`. VST3 keeps reporting the old size during `resizeView` and changes the child in `onSize`. Before attachment, both hosts can query the chosen starting size.
+
+On Windows the host dispatches messages to a child window and its timer. On Linux a private XCB connection handles [XEmbed](https://specifications.freedesktop.org/xembed-spec/latest-single/) events. CLAP uses the host timer extension. VST3 takes the [host run loop](https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical%2BDocumentation/Provide%2BA%2BRunloop%2BOn%2BLinux/Index.html) from the frame or the factory context. Closing the editor unregisters its timer.
+
+CLAP reads keys from the native window. VST3 uses the host's [view callbacks](https://github.com/steinbergmedia/vst3_pluginterfaces/blob/4f547e8e102b47de4a8b8aaf343c73b700786372/gui/iplugview.h) so the host can keep its shortcuts. A key press edits the focused control once. Its release acknowledges the key without repeating the edit.
+
 ## Threads
 
 Why the audio thread must never allocate, lock, or wait: [Real-time safety](../learn/real-time-safety.md). Why loops run one sample at a time: [Feedback loops and the unit delay](../learn/feedback-loops.md).

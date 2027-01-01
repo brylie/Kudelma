@@ -55,7 +55,7 @@ struct ClapEvents {
     }
 };
 
-/// A minimal host with no extensions other than parameter notifications.
+/// A minimal host with parameter notifications and a Linux UI timer.
 struct Clap : Gestures {
     std::vector<int32_t> ended;
     bool full = false;
@@ -68,9 +68,48 @@ struct Clap : Gestures {
         [](const clap_host_t *, clap_id, clap_param_clear_flags) {},
         [](const clap_host_t *h) { get(h).requests++; }
     };
+#ifdef __linux__
+    bool registered = false, reject = false;
+    clap_host_timer_support_t timers{
+        [](const clap_host_t *h, uint32_t ms, clap_id *id) {
+            auto &x = static_cast<Clap &>(get(h));
+            REQUIRE(ms > 0 && !x.registered);
+            if (x.reject) return false;
+            x.registered = true;
+            *id = 19;
+            return true;
+        },
+        [](const clap_host_t *h, clap_id id) {
+            auto &x = static_cast<Clap &>(get(h));
+            REQUIRE(x.registered && id == 19);
+            x.registered = false;
+            return true;
+        }
+    };
+    void tick() {
+        auto ext = static_cast<const clap_plugin_timer_support_t *>(p->get_extension(p,CLAP_EXT_TIMER_SUPPORT));
+        REQUIRE(ext && registered);
+        ext->on_timer(p, 19);
+    }
+#endif
+    Resize resize;
+    clap_host_gui_t windowHost{
+        nullptr,
+        [](const clap_host_t *h, uint32_t w, uint32_t hgt) {
+            auto &x = static_cast<Clap &>(get(h));
+            uint32_t a, b;
+            REQUIRE(x.gui->get_size(x.p,&a,&b) && a != w && b != hgt);
+            return x.resize.request(w,hgt);
+        },
+        nullptr, nullptr, nullptr
+    };
     clap_host_t host{
         CLAP_VERSION, static_cast<Gestures *>(this), "Kudelma test host", brand, site, piano::version,
         [](const clap_host_t *h, const char *type) -> const void * {
+#ifdef __linux__
+            if (Text(type) == CLAP_EXT_TIMER_SUPPORT) return &static_cast<Clap &>(get(h)).timers;
+#endif
+            if (Text(type) == CLAP_EXT_GUI) return &static_cast<Clap &>(get(h)).windowHost;
             return Text(type) == CLAP_EXT_PARAMS ? &static_cast<Clap &>(get(h)).controller : nullptr;
         },
         [](const clap_host_t *) {},
@@ -102,7 +141,7 @@ struct Clap : Gestures {
     clap_process_status status = CLAP_PROCESS_CONTINUE;
 
     explicit Clap(void *h, const char *package) {
-        entry = static_cast<const clap_plugin_entry_t *>(dlsym(h,"clap_entry"));
+        entry = static_cast<const clap_plugin_entry_t *>(symbol(h,"clap_entry"));
         REQUIRE(entry && entry->init(package));
         auto f = static_cast<const clap_plugin_factory_t *>(entry->get_factory(CLAP_PLUGIN_FACTORY_ID));
         REQUIRE(f && f->get_plugin_count(f) == 1);
@@ -182,18 +221,51 @@ struct Clap : Gestures {
         REQUIRE(status != CLAP_PROCESS_ERROR);
         bus.collect(dest);
     }
-    void open(NSView *parent) {
-        REQUIRE(gui->create(p,CLAP_WINDOW_API_COCOA,false));
+    /// Exercise both negotiation before attachment and a live monitor change.
+    bool scale(double factor) { return gui->set_scale(p,factor); }
+    void expectSize(uint32_t factor) {
         uint32_t w,h;
-        REQUIRE(gui->get_size(p,&w,&h) && w == width && h == height);
+        REQUIRE(gui->get_size(p,&w,&h) && w == width * factor && h == height * factor);
+        REQUIRE(gui->set_size(p,w,h) && !gui->set_size(p,w + 1,h));
+        uint32_t a = 1, b = 1;
+        REQUIRE(gui->adjust_size(p,&a,&b) && a == w && b == h);
+    }
+    void open(void *parent, uint32_t factor = 1) {
         clap_window_t window{};
+#ifdef __linux__
+        window.api = CLAP_WINDOW_API_X11;
+        window.x11 = reinterpret_cast<uintptr_t>(parent);
+        reject = true;
+        REQUIRE(!gui->create(p,window.api,false) && !registered);
+        reject = false;
+#elif defined(_WIN32)
+        window.api = CLAP_WINDOW_API_WIN32;
+        window.win32 = parent;
+#else
         window.api = CLAP_WINDOW_API_COCOA;
-        window.cocoa = (__bridge void *)parent;
+        window.cocoa = parent;
+#endif
+        const char *api = nullptr;
+        bool floating = true;
+        REQUIRE(gui->get_preferred_api(p,&api,&floating) && !floating && Text(api) == window.api);
+        REQUIRE(!gui->is_api_supported(p,window.api,true));
+        REQUIRE(gui->create(p,window.api,false));
+        expectSize(1);
+        resize = {};
+#ifdef __OBJC__
+        REQUIRE(factor == 1 && !scale(2));
+#else
+        REQUIRE(scale(factor) && !scale(1.5) && !resize.calls);
+        expectSize(factor);
+#endif
         REQUIRE(gui->set_parent(p,&window) && gui->show(p));
     }
     void close() {
         REQUIRE(gui->hide(p));
         gui->destroy(p);
+#ifdef __linux__
+        REQUIRE(!registered);
+#endif
     }
     void flush() {
         ClapEvents q;

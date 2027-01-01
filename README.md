@@ -101,7 +101,7 @@ Get a patch to start from: the Linux and Windows downloads have them in `patch-l
 
 ### Play the pianos in a recording host
 
-On Apple Silicon Macs with macOS 13 or later, look for `Kudelma-Pianos-...-macos-arm64.dmg` on the [releases page](https://github.com/brylie/Kudelma/releases). This separate download includes both CLAP and VST3. Each plays the concert grand and the upright without the desktop app. See the [installation and playing guide](crates/kudelma-plugins/PLAYING.md).
+Choose the `Kudelma-Pianos` download for your system on [GitHub Releases](https://github.com/brylie/Kudelma/releases). It includes CLAP and VST3 for Apple Silicon Macs (macOS 13 or later), Linux or Windows (64-bit Intel or AMD). The Windows build is experimental and unsigned. Both formats play the concert grand and upright without the desktop app. See the [installation and playing guide](crates/kudelma-plugins/PLAYING.md).
 
 ### Build it yourself
 

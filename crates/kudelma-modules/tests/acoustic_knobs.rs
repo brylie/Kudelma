@@ -75,6 +75,11 @@ fn a_modulated_knob_makes_no_click() {
     let seen = check_turns(&[
         &acoustic::BARS,
         &acoustic::BELLS,
+        &acoustic::MARIMBA,
+        &acoustic::XYLOPHONE,
+        &acoustic::VIBRAPHONE,
+        &acoustic::GLOCKENSPIEL,
+        &acoustic::TUBULAR_BELLS,
         &acoustic::PLUCKED_STRING,
         &acoustic::NYLON_GUITAR,
         &acoustic::STEEL_GUITAR,

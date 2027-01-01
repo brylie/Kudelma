@@ -7,6 +7,11 @@ use kudelma_core::{input, param};
 pub(super) static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &acoustic::BARS,
     &acoustic::BELLS,
+    &acoustic::MARIMBA,
+    &acoustic::XYLOPHONE,
+    &acoustic::VIBRAPHONE,
+    &acoustic::GLOCKENSPIEL,
+    &acoustic::TUBULAR_BELLS,
     &acoustic::CYMBAL,
     &acoustic::KICK,
     &acoustic::SNARE,
@@ -231,6 +236,11 @@ macro_rules! stroke {
         }
     };
 }
+stroke!(solo_marimba, MARIMBA, "solo_marimba");
+stroke!(solo_xylophone, XYLOPHONE, "solo_xylophone");
+stroke!(solo_vibraphone, VIBRAPHONE, "solo_vibraphone");
+stroke!(solo_glockenspiel, GLOCKENSPIEL, "solo_glockenspiel");
+stroke!(solo_tubular_bells, TUBULAR_BELLS, "solo_tubular_bells");
 stroke!(kit_kick, KICK, "kit_kick");
 stroke!(kit_snare, SNARE, "kit_snare");
 stroke!(kit_tom, TOM, "kit_tom");

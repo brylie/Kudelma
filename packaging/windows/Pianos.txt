@@ -1,0 +1,36 @@
+Kudelma Pianos for Windows
+==========================
+
+This experimental, unsigned download is for 64-bit Intel or AMD computers.
+Both formats contain the concert grand and the upright. Choose the format
+your host supports. You do not need the Kudelma desktop app.
+
+1. Quit your host. In File Explorer, right-click the zip and choose
+   Extract All.
+2. Paste the destination for your format into the Explorer address bar.
+
+   CLAP    %LOCALAPPDATA%\Programs\Common\CLAP
+   VST3    %LOCALAPPDATA%\Programs\Common\VST3
+
+   Create the folders if needed. For CLAP, copy Kudelma Pianos.clap.
+   For VST3, copy the whole Kudelma Pianos.vst3 folder. Leave the file
+   inside it in place.
+3. Start your host and rescan its plug-ins. If it does not search your
+   account's folders, check its plug-in location settings. Add Kudelma
+   Pianos as a stereo instrument and play from a MIDI keyboard or the editor.
+
+Some hosts scan only the system VST3 folder. With administrator permission,
+move the whole Kudelma Pianos.vst3 folder to %COMMONPROGRAMFILES%\VST3
+and rescan.
+
+If the editor looks small, try a plug-in scale of 200% in your host.
+The editor supports 100% and 200%. Other scale requests leave its size
+unchanged.
+
+Sustain uses CC64, soft pedal uses CC67 and sostenuto uses CC66.
+If Windows blocks a plug-in, leave your security settings on. Please
+report what happened, including your Windows version and host.
+To uninstall, quit your host, remove the file or folder you copied and
+rescan. Save a copy of projects that use the instrument first.
+
+Help and reports: https://github.com/brylie/Kudelma/issues

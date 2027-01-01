@@ -6,8 +6,16 @@ use kudelma_modules::acoustic;
 /// Breath length picks the source while the player has no leader.
 const LUNGS: &str = "with no cable the player spends air on Turns or holds a drone on Endless (wind-instruments.md)";
 
+/// A pitch cable takes the place of the local tuning knob.
+const MALLET: &str = "Tune supplies the note when Pitch is empty (bars-and-bells.md)";
+
 /// The acoustic set's part of [`super::SWITCHED`].
 pub(super) const SWITCHED: &[(InputKey, &str)] = &[
+    (input!(acoustic::MARIMBA, "pitch"), MALLET),
+    (input!(acoustic::XYLOPHONE, "pitch"), MALLET),
+    (input!(acoustic::VIBRAPHONE, "pitch"), MALLET),
+    (input!(acoustic::GLOCKENSPIEL, "pitch"), MALLET),
+    (input!(acoustic::TUBULAR_BELLS, "pitch"), MALLET),
     (
         input!(acoustic::CYMBAL, "pedal"),
         "with no cable the Pedal knob is the foot, so a moved knob opens the plates (cymbal.md, Ports)",

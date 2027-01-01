@@ -18,7 +18,9 @@ class HeaderTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         home = Path(temp.name)
         self.include = home / "target/interfaces"
-        self.enterContext(patch.multiple(headers, HOME=home, INCLUDE=self.include))
+        paths = patch.multiple(headers, HOME=home, INCLUDE=self.include)
+        paths.start()
+        self.addCleanup(paths.stop)
         (home / "interfaces").mkdir()
         (home / "licenses").mkdir()
         for name in ("CLAP", "VST3"):

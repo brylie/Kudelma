@@ -3,10 +3,10 @@
 //! C++ must copy the returned samples before calling that engine again.
 use crate::{
     engine::{Engine, Event},
-    keyboard::FIRST,
-    state::{Chunk, DEFAULT, Shared},
+    parameter,
+    state::{BYTES, DEFAULT, Shared, stepped},
 };
-use std::sync::atomic::Ordering::{Acquire, Release};
+use std::ffi::{CStr, c_char, c_void};
 
 /// Allocate the part shared by controller and audio processor.
 // SAFETY: this symbol is unique to the private Kudelma bridge ABI.
@@ -44,18 +44,87 @@ pub(crate) extern "C" fn kp_set(s: &Shared, id: u32, value: f64) -> bool {
     s.set(id as usize, value)
 }
 
-/// Write the shared preset to a complete, caller-owned chunk.
+/// A permanent, nul-terminated parameter name for the two host APIs.
 // SAFETY: this symbol is unique to the private Kudelma bridge ABI.
 #[unsafe(no_mangle)]
-pub(crate) extern "C" fn kp_save(s: &Shared, dst: &mut Chunk) -> bool {
-    s.save(dst)
+pub(crate) extern "C" fn kp_name(id: u32) -> *const c_char {
+    parameter::NAMES.get(id as usize).copied().unwrap_or(c"").as_ptr()
 }
 
-/// Validate and restore a complete chunk without touching active voices here.
+/// Match host step counts to the exact controls quantised by Shared.
 // SAFETY: this symbol is unique to the private Kudelma bridge ABI.
 #[unsafe(no_mangle)]
-pub(crate) extern "C" fn kp_load(s: &Shared, src: &Chunk) -> bool {
-    s.load(src)
+pub(crate) extern "C" fn kp_stepped(id: u32) -> bool {
+    stepped(id as usize)
+}
+
+/// Write into the buffer supplied by the host. A short buffer is still terminated.
+///
+/// # Safety
+/// A non-null output provides exclusive access to size writable bytes.
+// SAFETY: this symbol is unique to the private Kudelma bridge ABI.
+#[unsafe(no_mangle)]
+pub(crate) unsafe extern "C" fn kp_format(id: u32, value: f64, out: *mut u8, size: u32) -> bool {
+    if out.is_null() || size == 0 {
+        return false;
+    }
+    // Host buffers can be uninitialised. Write the label and its terminator
+    // without forming a Rust reference to the destination.
+    let mut label = [0; 16];
+    let capacity = label.len().min(size as usize);
+    let ok = parameter::format(id as usize, value, &mut label[..capacity]);
+    let length = label.iter().take_while(|&&b| b != 0).count() + 1;
+    // SAFETY: format reserves the last byte for the terminator. The local
+    // array and the host buffer cannot overlap.
+    unsafe { out.copy_from_nonoverlapping(label.as_ptr(), length) };
+    ok
+}
+
+/// Leave the old value intact if the host submits incomplete text.
+///
+/// # Safety
+/// The input is a valid C string and out points to a separate, writable double.
+/// Either may be null.
+// SAFETY: this symbol is unique to the private Kudelma bridge ABI.
+#[unsafe(no_mangle)]
+pub(crate) unsafe extern "C" fn kp_parse(id: u32, text: *const c_char, out: *mut f64) -> bool {
+    if text.is_null() || out.is_null() {
+        return false;
+    }
+    // SAFETY: CLAP supplies a C string. VST3 converts to a bounded local buffer.
+    let input = unsafe { CStr::from_ptr(text) };
+    let Some(value) = input.to_str().ok().and_then(|s| parameter::parse(id as usize, s)) else {
+        return false;
+    };
+    // SAFETY: the adapter supplies storage for one result, possibly uninitialised.
+    unsafe { out.write(value) };
+    true
+}
+
+type Step = unsafe extern "C" fn(*mut c_void, *mut u8, i32) -> i64;
+
+/// Finish a full preset before changing any parameter.
+///
+/// # Safety
+/// The adapter owns the context until return. Each callback reads or writes
+/// at most the requested prefix and retains neither pointer.
+// SAFETY: this symbol belongs only to Kudelma's private bridge.
+#[unsafe(no_mangle)]
+pub(crate) unsafe extern "C" fn kp_stream(state: &Shared, load: bool, context: *mut c_void, step: Step) -> bool {
+    let mut bytes = [0; BYTES];
+    if !load && !state.save(&mut bytes) {
+        return false;
+    }
+    let mut tail = &mut bytes[..];
+    while !tail.is_empty() {
+        // SAFETY: the live closure gets only the remaining, exclusively borrowed slice.
+        let n = unsafe { step(context, tail.as_mut_ptr(), tail.len() as i32) };
+        if n <= 0 || n > tail.len() as i64 {
+            return false;
+        }
+        tail = &mut tail[n as usize..];
+    }
+    !load || state.load(&bytes)
 }
 
 /// Send a local key from the editor without touching the audio object.
@@ -69,30 +138,21 @@ pub(crate) extern "C" fn kp_audition(s: &Shared, key: u32, v: f32) {
 // SAFETY: this symbol is unique to the private Kudelma bridge ABI.
 #[unsafe(no_mangle)]
 pub(crate) extern "C" fn kp_panic(s: &Shared) {
-    // The host may have suspended processing after a mouse down.
-    // Cancel that request too. A click after this stop must still play.
-    for slot in &s.pending {
-        slot.store(0, Release);
-    }
-    s.panic.store(true, Release)
+    s.silence()
 }
 
 /// Read the strike velocity while a key remains down.
 // SAFETY: this symbol is unique to the private Kudelma bridge ABI.
 #[unsafe(no_mangle)]
 pub(crate) extern "C" fn kp_held(s: &Shared, key: u32) -> f32 {
-    s.keys
-        .get((key as usize).wrapping_sub(FIRST))
-        .map_or(0., |v| f32::from_bits(v.load(Acquire)))
+    s.held(key as usize)
 }
 
 /// Read the actual damper, soft or sostenuto position including MIDI.
 // SAFETY: this symbol is unique to the private Kudelma bridge ABI.
 #[unsafe(no_mangle)]
 pub(crate) extern "C" fn kp_pedal(s: &Shared, index: u32) -> f32 {
-    s.pedals
-        .get(index as usize)
-        .map_or(0., |v| f32::from_bits(v.load(Acquire)))
+    s.pedal(index as usize)
 }
 
 /// Prepare a particular instance and sample rate on the control thread.

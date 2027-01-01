@@ -63,8 +63,70 @@ struct Handler : Service<IComponentHandler>, Gestures {
     tresult PLUGIN_API restartComponent(int32) override { return kResultOk; }
 };
 
+/// The host retains the timer until removal and responds to scale requests.
+struct Frame final : IPlugFrame
+#ifdef __linux__
+    , Linux::IRunLoop
+#endif
+{
+    uint32 refs = 1;
+    Resize resize;
+#ifdef __linux__
+    Linux::ITimerHandler *timer = nullptr;
+#endif
+    tresult PLUGIN_API queryInterface(const TUID id, void **out) override {
+        *out = nullptr;
+#ifdef __linux__
+        if (!std::memcmp(id,Linux::IRunLoop_iid,sizeof(TUID))) {
+            *out = static_cast<Linux::IRunLoop *>(this);
+            addRef();
+            return kResultOk;
+        }
+#else
+        (void)id;
+#endif
+        return kNoInterface;
+    }
+    uint32 PLUGIN_API addRef() override { return ++refs; }
+    uint32 PLUGIN_API release() override { return --refs; }
+    tresult PLUGIN_API resizeView(IPlugView *caller, ViewRect *size) override {
+        ViewRect rect{};
+        REQUIRE(caller->getSize(&rect) == kResultOk && size);
+        // A host can suppress the onSize call when getSize already reports the target.
+        REQUIRE(size->getWidth() != rect.getWidth() && size->getHeight() != rect.getHeight());
+        if (!resize.request(size->getWidth(),size->getHeight())) return kResultFalse;
+        REQUIRE(caller->onSize(size) == kResultTrue);
+        REQUIRE(caller->getSize(&rect) == kResultOk);
+        REQUIRE(size->getWidth() == rect.getWidth() && size->getHeight() == rect.getHeight());
+        return kResultTrue;
+    }
+#ifdef __linux__
+    tresult PLUGIN_API registerEventHandler(Linux::IEventHandler *,Linux::FileDescriptor) override {
+        return kResultFalse;
+    }
+    tresult PLUGIN_API unregisterEventHandler(Linux::IEventHandler *) override { return kResultFalse; }
+    tresult PLUGIN_API registerTimer(Linux::ITimerHandler *t, Linux::TimerInterval ms) override {
+        REQUIRE(!timer && t && ms > 0);
+        timer = t;
+        timer->addRef();
+        return kResultOk;
+    }
+    tresult PLUGIN_API unregisterTimer(Linux::ITimerHandler *t) override {
+        REQUIRE(timer && t == timer);
+        timer->release();
+        timer = nullptr;
+        return kResultOk;
+    }
+#endif
+};
+
 /// Load the component and obtain all additional interfaces through FUnknown.
 struct VstHost : Handler {
+    Frame frame;
+    Resize &resize = frame.resize;
+#ifdef __linux__
+    void tick() { REQUIRE(frame.timer); frame.timer->onTimer(); }
+#endif
     bool (*leave)();
     IPluginFactory *factory;
     IComponent *component;
@@ -83,16 +145,30 @@ struct VstHost : Handler {
         return static_cast<T *>(obj);
     }
     explicit VstHost(void *h, const char *package) {
-        auto enter = reinterpret_cast<bool (*)(CFBundleRef)>(dlsym(h,"bundleEntry"));
-        leave = reinterpret_cast<bool (*)()>(dlsym(h,"bundleExit"));
-        auto make = reinterpret_cast<IPluginFactory *(*)()>(dlsym(h,"GetPluginFactory"));
-        REQUIRE(enter && leave && make);
+#if defined(__linux__)
+        (void)package;
+        auto enter = reinterpret_cast<bool (*)(void *)>(symbol(h,"ModuleEntry"));
+        leave = reinterpret_cast<bool (*)()>(symbol(h,"ModuleExit"));
+        REQUIRE(enter && leave && enter(h));
+#elif defined(_WIN32)
+        (void)package;
+        auto enter = reinterpret_cast<bool (*)()>(symbol(h,"InitDll"));
+        leave = reinterpret_cast<bool (*)()>(symbol(h,"ExitDll"));
+        REQUIRE(enter && leave && enter());
+#else
+        auto enter = reinterpret_cast<bool (*)(CFBundleRef)>(symbol(h,"bundleEntry"));
+        leave = reinterpret_cast<bool (*)()>(symbol(h,"bundleExit"));
         NSBundle *bundle = [NSBundle bundleWithPath:@(package)];
-        REQUIRE(enter((__bridge CFBundleRef)bundle));
+        REQUIRE(enter && leave && enter((__bridge CFBundleRef)bundle));
+#endif
+        auto make = reinterpret_cast<IPluginFactory *(PLUGIN_API *)()>(symbol(h,"GetPluginFactory"));
+        REQUIRE(make);
         factory = make();
         PClassInfo cls{};
         REQUIRE(factory && factory->countClasses() == 1 && factory->getClassInfo(0,&cls) == kResultOk);
         REQUIRE(Text(cls.name) == product);
+        constexpr TUID expected = INLINE_UID(0x50A66A9F,0x4E894F07,0xBCAE178D,0x6F1E7F7A);
+        REQUIRE(!std::memcmp(cls.cid,expected,sizeof(TUID)));
         void *extended = nullptr;
         REQUIRE(factory->queryInterface(IPluginFactory2_iid,&extended) == kResultOk && extended);
         auto factory2 = static_cast<IPluginFactory2 *>(extended);
@@ -207,15 +283,84 @@ struct VstHost : Handler {
         silent = (stereo.silenceFlags & 3) == 3;
         bus.collect(dest);
     }
-    void open(NSView *parent) {
+    /// Drive the focused Lid through the public host callbacks, including repeats.
+    void keyboard() {
+        REQUIRE(view->onKeyDown(0, KEY_UP, kCommandKey) == kResultFalse);
+        REQUIRE(view->onKeyUp(0, KEY_UP, 0) == kResultFalse);
+        REQUIRE(view->onKeyDown('x', 0, 0) == kResultFalse && actions.empty());
+        REQUIRE(view->onKeyDown(0, KEY_TAB, 0) == kResultTrue);
+        REQUIRE(view->onKeyUp(0, KEY_TAB, 0) == kResultTrue);
+        REQUIRE(view->onKeyDown('\t', 0, kShiftKey) == kResultTrue);
+        REQUIRE(view->onKeyUp('\t', 0, 0) == kResultTrue);
+        double before = getValue(lid);
+        REQUIRE(view->onKeyDown(0, KEY_DOWN, kShiftKey) == kResultTrue);
+        REQUIRE(view->onKeyUp(0, KEY_DOWN, 0) == kResultTrue);
+        verify(lid);
+        REQUIRE(std::abs(getValue(lid) - (before - 0.002)) < 0.00001);
+        REQUIRE(view->onKeyDown(' ', 0, 0) == kResultTrue);
+        REQUIRE(view->onKeyUp(' ', 0, 0) == kResultTrue);
+        verify(lid);
+        REQUIRE(getValue(lid) == 0.5);
+        for (int i = 0; i < 2; ++i) {
+            REQUIRE(view->onKeyDown(0, KEY_UP, 0) == kResultTrue);
+            verify(lid);
+        }
+        REQUIRE(view->onKeyUp(0, KEY_UP, 0) == kResultTrue);
+        REQUIRE(view->onKeyUp(0, KEY_UP, 0) == kResultFalse && actions.empty());
+        REQUIRE(std::abs(getValue(lid) - 0.54) < 0.00001);
+    }
+
+#ifndef __OBJC__
+    /// Ask for the scale interface through the binary's public virtual table.
+    bool scale(double factor) {
+        void *out = nullptr;
+        REQUIRE(view->queryInterface(IPlugViewContentScaleSupport_iid,&out) == kResultOk && out);
+        auto content = static_cast<IPlugViewContentScaleSupport *>(out);
+        auto result = content->setContentScaleFactor(float(factor));
+        content->release();
+        return result == kResultTrue;
+    }
+#endif
+    void expectSize(uint32_t factor) {
+        ViewRect rect{};
+        REQUIRE(view->getSize(&rect) == kResultOk && rect.getWidth() == int32(width * factor) &&
+                rect.getHeight() == int32(height * factor));
+        REQUIRE(view->onSize(&rect) == kResultTrue);
+        ++rect.right;
+        REQUIRE(view->onSize(&rect) == kResultFalse);
+    }
+    void open(void *parent, uint32_t factor = 1) {
         view = controller->createView(ViewType::kEditor);
         REQUIRE(view);
-        ViewRect rect{};
-        REQUIRE(view->getSize(&rect) == kResultOk && rect.getWidth() == int32(width) && rect.getHeight() == int32(height));
-        REQUIRE(view->attached((__bridge void *)parent,kPlatformTypeNSView) == kResultOk);
+        REQUIRE(view->onKeyDown(0, KEY_TAB, 0) == kResultFalse);
+        expectSize(1);
+        resize = {};
+#ifdef __OBJC__
+        REQUIRE(factor == 1);
+#else
+        REQUIRE(scale(factor) && !scale(1.5));
+        expectSize(factor);
+#endif
+#if defined(__linux__)
+        auto type = kPlatformTypeX11EmbedWindowID;
+        REQUIRE(view->attached(parent,type) == kResultFalse);
+#elif defined(_WIN32)
+        auto type = kPlatformTypeHWND;
+#else
+        auto type = kPlatformTypeNSView;
+#endif
+        REQUIRE(view->setFrame(&frame) == kResultOk && !resize.calls);
+        REQUIRE(view->isPlatformTypeSupported(type) == kResultTrue);
+        REQUIRE(view->attached(parent,type) == kResultOk);
     }
     void close() {
-        REQUIRE(view->removed() == kResultOk && view->release() == 0);
+        REQUIRE(view->removed() == kResultOk);
+        REQUIRE(view->onKeyDown(0, KEY_TAB, 0) == kResultFalse);
+        REQUIRE(view->setFrame(nullptr) == kResultOk && view->release() == 0);
+        REQUIRE(frame.refs == 1);
+#ifdef __linux__
+        REQUIRE(!frame.timer);
+#endif
         view = nullptr;
     }
     void flush() {}

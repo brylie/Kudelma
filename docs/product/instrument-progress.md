@@ -40,6 +40,10 @@ Where each acoustic instrument stands: built or not, compared with a recording o
 
 Specification: [bars and bells](../design/bars-and-bells.md).
 
+The listening decisions below apply to Bars and Bells. The five solo
+modules have a [separate comparison](../research/2027-01-01-vcsl-survey.md)
+and still need a listening decision.
+
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
 | Marimba | Accepted | Iowa, ten takes, three mallets, C2 to C6. VCSL, seven notes at three strengths. | [Its own tables](../design/bars-and-bells.md#the-marimba-against-recordings). From C4 up: −0.23 to +0.02, and 0.0. Below, with yarn: C3 is −1.49 in the attack, and C2 is −1.24 in the body. | 2026-12-20: "Wow! Much more clean and realistic! loving it". Later rounds: "They sound alright", and a yes to the low bars. | The click on C2, the fourth mode, and a second instrument that rings twice as long. #1300, #1304, #1308. |

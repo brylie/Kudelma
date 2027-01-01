@@ -1,0 +1,28 @@
+Kudelma Pianos for Linux
+========================
+
+This download is for 64-bit Intel or AMD computers. Both formats contain
+the concert grand and the upright. Choose the format your host supports.
+You do not need the Kudelma desktop app.
+
+1. Quit your host and extract the archive.
+2. Copy the file Kudelma Pianos.clap to ~/.clap/
+   or the whole Kudelma Pianos.vst3 folder to ~/.vst3/
+   Create the destination folder if needed. These are hidden folders in
+   your home directory. Keep the .vst3 folder intact.
+3. Start your host and rescan its plug-ins. Add Kudelma Pianos as a
+   stereo instrument, then play from a MIDI keyboard or the editor.
+
+The plug-ins need libxcb. The editor uses X11 or XWayland and the host's
+timer support. If your host cannot open the editor, use its parameter
+controls to choose a piano and adjust the sound.
+
+If the editor looks small, try a plug-in scale of 200% in your host.
+The editor supports 100% and 200%. Other scale requests leave its size
+unchanged.
+
+Sustain uses CC64, soft pedal uses CC67 and sostenuto uses CC66.
+To uninstall, quit your host, remove the file or folder you copied and
+rescan. Save a copy of projects that use the instrument first.
+
+Help and reports: https://github.com/brylie/Kudelma/issues

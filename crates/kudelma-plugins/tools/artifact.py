@@ -1,6 +1,7 @@
 """Build the piano keyboard with the workspace toolchain and target directory."""
 
 import json
+import sys
 from pathlib import Path
 import subprocess
 
@@ -13,6 +14,8 @@ DIST = BUILD / "dist"
 def keyboard(*, browser=False):
     """Ask Cargo for its actual output path, including any external target directory."""
     kind, profile, suffix = ("cdylib", "web", ".wasm") if browser else ("staticlib", "plugins", ".a")
+    if not browser and sys.platform == "win32":
+        suffix = ".lib"
     command = [
         "cargo",
         "rustc",

@@ -30,6 +30,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Erhu](core.acoustic.erhu.md) | `core.acoustic.erhu` | A high bowed string with a skin over the sound box. Slide between notes with Pitch. |
 | [Flute](core.acoustic.flute.md) | `core.acoustic.flute` | A transverse flute. Aim a jet across the lip plate to change the balance of harmonics, then pulse the breath or rise an octave. |
 | [Frame Drum](core.acoustic.frame-drum.md) | `core.acoustic.frame-drum` | A single skin on an open frame, from a round centre hit to a bright edge. |
+| [Glockenspiel](core.acoustic.glockenspiel.md) | `core.acoustic.glockenspiel` | High steel bars with a short mallet click above the ringing note. |
 | [Hand Drum](core.acoustic.hand-drum.md) | `core.acoustic.hand-drum` | A hand on a goblet drum, with a low air tone under the skin. |
 | [Harp](core.acoustic.harp.md) | `core.acoustic.harp` | A concert harp with open strings. Notes ring on after the key rises. |
 | [Hat](core.acoustic.hat.md) | `core.acoustic.hat` | A hi-hat that closes on a ringing hit. Patch Open to play the pedal. |
@@ -38,6 +39,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Kora](core.acoustic.kora.md) | `core.acoustic.kora` | A string over a skin and a calabash. Let the notes ring together across voices. |
 | [Koto](core.acoustic.koto.md) | `core.acoustic.koto` | A long string over a movable bridge. Bend the ringing note by changing Pitch. |
 | [Lute](core.acoustic.lute.md) | `core.acoustic.lute` | A light gut string on a rounded wooden body. A soft pluck gives a short, clear note. |
+| [Marimba](core.acoustic.marimba.md) | `core.acoustic.marimba` | Wooden bars over open tubes. The mallet brings out the high modes of each arched bar. |
 | [Noise](core.osc.noise.md) | `core.osc.noise` | White, pink, or brown noise. The same Seed value repeats the same noise sequence. |
 | [Nylon Guitar](core.acoustic.nylon-guitar.md) | `core.acoustic.nylon-guitar` | A nylon string on a classical guitar. Play softly with the finger or hard with the nail. |
 | [Oboe](core.acoustic.oboe.md) | `core.acoustic.oboe` | A double reed on a narrow cone. Press the blades together with air or roll the reed under the lips to bend a note. |
@@ -63,10 +65,13 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Trombone](core.acoustic.trombone.md) | `core.acoustic.trombone` | A tenor trombone. Slide between pitches, add the F attachment and open or close a plunger over the bell. |
 | [Trumpet](core.acoustic.trumpet.md) | `core.acoustic.trumpet` | A B flat trumpet. Stop the first valve halfway to hear air through the piston, or change the mute on a held note. |
 | [Tuba](core.acoustic.tuba.md) | `core.acoustic.tuba` | A contrabass tuba in C. Slur down to the pedal or combine the fourth and long fifth valves in the low register. |
+| [Tubular Bells](core.acoustic.tubular-bells.md) | `core.acoustic.tubular-bells` | Hanging tubes struck near the top. Pairs of close tones beat as the note fades. |
+| [Vibraphone](core.acoustic.vibraphone.md) | `core.acoustic.vibraphone` | Metal bars over tubes. A motor opens and closes the tubes while the bars ring. |
 | [Viola](core.acoustic.viola.md) | `core.acoustic.viola` | A lower solo string with a dark middle register. Ease the bow into a long note. |
 | [Viola da Gamba](core.acoustic.viola-da-gamba.md) | `core.acoustic.viola-da-gamba` | A bass viol with gut strings. Play a bowed line or pluck each note. |
 | [Violin](core.acoustic.violin.md) | `core.acoustic.violin` | A high solo string. Draw the bow near the bridge for a bright edge. |
 | [Wavetable](core.osc.wavetable.md) | `core.osc.wavetable` | Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase Generator in front of it restarts it. |
+| [Xylophone](core.acoustic.xylophone.md) | `core.acoustic.xylophone` | Short wooden bars with a bright attack and a quick decay. |
 
 ## Filters and effects
 

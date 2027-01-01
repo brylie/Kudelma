@@ -50,6 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       rust: ${{ steps.reach.outputs.rust }}
+      pianos: ${{ steps.reach.outputs.pianos }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,7 +65,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             python3 scripts/test_run.py --ci-jobs | tee -a "$GITHUB_OUTPUT"
           else
-            echo "rust=true" | tee -a "$GITHUB_OUTPUT"
+            printf 'rust=true\npianos=true\n' | tee -a "$GITHUB_OUTPUT"
           fi
 
   # The checks that need no Rust build, in one job so they pay for the
@@ -113,9 +114,11 @@ jobs:
           python -m unittest discover -s scripts/tests -p test_test_time_limit.py
           python -m unittest discover -s scripts/tests -p test_test_time_total.py
       # The release tag rules (ADR-0097), so a bad rule shows before a tag.
-      - name: Release tags
+      - name: Release tags and piano downloads
         if: ${{ !cancelled() }}
-        run: python -m unittest discover -s scripts/tests -p test_release_version.py
+        run: |
+          python -m unittest discover -s scripts/tests -p test_release_version.py
+          python -m unittest discover -s scripts/tests -p test_package_pianos.py
       # install.sh writes into a player's own folders.
       - name: Linux install script
         if: ${{ !cancelled() }}
@@ -172,8 +175,8 @@ jobs:
         if: ${{ !cancelled() && steps.changed.outputs.check == 'true' }}
         run: mise run deny-advisories
 
-  # The checks that build the workspace without running its tests, in one
-  # job with one cache. Each step runs after a failed one too.
+  # Share the Rust cache between the build checks and native plug-in host.
+  # Each step runs after a failed one too.
   build:
     name: Build checks
     needs: changes
@@ -200,6 +203,16 @@ jobs:
       # Lint groups are configured in the workspace Cargo.toml.
       - name: Clippy
         run: mise run clippy
+      # Cargo checks the Rust controller. Only the native host loads the two
+      # exported binaries and exercises their X11 windows and keyboard focus.
+      - name: Linux piano editors in CLAP and VST3
+        if: ${{ !cancelled() && needs.changes.outputs.pianos == 'true' }}
+        env:
+          KUDELMA_TEST_X11_FOCUS: "1"
+        run: |
+          sh scripts/ci-apt-install.sh clang libxcb1-dev x11proto-dev xauth xvfb
+          mise run plugins-sdk
+          xvfb-run -a -s "-screen 0 1920x1080x24" mise run plugins
       - name: Docs (NFR-OSS-03)
         if: ${{ !cancelled() }}
         run: mise run docs
