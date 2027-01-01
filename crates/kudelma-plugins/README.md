@@ -14,7 +14,7 @@ Use [Kudelma's development tools](../../CONTRIBUTING.md#build-and-test). The nor
 
 - Apple Silicon with macOS 13 or later needs the Xcode command line tools.
 - x86_64 Linux needs Clang, XCB and the X11 keysym headers. On Ubuntu install `clang libxcb1-dev x11proto-dev`. Use an X11 or XWayland session, or install `xvfb xauth` and run the test under `xvfb-run -a`.
-- x64 Windows needs the MSVC Rust toolchain, Visual Studio C++ Build Tools, a Windows SDK and LLVM with `clang++` and `lld-link` on the search path.
+- x64 Windows needs the MSVC Rust toolchain and the Visual Studio Build Tools workload **Desktop development with C++**, including the Windows SDK. The build looks up the x64 compiler with `vswhere` or uses your x64 Native Tools prompt.
 
 The Linux and Windows build uses the workspace's `png` and `swash` crates to prepare the editor at build time. Run `cargo fetch --locked` once if your Cargo cache is empty.
 
