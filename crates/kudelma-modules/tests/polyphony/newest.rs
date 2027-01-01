@@ -215,3 +215,54 @@ fn every_source_names_its_newest_voice() {
     }
     assert_eq!(sources, 10);
 }
+
+/// Key track asks two questions before it patches a note (filters.md, rule 7).
+/// One: whose newest note does a module play on? Two: how many voices would a
+/// module run with one more cable? Here the cable stops the Mixer adding, so
+/// the Amplifier after it goes from one voice to four. Asking changes nothing.
+#[test]
+fn a_cable_can_be_asked_about_before_it_is_made() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let [keys, others] = [(); 2].map(|()| {
+        let keys = c.add_module(&midi::NOTE_IN).unwrap();
+        c.set(keys, param!(midi::NOTE_IN, "voices"), 4.0).unwrap();
+        keys
+    });
+    let harp = c.add_module(&test_modules::VOICES).unwrap();
+    c.set(harp, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    let osc = c.add_module(&osc::OSCILLATOR).unwrap();
+    let mixer = c.add_module(&mix::MIXER).unwrap();
+    let amp = c.add_module(&level::AMP).unwrap();
+    c.connect_ports(keys, PITCH, osc, input!(osc::OSCILLATOR, "pitch"))
+        .unwrap();
+    c.connect_ports(osc, OSC_OUT, mixer, input!(mix::MIXER, "in1")).unwrap();
+    c.connect_ports(
+        harp,
+        output!(test_modules::VOICES, "out"),
+        mixer,
+        input!(mix::MIXER, "in2"),
+    )
+    .unwrap();
+    c.connect_ports(mixer, output!(mix::MIXER, "out"), amp, input!(level::AMP, "in"))
+        .unwrap();
+    c.commit().unwrap();
+
+    for module in [osc, mixer, amp] {
+        assert!(c.follows_newest_of(keys, module), "{module:?}");
+        assert!(!c.follows_newest_of(others, module), "{module:?}: another keyboard");
+    }
+    assert!(!c.follows_newest_of(keys, harp), "the harp is not after the keys");
+
+    let (from, to) = (
+        c.output(keys, VELOCITY).unwrap(),
+        c.input(amp, input!(level::AMP, "level")).unwrap(),
+    );
+    let heard = c.output(amp, output!(level::AMP, "out")).unwrap();
+    assert_eq!(c.last_report().width(heard).voices, 1, "the Mixer adds");
+    assert_eq!(c.voices_with_cable(from, to), 4);
+    assert!(!c.has_uncommitted_changes(), "asking makes no cable");
+    c.connect(from, to).unwrap();
+    c.commit().unwrap();
+    assert_eq!(c.last_report().width(heard).voices, 4, "and so it is");
+}
