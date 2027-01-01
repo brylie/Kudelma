@@ -95,7 +95,7 @@ pub enum ModuleRole {
     Dsp(ModuleFactory),
     /// A normal module that only adds its inputs, each at its own level. Where
     /// one voice meets several, it can run as one and add the voices
-    /// (polyphony.md, rule 18).
+    /// (polyphony.md, rule 31).
     Mixer(ModuleFactory),
     /// The patch's clock controls and signals, backed by a DSP module.
     Transport {

@@ -1,5 +1,5 @@
 //! Which mixers add the voices of their inputs together (polyphony.md,
-//! rule 18).
+//! rule 31).
 //!
 //! A mixer that runs once per voice gives a one-voice sound, such as a drum,
 //! to every copy, so the sound plays once for each voice of the instrument

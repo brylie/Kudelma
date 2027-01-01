@@ -73,7 +73,7 @@ Adds four signals into a stereo mix, each with its own level, mute, and pan, whi
 
 ## When to use it
 
-Use the Stereo Mixer to bring up to four sounds together and give each one a place between left and right. For more than four, patch one mixer into another.
+Use the Stereo Mixer to bring up to four sounds together and give each one a place between left and right. For more than four, patch one mixer into another. Each sound keeps its level: a drum stays as loud beside one note as beside a chord.
 
 **Try this:** play the example patch and turn Pan 3. The hat moves across, and it stays as loud on the way. Then press Solo 1 to hear the kick alone.
 

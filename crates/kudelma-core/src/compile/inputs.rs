@@ -120,7 +120,7 @@ pub(super) struct Inputs {
     /// The downmix buffer an input reads instead of its stereo cable.
     pub(super) downmixed: BTreeMap<(InputRef, usize), usize>,
     /// The buffer with the voices of an input added together, by side, on a
-    /// mixer that adds voices (polyphony.md, rule 18).
+    /// mixer that adds voices (polyphony.md, rule 31).
     pub(super) added: BTreeMap<(InputRef, usize), usize>,
     /// One buffer per distinct default that an unconnected input reads.
     pub(super) defaults: BTreeMap<DefaultKey, usize>,
@@ -221,7 +221,7 @@ impl Inputs {
     }
 
     /// On a mixer that adds voices, each side of an input with several voices
-    /// gets a buffer with their sum (polyphony.md, rule 18). Two voices are
+    /// gets a buffer with their sum (polyphony.md, rule 31). Two voices are
     /// added at a time, in voice order. A downmix of the two sides reads
     /// these, so they come first.
     fn add_voices(&mut self, layout: &Layout, plan: &Plan, buffers: &mut Buffers) {

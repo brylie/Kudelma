@@ -55,7 +55,7 @@ pub(crate) struct Widths {
     /// Width of every output.
     pub outputs: BTreeMap<OutputRef, Width>,
     /// The mixers that run as one and add the voices of their inputs
-    /// (polyphony.md, rule 18).
+    /// (polyphony.md, rule 31).
     pub adding: BTreeSet<ModuleId>,
     /// Number of modules handled by the work queue.
     pub visited: usize,

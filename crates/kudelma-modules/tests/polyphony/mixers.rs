@@ -1,4 +1,4 @@
-//! Mixers that add voices (polyphony.md, rule 18): a one-voice sound beside
+//! Mixers that add voices (polyphony.md, rule 31): a one-voice sound beside
 //! an instrument with several voices keeps its level, and a synth whose
 //! voices stay apart after the mixer keeps them.
 
@@ -314,6 +314,102 @@ fn plugging_in_a_one_voice_sound_makes_no_jump() {
             }
         }
         assert!((last - if plugged { HARP + DRUM } else { HARP }).abs() < 1e-5);
+    }
+}
+
+/// Frames of a comparison of moving sounds.
+const FRAMES: usize = 4_096;
+
+/// Four oscillators, a third or so apart, mixed with one of another pitch.
+/// With `merged`, a Voice Merge adds the four before the Mixer, as a player
+/// would by hand. With `in_loop`, half of the mix comes back into it.
+/// Returns the left side, played `block` frames at a time.
+fn moving(merged: bool, in_loop: bool, block: usize) -> Vec<f32> {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let (pitches, note) = (source(c, VOICES, 0.01), source(c, 1, -0.07));
+    let (chord, drum) = (
+        c.add_module(&osc::OSCILLATOR).unwrap(),
+        c.add_module(&osc::OSCILLATOR).unwrap(),
+    );
+    let mixer = c.add_module(&mix::MIXER).unwrap();
+    let pitch = input!(osc::OSCILLATOR, "pitch");
+    c.connect_ports(pitches, SOURCE_OUT, chord, pitch).unwrap();
+    c.connect_ports(note, SOURCE_OUT, drum, pitch).unwrap();
+    if merged {
+        let merge = c.add_module(&voice::MERGE).unwrap();
+        c.connect_ports(chord, OSC_OUT, merge, input!(voice::MERGE, "in"))
+            .unwrap();
+        c.connect_ports(merge, output!(voice::MERGE, "out"), mixer, IN1)
+            .unwrap();
+    } else {
+        c.connect_ports(chord, OSC_OUT, mixer, IN1).unwrap();
+    }
+    c.connect_ports(drum, OSC_OUT, mixer, IN2).unwrap();
+    if in_loop {
+        let half = c.add_module(&level::SCALE).unwrap();
+        c.set(half, param!(level::SCALE, "depth"), 0.5).unwrap();
+        c.connect_ports(mixer, MIX_OUT, half, input!(level::SCALE, "in"))
+            .unwrap();
+        c.connect_ports(half, output!(level::SCALE, "out"), mixer, input!(mix::MIXER, "in3"))
+            .unwrap();
+    }
+    play(c, mixer, MIX_OUT);
+    c.commit().unwrap();
+    assert_eq!(voices(&parts, mixer, MIX_OUT), 1);
+    let (mut left, mut right) = (vec![0.0; FRAMES], vec![0.0; FRAMES]);
+    for (left, right) in left.chunks_mut(block).zip(right.chunks_mut(block)) {
+        parts.engine.process(left, right);
+    }
+    left
+}
+
+/// Moving sounds are added on their own frame: the mix is what a Voice Merge
+/// before the Mixer gives, and the same at every block size, also in a loop.
+#[test]
+fn moving_voices_add_on_their_own_frame_at_every_block_size() {
+    for in_loop in [false, true] {
+        let mix = moving(false, in_loop, 512);
+        assert!(mix.iter().any(|value| value.abs() > 0.5), "it plays");
+        for block in [1, 77] {
+            assert!(mix == moving(false, in_loop, block), "block {block}, loop {in_loop}");
+        }
+        for (frame, (ours, by_hand)) in mix.iter().zip(moving(true, in_loop, 512)).enumerate() {
+            assert!(
+                (ours - by_hand).abs() < 1e-5,
+                "frame {frame}: {ours} is {by_hand}, loop {in_loop}"
+            );
+        }
+    }
+}
+
+/// The built-in String model and Synth voice, played by four voices, keep
+/// every mixer inside them per voice: a chord is four strings and not one.
+#[test]
+fn the_built_in_instruments_keep_their_voices_apart() {
+    for name in ["string-model.ron", "synth-voice.ron"] {
+        let mut patch = common::load_patch(&common::patch_path(name));
+        let mut sources = 0;
+        for module in &mut patch.modules {
+            if module.kind.starts_with(midi::NOTE_IN.id) {
+                module.params.insert("voices".into(), 4.0.into());
+                sources += 1;
+            }
+        }
+        assert!(sources > 0, "{name} has a MIDI Note");
+        let mut parts = engine();
+        patch.load_into(&mut parts.controller).unwrap();
+        let mixers: Vec<ModuleId> = parts
+            .controller
+            .graph()
+            .nodes()
+            .filter(|(_, node)| node.descriptor.id == mix::MIXER.id)
+            .map(|(id, _)| id)
+            .collect();
+        assert!(!mixers.is_empty(), "{name} has a Mixer");
+        for mixer in mixers {
+            assert_eq!(voices(&parts, mixer, MIX_OUT), 4, "{name}, module {}", mixer.0);
+        }
     }
 }
 

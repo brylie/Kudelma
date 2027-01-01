@@ -65,7 +65,7 @@ Adds four signals, each with its own level, mute, and solo. For pan, use Stereo 
 
 ## When to use it
 
-Use Mixer to add up to four signals, each with its own level. Mute silences an input with a 5 ms fade, so it does not click.
+Use Mixer to add up to four signals, each with its own level. Mute silences an input with a 5 ms fade, so it does not click. Each sound keeps its level: a drum stays as loud beside one note as beside a chord.
 
 Each side of a stereo cable is mixed on its own. For more than four inputs, feed one mixer into another. To place inputs between left and right, use Stereo Mixer.
 

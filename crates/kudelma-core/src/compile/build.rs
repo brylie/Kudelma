@@ -266,7 +266,7 @@ impl<'l, 'a> Builder<'l, 'a> {
         let constant = self.constant_of(input, ch);
         // A mixer's new copies are added to its first, so a sound that fades
         // in all of them from copy 0 would play once for each
-        // (polyphony.md, rule 18).
+        // (polyphony.md, rule 31).
         let copies = copies && !crate::width::is_mixer(self.layout.nodes[self.layout.index(input.module)].descriptor);
         (self.read_through_fade((input, ch, copies), target, constant), connected)
     }

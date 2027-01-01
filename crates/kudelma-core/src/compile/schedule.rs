@@ -36,7 +36,7 @@ pub(crate) struct ModuleOp {
 }
 
 /// How a downmix makes one channel from two (stereo spec, rule 11), or one
-/// voice from two (polyphony spec, rule 18).
+/// voice from two (polyphony spec, rule 31).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DownmixKind {
     /// `(left + right) / 2`, for audio, modulation, and pitch.
