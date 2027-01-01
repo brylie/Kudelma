@@ -15,18 +15,26 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Bass Clarinet](core.acoustic.bass-clarinet.md) | `core.acoustic.bass-clarinet` | A bass clarinet with a long tube that takes time to fill. Low notes settle from slightly sharp and the third harmonic can lead. |
 | [Bassoon](core.acoustic.bassoon.md) | `core.acoustic.bassoon` | A low double reed with a curved bocal. Vent selected attacks to start in the upper register or cushion the reed with the lips as the note grows. |
 | [Bells](core.acoustic.bells.md) | `core.acoustic.bells` | A tubular bell and a singing bowl, calculated as you play. Their modes come in pairs that beat. |
+| [Bongo](core.acoustic.bongo.md) | `core.acoustic.bongo` | Two small drums. Play an open or muted stroke on either head. |
 | [Bowed String](core.acoustic.bowed-string.md) | `core.acoustic.bowed-string` | A bowed string and the body it is tied to, calculated as you play: violin, viola, cello, double bass, viola da gamba, and erhu. A moving arm plays it. |
 | [Cello](core.acoustic.cello.md) | `core.acoustic.cello` | A low solo string. Draw the bow slowly or pluck a short bass line. |
 | [Chaotic Source](core.osc.chaotic.md) | `core.osc.chaotic` | A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wandering wave. Chaos takes it from steady, through lower octaves, into noise. |
+| [Clap](core.acoustic.clap.md) | `core.acoustic.clap` | A palm impact or a group of hands landing a little apart. |
 | [Clarinet](core.acoustic.clarinet.md) | `core.acoustic.clarinet` | A B flat clarinet, from a clear low register to a bright upper one. A firm attack lifts the odd harmonics and too much pressure shuts the reed. |
+| [Concert Bass Drum](core.acoustic.bass-drum.md) | `core.acoustic.bass-drum` | A wide concert drum with a deep, lingering rumble. |
+| [Crash](core.acoustic.crash.md) | `core.acoustic.crash` | A light cymbal with a broad, noisy edge stroke. |
 | [Cymbal](core.acoustic.cymbal.md) | `core.acoustic.cymbal` | Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal opens and closes. |
+| [Djembe](core.acoustic.djembe.md) | `core.acoustic.djembe` | A goblet drum with a deep centre bass, a ringing tone and a bright slap. |
 | [Double Bass](core.acoustic.double-bass.md) | `core.acoustic.double-bass` | A deep solo string. Give the lowest notes time to speak. |
-| [Drum](core.acoustic.drum.md) | `core.acoustic.drum` | A struck skin, calculated as you play: tom, bass drum, snare drum, and the kick drum of a drum kit. |
 | [Duduk](core.acoustic.duduk.md) | `core.acoustic.duduk` | An Armenian duduk in A with a wide double reed on a cylindrical bore. Bend with the lips, change the bridle or cover a tone hole. |
 | [Erhu](core.acoustic.erhu.md) | `core.acoustic.erhu` | A high bowed string with a skin over the sound box. Slide between notes with Pitch. |
 | [Flute](core.acoustic.flute.md) | `core.acoustic.flute` | A transverse flute. Aim a jet across the lip plate to change the balance of harmonics, then pulse the breath or rise an octave. |
+| [Frame Drum](core.acoustic.frame-drum.md) | `core.acoustic.frame-drum` | A single skin on an open frame, from a round centre hit to a bright edge. |
+| [Hand Drum](core.acoustic.hand-drum.md) | `core.acoustic.hand-drum` | A hand on a goblet drum, with a low air tone under the skin. |
 | [Harp](core.acoustic.harp.md) | `core.acoustic.harp` | A concert harp with open strings. Notes ring on after the key rises. |
+| [Hat](core.acoustic.hat.md) | `core.acoustic.hat` | A hi-hat that closes on a ringing hit. Patch Open to play the pedal. |
 | [Horn](core.acoustic.horn.md) | `core.acoustic.horn` | A French horn in F. Bring a hand into the bell to soften and lower the note, then close it further to bring out the upper harmonics. |
+| [Kick](core.acoustic.kick.md) | `core.acoustic.kick` | A short, deep kick with a beater click and a falling pitch. |
 | [Kora](core.acoustic.kora.md) | `core.acoustic.kora` | A string over a skin and a calabash. Let the notes ring together across voices. |
 | [Koto](core.acoustic.koto.md) | `core.acoustic.koto` | A long string over a movable bridge. Bend the ringing note by changing Pitch. |
 | [Lute](core.acoustic.lute.md) | `core.acoustic.lute` | A light gut string on a rounded wooden body. A soft pluck gives a short, clear note. |
@@ -39,13 +47,19 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Piccolo](core.acoustic.piccolo.md) | `core.acoustic.piccolo` | A small high flute with a tapered or straight bore. Focus the air with the lips to reach the second register. |
 | [Plucked String](core.acoustic.plucked-string.md) | `core.acoustic.plucked-string` | A plucked string and the body it is tied to, calculated as you play: guitars, harp, lute, koto, and kora. |
 | [Resonant Body](core.acoustic.resonant-body.md) | `core.acoustic.resonant-body` | A modal resonator: a bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound. |
+| [Ride](core.acoustic.ride.md) | `core.acoustic.ride` | A heavier cymbal with a clear stick attack and a ringing bell. |
+| [Rim](core.acoustic.rim.md) | `core.acoustic.rim` | A sharp rimshot across the skin and hoop with the wires off. |
 | [Shaker](core.acoustic.shaker.md) | `core.acoustic.shaker` | Many small hits, calculated as you play: maracas, shaker, and sleigh bells. A moving hand plays them. |
+| [Snare](core.acoustic.snare.md) | `core.acoustic.snare` | A stick on a skin with rattling wires underneath. |
 | [Soprano Recorder](core.acoustic.recorder.md) | `core.acoustic.recorder` | A soprano recorder with a windway to aim the air. Let the thumb leak a little to move to the octave without another tongue stroke. |
 | [Soprano Saxophone](core.acoustic.soprano-sax.md) | `core.acoustic.soprano-sax` | A straight B flat soprano saxophone. Let the jaw fall on a high note and lift it to bring the pitch back. |
 | [Steel Guitar](core.acoustic.steel-guitar.md) | `core.acoustic.steel-guitar` | A steel string on a large acoustic guitar. A hard pick brings out the high partials. |
 | [String Section](core.acoustic.string-section.md) | `core.acoustic.string-section` | Two to twelve bowed strings that play one part, each a whole instrument with a player of its own. Each player costs as much as the first. |
 | [Swept Sine](core.osc.sweep.md) | `core.osc.sweep` | A sine whose frequency moves from Start to End over a set time, for test signals, risers, and effects. |
+| [Tabla](core.acoustic.tabla.md) | `core.acoustic.tabla` | A tuned treble drum and a bass drum. Play Na and Tin on the dayan or Ge and Ke on the bayan. |
 | [Tenor Saxophone](core.acoustic.tenor-sax.md) | `core.acoustic.tenor-sax` | A B flat tenor saxophone. Hum into the mouthpiece on a held note, then drop the jaw to bend it down. |
+| [Timpani](core.acoustic.timpani.md) | `core.acoustic.timpani` | A tunable kettle drum that follows Pitch while ringing. |
+| [Tom](core.acoustic.tom.md) | `core.acoustic.tom` | A tom that bends down to its note after a hard strike. |
 | [Trombone](core.acoustic.trombone.md) | `core.acoustic.trombone` | A tenor trombone. Slide between pitches, add the F attachment and open or close a plunger over the bell. |
 | [Trumpet](core.acoustic.trumpet.md) | `core.acoustic.trumpet` | A B flat trumpet. Stop the first valve halfway to hear air through the piston, or change the mute on a held note. |
 | [Tuba](core.acoustic.tuba.md) | `core.acoustic.tuba` | A contrabass tuba in C. Slur down to the pedal or combine the fourth and long fifth valves in the low register. |

@@ -91,7 +91,21 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::VARIATION, "scale_steps"),
             param!(note::VARIATION, "seed"),
             // The noise of a snare drum's wires (drum.md, Controls).
-            param!(acoustic::DRUM, "seed"),
+            param!(acoustic::KICK, "seed"),
+            param!(acoustic::SNARE, "seed"),
+            param!(acoustic::TOM, "seed"),
+            param!(acoustic::RIM, "seed"),
+            param!(acoustic::BASS_DRUM, "seed"),
+            param!(acoustic::TIMPANI, "seed"),
+            param!(acoustic::FRAME_DRUM, "seed"),
+            param!(acoustic::HAND_DRUM, "seed"),
+            param!(acoustic::DJEMBE, "seed"),
+            param!(acoustic::BONGO, "seed"),
+            param!(acoustic::TABLA, "seed"),
+            param!(acoustic::CLAP, "seed"),
+            param!(acoustic::HAT, "seed"),
+            param!(acoustic::CRASH, "seed"),
+            param!(acoustic::RIDE, "seed"),
             // The hiss of the plates (cymbal.md, Controls).
             param!(acoustic::CYMBAL, "seed"),
             // The hits of the beads (shaker.md, Controls).

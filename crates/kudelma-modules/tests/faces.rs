@@ -290,12 +290,30 @@ fn a_faces_magnitude_survives_nan_and_zero() {
     }
 }
 
-/// Every acoustic source has a body picture. List the expected modules
+/// The drum kit uses a contour to show the whole stroke.
+const DRUMS: &[&ModuleDescriptor] = &[
+    &acoustic::KICK,
+    &acoustic::SNARE,
+    &acoustic::TOM,
+    &acoustic::RIM,
+    &acoustic::BASS_DRUM,
+    &acoustic::TIMPANI,
+    &acoustic::FRAME_DRUM,
+    &acoustic::HAND_DRUM,
+    &acoustic::DJEMBE,
+    &acoustic::BONGO,
+    &acoustic::TABLA,
+    &acoustic::CLAP,
+    &acoustic::HAT,
+    &acoustic::CRASH,
+    &acoustic::RIDE,
+];
+
+/// The other acoustic sources have body pictures. List the expected modules
 /// here so a missing registration also fails the test.
 const BODIES: &[&ModuleDescriptor] = &[
     &acoustic::BARS,
     &acoustic::BELLS,
-    &acoustic::DRUM,
     &acoustic::CYMBAL,
     &acoustic::SHAKER,
     &acoustic::BOWED_STRING,
@@ -466,6 +484,7 @@ fn the_built_faces_match_their_archetype() {
     }
     found.sort_unstable_by_key(|(id, _)| *id);
     let mut expected = built.to_vec();
+    expected.extend(DRUMS.iter().map(|d| (d.id, Contour)));
     expected.extend(BODIES.iter().map(|d| (d.id, Body)));
     expected.sort_unstable_by_key(|(id, _)| *id);
     assert_eq!(found, expected);

@@ -9,11 +9,11 @@ fn report(out: &Path) -> Report {
     Report::new(out.to_path_buf(), "tour", json!({ "commit": "test" }))
 }
 
-/// The tour plays 54 instruments, and the second note of the phrase is the
+/// The tour plays 63 instruments, and the second note of the phrase is the
 /// loud repeat of the home key.
 #[test]
 fn the_tour_plays_every_instrument_one_phrase() {
-    assert_eq!(families().iter().map(|(_, voices)| voices.len()).sum::<usize>(), 54);
+    assert_eq!(families().iter().map(|(_, voices)| voices.len()).sum::<usize>(), 63);
     assert_eq!(phrase(60, true)[1], vec![700, 60, 115, 190]);
     assert_eq!(phrase(60, true)[4][3], 4000);
     assert_eq!(phrase(60, false)[4][3], 420);
@@ -26,8 +26,9 @@ fn the_tour_plays_every_instrument_one_phrase() {
 /// controller and three modulations.
 #[test]
 fn the_voice_patch_follows_the_instrument() {
-    let drum = patch("drum", "Tom", &Play::default());
-    assert!(!drum.contains("\"pitch\"") && drum.contains("\"instrument\":\"Tom\""));
+    let drum = patch("tom", "Tom", &Play::default());
+    assert!(!drum.contains("\"pitch\"") && !drum.contains("instrument"));
+    assert!(drum.contains(&acoustic::TOM.kind()));
     let play = Play {
         params: json!({ "speed": 0.145 }),
         wheel: WHEEL.to_vec(),

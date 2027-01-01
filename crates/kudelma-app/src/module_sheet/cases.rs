@@ -360,7 +360,7 @@ use logic_tools::{MEMORY, SHIFT_REGISTER, STATE_MACHINE};
 use modulation::{ENVELOPE, ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
 use phrases::{NOTE_CYCLE, PHRASE_SEQUENCER};
 use read_outs::{CLOCK, EUCLID, GATE_SHAPER, OSCILLATOR, QUANTISE, REPEATER, RESONANT_BODY, STUTTER};
-use struck::{BARS, DRUM};
+use struck::{BARS, HITS};
 use systems::{BOUNCE, FRACTAL_NOISE, WANDERING_PARTICLE};
 use value_queue::VALUE_QUEUE;
 
@@ -910,7 +910,21 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&acoustic::ALTO_SAX, wind::ALTO_SAX),
     (&acoustic::TENOR_SAX, wind::TENOR_SAX),
     (&acoustic::BARITONE_SAX, wind::BARITONE_SAX),
-    (&acoustic::DRUM, DRUM),
+    (&acoustic::KICK, HITS),
+    (&acoustic::SNARE, HITS),
+    (&acoustic::TOM, HITS),
+    (&acoustic::RIM, HITS),
+    (&acoustic::BASS_DRUM, HITS),
+    (&acoustic::TIMPANI, HITS),
+    (&acoustic::FRAME_DRUM, HITS),
+    (&acoustic::HAND_DRUM, HITS),
+    (&acoustic::DJEMBE, HITS),
+    (&acoustic::BONGO, HITS),
+    (&acoustic::TABLA, HITS),
+    (&acoustic::CLAP, HITS),
+    (&acoustic::HAT, HITS),
+    (&acoustic::CRASH, HITS),
+    (&acoustic::RIDE, HITS),
     (&acoustic::CYMBAL, CYMBAL),
     (&acoustic::SHAKER, SHAKER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),

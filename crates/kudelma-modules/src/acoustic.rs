@@ -25,9 +25,7 @@ pub use bowed::{BOWED_STRING, CELLO, DOUBLE_BASS, ERHU, VIOLA, VIOLA_DA_GAMBA, V
 pub use cymbal::CYMBAL;
 #[cfg(test)]
 pub(crate) use cymbal::CYMBAL_STREAMS;
-pub use drum::DRUM;
-#[cfg(test)]
-pub(crate) use drum::DRUM_STREAMS;
+pub use drum::*;
 use kudelma_core::signal::pitch;
 use kudelma_core::{ModuleDescriptor, Param, ParamOptions, ParamSpec};
 pub use plucked::{HARP, KORA, KOTO, LUTE, NYLON_GUITAR, PLUCKED_STRING, STEEL_GUITAR};
@@ -68,7 +66,21 @@ pub(crate) const MODULES: &[&ModuleDescriptor] = &[
     &VIOLA_DA_GAMBA,
     &ERHU,
     &CYMBAL,
-    &DRUM,
+    &KICK,
+    &SNARE,
+    &TOM,
+    &RIM,
+    &BASS_DRUM,
+    &TIMPANI,
+    &FRAME_DRUM,
+    &HAND_DRUM,
+    &DJEMBE,
+    &BONGO,
+    &TABLA,
+    &CLAP,
+    &HAT,
+    &CRASH,
+    &RIDE,
     &PLUCKED_STRING,
     &SHAKER,
     &STRING_SECTION,

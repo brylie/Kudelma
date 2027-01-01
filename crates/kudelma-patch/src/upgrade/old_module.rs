@@ -515,6 +515,28 @@ impl<'a> OldModule<'a> {
         modules.iter().find(|module| module.id == place.module)
     }
 
+    /// Replace the type after updating its controls. A slot keys its
+    /// inactive parts by kind, so the key has to move as well.
+    pub(crate) fn replace_kind(&mut self, kind: &str) {
+        let place = &self.place;
+        let modules = match &place.level {
+            Some(key) => &mut self.patch.subpatches.get_mut(key).expect("known definition").modules,
+            None => &mut self.patch.modules,
+        };
+        let module = modules.iter_mut().find(|m| m.id == place.module).expect("known module");
+        if let Some(part) = &place.held {
+            let held = &mut module.slot.as_mut().expect("known slot").held;
+            let new = PartKey::Module(kind.to_owned());
+            if held.contains_key(&new) {
+                self.tell("could not replace a stored part because the slot already holds its replacement.");
+            } else if let Some(data) = held.remove(part) {
+                held.insert(new, data);
+            }
+        } else {
+            kind.clone_into(&mut module.kind);
+        }
+    }
+
     /// The values at `place`.
     fn values(&self, place: &Place) -> Option<Values<'_>> {
         let module = self.module(place)?;

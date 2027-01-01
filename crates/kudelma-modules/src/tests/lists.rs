@@ -117,6 +117,7 @@ pub(super) const TIMES_FROM_0: &[ParamKey] = &join::<_, { count(TIMES_FROM_0_PAR
 /// The sets' parts of [`TIMES_FROM_0`], one line each.
 const TIMES_FROM_0_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
+    acoustic::TIMES_FROM_0,
     clock::TIMES_FROM_0,
     env::TIMES_FROM_0,
     fx::TIMES_FROM_0,
@@ -134,6 +135,7 @@ pub(super) const TRIMS_IN_DB: &[ParamKey] = &join::<_, { count(TRIMS_IN_DB_PARTS
 /// The sets' parts of [`TRIMS_IN_DB`], one line each.
 const TRIMS_IN_DB_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
+    acoustic::TRIMS_IN_DB,
     env::TRIMS_IN_DB,
     io::TRIMS_IN_DB,
     level::TRIMS_IN_DB,

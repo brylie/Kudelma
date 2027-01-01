@@ -63,21 +63,30 @@ use crate::noise::next_white;
 use crate::ring::{LN_1000, Mallet, Ring, heard, turn, wakes};
 use crate::share::per_sample;
 
+mod plates;
+use plates::{CRASH, RIDE};
+
 /// Which cymbal is struck.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instrument {
     /// Two plates on a stand that a pedal closes.
     HiHat,
+    /// A lighter plate with a wide, noisy edge stroke.
+    Crash,
+    /// A heavier plate with a raised bell and a clear tip stroke.
+    Ride,
 }
 
 impl Instrument {
     /// Every cymbal, in the order of a list.
-    pub const ALL: [Self; 1] = [Self::HiHat];
+    pub const ALL: [Self; 3] = [Self::HiHat, Self::Crash, Self::Ride];
 
     /// Its numbers.
     const fn kind(self) -> &'static Kind {
         match self {
             Self::HiHat => &HI_HAT,
+            Self::Crash => &CRASH,
+            Self::Ride => &RIDE,
         }
     }
 }
@@ -100,15 +109,23 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// The usual stroke: on the top, closed, ringing its usual time.
+    /// A closed hat, the edge of a crash or the bow of a ride.
     #[inline]
     #[must_use]
     pub const fn usual(instrument: Instrument) -> Self {
         Self {
             instrument,
             tune: 1.0,
-            place: 0.3,
-            pedal: 1.0,
+            place: match instrument {
+                Instrument::HiHat => 0.3,
+                Instrument::Crash => 0.85,
+                Instrument::Ride => 0.18,
+            },
+            pedal: if matches!(instrument, Instrument::HiHat) {
+                1.0
+            } else {
+                0.0
+            },
             ring: 1.0,
         }
     }
@@ -601,6 +618,8 @@ pub struct Cymbal {
     /// The modes below the upward passing, and above it.
     low: Ring<LOW>,
     high: Ring<HIGH>,
+    bell: Ring<4>,
+    tip: Mallet,
     hz: [f32; MODES],
     /// Each mode's turn in a sample with no loss, and what it loses in a
     /// sample with the plates apart and with them closed. A move of the pedal
@@ -671,6 +690,8 @@ impl Cymbal {
             rate,
             low: Ring::new(rate),
             high: Ring::new(rate),
+            bell: Ring::new(rate),
+            tip: Mallet::new(),
             hz: [0.0; MODES],
             turns: [(0.0, 0.0); MODES],
             losses: [[0.0; 2]; MODES],
@@ -717,6 +738,12 @@ impl Cymbal {
         *self = Self::new(self.rate, seed);
     }
 
+    /// Stops the stroke without repeating the noise on the next hit.
+    #[inline]
+    pub fn silence(&mut self) {
+        self.reset(self.seed);
+    }
+
     /// Starts the hiss again from `seed`, which is not 0. What rings goes on.
     #[inline]
     pub fn reseed(&mut self, seed: u32) {
@@ -745,7 +772,11 @@ impl Cymbal {
     pub fn rings(settings: &Settings) -> f32 {
         let kind = settings.instrument.kind();
         let open = kind.open_cycles / KNEE;
-        seconds(open * settings.ring, kind.closed[0], pressed(settings.pedal))
+        if settings.instrument == Instrument::HiHat {
+            seconds(open * settings.ring, kind.closed[0], pressed(settings.pedal))
+        } else {
+            open * settings.ring
+        }
     }
 
     /// Mode `k`'s gain before the stroke's evening, from the kind's spectrum.
@@ -798,7 +829,11 @@ impl Cymbal {
             }
             self.even = self.evens();
         }
-        let press = pressed(settings.pedal);
+        let press = if self.instrument == Instrument::HiHat {
+            pressed(settings.pedal)
+        } else {
+            0.0
+        };
         self.openness = 1.0 - press;
         // Only plates nearly closed press hard enough to hiss.
         self.hissing = press * press * press;
@@ -943,6 +978,71 @@ fn tune_band(band: &mut Band, hz: f32, damping: f32, rate: f32) {
 }
 
 impl Cymbal {
+    /// Tune and strike the plate and, on a ride, its raised bell.
+    fn hit(&mut self, settings: &Settings, velocity: f32, colour: f32) {
+        if self.instrument != settings.instrument {
+            self.instrument = settings.instrument;
+            self.low.stop();
+            self.high.stop();
+            self.bell.stop();
+            self.made = None;
+        }
+        self.look(settings, true);
+        self.strike(settings.place, velocity);
+        if self.instrument == Instrument::Ride {
+            // Inharmonic partials of the bell. The small split in
+            // the lowest pair makes a slow beat as the tip lifts.
+            for (i, (hz, seconds, gain)) in [
+                (2399.0, 1.9, 0.24),
+                (2405.0, 1.6, 0.13),
+                (4535.0, 0.72, 0.96),
+                (4681.0, 0.64, 0.82),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                self.bell.set(i, hz * settings.tune, seconds, gain);
+            }
+            self.tip.strike(0.00010, 0.65 * LOUD * velocity * colour, self.rate);
+        }
+        self.wait = 0;
+    }
+
+    /// Follow the pedal and transfer energy between groups of modes.
+    fn follow(&mut self, settings: &Settings) {
+        self.wait = LOOK;
+        self.look(settings, false);
+        if self.instrument == Instrument::Ride {
+            self.bell.rest();
+        }
+        self.high_most = flushed(self.high_ring.max(self.high_most * self.high_keeps));
+        self.fading = if self.high_most > 1e-12 {
+            (self.high_ring / self.high_most).min(1.0)
+        } else {
+            1.0
+        };
+        let pedal = if self.instrument == Instrument::HiHat {
+            settings.pedal.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        // A pedal that goes from touching to pressed quickly claps; a slow
+        // one hardly does.
+        if pedal >= PRESSED && self.pedal < PRESSED {
+            // How far the pedal is ahead of the followed foot, against the
+            // whole way from touching to pressed: a quick, long close is
+            // far ahead, and a slow one or a nudge hardly.
+            let ahead = (pedal.min(PRESSED) - self.foot.max(TOUCHING)) / (PRESSED - TOUCHING);
+            self.chick(ahead.clamp(0.0, 1.0));
+        }
+        self.foot = flushed(self.foot + self.foot_follows * (pedal - self.foot));
+        self.pedal = pedal;
+        self.swing = flushed((self.highest / LOUD / 2.0).max(self.swing * self.swing_keeps));
+        self.highest = 0.0;
+        // The plates pass energy upward in proportion to how far they swing.
+        self.passing = self.instrument.kind().passes * self.swing * self.swing / self.rate;
+    }
+
     /// The next sample. `strike` is the strength of a stick that lands now,
     /// from 0 to 1.
     ///
@@ -950,44 +1050,21 @@ impl Cymbal {
     /// and the ring act at once.
     #[inline]
     pub fn tick(&mut self, settings: &Settings, strike: Option<f32>) -> f32 {
+        self.tick_with_colour(settings, strike, 0.5)
+    }
+
+    /// The crash's wash or the ride's bell, from 0 to 1. A single
+    /// plate always rings free. Only a hi-hat takes the pedal.
+    #[inline]
+    pub fn tick_with_colour(&mut self, settings: &Settings, strike: Option<f32>, colour: f32) -> f32 {
+        debug_assert!((0.0..=1.0).contains(&colour));
         debug_assert!(settings.tune > 0.0 && settings.ring > 0.0);
         debug_assert!(strike.is_none_or(|v| (0.0..=1.0).contains(&v)));
         if let Some(velocity) = strike {
-            if self.instrument != settings.instrument {
-                self.instrument = settings.instrument;
-                self.low.stop();
-                self.high.stop();
-                self.made = None;
-            }
-            self.look(settings, true);
-            self.strike(settings.place, velocity);
-            self.wait = 0;
+            self.hit(settings, velocity, colour);
         }
         if self.wait == 0 {
-            self.wait = LOOK;
-            self.look(settings, false);
-            self.high_most = flushed(self.high_ring.max(self.high_most * self.high_keeps));
-            self.fading = if self.high_most > 1e-12 {
-                (self.high_ring / self.high_most).min(1.0)
-            } else {
-                1.0
-            };
-            let pedal = settings.pedal.clamp(0.0, 1.0);
-            // A pedal that goes from touching to pressed quickly claps; a slow
-            // one hardly does.
-            if pedal >= PRESSED && self.pedal < PRESSED {
-                // How far the pedal is ahead of the followed foot, against the
-                // whole way from touching to pressed: a quick, long close is
-                // far ahead, and a slow one or a nudge hardly.
-                let ahead = (pedal.min(PRESSED) - self.foot.max(TOUCHING)) / (PRESSED - TOUCHING);
-                self.chick(ahead.clamp(0.0, 1.0));
-            }
-            self.foot = flushed(self.foot + self.foot_follows * (pedal - self.foot));
-            self.pedal = pedal;
-            self.swing = flushed((self.highest / LOUD / 2.0).max(self.swing * self.swing_keeps));
-            self.highest = 0.0;
-            // The plates pass energy upward in proportion to how far they swing.
-            self.passing = self.instrument.kind().passes * self.swing * self.swing / self.rate;
+            self.follow(settings);
         }
         self.wait -= 1;
         let (push, keep) = self.mallet.tick();
@@ -1021,8 +1098,16 @@ impl Cymbal {
         self.ringing = flushed(self.ringing + self.ringing_follows * (plates.abs() - self.ringing));
         self.high_ring = flushed(self.high_ring + self.ringing_follows * (high.abs() - self.high_ring));
         let mut out = plates + self.contact.tick(keep, &mut self.seed) + click;
+        if self.instrument == Instrument::Ride {
+            let (push, keep) = self.tip.tick();
+            out += self.bell.tick(push, keep);
+        }
         if self.ringing > 1e-7 {
-            let level = self.ringing;
+            let level = if self.instrument == Instrument::Crash {
+                self.ringing * (2.0 * colour)
+            } else {
+                self.ringing
+            };
             // Open, the ring's part of the wash fades as the high modes fall
             // from the most they rang, so it dies with them.
             let ring = 1.0 - self.openness * (1.0 - self.fading);

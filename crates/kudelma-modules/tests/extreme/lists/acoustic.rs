@@ -28,6 +28,10 @@ const PLUCK_KEEPS: &str = "A pluck reads the velocity. A huge one is held to a f
 const STROKE_RINGS: &str = "A huge gate is a real rising edge, so it really strikes, and the skin rings on for a \
                             second or more, as a real one does.";
 
+/// A full stroke lasts past the settling window on the larger skins.
+const CONTACT_RINGS: &str = "A huge velocity makes a full stroke. The head and the lower band of the hand or \
+                              mallet contact still sound at the end of the settling time.";
+
 /// Why a huge gate, velocity, or pedal leaves a cymbal ringing.
 const PLATES_RING: &str = "A huge gate is a real rising edge and a huge velocity a full stroke, so the stick really \
                            strikes, and a huge pedal is held to closed, so the plates really clap. The plates ring \
@@ -99,7 +103,22 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(acoustic::ERHU, "arm"), BOW_MOVES_ON),
     (input!(acoustic::CYMBAL, "gate"), PLATES_RING),
     (input!(acoustic::CYMBAL, "velocity"), PLATES_RING),
-    (input!(acoustic::DRUM, "gate"), STROKE_RINGS),
+    (input!(acoustic::TOM, "gate"), STROKE_RINGS),
+    (input!(acoustic::BASS_DRUM, "gate"), STROKE_RINGS),
+    (input!(acoustic::TIMPANI, "gate"), STROKE_RINGS),
+    (input!(acoustic::TIMPANI, "velocity"), CONTACT_RINGS),
+    (input!(acoustic::FRAME_DRUM, "velocity"), CONTACT_RINGS),
+    (input!(acoustic::FRAME_DRUM, "gate"), STROKE_RINGS),
+    (input!(acoustic::HAND_DRUM, "gate"), STROKE_RINGS),
+    (input!(acoustic::BONGO, "gate"), STROKE_RINGS),
+    (input!(acoustic::DJEMBE, "gate"), STROKE_RINGS),
+    (input!(acoustic::TABLA, "gate"), STROKE_RINGS),
+    (input!(acoustic::HAT, "gate"), PLATES_RING),
+    (input!(acoustic::HAT, "velocity"), PLATES_RING),
+    (input!(acoustic::CRASH, "gate"), PLATES_RING),
+    (input!(acoustic::CRASH, "velocity"), PLATES_RING),
+    (input!(acoustic::RIDE, "gate"), PLATES_RING),
+    (input!(acoustic::RIDE, "velocity"), PLATES_RING),
     (input!(acoustic::PLUCKED_STRING, "gate"), PLUCK_RINGS),
     (input!(acoustic::PLUCKED_STRING, "pitch"), BEND_KEEPS),
     (input!(acoustic::PLUCKED_STRING, "velocity"), PLUCK_KEEPS),
@@ -230,36 +249,24 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         settings: &[],
         reason: PLATES_RING,
     },
-    AllInputException {
-        module: acoustic::DRUM.id,
-        inputs: Inputs::Default,
-        settings: &[(param!(acoustic::DRUM, "instrument"), 0.0)],
-        reason: STROKE_RINGS,
-    },
-    AllInputException {
-        module: acoustic::DRUM.id,
-        inputs: Inputs::Default,
-        settings: &[(param!(acoustic::DRUM, "instrument"), 1.0)],
-        reason: STROKE_RINGS,
-    },
-    AllInputException {
-        module: acoustic::DRUM.id,
-        inputs: Inputs::Default,
-        settings: &[(param!(acoustic::DRUM, "instrument"), 2.0)],
-        reason: STROKE_RINGS,
-    },
-    AllInputException {
-        module: acoustic::DRUM.id,
-        inputs: Inputs::Default,
-        settings: &[(param!(acoustic::DRUM, "instrument"), 4.0)],
-        reason: STROKE_RINGS,
-    },
-    AllInputException {
-        module: acoustic::DRUM.id,
-        inputs: Inputs::Default,
-        settings: &[(param!(acoustic::DRUM, "instrument"), 5.0)],
-        reason: STROKE_RINGS,
-    },
+    string_run!(TOM, Default, STROKE_RINGS),
+    string_run!(BASS_DRUM, Default, STROKE_RINGS),
+    string_run!(TIMPANI, Default, STROKE_RINGS),
+    string_run!(TIMPANI, Busy, CONTACT_RINGS),
+    string_run!(FRAME_DRUM, Default, STROKE_RINGS),
+    string_run!(FRAME_DRUM, Busy, CONTACT_RINGS),
+    string_run!(DJEMBE, Default, STROKE_RINGS, "stroke", 0.0),
+    string_run!(DJEMBE, Default, STROKE_RINGS, "stroke", 1.0),
+    string_run!(HAND_DRUM, Default, STROKE_RINGS),
+    string_run!(HAND_DRUM, Busy, CONTACT_RINGS),
+    string_run!(BONGO, Default, STROKE_RINGS, "stroke", 0.0),
+    string_run!(BONGO, Default, STROKE_RINGS, "stroke", 2.0),
+    string_run!(TABLA, Default, STROKE_RINGS, "stroke", 0.0),
+    string_run!(TABLA, Default, STROKE_RINGS, "stroke", 1.0),
+    string_run!(TABLA, Default, STROKE_RINGS, "stroke", 2.0),
+    string_run!(HAT, Busy, PLATES_RING),
+    string_run!(CRASH, Any, PLATES_RING),
+    string_run!(RIDE, Any, PLATES_RING),
     string_run!(PLUCKED_STRING, Default, PLUCK_RINGS, "let_ring", 1.0),
     string_run!(PLUCKED_STRING, Busy, PLUCK_RINGS),
     string_run!(NYLON_GUITAR, Default, PLUCK_RINGS, "let_ring", 1.0),

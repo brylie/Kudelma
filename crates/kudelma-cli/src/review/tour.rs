@@ -15,6 +15,7 @@ use kudelma_analysis::review::signals::{RATE, bounds, frame, largest, level, min
 use kudelma_analysis::review::texture::{centroid, flatness};
 use kudelma_core::{EngineConfig, MidiEvent, OutputSafety, offline};
 use kudelma_host_desktop::opening::ReadPatch;
+use kudelma_modules::acoustic;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 
@@ -123,6 +124,33 @@ const WINDS: &[(&kudelma_core::ModuleDescriptor, u16)] = &[
     (&kudelma_modules::acoustic::BARITONE_SAX, 41),
 ];
 
+/// Each drum in the browser has its own voice. Keep MIDI pitch
+/// disconnected so the tour and the recordings use the same tuning.
+const DRUMS: &[&kudelma_core::ModuleDescriptor] = &[
+    &acoustic::KICK,
+    &acoustic::SNARE,
+    &acoustic::TOM,
+    &acoustic::RIM,
+    &acoustic::CLAP,
+    &acoustic::HAT,
+    &acoustic::CRASH,
+    &acoustic::RIDE,
+    &acoustic::BASS_DRUM,
+    &acoustic::TIMPANI,
+    &acoustic::FRAME_DRUM,
+    &acoustic::HAND_DRUM,
+    &acoustic::DJEMBE,
+    &acoustic::BONGO,
+    &acoustic::TABLA,
+];
+
+/// A drum plays the named module directly at its own tuning.
+fn drum(family: &str) -> bool {
+    DRUMS
+        .iter()
+        .any(|d| d.id.strip_prefix("core.acoustic.") == Some(family))
+}
+
 /// Whether this module has a breath clock and a single player.
 fn wind(family: &str) -> bool {
     WINDS
@@ -152,14 +180,15 @@ pub fn families() -> Vec<(&'static str, Vec<(&'static str, u16)>)> {
                 ("Kora", 62),
             ],
         ),
-        (
-            "drum",
-            at_60(&["Timpani", "Tom", "Bass drum", "Snare drum", "Frame drum", "Hand drum"]),
-        ),
         ("shaker", at_60(&["Maracas", "Shaker", "Tambourine", "Sleigh bells"])),
         (BOW, STRINGS.to_vec()),
         (SECTION, STRINGS.to_vec()),
     ];
+    list.extend(
+        DRUMS
+            .iter()
+            .map(|d| (d.id.trim_start_matches("core.acoustic."), vec![(d.name, 60)])),
+    );
     list.extend(
         WINDS
             .iter()
@@ -219,7 +248,7 @@ impl Default for Play {
 /// A patch of one voice, played by MIDI. Drums and shakers get no pitch.
 fn patch(family: &str, name: &str, play: &Play) -> String {
     let mut ports = vec!["gate", "velocity"];
-    if !["drum", "shaker"].contains(&family) {
+    if !drum(family) && family != "shaker" {
         ports.push("pitch");
     }
     let cables: Vec<String> = ports
@@ -227,7 +256,7 @@ fn patch(family: &str, name: &str, play: &Play) -> String {
         .map(|p| format!("PatchCable(from: (1,\"{p}\"), to: (2,\"{p}\"))"))
         .collect();
     let mut controls = Map::new();
-    if !wind(family) {
+    if !wind(family) && !drum(family) {
         controls.insert("instrument".into(), json!(name));
     }
     if let Value::Object(params) = &play.params {

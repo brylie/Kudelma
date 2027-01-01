@@ -41,7 +41,7 @@ Patch(
                 Steps(on: [0, 1, 2, 3], values: [0.0, 0.125, 0.2917, 0.2083]),
             ]),
         }, position: Some((1080.0, 460.0))),
-        PatchModule(id: 6, kind: "core.acoustic.drum@1", label: Some("Hand drum"), params: {"instrument": "Hand drum", "position": 0.0}, position: Some((1080.0, 0.0))),
+        PatchModule(id: 6, kind: "core.acoustic.hand-drum@1", label: Some("Hand drum"), params: {"position": 0.0}, position: Some((1080.0, 0.0))),
         PatchModule(id: 7, kind: "core.mod.envelope-follower@1", label: Some("Listens to the drum"), params: {"attack": 0.02, "release": 0.3, "gain": 8.0}, position: Some((2100.0, 0.0))),
         PatchModule(id: 8, kind: "core.pitch.math@1", label: Some("Octave down"), params: {"octave": -2.0}, position: Some((2100.0, 400.0))),
         PatchModule(id: 9, kind: "core.math.constant@1", label: Some("Bow on the string"), params: {"value": 1.0}, position: Some((2100.0, 780.0))),

@@ -104,7 +104,7 @@ Patch(
         PatchModule(id: 12, kind: "core.mod.envelope@1", params: {"attack": 0.01, "decay": 0.5, "sustain": 0.7, "release": 0.2}, position: Some((1800.0, 820.0))),
         PatchModule(id: 13, kind: "core.level.amplifier@1", params: {"gain": 0.22}, position: Some((2360.0, 820.0))),
         PatchModule(id: 14, kind: "core.acoustic.harp@1", label: Some("Harp"), position: Some((1240.0, 1240.0))),
-        PatchModule(id: 15, kind: "core.acoustic.drum@1", label: Some("Kick"), params: {"instrument": "Kick drum"}, position: Some((1240.0, 1680.0))),
+        PatchModule(id: 15, kind: "core.acoustic.kick@1", label: Some("Kick"), position: Some((1240.0, 1680.0))),
         PatchModule(id: 16, kind: "core.mix.mixer@1", params: {"level3": 1.4, "level4": 2.0}, position: Some((2760.0, 0.0))),
         PatchModule(id: 17, kind: "core.fx.reverb@2", params: {"mode": "Room", "mix": 0.2}, position: Some((3160.0, 0.0))),
         PatchModule(id: 18, kind: "core.io.audio-out@1", position: Some((3660.0, 0.0))),

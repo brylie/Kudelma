@@ -18,7 +18,7 @@ fn only_the_shown_continuous_controls_are_stepped() {
     assert!(bars.contains(&"hardness") && bars.contains(&"position"));
     assert!(!bars.contains(&"instrument") && !bars.contains(&"let_ring"));
     assert!(names(BOW, "Violin").contains(&"weight"));
-    assert!(names("drum", "Snare drum").contains(&"snares") && !names("drum", "Tom").contains(&"snares"));
+    assert!(names("snare", "Snare").contains(&"noise") && !names("tom", "Tom").contains(&"noise"));
     assert!(continuous("no-such-module", "Tom").is_err() && continuous(BARS, "Tom").is_err());
 }
 

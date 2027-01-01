@@ -14,43 +14,34 @@ use kudelma_core::{ModuleDescriptor, ModuleId, param};
 use kudelma_modules::acoustic;
 use kudelma_ui_core::{Key, Modifiers, UiId};
 
-/// The Drum's full list, in the order patches, modulation, and MIDI use.
-const DRUMS: [&str; 7] = [
-    "Timpani",
-    "Tom",
-    "Bass drum",
-    "Snare drum",
-    "Frame drum",
-    "Hand drum",
-    "Kick drum",
-];
+/// The Shaker's full list, in the order patches, modulation, and MIDI use.
+const SHAKERS: [&str; 4] = ["Maracas", "Shaker", "Tambourine", "Sleigh bells"];
 
-/// The places of [`DRUMS`] a list offers when the drum is at none of the
-/// others.
-const OFFERED: [usize; 4] = [1, 2, 3, 6];
+/// The three choices offered when the held choice is inactive.
+const OFFERED: [usize; 3] = [0, 1, 3];
 
-/// The rows a list shows while the drum is at `now`.
+/// The rows a list shows while the shaker is at `now`.
 fn rows(now: usize) -> Vec<usize> {
-    (0..DRUMS.len())
+    (0..SHAKERS.len())
         .filter(|place| OFFERED.contains(place) || *place == now)
         .collect()
 }
 
-/// The drum's place in its full list.
-fn drum_at(ui: &Ui, module: u32) -> usize {
-    value(ui, module, param!(acoustic::DRUM, "instrument")) as usize
+/// The shaker's place in its full list.
+fn shaker_at(ui: &Ui, module: u32) -> usize {
+    value(ui, module, param!(acoustic::SHAKER, "instrument")) as usize
 }
 
-/// Moves the drum to `place`, as MIDI or a surface control does: straight to
+/// Moves the shaker to `place`, as MIDI or a surface control does: straight to
 /// the value, through no list.
 fn move_to(ui: &mut Ui, module: u32, place: usize) {
     ui.send(Message::Inspector(inspector::Message::ParamValue {
         module,
-        index: param!(acoustic::DRUM, "instrument").index(),
+        index: param!(acoustic::SHAKER, "instrument").index(),
         value: place as f32,
     }));
     let _ = ui.redraw();
-    assert_eq!(drum_at(ui, module), place, "every place can be reached");
+    assert_eq!(shaker_at(ui, module), place, "every place can be reached");
 }
 
 /// The names in the open list of `id`.
@@ -69,29 +60,29 @@ fn names(ui: &mut Ui, id: &UiId) -> Vec<String> {
 
 /// The names of the choices at `places`.
 fn named(places: &[usize]) -> Vec<&'static str> {
-    places.iter().map(|&place| DRUMS[place]).collect()
+    places.iter().map(|&place| SHAKERS[place]).collect()
 }
 
-/// The Instrument select in the drum's inspector.
+/// The Instrument select in the shaker's inspector.
 fn inspector_select(module: u32) -> UiId {
     ids::part(&ids::row(module, ids::Kind::Param, "instrument"), "value")
 }
 
-/// From every place the drum can be at, the tile's list shows what is
+/// From every place the shaker can be at, the tile's list shows what is
 /// offered and the current one, and each row stores the choice it names by a
 /// screen reader's click.
 #[test]
 fn every_row_of_a_tiles_list_stores_the_choice_it_names_by_a_click() {
-    let (mut ui, drum) = with_module(&acoustic::DRUM);
-    let id = control(drum, "instrument");
-    for (now, name) in DRUMS.into_iter().enumerate() {
+    let (mut ui, shaker) = with_module(&acoustic::SHAKER);
+    let id = control(shaker, "instrument");
+    for (now, name) in SHAKERS.into_iter().enumerate() {
         let shown = rows(now);
         for &place in &shown {
-            move_to(&mut ui, drum, now);
+            move_to(&mut ui, shaker, now);
             ui.a11y_action(&id, Action::Expand);
             assert_eq!(names(&mut ui, &id), named(&shown), "at {}", name);
             ui.a11y_action(&list_id(&id).with(place as u64), Action::Click);
-            assert_eq!(drum_at(&ui, drum), place, "a click, from {}", name);
+            assert_eq!(shaker_at(&ui, shaker), place, "a click, from {}", name);
         }
     }
 }
@@ -99,11 +90,11 @@ fn every_row_of_a_tiles_list_stores_the_choice_it_names_by_a_click() {
 /// The same by the keys: Home, Down to the row, and Enter.
 #[test]
 fn every_row_of_a_tiles_list_stores_the_choice_it_names_by_the_keys() {
-    let (mut ui, drum) = with_module(&acoustic::DRUM);
-    let id = control(drum, "instrument");
-    for (now, name) in DRUMS.into_iter().enumerate() {
+    let (mut ui, shaker) = with_module(&acoustic::SHAKER);
+    let id = control(shaker, "instrument");
+    for (now, name) in SHAKERS.into_iter().enumerate() {
         for (row, &place) in rows(now).iter().enumerate() {
-            move_to(&mut ui, drum, now);
+            move_to(&mut ui, shaker, now);
             ui.a11y_action(&id, Action::Expand);
             ui.tap(Key::Home, Modifiers::NONE);
             for _ in 0..row {
@@ -113,7 +104,7 @@ fn every_row_of_a_tiles_list_stores_the_choice_it_names_by_the_keys() {
             let active = tree.node_by_id(&id).active_descendant().cloned();
             assert_eq!(active, Some(list_id(&id).with(place as u64)), "from {}", name);
             ui.tap(Key::Enter, Modifiers::NONE);
-            assert_eq!(drum_at(&ui, drum), place, "Enter, from {}", name);
+            assert_eq!(shaker_at(&ui, shaker), place, "Enter, from {}", name);
         }
     }
 }
@@ -121,21 +112,14 @@ fn every_row_of_a_tiles_list_stores_the_choice_it_names_by_the_keys() {
 /// A typed letter goes only to a row that shows.
 #[test]
 fn a_typed_letter_finds_no_choice_held_back() {
-    let (mut ui, drum) = with_module(&acoustic::DRUM);
-    let id = control(drum, "instrument");
-    for (now, letter, place) in [
-        (2, "t", 1),
-        (2, "f", 2),
-        (2, "h", 2),
-        (0, "t", 1),
-        (1, "k", 6),
-        (4, "s", 3),
-    ] {
-        move_to(&mut ui, drum, now);
+    let (mut ui, shaker) = with_module(&acoustic::SHAKER);
+    let id = control(shaker, "instrument");
+    for (now, letter, place) in [(1, "t", 1), (3, "t", 3), (0, "s", 1), (2, "m", 0)] {
+        move_to(&mut ui, shaker, now);
         ui.a11y_action(&id, Action::Expand);
         ui.typewrite(letter);
         ui.tap(Key::Enter, Modifiers::NONE);
-        assert_eq!(drum_at(&ui, drum), place, "{letter} from {}", DRUMS[now]);
+        assert_eq!(shaker_at(&ui, shaker), place, "{letter} from {}", SHAKERS[now]);
     }
 }
 
@@ -143,26 +127,26 @@ fn a_typed_letter_finds_no_choice_held_back() {
 /// is held back, and stays put when nothing is left that way.
 #[test]
 fn a_closed_list_steps_over_the_choices_held_back() {
-    let (mut ui, drum) = with_module(&acoustic::DRUM);
-    let id = control(drum, "instrument");
+    let (mut ui, shaker) = with_module(&acoustic::SHAKER);
+    let id = control(shaker, "instrument");
     let next = |now: usize| OFFERED.into_iter().find(|&place| place > now).unwrap_or(now);
     let back = |now: usize| OFFERED.into_iter().rfind(|&place| place < now).unwrap_or(now);
-    for (now, name) in DRUMS.into_iter().enumerate() {
+    for (now, name) in SHAKERS.into_iter().enumerate() {
         for (key, action, to) in [
             (Key::Down, Action::Increment, next(now)),
             (Key::Up, Action::Decrement, back(now)),
         ] {
-            move_to(&mut ui, drum, now);
+            move_to(&mut ui, shaker, now);
             ui.a11y_action(&id, Action::Focus);
             ui.tap(key, Modifiers::NONE);
-            assert_eq!(drum_at(&ui, drum), to, "{key:?} from {}", name);
-            let inspector = inspector_select(drum);
+            assert_eq!(shaker_at(&ui, shaker), to, "{key:?} from {}", name);
+            let inspector = inspector_select(shaker);
             for step in [&id, &inspector] {
-                move_to(&mut ui, drum, now);
+                move_to(&mut ui, shaker, now);
                 if to != now {
                     ui.a11y_action(step, action);
                 }
-                assert_eq!(drum_at(&ui, drum), to, "{action:?} on {step} from {}", name);
+                assert_eq!(shaker_at(&ui, shaker), to, "{action:?} on {step} from {}", name);
             }
         }
     }
@@ -172,12 +156,12 @@ fn a_closed_list_steps_over_the_choices_held_back() {
 /// names.
 #[test]
 fn every_row_of_the_inspectors_list_stores_the_choice_it_names() {
-    let (mut ui, drum) = with_module(&acoustic::DRUM);
-    let id = inspector_select(drum);
-    for (now, name) in DRUMS.into_iter().enumerate() {
+    let (mut ui, shaker) = with_module(&acoustic::SHAKER);
+    let id = inspector_select(shaker);
+    for (now, name) in SHAKERS.into_iter().enumerate() {
         let shown = rows(now);
         for (row, &place) in shown.iter().enumerate() {
-            move_to(&mut ui, drum, now);
+            move_to(&mut ui, shaker, now);
             assert_eq!(ui.a11y_tree().node_by_id(&id).value(), Some(name));
             ui.a11y_action(&id, Action::Focus);
             ui.tap(Key::Space, Modifiers::NONE);
@@ -189,7 +173,7 @@ fn every_row_of_the_inspectors_list_stores_the_choice_it_names() {
                 ui.tap(Key::Down, Modifiers::NONE);
             }
             ui.tap(Key::Enter, Modifiers::NONE);
-            assert_eq!(drum_at(&ui, drum), place, "from {}", name);
+            assert_eq!(shaker_at(&ui, shaker), place, "from {}", name);
         }
     }
 }
@@ -200,45 +184,44 @@ fn every_row_of_the_inspectors_list_stores_the_choice_it_names() {
 /// toolkit's does when its options change (ui-layer.md, section 5, rule 18).
 #[test]
 fn a_pick_is_right_though_the_value_moved_while_the_list_was_open() {
-    let (mut ui, drum) = with_module(&acoustic::DRUM);
-    let (tile, inspector) = (control(drum, "instrument"), inspector_select(drum));
-    move_to(&mut ui, drum, 0);
+    let (mut ui, shaker) = with_module(&acoustic::SHAKER);
+    let (tile, inspector) = (control(shaker, "instrument"), inspector_select(shaker));
+    move_to(&mut ui, shaker, 2);
     ui.a11y_action(&tile, Action::Expand);
-    move_to(&mut ui, drum, 3);
-    // From Timpani, the first row, down to Bass drum, the third.
-    ui.tap(Key::Down, Modifiers::NONE);
-    ui.tap(Key::Down, Modifiers::NONE);
+    move_to(&mut ui, shaker, 3);
+    // The row above Tambourine is Shaker.
+    ui.tap(Key::Up, Modifiers::NONE);
     ui.tap(Key::Enter, Modifiers::NONE);
-    assert_eq!(drum_at(&ui, drum), 2);
+    assert_eq!(shaker_at(&ui, shaker), 1);
 
-    move_to(&mut ui, drum, 0);
+    move_to(&mut ui, shaker, 2);
     ui.a11y_action(&inspector, Action::Expand);
     assert!(is_open(&mut ui, &inspector));
-    move_to(&mut ui, drum, 3);
+    move_to(&mut ui, shaker, 3);
     assert!(!is_open(&mut ui, &inspector));
-    assert_eq!(drum_at(&ui, drum), 3);
+    assert_eq!(shaker_at(&ui, shaker), 3);
 }
 
 /// An old patch's choice held back has its row until it is left, and undo
 /// brings the value and its row back.
 #[test]
 fn undo_brings_a_choice_held_back_and_its_row_back() {
-    let (mut ui, drum) = with_module(&acoustic::DRUM);
-    let id = control(drum, "instrument");
-    move_to(&mut ui, drum, 0);
+    let (mut ui, shaker) = with_module(&acoustic::SHAKER);
+    let id = control(shaker, "instrument");
+    move_to(&mut ui, shaker, 2);
     ui.app_mut().commit();
     ui.a11y_action(&id, Action::Expand);
-    assert_eq!(names(&mut ui, &id).len(), 5);
+    assert_eq!(names(&mut ui, &id).len(), 4);
     ui.a11y_action(&list_id(&id).with(1_u64), Action::Click);
     ui.a11y_action(&id, Action::Expand);
     assert_eq!(names(&mut ui, &id), named(&OFFERED));
     ui.tap(Key::Escape, Modifiers::NONE);
     ui.send(Message::Undo);
     let _ = ui.redraw();
-    assert_eq!(drum_at(&ui, drum), 0);
-    assert_eq!(ui.a11y_tree().node_by_id(&id).value(), Some("Timpani"));
+    assert_eq!(shaker_at(&ui, shaker), 2);
+    assert_eq!(ui.a11y_tree().node_by_id(&id).value(), Some("Tambourine"));
     ui.a11y_action(&id, Action::Expand);
-    assert_eq!(names(&mut ui, &id).len(), 5);
+    assert_eq!(names(&mut ui, &id).len(), 4);
 }
 
 /// A new module and a reset control land on a choice that is offered, for
@@ -275,7 +258,7 @@ fn a_new_module_and_a_reset_land_on_an_offered_choice() {
             assert_eq!(at(&ui), new, "{kind}");
         }
     }
-    assert!(checked >= 2, "the Drum and the Shaker");
+    assert!(checked >= 1, "the Shaker");
 }
 
 /// The family selector still offers all six instruments in existing patches.
@@ -307,13 +290,13 @@ fn the_bowed_family_still_switches_instruments() {
     assert_eq!(help.model.id, bowed.id);
 }
 
-/// A patch with a Drum in a sub-patch, whose Instrument is on the surface.
+/// A patch with a Shaker in a sub-patch, whose Instrument is on the surface.
 const EXPOSED: &str = r#"Patch(
     version: 1,
     subpatches: {
         "kit": SubPatch(
             metadata: Metadata(name: "Kit"),
-            modules: [PatchModule(id: 1, kind: "core.acoustic.drum@1")],
+            modules: [PatchModule(id: 1, kind: "core.acoustic.shaker@1")],
             exposed: [Exposed(name: "Which", module: 1, param: "instrument")],
         ),
     },
@@ -331,11 +314,11 @@ fn an_exposed_list_leaves_out_the_choices_held_back() {
     let kudelma_canvas::WidgetViewKind::Select { options, held, .. } = &widget.kind else {
         panic!("a list: {:?}", widget.kind);
     };
-    assert_eq!(options, &DRUMS);
-    assert_eq!(kudelma_canvas::listed_options(DRUMS.len(), held, 1), OFFERED);
+    assert_eq!(options, &SHAKERS);
+    assert_eq!(kudelma_canvas::listed_options(SHAKERS.len(), held, 1), OFFERED);
     ui.send(Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![2])));
     let _ = ui.redraw();
     let id = ids::part(&ids::row(2, ids::Kind::Exposed, "Which"), "value");
     ui.a11y_action(&id, Action::Expand);
-    assert!(ui.text("Kick drum").is_some() && ui.text("Timpani").is_none());
+    assert!(ui.text("Sleigh bells").is_some() && ui.text("Tambourine").is_none());
 }

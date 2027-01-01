@@ -25,8 +25,8 @@ fn pairs() -> Vec<(&'static str, &'static str, u16, Value)> {
             55,
             json!({ "hardness": 0.75, "position": 0.33 }),
         ),
-        ("drum", "Tom", 60, json!({ "hardness": 0.85, "position": 0.27 })),
-        ("drum", "Snare drum", 60, json!({ "snares": 0.32 })),
+        ("tom", "Tom", 60, json!({ "hardness": 0.85, "position": 0.27 })),
+        ("snare", "Snare", 60, json!({ "noise": 0.32 })),
         (
             "bowed-string",
             "Viola",
@@ -83,7 +83,7 @@ pub fn journeys(tour: &mut Tour) -> Result<()> {
             name
         };
         // The dry tour's fourth sound is the maracas, as it was from the start.
-        let dry = if name == "Snare drum" { "Maracas" } else { name };
+        let dry = if name == "Snare" { "Maracas" } else { name };
         let prefix = if dry == "Maracas" { "shaker" } else { family };
         let (sound, source) = read_audio(&tour.folder.join(format!("{prefix}-{}.wav", slug(dry))), false, false)?;
         let seconds = if family == "bowed-string" || family == "string-section" {

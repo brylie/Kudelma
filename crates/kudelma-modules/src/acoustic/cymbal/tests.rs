@@ -26,13 +26,10 @@ fn play_default_pedal(module: &mut dyn kudelma_core::Module, gate: &[f32], veloc
     out
 }
 
-/// The parameter list matches the instruments of the algorithm.
+/// Cymbal keeps its hi-hat selection. The single plates have their own modules.
 #[test]
-fn lists_every_cymbal() {
-    assert_eq!(
-        CYMBAL.params[Cymbal::INSTRUMENT].max as usize + 1,
-        Instrument::ALL.len()
-    );
+fn cymbal_plays_the_hat() {
+    assert_eq!(CYMBAL.params[Cymbal::INSTRUMENT].max as usize + 1, 1);
 }
 
 /// With nothing in Pedal, the knob is the foot: closed by default, open at 0.

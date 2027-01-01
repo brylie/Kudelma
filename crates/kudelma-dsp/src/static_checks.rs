@@ -70,7 +70,10 @@ const _: () = {
     is_send::<ring::Mallet>();
     is_send::<ring::Ring<8>>();
     is_send::<shaken::Shaken>();
+    is_send::<crate::clap::Clap>();
+    is_send::<crate::cymbals::Cymbal>();
     is_send::<skins::Skin>();
+    is_send::<skins::Rim>();
     is_send::<solids::Solid>();
     is_send::<additive::Bank>();
     is_send::<systems::bounce::Bounce>();
@@ -155,6 +158,9 @@ const _: () = {
     is_copy::<bowed::section::Settings>();
     is_copy::<shaken::Settings>();
     is_copy::<shaken::Shaken>();
+    is_copy::<crate::clap::Clap>();
+    is_copy::<crate::clap::Strike>();
+    is_copy::<crate::cymbals::Cymbal>();
     is_copy::<skins::Settings>();
     is_copy::<skins::Skin>();
     is_copy::<solids::Settings>();

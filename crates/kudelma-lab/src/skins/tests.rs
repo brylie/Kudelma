@@ -46,13 +46,14 @@ fn size(sound: &[f32], from: f32, to: f32) -> f32 {
     (part.iter().map(|x| x * x).sum::<f32>() / part.len() as f32).sqrt()
 }
 
-/// On the drum that was measured, the timpani's modes ring where and as long as
-/// the table says.
+/// The VCSL Timpani 1 recording sets the low mode. Its peak near
+/// 170 Hz falls about 26 dB in 0.6 s. The higher modes follow
+/// Christian and colleagues (see the table in skins.rs).
 #[test]
 fn timpani_ring_as_measured() {
     // Played soft, so the pitch does not fall.
     let sound = played("timpani", 172.0, 0.2, 1.5, &[("hardness", HARD)]);
-    for (hz, seconds) in [(172.0, 0.8), (258.0, 1.7), (338.84, 2.7), (419.68, 1.7), (500.52, 2.6)] {
+    for (hz, seconds) in [(172.0, 1.4), (258.0, 1.7), (338.84, 2.7), (419.68, 1.7), (500.52, 2.6)] {
         let found = tone::partial_near(&sound[4800..24_000], f64::from(RATE), hz, 40.0).unwrap();
         assert!(tone::cents(found, hz).abs() < 3.0, "{hz} Hz is at {found}");
         let part = |from: usize| level(&sound[from..from + 9600], hz as f32);

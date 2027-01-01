@@ -152,4 +152,6 @@ The analysis of the first fit is in the [research snapshot](../research/2026-12-
 
 ## Out of scope
 
-Ride, crash, splash and china cymbals, gongs, bowed and scraped cymbals, and the swell of a roll on a suspended cymbal. The pedal's own sound of the stand and the spring.
+See [Drums](drum.md) for the separate Hat, Ride and Crash modules.
+
+Splash and china cymbals, gongs, bowed and scraped cymbals, and the swell of a roll on a suspended cymbal. The pedal's own sound of the stand and the spring.

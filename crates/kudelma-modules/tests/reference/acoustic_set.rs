@@ -8,7 +8,21 @@ pub(super) static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &acoustic::BARS,
     &acoustic::BELLS,
     &acoustic::CYMBAL,
-    &acoustic::DRUM,
+    &acoustic::KICK,
+    &acoustic::SNARE,
+    &acoustic::TOM,
+    &acoustic::RIM,
+    &acoustic::BASS_DRUM,
+    &acoustic::TIMPANI,
+    &acoustic::FRAME_DRUM,
+    &acoustic::HAND_DRUM,
+    &acoustic::DJEMBE,
+    &acoustic::BONGO,
+    &acoustic::TABLA,
+    &acoustic::CLAP,
+    &acoustic::HAT,
+    &acoustic::CRASH,
+    &acoustic::RIDE,
     &acoustic::PLUCKED_STRING,
     &acoustic::NYLON_GUITAR,
     &acoustic::STEEL_GUITAR,
@@ -197,45 +211,41 @@ fn plucked_string_harp() {
         .check(reference!("plucked_string_harp"));
 }
 
-/// Reference render for `core.acoustic.drum`: a snare drum struck hard on its
-/// usual note, tuned up while it rings, and struck again softer.
-#[test]
-fn drum() {
-    Harness::new(&acoustic::DRUM)
-        .seconds(0.25)
-        .input(
-            input!(acoustic::DRUM, "gate"),
-            Signal::from_fn(|frame| f32::from(u8::from(frame % 6000 < 2400))),
-        )
-        .input(
-            input!(acoustic::DRUM, "pitch"),
-            Signal::from_fn(|frame| ((frame as f32 - 1500.0) / 1500.0).clamp(0.0, 1.0) / 60.0 - 0.05),
-        )
-        .input(
-            input!(acoustic::DRUM, "velocity"),
-            Signal::from_fn(|frame| if frame < 6000 { 1.0 } else { 0.5 }),
-        )
-        .param(param!(acoustic::DRUM, "instrument"), 3.0)
-        .check(reference!("drum"));
+/// Strike each head twice, first hard and then soft.
+macro_rules! stroke {
+    ($name:ident,$d:ident,$file:literal) => {
+        #[doc=concat!("Reference strokes for ",stringify!($d),".")]
+        #[test]
+        fn $name() {
+            Harness::new(&acoustic::$d)
+                .seconds(0.25)
+                .input(
+                    input!(acoustic::$d, "gate"),
+                    Signal::from_fn(|frame| f32::from(u8::from(frame % 6000 < 480))),
+                )
+                .input(
+                    input!(acoustic::$d, "velocity"),
+                    Signal::from_fn(|frame| if frame < 6000 { 1.0 } else { 0.45 }),
+                )
+                .check(reference!($file));
+        }
+    };
 }
-
-/// Reference render for `core.acoustic.drum`'s kick drum: struck hard, then
-/// softer, so the beater and the damped skin show at two strengths.
-#[test]
-fn drum_kick() {
-    Harness::new(&acoustic::DRUM)
-        .seconds(0.25)
-        .input(
-            input!(acoustic::DRUM, "gate"),
-            Signal::from_fn(|frame| f32::from(u8::from(frame % 6000 < 2400))),
-        )
-        .input(
-            input!(acoustic::DRUM, "velocity"),
-            Signal::from_fn(|frame| if frame < 6000 { 1.0 } else { 0.4 }),
-        )
-        .param(param!(acoustic::DRUM, "instrument"), 6.0)
-        .check(reference!("drum_kick"));
-}
+stroke!(kit_kick, KICK, "kit_kick");
+stroke!(kit_snare, SNARE, "kit_snare");
+stroke!(kit_tom, TOM, "kit_tom");
+stroke!(kit_rim, RIM, "kit_rim");
+stroke!(kit_bass_drum, BASS_DRUM, "kit_bass_drum");
+stroke!(kit_timpani, TIMPANI, "kit_timpani");
+stroke!(kit_frame_drum, FRAME_DRUM, "kit_frame_drum");
+stroke!(kit_hand_drum, HAND_DRUM, "kit_hand_drum");
+stroke!(kit_djembe, DJEMBE, "kit_djembe");
+stroke!(kit_bongo, BONGO, "kit_bongo");
+stroke!(kit_tabla, TABLA, "kit_tabla");
+stroke!(kit_clap, CLAP, "kit_clap");
+stroke!(kit_hat, HAT, "kit_hat");
+stroke!(kit_crash, CRASH, "kit_crash");
+stroke!(kit_ride, RIDE, "kit_ride");
 
 /// Reference render for `core.acoustic.cymbal`: a closed hi-hat struck, then
 /// struck open, and the foot closes it with a chick while it rings.
@@ -252,36 +262,6 @@ fn cymbal() {
             Signal::from_fn(|frame| if (5000..10_000).contains(&frame) { 0.0 } else { 1.0 }),
         )
         .check(reference!("cymbal"));
-}
-
-/// The bass drum rings freely, then the hand lands and stays for a second stroke.
-#[test]
-fn drum_bass() {
-    Harness::new(&acoustic::DRUM)
-        .seconds(0.4)
-        .input(
-            input!(acoustic::DRUM, "gate"),
-            Signal::from_fn(|frame| f32::from(u8::from(frame % 9600 < 480))),
-        )
-        .param(param!(acoustic::DRUM, "instrument"), 2.0)
-        .param_at(0.15, param!(acoustic::DRUM, "damp"), 0.5)
-        .check(reference!("drum_bass"));
-}
-
-/// Two tom strokes at the usual tuning. The second is softer.
-#[test]
-fn drum_tom() {
-    Harness::new(&acoustic::DRUM)
-        .seconds(0.25)
-        .input(
-            input!(acoustic::DRUM, "gate"),
-            Signal::from_fn(|frame| f32::from(u8::from(frame % 6000 < 480))),
-        )
-        .input(
-            input!(acoustic::DRUM, "velocity"),
-            Signal::from_fn(|frame| if frame < 6000 { 1.0 } else { 0.45 }),
-        )
-        .check(reference!("drum_tom"));
 }
 
 /// Reference render for `core.acoustic.shaker`: maracas struck by a

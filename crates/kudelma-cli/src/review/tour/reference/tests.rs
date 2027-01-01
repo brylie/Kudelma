@@ -98,8 +98,8 @@ fn each_bass_drum_gets_its_own_stroke() {
     let mut report = report(&temp);
     let mut tour = Tour::new(&mut report, None).unwrap();
     let mut item = written(temp.path(), "bass.wav", 40.0, 0.45, |t| (-5.0 * t).exp());
-    item.module = "drum".into();
-    item.voice = "Bass drum".into();
+    item.module = "bass-drum".into();
+    item.voice = "Concert Bass Drum".into();
     for (id, setting, control) in [
         ("vcsl-bass-drum", "Damp at 50%", r#""damp":0.5"#),
         ("vcsl-bass-drum-concert", "Ring at 3", r#""ring":3.0"#),

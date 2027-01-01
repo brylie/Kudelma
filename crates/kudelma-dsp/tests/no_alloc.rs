@@ -1088,3 +1088,36 @@ fn the_winds_never_allocate() {
     play!(trombone, Trombone, 146.0);
     play!(tuba, Tuba, 65.4);
 }
+
+/// Contact trains, cymbal changes and moving pedals stay on the audio thread.
+#[test]
+fn plates_and_hands_never_allocate() {
+    use kudelma_dsp::{
+        clap::{Clap, Strike},
+        cymbals::{Cymbal, Instrument, Settings},
+    };
+    let mut plates = Cymbal::new(RATE, 1);
+    let mut clap = Clap::new(RATE, 2);
+    let mut rim = kudelma_dsp::skins::Rim::new(RATE, 3);
+    assert_no_alloc(|| {
+        for kind in Instrument::ALL {
+            rim.strike(0.9, 0.6, 0.8);
+            clap.strike(Strike {
+                hz: 950.0,
+                spacing: 0.01,
+                spread: 0.7,
+                velocity: 1.0,
+            });
+            for i in 0..FRAMES {
+                let _ = rim.tick();
+                let _ = clap.tick();
+                let mut settings = Settings::usual(kind);
+                settings.pedal = i as f32 / FRAMES as f32;
+                let _ = plates.tick(&settings, (i % 300 == 0).then_some(1.0));
+            }
+        }
+        rim.silence();
+        clap.reset(1);
+        plates.reset(2);
+    });
+}

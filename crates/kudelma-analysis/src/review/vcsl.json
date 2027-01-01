@@ -122,8 +122,8 @@
   {
     "id": "vcsl-snare",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Membranophones/Struck Membranophones/Snare Drum, Modern 1/Snare2_HitSN_v3_rr1_Mid.wav",
-    "module": "drum",
-    "voice": "Snare drum",
+    "module": "snare",
+    "voice": "Snare",
     "key": 60,
     "dynamic": "snare on v3",
     "sha256": "3d71765aa0d1e13260abeb003720aef0841432df601883177bf70e97d9af6c99",
@@ -137,7 +137,7 @@
   {
     "id": "vcsl-tom",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Membranophones/Struck Membranophones/Tom 1/Stick/TomH_HitS_v2_rr1_Mid.wav",
-    "module": "drum",
+    "module": "tom",
     "voice": "Tom",
     "key": 60,
     "dynamic": "high tom stick v2",
@@ -152,8 +152,8 @@
   {
     "id": "vcsl-frame-drum",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr1_Sum.wav",
-    "module": "drum",
-    "voice": "Frame drum",
+    "module": "frame-drum",
+    "voice": "Frame Drum",
     "key": 60,
     "dynamic": "muted v2",
     "sha256": "fb08d2a29537fb6da0852ad8318709b8cbc312633237ca969e6e8f95ab5ca075",
@@ -167,8 +167,8 @@
   {
     "id": "vcsl-bass-drum",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v3_rr1_Sum.wav",
-    "module": "drum",
-    "voice": "Bass drum",
+    "module": "bass-drum",
+    "voice": "Concert Bass Drum",
     "key": 60,
     "dynamic": "damped bass drum v3",
     "sha256": "a2d8829e8b2b59e8afb12fa396b01758827059339c2a84ad066d17b36c82d1ff",
@@ -182,8 +182,8 @@
   {
     "id": "vcsl-bass-drum-concert",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_ff.wav",
-    "module": "drum",
-    "voice": "Bass drum",
+    "module": "bass-drum",
+    "voice": "Concert Bass Drum",
     "key": 60,
     "dynamic": "open bass drum ff",
     "sha256": "d0ce17649553655127ee27dff312ece64c9ac698a9b66a470c3b51f244892c7b",
@@ -257,7 +257,7 @@
   {
     "id": "vcsl-timpani-soft",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Membranophones/Struck Membranophones/Timpani 1/Hit/Timpani4_Hit_v2_rr1_Sum.wav",
-    "module": "drum",
+    "module": "timpani",
     "voice": "Timpani",
     "key": 60,
     "dynamic": "drum 4 of five, v2, the softest of three; principal tone measured at 169 Hz, beside the voice's own 172 Hz",
@@ -272,7 +272,7 @@
   {
     "id": "vcsl-timpani-loud",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Membranophones/Struck Membranophones/Timpani 1/Hit/Timpani4_Hit_v4_rr1_Sum.wav",
-    "module": "drum",
+    "module": "timpani",
     "voice": "Timpani",
     "key": 60,
     "dynamic": "drum 4 of five, v4, the loudest of three; principal tone measured at 170 Hz, beside the voice's own 172 Hz",
@@ -287,8 +287,8 @@
   {
     "id": "vcsl-bongo-soft",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Membranophones/Struck Membranophones/Bongos/BongoH_Hit1_v1_rr1_Mid.wav",
-    "module": "drum",
-    "voice": "Hand drum",
+    "module": "hand-drum",
+    "voice": "Hand Drum",
     "key": 60,
     "dynamic": "high bongo, open stroke v1, the softest of three; a nearby instrument, since the hand drum is no one real drum; main tone measured at 300 Hz, beside the voice's own 313 Hz",
     "sha256": "7ebcd2149e8a75189446afba67c96b58f42757bf7aa355364f2e11cee705f33f",
@@ -302,8 +302,8 @@
   {
     "id": "vcsl-bongo-loud",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Membranophones/Struck Membranophones/Bongos/BongoH_Hit1_v3_rr1_Mid.wav",
-    "module": "drum",
-    "voice": "Hand drum",
+    "module": "hand-drum",
+    "voice": "Hand Drum",
     "key": 60,
     "dynamic": "high bongo, open stroke v3, the loudest of three; a nearby instrument, since the hand drum is no one real drum; main tone measured at 300 Hz, beside the voice's own 313 Hz",
     "sha256": "e93ed5c0fbafc3f122ced7c56c3f08021d8616e96c81c42aa62c5f368111d001",

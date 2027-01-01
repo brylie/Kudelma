@@ -1,4 +1,4 @@
-//! The cases of the bodies that a mallet strikes: Bars and the Drum.
+//! The cases of the bodies that a mallet strikes: Bars and drums.
 
 use super::Case;
 use super::Set::{Choice, Number};
@@ -39,34 +39,12 @@ pub(super) const BARS: &[Case] = &[
 /// second, while the skin still swings wide.
 const STROKE: f32 = 1.02;
 
-/// The skin struck at its rim, in its middle, and with the softest mallet, the
-/// wires, a muffled bass drum, and the kick drum, all at one velocity, then the
-/// softest and the hardest mallet at rest.
-pub(super) const DRUM: &[Case] = &[
-    Case::of("Kick drum", &[("instrument", Choice("Kick drum"))])
+/// A short envelope and a softened attack on every drum.
+pub(super) const HITS: &[Case] = &[
+    Case::of("Short hit", &[("decay", Number(0.06))])
+        .driven_for(STROKE)
+        .holding("velocity", 0.9),
+    Case::of("Soft attack", &[("attack", Number(0.025)), ("decay", Number(0.35))])
         .driven_for(STROKE)
         .holding("velocity", 0.8),
-    Case::of(
-        "Muffled bass drum",
-        &[("instrument", Choice("Bass drum")), ("damp", Number(0.5))],
-    )
-    .driven_for(STROKE)
-    .holding("velocity", 0.8),
-    Case::of(
-        "Struck: snare drum, ringing long",
-        &[("instrument", Choice("Snare drum")), ("ring", Number(3.0))],
-    )
-    .driven_for(STROKE)
-    .holding("velocity", 0.8),
-    Case::of("Struck: at the rim", &[("position", Number(0.05))])
-        .driven_for(STROKE)
-        .holding("velocity", 0.8),
-    Case::of("Struck: in the middle", &[("position", Number(1.0))])
-        .driven_for(STROKE)
-        .holding("velocity", 0.8),
-    Case::of("Struck: the softest mallet", &[("hardness", Number(0.0))])
-        .driven_for(STROKE)
-        .holding("velocity", 0.8),
-    Case::of("At rest: the softest mallet", &[("hardness", Number(0.0))]),
-    Case::of("At rest: the hardest mallet", &[("hardness", Number(1.0))]),
 ];

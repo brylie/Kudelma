@@ -476,11 +476,11 @@ fn a_bells_line_says_its_beat_then_how_long_it_rings() {
     assert!(beats < tick && tick < rings, "{line}");
 }
 
-/// A modulated Size gives the shell the size it plays, with the words still the set size; with the played Size at the knob's, or on a drum,
+/// A modulated Size gives the shell the size it plays, with the words still the set size; with the played Size at the knob's, or on a bar,
 /// there is none (module-faces.md, The body form, A shaken shell).
 #[test]
 fn a_shell_plays_at_its_modulated_size() {
-    use kudelma_modules::acoustic::DRUM;
+    use kudelma_modules::acoustic::BARS;
     let (controller, id) = one(&SHAKER);
     let node = controller.graph().node(id).unwrap();
     let face = SHAKER.face().unwrap().1;
@@ -491,9 +491,9 @@ fn a_shell_plays_at_its_modulated_size() {
     assert_eq!(played_size(face, node, &live), Some(100));
     live[size] = 0.6;
     assert_eq!(played_size(face, node, &live), Some(55));
-    let (controller, id) = one(&DRUM);
+    let (controller, id) = one(&BARS);
     let node = controller.graph().node(id).unwrap();
-    assert_eq!(played_size(DRUM.face().unwrap().1, node, &node.params), None);
+    assert_eq!(played_size(BARS.face().unwrap().1, node, &node.params), None);
 }
 
 /// A hi-hat's readout names Pedal's ends, and a cable in Pedal empties the

@@ -1,6 +1,6 @@
 # How struck things ring
 
-Why a bar, a bell, and a drum sound so different, though one idea describes all three. [Bars](../modules/core.acoustic.bars.md), [Bells](../modules/core.acoustic.bells.md), [Drum](../modules/core.acoustic.drum.md), and each hit of [Shaker](../modules/core.acoustic.shaker.md) are built on it.
+Why a bar, a bell, and a drum sound so different, though one idea describes all three. [Bars](../modules/core.acoustic.bars.md), [Bells](../modules/core.acoustic.bells.md), [Tom](../modules/core.acoustic.tom.md), and each hit of [Shaker](../modules/core.acoustic.shaker.md) are built on it.
 
 ## A struck thing has modes
 
@@ -31,6 +31,12 @@ No bell is perfectly round. So a mode is really two, a little apart, and they dr
 ## A skin that falls in pitch
 
 A hard blow pulls a skin tighter for a moment, and a tighter skin is higher. As the swing dies, the pitch falls back. A soft stroke hardly stretches it. That is the **Pitch drop** control.
+
+## Shortening the whole stroke
+
+A [snare](../modules/core.acoustic.snare.md) has two sounds. The stick sets the skin moving, and wires bounce against the lower head. Stopping the skin alone changes the balance. Turn down **Decay** to fade both sounds together. A short attack lets the stick through. A longer one softens it.
+
+For [Hat](../modules/core.acoustic.hat.md), try a long decay. Open the plates for one hit and close them before the next beat. Contact between the plates takes energy out of the metal. This lets you stop the stroke with your foot or a cable while the envelope still has time to run.
 
 ## A hand on a bass drum
 

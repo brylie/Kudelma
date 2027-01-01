@@ -13,8 +13,52 @@ pub(super) const SWITCHED: &[(InputKey, &str)] = &[
         "with no cable the Pedal knob is the foot, so a moved knob opens the plates (cymbal.md, Ports)",
     ),
     (
-        input!(acoustic::DRUM, "pitch"),
-        "each drum has a size of its own, so with no cable it plays its usual note (drum.md, Ports)",
+        input!(acoustic::KICK, "pitch"),
+        "Tune supplies the note when Pitch is empty (drum.md)",
+    ),
+    (
+        input!(acoustic::SNARE, "pitch"),
+        "Tune supplies the note when Pitch is empty (drum.md)",
+    ),
+    (
+        input!(acoustic::TOM, "pitch"),
+        "Tune supplies the note when Pitch is empty (drum.md)",
+    ),
+    (
+        input!(acoustic::RIM, "pitch"),
+        "Tune supplies the note when Pitch is empty (drum.md)",
+    ),
+    (
+        input!(acoustic::BASS_DRUM, "pitch"),
+        "Tune supplies the note when Pitch is empty (drum.md)",
+    ),
+    (
+        input!(acoustic::TIMPANI, "pitch"),
+        "Tune supplies the note when Pitch is empty (drum.md)",
+    ),
+    (
+        input!(acoustic::FRAME_DRUM, "pitch"),
+        "Tune supplies the note when Pitch is empty (drum.md)",
+    ),
+    (
+        input!(acoustic::HAND_DRUM, "pitch"),
+        "Tune supplies the note when Pitch is empty (drum.md)",
+    ),
+    (
+        input!(acoustic::DJEMBE, "pitch"),
+        "Tune supplies the note when Pitch is empty (drum.md)",
+    ),
+    (
+        input!(acoustic::BONGO, "pitch"),
+        "Tune supplies the note when Pitch is empty (drum.md)",
+    ),
+    (
+        input!(acoustic::TABLA, "pitch"),
+        "Tune supplies the note when Pitch is empty (drum.md)",
+    ),
+    (
+        input!(acoustic::HAT, "open"),
+        "Open sets the gap when the jack is empty (drum.md)",
     ),
     (input!(acoustic::BASSOON, "lungs"), LUNGS),
     (input!(acoustic::BASS_CLARINET, "lungs"), LUNGS),

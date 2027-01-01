@@ -6,7 +6,7 @@
 use super::MODULE;
 use kudelma_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType, param_index};
 use kudelma_modules::{
-    acoustic::{CYMBAL, DRUM},
+    acoustic::{CYMBAL, TOM},
     chaos,
     clock::{CLOCK, START_RESET},
     display, env, gate,
@@ -349,7 +349,7 @@ impl Bench<'_> {
             // holds one level: a struck drum.
             SignalType::Audio if descriptor.id == env::ENVELOPE_FOLLOWER.id => {
                 let clock = self.clock(STRIKE_RATE);
-                let drum = self.add(&DRUM, Side::Left, &[]);
+                let drum = self.add(&TOM, Side::Left, &[]);
                 self.join((clock, "gate"), (drum, "gate"));
                 (drum, "out")
             }

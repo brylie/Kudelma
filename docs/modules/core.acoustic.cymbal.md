@@ -99,5 +99,5 @@ Patch(
 ## See also
 
 - [How struck things ring](../learn/how-struck-things-ring.md)
-- [Drum](core.acoustic.drum.md): the kick drum and the snare drum of the kit.
+- [Hat](core.acoustic.hat.md) with a one-shot envelope.
 - [Euclidean Rhythm](core.gate.euclidean.md)

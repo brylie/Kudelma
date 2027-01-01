@@ -112,7 +112,7 @@ Patch(
 ## See also
 
 - [How struck things ring](../learn/how-struck-things-ring.md): what each small hit wakes.
-- [Drum](core.acoustic.drum.md)
+- [Hand Drum](core.acoustic.hand-drum.md)
 - [Bars](core.acoustic.bars.md)
 - [Bells](core.acoustic.bells.md)
 - [LFO](core.mod.lfo.md)

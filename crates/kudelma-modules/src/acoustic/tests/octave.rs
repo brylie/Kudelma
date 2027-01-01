@@ -4,9 +4,9 @@
 
 use super::super::playing::{RATE, make};
 use super::super::{
-    ALTO_SAX, BARITONE_SAX, BARS, BASS_CLARINET, BASSOON, BELLS, BOWED_STRING, CELLO, CLARINET, DOUBLE_BASS, DRUM,
-    DUDUK, ERHU, FLUTE, HARP, HORN, KORA, KOTO, LUTE, NYLON_GUITAR, OBOE, OCARINA, PAN_FLUTE, PICCOLO, PLUCKED_STRING,
-    SOPRANO_RECORDER, SOPRANO_SAX, STEEL_GUITAR, STRING_SECTION, TENOR_SAX, TROMBONE, TRUMPET, TUBA, VIOLA,
+    ALTO_SAX, BARITONE_SAX, BARS, BASS_CLARINET, BASSOON, BELLS, BOWED_STRING, CELLO, CLARINET, DOUBLE_BASS, DUDUK,
+    ERHU, FLUTE, HARP, HORN, KORA, KOTO, LUTE, NYLON_GUITAR, OBOE, OCARINA, PAN_FLUTE, PICCOLO, PLUCKED_STRING,
+    SOPRANO_RECORDER, SOPRANO_SAX, STEEL_GUITAR, STRING_SECTION, TENOR_SAX, TOM, TROMBONE, TRUMPET, TUBA, VIOLA,
     VIOLA_DA_GAMBA, VIOLIN,
 };
 use kudelma_analysis::tone;
@@ -25,7 +25,7 @@ const PITCHED: [&ModuleDescriptor; 36] = [
     &LUTE,
     &KOTO,
     &KORA,
-    &DRUM,
+    &TOM,
     &BOWED_STRING,
     &VIOLIN,
     &VIOLA,
@@ -65,7 +65,7 @@ const OCTAVES: [usize; PITCHED.len()] = [
     param_index!(LUTE, "octave"),
     param_index!(KOTO, "octave"),
     param_index!(KORA, "octave"),
-    param_index!(DRUM, "octave"),
+    param_index!(TOM, "octave"),
     param_index!(BOWED_STRING, "octave"),
     param_index!(VIOLIN, "octave"),
     param_index!(VIOLA, "octave"),
@@ -263,8 +263,12 @@ fn octave_down_halves_the_note() {
 #[test]
 fn a_drum_with_no_cable_moves_its_usual_note() {
     let usual = |octaves: f32| {
-        let mut module = make(&DRUM, &[(octave(&DRUM), octaves)]);
-        heard(&render(&mut *module, &DRUM, &vec![0.0; FRAMES], (512, false), None))
+        let mut module = make(&TOM, &[(octave(&TOM), octaves)]);
+        let sound = render(&mut *module, &TOM, &vec![0.0; FRAMES], (512, false), None);
+        // Read the settled skin mode. A whole-signal pitch detector
+        // also follows the contact noise and the second head.
+        let hz = f64::from(TOM.params[param_index!(TOM, "tune")].default) * 2.0_f64.powf(f64::from(octaves));
+        tone::partial_near(&sound[12000..], f64::from(RATE), hz, 100.0).expect("a ringing head")
     };
     let (home, up) = (usual(0.0), usual(1.0));
     let off = tone::cents(up, 2.0 * home);

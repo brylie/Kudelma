@@ -105,6 +105,7 @@ fn every_step_keeps_its_number() {
         "Chord Sequencer",
         "Wandering Particle",
         "Escape-Time Fractal",
+        "Drum",
     ];
     assert_eq!(titles, merged);
 }
@@ -475,4 +476,59 @@ fn the_library_is_in_the_present_form() {
         }
     }
     assert!(read > 0);
+}
+
+/// The seven original choices, their numbers and the default all survive.
+#[test]
+fn drums_become_named_voices() {
+    for (index, (name, id)) in [
+        ("Timpani", "timpani"),
+        ("Tom", "tom"),
+        ("Bass drum", "bass-drum"),
+        ("Snare drum", "snare"),
+        ("Frame drum", "frame-drum"),
+        ("Hand drum", "hand-drum"),
+        ("Kick drum", "kick"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        for value in [format!("{name:?}"), format!("{index}.0")] {
+            let mut p = patch(&format!(
+                r#"modules:[(id:1,kind:"core.acoustic.drum@1",params:{{"instrument":{value},"ring":1.5,"snares":0.2,"snare_tension":0.4}})]"#
+            ));
+            run(&mut p);
+            let d = &p.modules[0];
+            assert_eq!(d.kind, format!("core.acoustic.{id}@1"));
+            assert!(!d.params.contains_key("instrument"));
+            assert_eq!(d.params["ring"], 1.5.into());
+            assert_eq!(d.params.contains_key("noise"), id == "snare");
+            assert_eq!(d.params.contains_key("tension"), id == "snare");
+            assert!(notes(&p).join(" ").contains("stereo"));
+        }
+    }
+    let mut p = patch(r#"subpatches:{"kit":(modules:[(id:1,kind:"core.acoustic.drum@1")])}"#);
+    run(&mut p);
+    assert_eq!(p.subpatches["kit"].modules[0].kind, "core.acoustic.tom@1");
+}
+
+/// The outer choice wins and assignments follow the new drum's names.
+#[test]
+fn the_drum_upgrade_moves_the_wires_and_warns_about_switching() {
+    let mut p = patch(
+        r#"
+        subpatches: {"kit": SubPatch(metadata: (name: "Kit"),
+            modules: [(id: 7, kind: "core.acoustic.drum@1", params: {"pitch_drop": 0.6})],
+            exposed: [(name: "Voice", module: 7, param: "instrument")],
+            modulation: [(source: (8,"out"), target:(7,"snares"), depth:0.2)])},
+        modules: [(id:1,kind:"core.struct.subpatch@1", subpatch:Some("kit"), params:{"Voice":"Snare drum"})],
+        midi: [(target:(1,"Voice"),channel:0,controller:3)]"#,
+    );
+    run(&mut p);
+    let kit = &p.subpatches["kit"];
+    assert_eq!(kit.modules[0].kind, "core.acoustic.snare@1");
+    assert_eq!(kit.modules[0].params["sweep"], SavedValue::Number(0.6));
+    assert_eq!(kit.modulation[0].target.1, "noise");
+    assert!(p.midi.is_empty() && kit.exposed.is_empty() && p.modules[0].params.is_empty());
+    assert!(notes(&p).join(" ").contains("switch instruments"));
 }

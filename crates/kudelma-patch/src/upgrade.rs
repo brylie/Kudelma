@@ -6,6 +6,7 @@
 //! runs on it once. After the last one, the rest of the program sees only
 //! the present form.
 
+mod drums;
 mod escape_time;
 mod note_ports;
 mod old_module;
@@ -37,6 +38,11 @@ const STEPS: &[Step] = &[
     note_ports::CHORD_SEQUENCER_HOLDS,
     wandering_particle::MOMENTUM,
     escape_time::PLACE,
+    Step {
+        kind: "core.acoustic.drum@1",
+        title: "Drum",
+        change: drums::change,
+    },
 ];
 
 /// One change of one kind of module.

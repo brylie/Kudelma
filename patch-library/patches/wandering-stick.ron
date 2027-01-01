@@ -1,14 +1,13 @@
 // Three drums, and a stick that never lands twice in the same place on the tom.
 // It plays on its own; if the transport is stopped, turn on Run.
 //
-// Nothing is recorded: Drum (MT-ACOUS-07) calculates each skin. Three Euclidean
+// Each drum calculates its own skin. Three Euclidean
 // Rhythms strike a bass drum, a snare drum, and a tom. The tom's trigger also
 // draws a Random value, which is assigned to its Position, so the stick lands
 // somewhere else on each stroke: round in the middle, and thin near the rim.
 //
-// No Pitch input has a cable, so each drum plays its own usual note. Try
-// Instrument: the tom's rhythm on the kick drum. Turn up Pitch drop to hear the
-// skin stretch.
+// With no Pitch cable each drum follows Tune. On Tom, turn up Sweep to hear
+// the skin stretch. Shorten Decay for a tighter part.
 Patch(
     version: 1,
     metadata: Metadata(
@@ -25,9 +24,9 @@ Patch(
         PatchModule(id: 3, kind: "core.gate.euclidean@1", label: Some("Back beat"), params: {"hits": 2.0, "rotation": 4.0}, position: Some((0.0, 580.0))),
         PatchModule(id: 4, kind: "core.gate.euclidean@1", label: Some("Between"), params: {"hits": 7.0, "rotation": 1.0}, position: Some((0.0, 1160.0))),
         PatchModule(id: 5, kind: "core.mod.random@1", label: Some("Stick"), params: {"low": -1.0, "high": 1.0}, position: Some((440.0, 1740.0))),
-        PatchModule(id: 6, kind: "core.acoustic.drum@1", label: Some("Bass drum"), params: {"instrument": "Bass drum", "ring": 0.3}, position: Some((440.0, 0.0))),
-        PatchModule(id: 7, kind: "core.acoustic.drum@1", label: Some("Snare drum"), params: {"instrument": "Snare drum"}, position: Some((440.0, 580.0))),
-        PatchModule(id: 8, kind: "core.acoustic.drum@1", label: Some("Tom"), position: Some((440.0, 1160.0))),
+        PatchModule(id: 6, kind: "core.acoustic.bass-drum@1", label: Some("Bass drum"), params: {"ring": 0.3}, position: Some((440.0, 0.0))),
+        PatchModule(id: 7, kind: "core.acoustic.snare@1", label: Some("Snare drum"), position: Some((440.0, 580.0))),
+        PatchModule(id: 8, kind: "core.acoustic.tom@1", label: Some("Tom"), position: Some((440.0, 1160.0))),
         PatchModule(id: 9, kind: "core.mix.mixer@1", position: Some((980.0, 580.0))),
         PatchModule(id: 10, kind: "core.io.audio-out@1", position: Some((1320.0, 580.0))),
     ],

@@ -120,8 +120,11 @@ fn a_changed_drum_is_a_new_one() {
     let hand = Settings::usual(Instrument::HandDrum, 313.0);
     let mut used = Skin::new(RATE, 1);
     let before = play(&mut used, &bass, Some(1.0), 9000);
+    // The bass drum has advanced the random stream. Start the new
+    // drum at the same sample of contact noise.
+    let mut fresh = Skin::new(RATE, used.seed);
     let after = play(&mut used, &hand, Some(1.0), 9000);
-    let new = play(&mut Skin::new(RATE, 1), &hand, Some(1.0), 9000);
+    let new = play(&mut fresh, &hand, Some(1.0), 9000);
     for (a, b) in after[2000..].iter().zip(&new[2000..]) {
         assert!((a - b).abs() < 1e-6);
     }
@@ -131,7 +134,7 @@ fn a_changed_drum_is_a_new_one() {
 }
 
 /// One seed gives one rattle, another gives another, and neither changes the
-/// skin or a drum with no wires.
+/// skin without contact noise.
 #[test]
 fn the_seed_picks_the_rattle() {
     let sound = |drum: Instrument, snares: f32, seed: u32| {
@@ -145,7 +148,8 @@ fn the_seed_picks_the_rattle() {
     assert_eq!(sound(snare, 0.6, 7), sound(snare, 0.6, 7));
     assert_ne!(sound(snare, 0.6, 7), sound(snare, 0.6, 8));
     assert_eq!(sound(snare, 0.0, 7), sound(snare, 0.0, 8));
-    assert_eq!(sound(Instrument::Tom, 1.0, 7), sound(Instrument::Tom, 1.0, 8));
+    assert_eq!(sound(Instrument::KickDrum, 1.0, 7), sound(Instrument::KickDrum, 1.0, 8));
+    assert_ne!(sound(Instrument::Tom, 1.0, 7), sound(Instrument::Tom, 1.0, 8));
 }
 
 /// What the face shows follows the sound: both stand at 0 at rest, rise with a
@@ -236,9 +240,14 @@ fn the_ring_time_is_the_one_heard() {
         };
         let told = settings.rings();
         let quarter = (0.25 * told * RATE) as usize;
-        let sound = play(&mut Skin::new(RATE, 1), &settings, Some(1.0), 4 * quarter);
-        let fall = level_at(RATE, &sound[quarter..2 * quarter], 100.0)
-            - level_at(RATE, &sound[2 * quarter..3 * quarter], 100.0);
+        // At full damping the window is shorter than one cycle.
+        // Measure the note directly so the nearby kettle modes and
+        // mallet noise cannot bias a short Fourier estimate.
+        let mut skin = Skin::new(RATE, 1);
+        let _ = play(&mut skin, &settings, Some(1.0), quarter);
+        let start = skin.ring.height(0);
+        let _ = play(&mut skin, &settings, None, quarter);
+        let fall = 20.0 * (start / skin.ring.height(0)).log10();
         assert!(
             (fall - 15.0).abs() < 1.5,
             "{ring} {damp}: {fall} dB in a quarter of {told} s"
@@ -392,4 +401,28 @@ fn the_kick_is_short_and_a_hard_beater_clicks() {
     let bright = |sound: &[f32]| octave_level(&sound[..window * 5], 4000.0) - octave_level(&sound[..window * 5], 63.0);
     let (soft, hard) = (bright(&stroke(0.2)), bright(&stroke(0.9)));
     assert!(hard > soft + 6.0, "soft {soft} dB, hard {hard} dB");
+}
+
+/// Three touches on one djembe excite the air, open tone and upper modes.
+#[test]
+fn the_djembe_slap_brings_out_the_finger_contact() {
+    for rate in [44100.0, 48000.0, 96000.0] {
+        let levels = |place, hardness| {
+            let settings = Settings {
+                place,
+                hardness,
+                drop: 0.0,
+                ..Settings::usual(Instrument::Djembe, 350.0)
+            };
+            let sound = play(&mut Skin::new(rate, 1), &settings, Some(1.0), (rate * 0.1) as usize);
+            [75.0, 350.0, 801.5].map(|hz| level_at(rate, &sound, hz))
+        };
+        let bass = levels(0.98, 0.08);
+        let tone = levels(0.36, 0.48);
+        let slap = levels(0.12, 0.96);
+        assert!(
+            bass[0] > bass[1] && tone[1] > tone[0] && slap[2] > slap[1],
+            "{rate}: {bass:?} {tone:?} {slap:?}"
+        );
+    }
 }

@@ -1,6 +1,5 @@
-//! Drums: timpani, tom, bass drum, snare drum, frame drum, hand drum, and the
-//! kick drum of a drum kit. One
-//! model, with the numbers of each in a `Kind`.
+//! Struck membranes, from the kick to the two drums of a tabla pair.
+//! Each drum has its own modes and touch in a `Kind`.
 //!
 //! - **The skin** rings as the modes of a round membrane (P. M. Morse,
 //!   *Vibration and Sound*, 1948). Air, a kettle, or a second skin moves their
@@ -18,6 +17,8 @@
 //!   skin moves far enough to throw them off, and they land a little late.
 
 mod noise;
+mod rim;
+pub use rim::Rim;
 
 use self::noise::{Rattle, Wash};
 use crate::filter::flushed;
@@ -25,6 +26,9 @@ use crate::modal::bessel;
 use crate::ring::{LN_1000, Mallet, Ring, heard, wakes};
 use crate::share::{Parting, both, through};
 use core::f32::consts::PI;
+
+mod hand;
+use hand::{BAYAN, DAYAN, DJEMBE, HEMBRA, MACHO};
 
 /// Which skin is struck.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,11 +47,21 @@ pub enum Instrument {
     HandDrum,
     /// The small, damped bass drum of a drum kit, struck by a pedal's beater.
     KickDrum,
+    /// A taut head on an open goblet with a strong air resonance.
+    Djembe,
+    /// The small taut skin of a bongo pair.
+    Macho,
+    /// The larger skin of a bongo pair.
+    Hembra,
+    /// The treble drum of a tabla pair.
+    Dayan,
+    /// The bass drum of a tabla pair.
+    Bayan,
 }
 
 impl Instrument {
     /// Every drum, in the order of a list.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 12] = [
         Self::Timpani,
         Self::Tom,
         Self::BassDrum,
@@ -55,6 +69,11 @@ impl Instrument {
         Self::FrameDrum,
         Self::HandDrum,
         Self::KickDrum,
+        Self::Djembe,
+        Self::Macho,
+        Self::Hembra,
+        Self::Dayan,
+        Self::Bayan,
     ];
 
     /// Its numbers.
@@ -67,6 +86,11 @@ impl Instrument {
             Self::FrameDrum => &FRAME_DRUM,
             Self::HandDrum => &HAND_DRUM,
             Self::KickDrum => &KICK_DRUM,
+            Self::Djembe => &DJEMBE,
+            Self::Macho => &MACHO,
+            Self::Hembra => &HEMBRA,
+            Self::Dayan => &DAYAN,
+            Self::Bayan => &BAYAN,
         }
     }
 
@@ -297,12 +321,13 @@ struct Clusters {
 
 /// Pitches and rings of one 64 cm drum (R. Christian and others, 1984, as A. M.
 /// Packer, *Acoustics of the Orchestral Kettledrum*, MSc, Durham, 1993, tables
-/// 7.1 and 7.2). It is struck a quarter of the way in (Packer). No measured fall
+/// 7.1 and 7.2). The lowest two times and levels follow VCSL Timpani 1.
+/// It is struck a quarter of the way in (Packer). No measured fall
 /// of pitch was found, so it is small and our own.
 const TIMPANI: Kind = Kind {
     modes: &[
-        m(1, 1, 1.0, 0.8),
-        m(0, 1, 0.81, 0.28),
+        strong(m(1, 1, 1.0, 1.45), 2.1),
+        strong(m(0, 1, 0.81, 0.51), 2.2),
         m(2, 1, 1.5, 1.7),
         m(0, 2, 1.65, 0.4),
         m(3, 1, 1.97, 2.7),
@@ -313,13 +338,17 @@ const TIMPANI: Kind = Kind {
         m(5, 1, 2.91, 2.6),
     ],
     hz: 172.0,
-    top: 3500.0,
-    high_ring: 0.18,
+    top: 9500.0,
+    high_ring: 0.49,
     falls: [0.006, 0.08],
-    touch: [0.007, 0.0008],
-    usual: [0.4, 0.25],
+    touch: [0.006, 0.00026],
+    usual: [0.77, 0.27],
     stiffens: HERTZ,
-    drawn: None,
+    drawn: Some(Clusters {
+        level: 5.1,
+        tilt: -0.27,
+        fall: 0.45,
+    }),
     wires: None,
 };
 
@@ -327,13 +356,13 @@ const TIMPANI: Kind = Kind {
 /// to 20 dB a second (J. Gärder, *Physical Modeling of Percussion Instruments*,
 /// MSc, Chalmers, 2005). The fall is that of a 12-inch one struck very hard, 350
 /// cents in about 0.15 s (Dahl, 1997). The higher ratios are an ideal skin's.
-/// The short 1.75 mode, mallet and clusters are our own fit to VCSL Tom 1,
-/// high drum, stick, v2 to v4, rr1 (CC0, 2026).
+/// The second round mode, mallet and clusters follow the centre hit
+/// of the Karoryfer 14 inch tom (Big Rusty Drums, CC0).
 const TOM: Kind = Kind {
     modes: &[
-        m(0, 1, 1.0, 1.6),
-        m(1, 1, 1.52, 1.0),
-        strong(m(0, 1, 1.75, 0.12), 3.0),
+        strong(m(0, 1, 1.0, 1.27), 1.68),
+        strong(m(1, 1, 1.52, 1.0), 0.65),
+        strong(m(0, 1, 1.84, 0.46), 1.52),
         m(2, 1, 2.14, 0.6),
         m(0, 2, 2.24, 0.5),
         m(3, 1, 2.65, 0.45),
@@ -346,13 +375,13 @@ const TOM: Kind = Kind {
     hz: 116.0,
     top: 19_000.0,
     high_ring: 0.12,
-    falls: [0.22, 0.075],
+    falls: [0.22, 0.043],
     touch: [0.006, 0.0001],
-    usual: [0.95, 0.75],
+    usual: [0.98, 0.78],
     stiffens: -0.5,
     drawn: Some(Clusters {
-        level: 4.0,
-        tilt: -0.7,
+        level: 5.2,
+        tilt: -0.68,
         fall: 0.3,
     }),
     wires: None,
@@ -431,11 +460,11 @@ const SNARE_DRUM: Kind = Kind {
 };
 
 /// One drum with a single skin and an open frame, at 177, 310, 426, 520, and 663
-/// Hz (G. Tronel, student report, University of Illinois, 2010). No measured
-/// decay was found.
+/// Hz (G. Tronel, student report, University of Illinois, 2010). Scale
+/// the ratios to the larger VCSL frame and use its low decay.
 const FRAME_DRUM: Kind = Kind {
     modes: &[
-        m(0, 1, 1.0, 0.7),
+        strong(m(0, 1, 1.0, 1.94), 2.8),
         m(1, 1, 1.75, 0.8),
         m(2, 1, 2.41, 0.6),
         m(0, 2, 2.94, 0.35),
@@ -446,27 +475,29 @@ const FRAME_DRUM: Kind = Kind {
         m(5, 1, 4.95, 0.22),
         m(0, 3, 5.3, 0.16),
     ],
-    hz: 177.0,
-    top: 6000.0,
-    high_ring: 0.06,
+    hz: 98.0,
+    top: 12400.0,
+    high_ring: 0.47,
     falls: [0.03, 0.05],
-    touch: [0.005, 0.0004],
-    usual: [0.45, 0.45],
+    touch: [0.005, 0.00021],
+    usual: [0.79, 0.64],
     stiffens: HERTZ,
-    drawn: None,
+    drawn: Some(Clusters {
+        level: 5.4,
+        tilt: -0.25,
+        fall: 0.5,
+    }),
     wires: None,
 };
 
 /// A goblet-shaped drum played with bare hands. The skin's modes are one
 /// measured doumbek's, at 313, 440, 565, 787, 845, and 962 Hz (K. Sørensen,
-/// student report, University of Illinois, 2009). The deep tone is the air in
-/// the shell, which a djembe has at 70 to 80 Hz under a skin near 350 Hz
-/// (Rossing, *Acoust. Sci. & Tech.* 22(3), 2001). A mix of two drums, and so not
-/// named after either. No measured decay was found.
+/// student report, University of Illinois, 2009). The deep tone of
+/// the air column and its ring follow the VCSL darbuka's centre hit.
 const HAND_DRUM: Kind = Kind {
     modes: &[
-        m(0, 1, 1.0, 0.35),
-        m(0, 1, 0.24, 0.4),
+        strong(m(0, 1, 1.0, 0.54), 0.58),
+        strong(m(0, 1, 0.46, 1.74), 3.2),
         m(1, 1, 1.41, 0.35),
         m(0, 2, 1.81, 0.25),
         m(1, 2, 2.51, 0.2),
@@ -477,13 +508,17 @@ const HAND_DRUM: Kind = Kind {
         m(5, 1, 3.9, 0.14),
     ],
     hz: 313.0,
-    top: 7000.0,
-    high_ring: 0.045,
+    top: 11000.0,
+    high_ring: 0.35,
     falls: [0.02, 0.04],
-    touch: [0.007, 0.0005],
-    usual: [0.5, 0.4],
+    touch: [0.006, 0.00024],
+    usual: [0.79, 0.64],
     stiffens: HERTZ,
-    drawn: None,
+    drawn: Some(Clusters {
+        level: 2.4,
+        tilt: -0.45,
+        fall: 0.54,
+    }),
     wires: None,
 };
 
@@ -773,6 +808,12 @@ impl Skin {
         *self = Self::new(self.rate, seed);
     }
 
+    /// Stops the stroke without repeating the noise on the next hit.
+    #[inline]
+    pub fn silence(&mut self) {
+        self.reset(self.seed);
+    }
+
     /// Starts the drum's noise again from `seed`, which is not 0. The skin
     /// rings on.
     #[inline]
@@ -827,6 +868,13 @@ impl Skin {
     /// How much of a push mode `k` takes at `r` from the middle.
     fn takes(&self, k: usize, r: f32) -> f32 {
         match self.instrument.kind().modes.get(k) {
+            // In an edge slap the base of the fingers checks the broad
+            // motion of the head. The tips still excite the shorter waves.
+            // Leave the open tone alone. The attenuation is an estimate.
+            Some(mode) if self.instrument == Instrument::Djembe && mode.ratio < 1.6 => {
+                let edge = ((r - 0.70) / 0.13).clamp(0.0, 1.0);
+                moves(mode, r) * (1.0 - 0.85 * edge)
+            }
             Some(mode) => moves(mode, r),
             // Each drawn mode stands for many, so no place leaves it out. There
             // are more of them that move near the rim.
@@ -941,6 +989,8 @@ impl Skin {
         }
         if self.instrument == Instrument::BassDrum {
             self.wash.strike(touch, r, bright, muffled);
+        } else {
+            self.wash.contact(self.instrument, self.rate, hardness, bright);
         }
         self.pull = (self.pull + velocity * velocity).min(MOST_PULL);
         // A stick that lands at the rim of a snare drum hits the hoop too.
@@ -1053,7 +1103,7 @@ impl Skin {
             skin += self
                 .rattle
                 .tick(skin, wires, [settings.snares, settings.tension, damp], &mut self.seed);
-        } else if self.instrument == Instrument::BassDrum {
+        } else if self.wash.active() {
             skin += self.wash.tick(push, keep * self.held, &mut self.seed);
         }
         self.parting.tick(skin)

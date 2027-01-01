@@ -410,3 +410,61 @@ fn a_chick_before_any_stroke_hisses() {
     }
     assert!(hiss > 0.0 && out > 0.0, "hiss {hiss}, out {out}");
 }
+
+/// Only the paired plates respond to the foot. A single plate rings
+/// the same with a stray pedal value as with the stand left open.
+#[test]
+fn the_single_plates_ignore_the_pedal() {
+    for instrument in [Instrument::Crash, Instrument::Ride] {
+        let open = Settings::usual(instrument);
+        let pressed = Settings { pedal: 1.0, ..open };
+        assert_eq!(Cymbal::rings(&open), Cymbal::rings(&pressed));
+        let a = play(&open, 0.8, 0.25);
+        let b = play(&pressed, 0.8, 0.25);
+        assert!(a == b);
+        assert!(level(&a, 0.1, 0.25) > -60.0);
+    }
+}
+
+/// Isolate the ride bell by subtracting an otherwise identical stroke.
+/// The lowest pair splits by six hertz and moves with the plate.
+#[test]
+fn the_bell_has_a_tuned_doublet() {
+    let tune = 0.75;
+    let settings = Settings {
+        tune,
+        ..Settings::usual(Instrument::Ride)
+    };
+    let mut full = Cymbal::new(48000.0, 7);
+    let mut plain = full;
+    let mut bands = [[0.0; 2]; 3];
+    for i in 0..48000 {
+        let hit = (i == 0).then_some(0.9);
+        let x = full.tick_with_colour(&settings, hit, 1.0) - plain.tick_with_colour(&settings, hit, 0.0);
+        for (pair, hz) in bands.iter_mut().zip([2399.0, 2405.0, 2480.0]) {
+            let (s, c) = (TAU * hz * tune * i as f32 / 48000.0).sin_cos();
+            pair[0] += s * x;
+            pair[1] += c * x;
+        }
+    }
+    let [a, b, off] = bands.map(|[s, c]| s.hypot(c));
+    assert!(a > b && b > 5.0 * off && b > 10.0, "{a} {b} {off}");
+}
+
+/// More wash adds high, diffuse energy behind an unchanged stick stroke.
+#[test]
+fn the_crash_has_a_wash() {
+    let settings = Settings::usual(Instrument::Crash);
+    let mut wet = Cymbal::new(48000.0, 9);
+    let mut dry = wet;
+    let mut diff = 0.0;
+    for i in 0..9600 {
+        let hit = (i == 0).then_some(1.0);
+        let x = wet.tick_with_colour(&settings, hit, 1.0);
+        let y = dry.tick_with_colour(&settings, hit, 0.0);
+        if i > 2400 {
+            diff += (x - y) * (x - y);
+        }
+    }
+    assert!(diff > 0.01);
+}

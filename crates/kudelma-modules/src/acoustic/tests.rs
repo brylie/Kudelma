@@ -4,7 +4,7 @@ use super::*;
 /// each sample as a knob of its own does.
 #[test]
 fn resting_knobs_wake_when_one_is_set() {
-    let params = DRUM.params;
+    let params = TOM.params;
     let index = params
         .iter()
         .position(|spec| spec.options.smooth_seconds > 0.0)

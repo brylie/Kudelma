@@ -7,7 +7,7 @@
 //! and v9, rr1 (CC0, 2026). See the tables in the parent module.
 //! The state variable filter is the existing one from A. Simper (2013).
 
-use super::Wires;
+use super::{Instrument, Wires};
 use crate::filter::{flushed, svf};
 use crate::noise::next_white;
 use crate::ring::{LN_1000, wakes};
@@ -165,6 +165,45 @@ impl Wash {
         Self {
             bands: [Band::new(); BANDS.len()],
         }
+    }
+
+    /// Small disordered vibrations under the hand, stick or mallet.
+    /// The lower band gives a little spread to the clear tones. Higher
+    /// bands lose energy faster. Times and weights are estimates from
+    /// isolated strokes, see the kit measurements in the drum spec.
+    pub(super) fn contact(&mut self, drum: Instrument, rate: f32, hardness: f32, bright: f32) {
+        let (base, seconds, levels) = match drum {
+            Instrument::Tom => (260.0, 0.63, [0.26, 0.17, 0.067, 0.028]),
+            Instrument::Timpani => (370.0, 1.15, [0.44, 0.32, 0.21, 0.084]),
+            Instrument::FrameDrum => (270.0, 0.78, [0.45, 0.29, 0.16, 0.095]),
+            Instrument::HandDrum => (360.0, 0.58, [0.38, 0.21, 0.086, 0.068]),
+            Instrument::Macho | Instrument::Hembra => (430.0, 0.43, [0.47, 0.24, 0.13, 0.086]),
+            Instrument::Dayan => (630.0, 0.31, [0.32, 0.26, 0.19, 0.105]),
+            Instrument::Bayan => (220.0, 0.46, [0.28, 0.15, 0.085, 0.045]),
+            _ => return,
+        };
+        let reach = 0.3 + hardness * bright;
+        for ((band, level), (hz, time)) in self.bands.iter_mut().zip(levels).zip([
+            (base, seconds),
+            (850.0, 0.46 * seconds),
+            (2450.0, 0.25 * seconds),
+            (6400.0, 0.12 * seconds),
+        ]) {
+            if hz >= rate * 0.45 {
+                *band = Band::new();
+                continue;
+            }
+            band.filter = svf::Coefficients::new(hz, 1.0, rate);
+            band.gain = (rate / hz).sqrt();
+            band.keeps = crate::exact::exp(-LN_1000 / (time * rate));
+            band.takes = level * bright * if hz > 1000.0 { reach * reach } else { reach };
+        }
+    }
+
+    /// The bass drum and the instruments with contact noise use this bank.
+    #[inline]
+    pub(super) fn active(&self) -> bool {
+        self.bands[0].gain != 0.0
     }
 
     /// The skin's pitch and ring time relative to the measured drum.

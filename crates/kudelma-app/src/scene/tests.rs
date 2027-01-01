@@ -475,13 +475,22 @@ fn targets_of(scene: &kudelma_canvas::Scene, m: &kudelma_canvas::ModuleView) -> 
     out
 }
 
-/// A row is a row of knobs only while a knob in it shows: Drum's Instrument
-/// list names itself below, level with Snares and Tension, on a snare drum,
-/// and above, as in a row of boxes, on a tom, which hides them (panels.md,
-/// rule 3).
+/// A list in a row of knobs names itself below only while a knob
+/// shows. Give Shaker a test row with a conditional Size knob.
 #[test]
 fn a_row_without_its_knobs_names_its_boxes_above() {
-    let d = &kudelma_modules::acoustic::DRUM;
+    use kudelma_core::{ModuleDescriptor, Panel, ParamSpec, Widget, param_index};
+    use kudelma_modules::acoustic::SHAKER;
+    const SETTINGS: &[ParamSpec] = &[
+        SHAKER.params[param_index!(SHAKER, "instrument")],
+        SHAKER.params[param_index!(SHAKER, "size")].shown_when("instrument", &[3]),
+    ];
+    const ROW: &[Widget] = &[Widget::select(0, 0, "instrument").wide(7), Widget::knob(7, 0, "size")];
+    let d = &ModuleDescriptor {
+        panel: Panel::new(10, 3, ROW),
+        params: SETTINGS,
+        ..SHAKER
+    };
     let side = |instrument: f32| {
         let mut values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
         values[d.param_index("instrument").expect("instrument")] = instrument;
@@ -493,12 +502,8 @@ fn a_row_without_its_knobs_names_its_boxes_above() {
             .expect("the list");
         list.kind.name_side()
     };
-    assert_eq!(
-        side(3.0),
-        kudelma_canvas::NameSide::Below,
-        "a snare drum shows its knobs"
-    );
-    assert_eq!(side(1.0), kudelma_canvas::NameSide::Above, "a tom hides them");
+    assert_eq!(side(3.0), kudelma_canvas::NameSide::Below, "the knob is visible");
+    assert_eq!(side(1.0), kudelma_canvas::NameSide::Above, "the knob is hidden");
 }
 
 /// A horizontal range in a row of dials names itself below, level with

@@ -96,6 +96,14 @@ Still open for the whole family: a held note that stands still where a recorded 
 
 [drums]: https://github.com/brylie/LoomDSP/pulls?q=is%3Apr+head%3Acodex%2Fdrums-against-recordings
 
+The browser offers each drum on its own. In the first listening round
+Brylie liked Kick, Snare, Hat, Djembe and Concert Bass Drum. The Tom sounded
+hollow, Rim lacked a crack and the cymbals had too many clear overtones.
+The other skins needed more body. The [kit comparison](../research/2027-01-01-kit-voices.md)
+covers the revised voices and CC0 strokes. Djembe and the Tin, Ge and Ke
+strokes of Tabla still have no recorded comparison. The rows above give
+the earlier measurements.
+
 The [drum specification](../design/drum.md#strikes-against-recordings) names the other takes used to fit each stroke. The body of a recording includes its room. On 2026-12-20 Brylie heard a separate trial of the frame drum and timpani as "a bell more than a drum" and the hand drum as "a bit more plastic than hitting an organic membrane". The three rows above still describe the earlier voices.
 
 ## Shaken (MT-ACOUS-08)
