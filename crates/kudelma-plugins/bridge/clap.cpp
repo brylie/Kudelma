@@ -80,7 +80,7 @@ struct PianoClap final : Instrument {
     }
 
     bool createEditor() {
-        view = openView(*this);
+        view = openView(*this, KeySource::window);
         if (!view) return false;
 #ifdef __linux__
         if (!timers->register_timer(host, 33, &timer)) {

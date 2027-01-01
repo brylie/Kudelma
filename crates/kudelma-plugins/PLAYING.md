@@ -13,6 +13,8 @@ Get the `Kudelma-Pianos` archive for a 64-bit Intel or AMD computer from [GitHub
 | Linux | `~/.clap/` | `~/.vst3/` |
 | Windows | `%LOCALAPPDATA%\Programs\Common\CLAP` | `%LOCALAPPDATA%\Programs\Common\VST3` |
 
+Some Windows hosts scan only the system VST3 folder. With administrator permission, move the whole **Kudelma Pianos.vst3** folder to `%COMMONPROGRAMFILES%\VST3` and rescan.
+
 Linux needs `libxcb`. The editor uses X11 or XWayland and the host's UI timer. You can also use your host's parameter controls. To uninstall, quit your host, remove the file or folder you copied and rescan.
 
 ## Install on an Apple Silicon Mac

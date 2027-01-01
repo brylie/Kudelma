@@ -19,6 +19,10 @@ your host supports. You do not need the Kudelma desktop app.
    account's folders, check its plug-in location settings. Add Kudelma
    Pianos as a stereo instrument and play from a MIDI keyboard or the editor.
 
+Some hosts scan only the system VST3 folder. With administrator permission,
+move the whole Kudelma Pianos.vst3 folder to %COMMONPROGRAMFILES%\VST3
+and rescan.
+
 Sustain uses CC64, soft pedal uses CC67 and sostenuto uses CC66.
 If Windows blocks a plug-in, leave your security settings on. Please
 report what happened, including your Windows version and host.

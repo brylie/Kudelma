@@ -3,8 +3,8 @@
 #include "piano.hpp"
 
 namespace piano {
-/// Native key codes are translated by each child window.
-enum class Key { next, previous, less, more, minimum, maximum, press };
+/// Entry from a neighbouring control or reactivation of the same editor.
+enum class Focus { first, last, current };
 
 /// Each instance owns its pixels, contact and automation gesture.
 class Panel {
@@ -16,6 +16,8 @@ public:
     void move(int x, int y, bool fine);
     void release();
     void blur();
+    void enter(Focus where);
+    bool atBoundary(Key action) const;
     bool key(Key action, bool fine);
 
     /// Return true when the host needs to present new pixels.
@@ -34,6 +36,7 @@ private:
     Snapshot drawn;
     bool firstPaint = true;
     bool playing = false;
+    bool focused = false;
     int touch = -1, focus = -1, lastX = 0, lastY = 0;
     Param drag = count;
     double start = 0;

@@ -15,8 +15,9 @@ HINSTANCE module() { return reinterpret_cast<HINSTANCE>(&__ImageBase); }
 
 struct Window {
     Panel panel;
+    KeySource keysFrom;
     HWND child = nullptr;
-    explicit Window(Surface &s) : panel(s) {}
+    Window(Surface &s, KeySource source) : panel(s), keysFrom(source) {}
 
     void paint(HDC dc) {
         BITMAPINFO bitmap{};
@@ -53,9 +54,16 @@ struct Window {
         if (!self) return DefWindowProcW(hwnd, msg, w, l);
         auto &panel = self->panel;
         switch (msg) {
-            case WM_GETDLGCODE: return DLGC_WANTARROWS | DLGC_WANTTAB;
+            case WM_GETDLGCODE: {
+                if (self->keysFrom == KeySource::host) return 0;
+                bool back = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+                int flags = DLGC_WANTARROWS;
+                if (!panel.atBoundary(back ? Key::previous : Key::next)) flags |= DLGC_WANTTAB;
+                if (w == VK_RETURN) flags |= DLGC_WANTMESSAGE;
+                return flags;
+            }
             case WM_KEYDOWN:
-                if (!self->key(w, (GetKeyState(VK_SHIFT) & 0x8000) != 0))
+                if (self->keysFrom == KeySource::host || !self->key(w, (GetKeyState(VK_SHIFT) & 0x8000) != 0))
                     return DefWindowProcW(hwnd, msg, w, l);
                 break;
             case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
@@ -72,6 +80,7 @@ struct Window {
                 if (GetCapture() == hwnd) ReleaseCapture();
                 break;
             case WM_CAPTURECHANGED: panel.release(); break;
+            case WM_SETFOCUS: panel.enter(Focus::current); break;
             case WM_KILLFOCUS: panel.blur(); break;
             case WM_ERASEBKGND: return 1;
             case WM_PRINTCLIENT: self->paint(reinterpret_cast<HDC>(w)); return 0;
@@ -100,7 +109,14 @@ struct Window {
 };
 } // namespace
 
-void *openView(Surface &surface) { return new (std::nothrow) Window(surface); }
+void *openView(Surface &surface, KeySource source) { return new (std::nothrow) Window(surface, source); }
+
+bool keyView(void *view, Key action, bool fine) {
+    auto *win = static_cast<Window *>(view);
+    if (!win->child || !win->panel.key(action, fine)) return false;
+    InvalidateRect(win->child, nullptr, FALSE);
+    return true;
+}
 
 bool attachView(void *view, void *parent) {
     auto *win = static_cast<Window *>(view);

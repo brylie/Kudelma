@@ -91,6 +91,8 @@ Only the host UI thread owns editor windows. The Mac editor uses AppKit. Linux a
 
 On Windows the host dispatches messages to a child window and its timer. On Linux a private XCB connection handles [XEmbed](https://specifications.freedesktop.org/xembed-spec/latest-single/) events. CLAP uses the host timer extension. VST3 takes the [host run loop](https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical%2BDocumentation/Provide%2BA%2BRunloop%2BOn%2BLinux/Index.html) from the frame or the factory context. Closing the editor unregisters its timer.
 
+CLAP reads keys from the native window. VST3 uses the host's [view callbacks](https://github.com/steinbergmedia/vst3_pluginterfaces/blob/4f547e8e102b47de4a8b8aaf343c73b700786372/gui/iplugview.h) so the host can keep its shortcuts. A key press edits the focused control once. Its release acknowledges the key without repeating the edit.
+
 ## Threads
 
 Why the audio thread must never allocate, lock, or wait: [Real-time safety](../learn/real-time-safety.md). Why loops run one sample at a time: [Feedback loops and the unit delay](../learn/feedback-loops.md).

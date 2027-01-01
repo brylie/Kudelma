@@ -7,10 +7,15 @@ enum class Mouse { down, drag, up };
 struct Parent {
     xcb_connection_t *display = xcb_connect(nullptr, nullptr);
     xcb_window_t parent = 0, child = 0;
+    xcb_atom_t embed = 0;
     uint32_t time = 1000;
 
     Parent() {
         REQUIRE(display && !xcb_connection_has_error(display));
+        auto atom = xcb_intern_atom_reply(display,xcb_intern_atom(display,0,7,"_XEMBED"),nullptr);
+        REQUIRE(atom);
+        embed = atom->atom;
+        std::free(atom);
         auto screen = xcb_setup_roots_iterator(xcb_get_setup(display)).data;
         parent = xcb_generate_id(display);
         auto create = xcb_create_window_checked(display, XCB_COPY_FROM_PARENT, parent, screen->root,
@@ -19,6 +24,36 @@ struct Parent {
         REQUIRE(!xcb_request_check(display,xcb_map_window_checked(display,parent)));
     }
     ~Parent() { xcb_disconnect(display); }
+
+    /// Act as an XEmbed host on a connection independent of the child.
+    template<class Host>
+    void message(Host &x, uint32_t type, uint32_t detail = 0) {
+        xcb_client_message_event_t e{};
+        e.response_type = XCB_CLIENT_MESSAGE;
+        e.window = child;
+        e.type = embed;
+        e.format = 32;
+        e.data.data32[1] = type;
+        e.data.data32[2] = detail;
+        auto sent = xcb_send_event_checked(display,0,child,0,reinterpret_cast<const char *>(&e));
+        REQUIRE(!xcb_request_check(display,sent));
+        x.tick();
+    }
+
+    /// A boundary Tab has to reach the parent even when it has no siblings.
+    void expectFocus(uint32_t type) {
+        auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        do {
+            auto event = xcb_poll_for_event(display);
+            if (!event) continue;
+            auto *e = reinterpret_cast<xcb_client_message_event_t *>(event);
+            bool received = (event->response_type & 0x7f) == XCB_CLIENT_MESSAGE &&
+                e->type == embed && e->window == parent && e->data.data32[1] == type;
+            std::free(event);
+            if (received) return;
+        } while (std::chrono::steady_clock::now() < deadline);
+        REQUIRE(false);
+    }
 
     /// The two connections are independent. Wait for the mapped child, then
     /// let the registered host timer deliver the expose event.
@@ -144,6 +179,19 @@ void editor(Host &x, const char *folder, const std::string &name, Chunk initial)
         x.flush();
     };
     capture(host.read(x),folder,name);
+#ifdef __linux__
+    // A modal dialog cancels the gesture and blocks new input until it closes.
+    mouse(Mouse::down,60,220);
+    host.message(x,10);
+    x.flush();
+    REQUIRE(x.actions.size() == 2 && x.actions[0].second == 0 && x.actions[1].second == 2);
+    x.actions.clear();
+    mouse(Mouse::drag,60,180);
+    mouse(Mouse::down,130,124);
+    mouse(Mouse::up,130,124);
+    REQUIRE(x.actions.empty() && x.getValue(model) == 0. && x.getValue(lid) == 0.5);
+    host.message(x,11);
+#endif
     mouse(Mouse::down,60,220);
     mouse(Mouse::drag,60,190);
     auto coarse = x.getValue(lid);
@@ -153,6 +201,40 @@ void editor(Host &x, const char *folder, const std::string &name, Chunk initial)
     mouse(Mouse::up,60,188);
     REQUIRE(x.actions.size() == 4 && x.actions[0].second == 0 && x.actions[3].second == 2);
     x.actions.clear();
+    auto saved = x.getValue(lid);
+    if constexpr (std::is_same_v<Host, VstHost>) {
+#ifdef _WIN32
+        SendMessageW(host.child,WM_KEYDOWN,VK_UP,0);
+        REQUIRE(x.actions.empty() && x.getValue(lid) == saved);
+#endif
+        x.keyboard();
+#ifdef __linux__
+        // Enter at the first control, then leave backwards. Restore the last
+        // control after focus loss and leave forwards.
+        host.message(x,4,1);
+        REQUIRE(x.view->onKeyDown(0,KEY_TAB,kShiftKey) == kResultTrue);
+        REQUIRE(x.view->onKeyUp(0,KEY_TAB,0) == kResultTrue);
+        host.expectFocus(7);
+        host.message(x,4,2);
+        host.message(x,5);
+        host.message(x,4,0);
+        REQUIRE(x.view->onKeyDown(0,KEY_TAB,0) == kResultTrue);
+        REQUIRE(x.view->onKeyUp(0,KEY_TAB,0) == kResultTrue);
+        host.expectFocus(6);
+#endif
+        x.set(lid,saved);
+    }
+#ifdef _WIN32
+    else {
+        REQUIRE(SendMessageW(host.child,WM_GETDLGCODE,VK_RETURN,0) & DLGC_WANTMESSAGE);
+        REQUIRE(!(SendMessageW(host.child,WM_GETDLGCODE,VK_ESCAPE,0) & DLGC_WANTMESSAGE));
+        SendMessageW(host.child,WM_KEYDOWN,VK_RETURN,0);
+        x.flush();
+        x.verify(lid);
+        REQUIRE(x.getValue(lid) == 0.5);
+        x.set(lid,saved);
+    }
+#endif
     mouse(Mouse::down,130,124);
     mouse(Mouse::up,130,124);
     x.verify(model);

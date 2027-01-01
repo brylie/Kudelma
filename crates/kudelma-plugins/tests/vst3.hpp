@@ -261,9 +261,37 @@ struct VstHost : Handler {
         silent = (stereo.silenceFlags & 3) == 3;
         bus.collect(dest);
     }
+    /// Drive the focused Lid through the public host callbacks, including repeats.
+    void keyboard() {
+        REQUIRE(view->onKeyDown(0, KEY_UP, kCommandKey) == kResultFalse);
+        REQUIRE(view->onKeyUp(0, KEY_UP, 0) == kResultFalse);
+        REQUIRE(view->onKeyDown('x', 0, 0) == kResultFalse && actions.empty());
+        REQUIRE(view->onKeyDown(0, KEY_TAB, 0) == kResultTrue);
+        REQUIRE(view->onKeyUp(0, KEY_TAB, 0) == kResultTrue);
+        REQUIRE(view->onKeyDown('\t', 0, kShiftKey) == kResultTrue);
+        REQUIRE(view->onKeyUp('\t', 0, 0) == kResultTrue);
+        double before = getValue(lid);
+        REQUIRE(view->onKeyDown(0, KEY_DOWN, kShiftKey) == kResultTrue);
+        REQUIRE(view->onKeyUp(0, KEY_DOWN, 0) == kResultTrue);
+        verify(lid);
+        REQUIRE(std::abs(getValue(lid) - (before - 0.002)) < 0.00001);
+        REQUIRE(view->onKeyDown(' ', 0, 0) == kResultTrue);
+        REQUIRE(view->onKeyUp(' ', 0, 0) == kResultTrue);
+        verify(lid);
+        REQUIRE(getValue(lid) == 0.5);
+        for (int i = 0; i < 2; ++i) {
+            REQUIRE(view->onKeyDown(0, KEY_UP, 0) == kResultTrue);
+            verify(lid);
+        }
+        REQUIRE(view->onKeyUp(0, KEY_UP, 0) == kResultTrue);
+        REQUIRE(view->onKeyUp(0, KEY_UP, 0) == kResultFalse && actions.empty());
+        REQUIRE(std::abs(getValue(lid) - 0.54) < 0.00001);
+    }
+
     void open(void *parent) {
         view = controller->createView(ViewType::kEditor);
         REQUIRE(view);
+        REQUIRE(view->onKeyDown(0, KEY_TAB, 0) == kResultFalse);
         ViewRect rect{};
         REQUIRE(view->getSize(&rect) == kResultOk && rect.getWidth() == int32(width) && rect.getHeight() == int32(height));
 #if defined(__linux__)
@@ -280,6 +308,7 @@ struct VstHost : Handler {
     }
     void close() {
         REQUIRE(view->removed() == kResultOk);
+        REQUIRE(view->onKeyDown(0, KEY_TAB, 0) == kResultFalse);
         REQUIRE(view->setFrame(nullptr) == kResultOk && view->release() == 0);
 #ifdef __linux__
         REQUIRE(!frame.timer && frame.refs == 1);

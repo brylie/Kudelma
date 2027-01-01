@@ -5,6 +5,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #endif
 #include <pluginterfaces/base/ibstream.h>
+#include <pluginterfaces/base/keycodes.h>
 #include <pluginterfaces/gui/iplugview.h>
 #include <pluginterfaces/vst/ivstaudioprocessor.h>
 #include <pluginterfaces/vst/ivsteditcontroller.h>
@@ -92,6 +93,18 @@ class View final : public IPlugView {
     Surface &surface;
     IEditController *owner;
     void *view = nullptr;
+    std::array<bool, KEY_ENTER + 1> handled{};
+
+    /// Some hosts send an ASCII character without a virtual key code.
+    static int16 virtualKey(char16 text, int16 code) {
+        if (code) return code;
+        switch (text) {
+            case '\t': return KEY_TAB;
+            case ' ': return KEY_SPACE;
+            case '\r': case '\n': return KEY_RETURN;
+            default: return 0;
+        }
+    }
 #ifdef __linux__
     Loop frame;
     Timer *timer = nullptr;
@@ -143,7 +156,7 @@ public:
 #ifdef __linux__
         if (!activeLoop()) return kResultFalse;
 #endif
-        view = openView(surface);
+        view = openView(surface, KeySource::host);
         if (!view) return kResultFalse;
         if (!attachView(view, parent)) { removed(); return kResultFalse; }
 #ifdef __linux__
@@ -158,11 +171,36 @@ public:
 #endif
         if (view) closeView(view);
         view = nullptr;
+        handled.fill(false);
         return kResultOk;
     }
     tresult PLUGIN_API onWheel(float) override { return kResultFalse; }
-    tresult PLUGIN_API onKeyDown(char16, int16, int16) override { return kResultFalse; }
-    tresult PLUGIN_API onKeyUp(char16, int16, int16) override { return kResultFalse; }
+    /// Leave host shortcuts and keys outside the active control with the DAW.
+    tresult PLUGIN_API onKeyDown(char16 text, int16 code, int16 modifiers) override {
+        if (!view || (modifiers & ~kShiftKey)) return kResultFalse;
+        bool fine = modifiers & kShiftKey;
+        Key action;
+        code = virtualKey(text, code);
+        switch (code) {
+            case KEY_TAB: action = fine ? Key::previous : Key::next; break;
+            case KEY_LEFT: case KEY_DOWN: action = Key::less; break;
+            case KEY_RIGHT: case KEY_UP: action = Key::more; break;
+            case KEY_HOME: action = Key::minimum; break;
+            case KEY_END: action = Key::maximum; break;
+            case KEY_SPACE: case KEY_RETURN: case KEY_ENTER: action = Key::press; break;
+            default: return kResultFalse;
+        }
+        if (!keyView(view, action, fine)) return kResultFalse;
+        handled[code] = true;
+        return kResultTrue;
+    }
+    /// Pair only consumed keys. All edits, including repeats, happen on key down.
+    tresult PLUGIN_API onKeyUp(char16 text, int16 code, int16) override {
+        code = virtualKey(text, code);
+        if (code <= 0 || code > KEY_ENTER || !handled[code]) return kResultFalse;
+        handled[code] = false;
+        return kResultTrue;
+    }
     tresult PLUGIN_API getSize(ViewRect *size) override {
         if (!size) return kInvalidArgument;
         *size = ViewRect(0, 0, width, height);
@@ -172,7 +210,10 @@ public:
         return size && size->getWidth() == int32(width) && size->getHeight() == int32(height)
             ? kResultTrue : kResultFalse;
     }
-    tresult PLUGIN_API onFocus(TBool) override { return kResultOk; }
+    tresult PLUGIN_API onFocus(TBool focused) override {
+        if (!focused) handled.fill(false);
+        return kResultOk;
+    }
     tresult PLUGIN_API setFrame(IPlugFrame *next) override {
 #ifdef __linux__
         stopTimer();

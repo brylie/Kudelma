@@ -106,6 +106,11 @@ void arc(CGFloat x, CGFloat y, CGFloat r, double amount, NSColor *ink) {
 @implementation KPButton
 - (BOOL)isFlipped { return YES; }
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+#ifdef KP_VST3
+- (BOOL)acceptsFirstResponder { return YES; }
+// VST3 routes the keystroke through IPlugView after checking host shortcuts.
+- (void)keyDown:(NSEvent *)event { [self.nextResponder keyDown:event]; }
+#endif
 - (void)drawRect:(NSRect)dirty {
     bool selected = self.state == NSControlStateValueOn;
     auto ink = selected ? gold : ivory;
@@ -195,18 +200,22 @@ void arc(CGFloat x, CGFloat y, CGFloat r, double amount, NSColor *ink) {
 }
 - (void)mouseUp:(NSEvent *)event { [self finishDrag]; }
 - (void)keyDown:(NSEvent *)event {
+#ifdef KP_CLAP
     if (!_surface) return;
-    double amount = event.modifierFlags & NSEventModifierFlagShift ? 0.002 : 0.02;
-    double value = self.doubleValue;
+    Key action;
     switch (event.keyCode) {
-        case 123: case 125: value -= amount; break;
-        case 124: case 126: value += amount; break;
-        case 115: value = 0; break;
-        case 119: value = 1; break;
-        case 49: value = self.isPedal ? (value > 0 ? 0. : 1.) : kp_default(uint32_t(self.tag)); break;
+        case 123: case 125: action = Key::less; break;
+        case 124: case 126: action = Key::more; break;
+        case 115: action = Key::minimum; break;
+        case 119: action = Key::maximum; break;
+        case 49: action = Key::press; break;
         default: [super keyDown:event]; return;
     }
-    [self adjust:value];
+    bool fine = event.modifierFlags & NSEventModifierFlagShift;
+    [self adjust:keyValue(action, Param(self.tag), self.doubleValue, fine)];
+#else
+    [self.nextResponder keyDown:event];
+#endif
 }
 - (void)drawRect:(NSRect)dirty {
     double v = self.doubleValue;
@@ -540,11 +549,35 @@ void arc(CGFloat x, CGFloat y, CGFloat r, double amount, NSColor *ink) {
 
 namespace piano {
 /// Keep the Cocoa object alive between the two explicit host callbacks.
-void *openView(Surface &surface) {
+void *openView(Surface &surface, KeySource) {
     if (!NSThread.isMainThread) return nullptr;
     KPPanel *view = [[KPPanel alloc] initWithSurface:&surface];
     view.hidden = YES;
     return (__bridge_retained void *)view;
+}
+
+/// Follow the editor's control order and leave shortcuts outside it to the host.
+bool keyView(void *opaque, Key action, bool fine) {
+    KPPanel *panel = (__bridge KPPanel *)opaque;
+    if (!panel.window || panel.hidden) return false;
+    auto controls = panel.subviews;
+    NSResponder *responder = panel.window.firstResponder;
+    NSUInteger index = [controls indexOfObjectIdenticalTo:(id)responder];
+    if (action == Key::next || action == Key::previous) {
+        NSInteger step = action == Key::next ? 1 : -1;
+        NSInteger start = step > 0 ? -1 : NSInteger(controls.count);
+        NSInteger next = (index == NSNotFound ? start : NSInteger(index)) + step;
+        if (next < 0 || NSUInteger(next) >= controls.count) return false;
+        return [panel.window makeFirstResponder:controls[next]];
+    }
+    if (index == NSNotFound) return false;
+    if ([responder isKindOfClass:KPTrim.class]) {
+        KPTrim *dial = (KPTrim *)responder;
+        return [dial adjust:keyValue(action, Param(dial.tag), dial.doubleValue, fine)];
+    }
+    if (action != Key::press || ![responder isKindOfClass:KPButton.class]) return false;
+    [(KPButton *)responder performClick:nil];
+    return true;
 }
 
 /// Stop timers and pending gestures before releasing the controls.

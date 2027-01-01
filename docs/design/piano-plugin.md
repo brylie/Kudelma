@@ -57,6 +57,7 @@ The host, the bundle properties and the VST3 class description report the numeri
 - [x] The processing path uses fixed storage. All 88 keys play at once with finite output and a release reaches silence within the reported tail.
 - [x] The headless release test loads both bundles, checks their versions and compares their output and saved controls without opening a window or an audio device.
 - [x] On Linux and Windows the release job loads the two formats from the unpacked download and exercises both editors, including closing one with a key down.
+- [x] A VST3 host can move focus with Tab and adjust a dial with its arrow keys. One press gives one change. The editor leaves host shortcuts alone.
 - [ ] Manual, in a Linux and a Windows DAW, rescan, play, automate a dial, save the project and reopen it in each format.
 
 ## Outside this instrument

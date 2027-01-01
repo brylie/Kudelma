@@ -138,8 +138,25 @@ struct Surface {
     virtual void wake() {}
 };
 
+/// VST3 hosts deliver keys through IPlugView. CLAP uses the child window.
+enum class KeySource { host, window };
+enum class Key { next, previous, less, more, minimum, maximum, press };
+
+/// Use the same steps on the native Mac sliders and the portable controls.
+inline double keyValue(Key action, Param id, double value, bool fine) {
+    switch (action) {
+        case Key::minimum: return 0;
+        case Key::maximum: return 1;
+        case Key::less: return value - (fine ? 0.002 : 0.02);
+        case Key::more: return value + (fine ? 0.002 : 0.02);
+        case Key::press: return id == damper || id == soft ? double(value == 0.) : kp_default(id);
+        default: return value;
+    }
+}
+
 /// Native editor entry points. The caller keeps its surface alive until close.
-void *openView(Surface &);
+void *openView(Surface &, KeySource);
+bool keyView(void *view, Key action, bool fine);
 void closeView(void *);
 bool attachView(void *view, void *parent);
 void showView(void *view, bool visible);

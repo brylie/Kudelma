@@ -243,6 +243,12 @@ jobs:
             "$PYTHON" scripts/package_pianos.py
           fi
 
+      # Use a separate output directory. The archive above always contains
+      # the normal plug-ins and never needs the sanitizer runtime.
+      - name: Check Linux piano adapters with ASan and UBSan
+        if: github.event_name == 'workflow_dispatch' && matrix.os == 'linux'
+        run: xvfb-run -a "$PYTHON" crates/kudelma-plugins/tools/build.py --sanitize
+
       # Installs the packed download into a temporary home, starts the app
       # from its menu entry on a virtual screen, and uninstalls it.
       - name: Check the Linux install

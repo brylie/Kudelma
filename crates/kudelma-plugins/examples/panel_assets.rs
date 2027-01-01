@@ -1,6 +1,6 @@
 //! Bake the two photographs and Inter glyphs into the Linux and Windows editors.
 //! A single CLAP file can move between machines without a resource directory.
-use std::io::{BufWriter, Cursor, Write};
+use std::io::{BufWriter, Cursor, Error, ErrorKind, Write};
 
 use swash::{
     FontRef,
@@ -82,7 +82,9 @@ fn typeface(out: &mut impl Write) -> std::io::Result<()> {
 
 /// Generate one private C++ include. No font or PNG decoder runs in the host.
 fn main() -> std::io::Result<()> {
-    let path = std::env::args_os().nth(1).expect("output header path");
+    let path = std::env::args_os()
+        .nth(1)
+        .ok_or_else(|| Error::new(ErrorKind::InvalidInput, "usage: panel_assets OUTPUT_HEADER"))?;
     let mut out = BufWriter::new(std::fs::File::create(path)?);
     artwork(&mut out, "grandArt", include_bytes!("../resources/grand.png"))?;
     artwork(&mut out, "uprightArt", include_bytes!("../resources/upright.png"))?;

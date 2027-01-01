@@ -113,6 +113,7 @@ void Panel::play(int x, int y) {
 
 void Panel::press(int x, int y, bool twice) {
     release();
+    focused = true;
     for (int i = 0; i < total; ++i) {
         auto [box, id, label] = controls[i];
         if (!box.has(x, y)) continue;
@@ -155,35 +156,38 @@ void Panel::release() {
 
 void Panel::blur() {
     release();
-    focus = -1;
+    focused = false;
+}
+
+/// Losing window focus hides the ring but keeps the last control for re-entry.
+void Panel::enter(Focus where) {
+    focused = true;
+    if (where == Focus::first) focus = 0;
+    if (where == Focus::last) focus = total - 1;
+}
+
+/// Let the host continue tabbing outside the instrument at either end.
+bool Panel::atBoundary(Key action) const {
+    if (!focused || drag != count || playing) return false;
+    return (action == Key::previous && focus == 0) || (action == Key::next && focus == total - 1);
 }
 
 bool Panel::key(Key k, bool fine) {
     if (drag != count || playing) return false;
     if (k == Key::next || k == Key::previous) {
-        if (focus < 0) focus = k == Key::next ? 0 : total - 1;
-        else focus = (focus + (k == Key::next ? 1 : total - 1)) % total;
+        if (atBoundary(k)) return false;
+        if (!focused || focus < 0) enter(k == Key::next ? Focus::first : Focus::last);
+        else focus += k == Key::next ? 1 : -1;
         return true;
     }
-    if (focus < 0) return false;
+    if (!focused || focus < 0) return false;
     if (focus < buttons) {
         if (k != Key::press) return false;
         click();
         return true;
     }
     Param id = controls[focus].id;
-    double value = kp_get(surface.state, id);
-    switch (k) {
-        case Key::minimum: value = 0; break;
-        case Key::maximum: value = 1; break;
-        case Key::less: value -= fine ? 0.002 : 0.02; break;
-        case Key::more: value += fine ? 0.002 : 0.02; break;
-        case Key::press:
-            value = id == damper || id == soft ? double(value == 0.) : kp_default(id);
-            break;
-        default: return false;
-    }
-    change(id, value);
+    change(id, keyValue(k, id, kp_get(surface.state, id), fine));
     return true;
 }
 
@@ -193,7 +197,7 @@ bool Panel::refresh() {
     for (uint32_t i = 0; i < count; ++i) next.values[i] = kp_get(surface.state, i);
     for (uint32_t i = 0; i < keys; ++i) next.held[i] = kp_held(surface.state, first + i) > 0;
     for (uint32_t i = 0; i < next.pedals.size(); ++i) next.pedals[i] = kp_pedal(surface.state, i);
-    next.focus = focus;
+    next.focus = focused ? focus : -1;
     if (!firstPaint && next == drawn) return false;
     firstPaint = false;
     drawn = next;
@@ -348,7 +352,7 @@ void Panel::draw() {
     p.text(shortScale ? "Upright Piano" : "Concert Grand", 24, 88, title, ivory);
     bool active[] = {!shortScale, shortScale, v[voicing] < .5, v[voicing] >= .5, false, false, v[bypass] >= .5};
     for (int i = 0; i < buttons; ++i)
-        p.button(controls[i].box, controls[i].label, active[i], focus == i);
+        p.button(controls[i].box, controls[i].label, active[i], drawn.focus == i);
     p.fill({0,hero,width,130}, 0x242d2d, 0x171f20);
     p.fill({0,hero,width,1}, bronze, bronze);
     p.fill({592,178,1,92}, rail, rail);
@@ -358,10 +362,10 @@ void Panel::draw() {
         auto percent = std::to_string(int(std::round(100 * v[id]))) + "%";
         if (id == damper || id == soft) {
             Text label = id == soft && !shortScale ? "Una corda" : names[id];
-            p.pedal(c.box.y, v[id], drawn.pedals[id == soft], label, percent, focus == i);
+            p.pedal(c.box.y, v[id], drawn.pedals[id == soft], label, percent, drawn.focus == i);
         } else {
             int x = c.box.x + c.box.w / 2;
-            p.dial(x, 208, v[id], focus == i);
+            p.dial(x, 208, v[id], drawn.focus == i);
             p.text(percent, x, 248, small, gold, true);
             p.text(names[id], x, 267, normal, ivory, true);
         }

@@ -21,6 +21,7 @@
 #include <span>
 #include <string>
 #include <limits>
+#include <type_traits>
 #include <clap/entry.h>
 #include <clap/factory/plugin-factory.h>
 #include <clap/ext/gui.h>
@@ -28,6 +29,7 @@
 #include <clap/ext/state.h>
 #include <clap/ext/tail.h>
 #include <pluginterfaces/base/ibstream.h>
+#include <pluginterfaces/base/keycodes.h>
 #include <pluginterfaces/gui/iplugview.h>
 #include <pluginterfaces/vst/ivstaudioprocessor.h>
 #include <pluginterfaces/vst/ivsteditcontroller.h>
@@ -581,12 +583,16 @@ void editor(Host &x, NSString *folder, NSString *name, Chunk initial) {
     x.flush(); x.verify(lid);
     REQUIRE(x.getValue(lid) == 0.5);
     // Repeated keyboard changes also work between two display updates.
-    for (int i = 0; i < 2; ++i) {
-        auto event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
-              modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil
-              characters:@"" charactersIgnoringModifiers:@"" isARepeat:i != 0 keyCode:126];
-        [dial keyDown:event];
-        x.flush(); x.verify(lid);
+    if constexpr (std::is_same_v<Host, VstHost>) {
+        x.keyboard();
+    } else {
+        for (int i = 0; i < 2; ++i) {
+            auto event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+                  modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil
+                  characters:@"" charactersIgnoringModifiers:@"" isARepeat:i != 0 keyCode:126];
+            [dial keyDown:event];
+            x.flush(); x.verify(lid);
+        }
     }
     REQUIRE(std::abs(x.getValue(lid) - 0.54) < 0.00001);
     press(dial,NSEventTypeLeftMouseDown,50,45,0,2);

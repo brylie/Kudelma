@@ -20,6 +20,7 @@ MINIMUM = "13.0"
 MAC = sys.platform == "darwin"
 WINDOWS = sys.platform == "win32"
 FRAMEWORKS = ["-framework", "AppKit", "-framework", "CoreFoundation", "-framework", "Security"]
+SANITIZERS = "-fsanitize=address,undefined"
 
 
 def run(*cmd):
@@ -99,7 +100,7 @@ def compiler(sanitize, version):
         flags += [
             "-O1",
             "-g",
-            "-fsanitize=address,undefined",
+            SANITIZERS,
             "-fno-sanitize-recover=all",
             "-fno-omit-frame-pointer",
         ]
@@ -231,8 +232,12 @@ def make_native(fmt, stage, flags, library, version, editor):
         symbols = ["clap_entry"] if fmt == "clap" else ["GetPluginFactory", "ModuleEntry", "ModuleExit"]
         exports = stage / (fmt + ".map")
         exports.write_text("{ global: " + "; ".join(symbols) + "; local: *; };\n")
+        link = ["-Xlinker", "--version-script=" + str(exports)]
+        # Clang links the sanitizer runtime into the test host. The plug-ins
+        # resolve its symbols when the host loads them.
+        if SANITIZERS not in flags:
+            link.append("-Wl,-z,defs")
         # Rust's static archive can still contain the standard library's DWARF.
-        link = ["-Wl,-z,defs", "-Xlinker", "--version-script=" + str(exports)]
         if "-g" not in flags:
             link.append("-Wl,--strip-debug")
         run(*flags, "-shared", f"bridge/{fmt}.cpp", *editor, library, *LINUX_LIBS, *link, "-o", executable)
