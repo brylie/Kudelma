@@ -70,15 +70,24 @@ test("a Windows download is optional and must be the project's own file", () => 
   assert.equal(selectRelease([item]), undefined);
 });
 
-/** The two disk images have different destinations on the same Mac. */
-test("the app download never points to the piano plug-ins", () => {
+/** The app and piano archives have the same extensions on each system. */
+test("the app downloads never point to the piano plug-ins", () => {
   const item = release("0.3.0", "dmg");
-  const app = item.assets[0];
-  const name = "Kudelma-Pianos-0.3.0-macos-arm64.dmg";
-  item.assets.unshift({ ...app, name, browser_download_url: `${releasesUrl}/download/v0.3.0/${name}` });
-  assert.equal(selectRelease([item]).mac, app);
-  app.state = "starter";
-  assert.equal(selectRelease([item]).mac, undefined);
+  const asset = (name) => ({
+    ...item.assets[0], name, browser_download_url: `${releasesUrl}/download/v0.3.0/${name}`,
+  });
+  const [mac, linux] = item.assets;
+  const windows = asset("Kudelma-0.3.0-windows-x86_64.zip");
+  item.assets.push(windows);
+  for (const [platform, app] of Object.entries({ mac, linux, windows })) {
+    item.assets.unshift(asset(app.name.replace("Kudelma-", "Kudelma-Pianos-")));
+    assert.equal(selectRelease([item])[platform], app);
+    app.state = "starter";
+    assert.equal(selectRelease([item])[platform], undefined);
+    app.state = "uploaded";
+  }
+  for (const app of [mac, linux, windows]) app.state = "starter";
+  assert.equal(selectRelease([item]), undefined);
 });
 
 /** Check both archive formats and never infer signing from a macOS file alone. */

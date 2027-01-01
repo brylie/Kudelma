@@ -282,7 +282,7 @@ description = "Fetch and verify only the pinned CLAP and VST3 interface headers 
 run = "python crates/kudelma-plugins/tools/headers.py --fetch"
 
 [tasks.plugins]
-description = "Build and test the CLAP and VST3 pianos on an Apple Silicon Mac after plugins-sdk"
+description = "Build and test the native CLAP and VST3 pianos after plugins-sdk"
 run = "python crates/kudelma-plugins/tools/build.py --test"
 
 [tasks.piano-player]

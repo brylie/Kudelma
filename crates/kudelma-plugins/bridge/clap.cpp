@@ -9,9 +9,23 @@
 #include <clap/ext/params.h>
 #include <clap/ext/state.h>
 #include <clap/ext/tail.h>
+#ifdef __linux__
+#include <clap/ext/timer-support.h>
+#endif
 
 namespace {
 using namespace piano;
+#if defined(__linux__)
+constexpr auto windowAPI = CLAP_WINDOW_API_X11;
+void *parentHandle(const clap_window_t &w) { return reinterpret_cast<void *>(uintptr_t(w.x11)); }
+#elif defined(_WIN32)
+constexpr auto windowAPI = CLAP_WINDOW_API_WIN32;
+void *parentHandle(const clap_window_t &w) { return w.win32; }
+#else
+constexpr auto windowAPI = CLAP_WINDOW_API_COCOA;
+void *parentHandle(const clap_window_t &w) { return w.cocoa; }
+#endif
+
 using Plugin = const clap_plugin_t *;
 using In = const clap_input_events_t *;
 using Out = const clap_output_events_t *;
@@ -42,6 +56,10 @@ struct PianoClap final : Instrument {
     const clap_host_t *host;
     const clap_host_params_t *parameters = nullptr;
     void *view = nullptr;
+#ifdef __linux__
+    const clap_host_timer_support_t *timers = nullptr;
+    clap_id timer = CLAP_INVALID_ID;
+#endif
     std::array<Token, 128> tokens{};
     // The host can run out of event space on a dense re-strike. Two
     // full MIDI keyboards fit here without allocating on the audio thread.
@@ -51,12 +69,47 @@ struct PianoClap final : Instrument {
     uint32_t quiet = 0;
 
     explicit PianoClap(const clap_host_t *h) : host(h) {}
-    ~PianoClap() override { if (view) closeView(view); }
+    ~PianoClap() override { destroyEditor(); }
+
+    bool hasEditor() const {
+#ifdef __linux__
+        return timers && timers->register_timer && timers->unregister_timer;
+#else
+        return true;
+#endif
+    }
+
+    bool createEditor() {
+        view = openView(*this);
+        if (!view) return false;
+#ifdef __linux__
+        if (!timers->register_timer(host, 33, &timer)) {
+            closeView(view);
+            view = nullptr;
+            return false;
+        }
+#endif
+        return true;
+    }
+
+    void destroyEditor() {
+        if (!view) return;
+#ifdef __linux__
+        timers->unregister_timer(host, timer);
+        timer = CLAP_INVALID_ID;
+#endif
+        closeView(view);
+        view = nullptr;
+    }
 
     /// The host provides its extensions only after creation has returned.
     bool init() {
-        if (host->get_extension)
+        if (host->get_extension) {
             parameters = static_cast<const clap_host_params_t *>(host->get_extension(host, CLAP_EXT_PARAMS));
+#ifdef __linux__
+            timers = static_cast<const clap_host_timer_support_t *>(host->get_extension(host, CLAP_EXT_TIMER_SUPPORT));
+#endif
+        }
         return true;
     }
 
@@ -319,27 +372,33 @@ const clap_plugin_state_t statePort{
     }
 };
 
-/// Embed a fixed-size view. AppKit handles Retina resolution in points.
+#ifdef __linux__
+/// The host calls this on its UI thread. Ignore ticks from a closed editor.
+const clap_plugin_timer_support_t timerPort{
+    [](Plugin p, clap_id id) {
+        auto &x = self(p);
+        if (x.view && x.timer == id) pollView(x.view);
+    }
+};
+#endif
+
+/// Embed a fixed-size native view in the host.
 const clap_plugin_gui_t gui{
-    [](Plugin, const char *api, bool floating) {
-        return !floating && api && Text(api) == CLAP_WINDOW_API_COCOA;
+    [](Plugin p, const char *api, bool floating) {
+        return self(p).hasEditor() && !floating && api && Text(api) == windowAPI;
     },
-    [](Plugin, const char **api, bool *floating) {
-        if (!api || !floating) return false;
-        *api = CLAP_WINDOW_API_COCOA;
+    [](Plugin p, const char **api, bool *floating) {
+        if (!self(p).hasEditor() || !api || !floating) return false;
+        *api = windowAPI;
         *floating = false;
         return true;
     },
     [](Plugin p, const char *api, bool floating) {
         auto &x = self(p);
         if (x.view || !gui.is_api_supported(p, api, floating)) return false;
-        x.view = openView(x);
-        return x.view != nullptr;
+        return x.createEditor();
     },
-    [](Plugin p) {
-        auto &x = self(p);
-        if (x.view) { closeView(x.view); x.view = nullptr; }
-    },
+    [](Plugin p) { self(p).destroyEditor(); },
     [](Plugin, double) { return false; },
     [](Plugin p, uint32_t *w, uint32_t *h) {
         if (!self(p).view || !w || !h) return false;
@@ -357,8 +416,8 @@ const clap_plugin_gui_t gui{
     },
     [](Plugin, uint32_t w, uint32_t h) { return w == width && h == height; },
     [](Plugin p, const clap_window_t *parent) {
-        return self(p).view && parent && parent->api && Text(parent->api) == CLAP_WINDOW_API_COCOA &&
-               attachView(self(p).view, parent->cocoa);
+        return self(p).view && parent && parent->api && Text(parent->api) == windowAPI &&
+               attachView(self(p).view, parentHandle(*parent));
     },
     [](Plugin, const clap_window_t *) { return false; },
     [](Plugin, const char *) {},
@@ -384,6 +443,9 @@ const void *extension(Plugin, const char *id) {
     if (name == CLAP_EXT_AUDIO_PORTS) return &audioPorts;
     if (name == CLAP_EXT_NOTE_PORTS) return &notePorts;
     if (name == CLAP_EXT_GUI) return &gui;
+#ifdef __linux__
+    if (name == CLAP_EXT_TIMER_SUPPORT) return &timerPort;
+#endif
     if (name == CLAP_EXT_TAIL) return &tailPort;
     return nullptr;
 }

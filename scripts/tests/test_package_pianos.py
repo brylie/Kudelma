@@ -110,3 +110,99 @@ class PianoDownload(unittest.TestCase):
                 pianos.package()
         self.assertEqual(self.commands.call_args.args[:2], ("hdiutil", "detach"))
         self.assertEqual(list((self.root / "dist").iterdir()), [])
+
+
+class NativeArchive(unittest.TestCase):
+    """Build real tar and zip downloads from small test libraries without running them."""
+
+    def setUp(self):
+        """Use paths with spaces, a pre-release tag and unrelated local build outputs."""
+        self.root = Path(self.enterContext(TemporaryDirectory())) / "piano build"
+        self.build = self.root / "target/dist"
+        self.build.mkdir(parents=True)
+        self.enterContext(patch.multiple(pianos, ROOT=self.root, BUILD=self.build))
+        self.enterContext(patch.dict(os.environ, {"VERSION": "1.2.3-rc.4"}))
+        (self.root / "Cargo.toml").write_text('version = "1.2.3"\n')
+        (self.build / "Pianos.html").write_text("local player")
+        for path in [
+            "LICENSE", "crates/kudelma-plugins/licenses/CLAP.txt", "crates/kudelma-plugins/licenses/VST3.txt",
+            "crates/kudelma-ui/fonts/inter/OFL.txt", "packaging/linux/Pianos.txt", "packaging/windows/Pianos.txt",
+        ]:
+            file = self.root / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(path)
+        self.clap = self.build / "Kudelma Pianos.clap"
+        self.contents = self.build / "Kudelma Pianos.vst3/Contents"
+        self.metadata = self.contents / "Resources/moduleinfo.json"
+        self.metadata.parent.mkdir(parents=True)
+        self.metadata.write_text(json.dumps({"Version": "1.2.3", "Classes": [{"Version": "1.2.3"}]}))
+        (self.contents / "unrelated.obj").write_text("outside the release")
+        self.host = self.enterContext(patch.object(pianos, "run", side_effect=self.inspect))
+
+    def libraries(self, system):
+        """Write the machine and object type fields read by the archive check."""
+        self.system = system
+        if system == "windows":
+            binary = b"MZ" + bytes(58) + (64).to_bytes(4, "little") + b"PE\0\0\x64\x86" + bytes(17) + b"\x20"
+            self.library = self.contents / "x86_64-win/Kudelma Pianos.vst3"
+        else:
+            binary = b"\x7fELF\x02\x01" + bytes(10) + b"\x03\0\x3e\0" + bytes(44)
+            self.library = self.contents / "x86_64-linux/Kudelma Pianos.so"
+        self.library.parent.mkdir(parents=True)
+        for file in (self.clap, self.library):
+            file.write_bytes(binary)
+
+    def inspect(self, host, clap, vst3, output):
+        """The host must receive the unpacked files and the complete VST3 folder."""
+        self.assertEqual(host.name, "piano-host.exe" if self.system == "windows" else "piano-host")
+        self.assertNotEqual(clap.parent, self.build)
+        self.assertEqual(output, self.build.parent)
+        self.assertEqual(vst3, clap.parent / "Kudelma Pianos.vst3")
+        expected = {
+            "Kudelma Pianos.clap", "LICENSE", "README.txt", "licenses/CLAP.txt", "licenses/VST3.txt",
+            "licenses/Inter.txt", self.metadata.relative_to(self.build).as_posix(),
+            self.library.relative_to(self.build).as_posix(),
+        }
+        files = {f.relative_to(clap.parent).as_posix() for f in clap.parent.rglob("*") if f.is_file()}
+        self.assertEqual(files, expected)
+        self.assertEqual((clap.parent / "README.txt").read_text(), f"packaging/{self.system}/Pianos.txt")
+
+    def test_linux(self):
+        """A Linux tar contains just the ELF pair, metadata, notices and instructions."""
+        self.libraries("linux")
+        result = pianos.package("linux")
+        self.host.assert_called_once()
+        self.assertEqual(result.name, "Kudelma-Pianos-1.2.3-rc.4-linux-x86_64.tar.gz")
+        self.assertTrue(result.is_file())
+
+    def test_windows(self):
+        """A Windows zip keeps the DLL inside its VST3 folder."""
+        self.libraries("windows")
+        result = pianos.package("windows")
+        self.host.assert_called_once()
+        self.assertEqual(result.name, "Kudelma-Pianos-1.2.3-rc.4-windows-x86_64.zip")
+        self.assertTrue(result.is_file())
+
+    def test_wrong_architecture(self):
+        """A DLL for another processor fails before the host runs."""
+        self.libraries("windows")
+        self.library.write_bytes(self.library.read_bytes().replace(b"\x64\x86", b"\x64\xaa"))
+        with self.assertRaisesRegex(SystemExit, "x64 Windows DLL"):
+            pianos.package("windows")
+        self.host.assert_not_called()
+
+    def test_missing_clap(self):
+        """A VST3 alone cannot be published."""
+        self.libraries("linux")
+        self.clap.unlink()
+        with self.assertRaisesRegex(SystemExit, "Pianos.clap"):
+            pianos.package("linux")
+        self.host.assert_not_called()
+
+    def test_failed_host(self):
+        """A failed editor or audio check leaves no archive for release."""
+        self.libraries("linux")
+        self.host.side_effect = SystemExit("editor failed")
+        with self.assertRaisesRegex(SystemExit, "editor failed"):
+            pianos.package("linux")
+        self.assertEqual(list((self.root / "dist").iterdir()), [])

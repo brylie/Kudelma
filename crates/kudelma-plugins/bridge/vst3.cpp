@@ -1,7 +1,9 @@
 // Kudelma's implementation of the official MIT VST 3 interfaces.
 // A single component also provides the editor controller and MIDI map.
 #include "piano.hpp"
+#ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
+#endif
 #include <pluginterfaces/base/ibstream.h>
 #include <pluginterfaces/gui/iplugview.h>
 #include <pluginterfaces/vst/ivstaudioprocessor.h>
@@ -39,13 +41,85 @@ void replace(T *&old, T *next) {
     old = next;
 }
 
-/// One Cocoa attachment for one editor. It keeps the instrument alive.
+#if defined(__linux__)
+const auto platform = kPlatformTypeX11EmbedWindowID;
+
+/// Linux hosts can expose the run loop through the factory context or the frame.
+struct Loop {
+    Linux::IRunLoop *host = nullptr;
+    Loop() = default;
+    Loop(const Loop &) = delete;
+    Loop &operator=(const Loop &) = delete;
+    ~Loop() { if (host) host->release(); }
+
+    void query(FUnknown *source) {
+        void *out = nullptr;
+        if (source && source->queryInterface(Linux::IRunLoop_iid, &out) != kResultOk) out = nullptr;
+        if (host) host->release();
+        host = static_cast<Linux::IRunLoop *>(out);
+    }
+};
+
+/// The timer holds no view reference. A late callback after removal is inert.
+class Timer final : public Linux::ITimerHandler {
+    std::atomic<uint32> refs{1};
+public:
+    void *target = nullptr;
+    tresult PLUGIN_API queryInterface(const TUID iid, void **out) override {
+        if (!out) return kInvalidArgument;
+        *out = nullptr;
+        if (equal(iid, FUnknown_iid) || equal(iid, Linux::ITimerHandler_iid))
+            return give(out, static_cast<Linux::ITimerHandler *>(this));
+        return kNoInterface;
+    }
+    uint32 PLUGIN_API addRef() override { return ++refs; }
+    uint32 PLUGIN_API release() override {
+        uint32 n = --refs;
+        if (!n) delete this;
+        return n;
+    }
+    void PLUGIN_API onTimer() override { if (target) pollView(target); }
+};
+#elif defined(_WIN32)
+const auto platform = kPlatformTypeHWND;
+#else
+const auto platform = kPlatformTypeNSView;
+#endif
+
+/// One native attachment for one editor. It keeps the instrument alive.
 class View final : public IPlugView {
     std::atomic<uint32> refs{1};
     Surface &surface;
     IEditController *owner;
     void *view = nullptr;
+#ifdef __linux__
+    Loop frame;
+    Timer *timer = nullptr;
+    Linux::IRunLoop *activeLoop() const { return frame.host ? frame.host : context.host; }
+    bool startTimer() {
+        auto loop = activeLoop();
+        if (!loop) return false;
+        timer = new (std::nothrow) Timer;
+        if (!timer) return false;
+        timer->target = view;
+        if (loop->registerTimer(timer, 33) == kResultOk) return true;
+        timer->target = nullptr;
+        timer->release();
+        timer = nullptr;
+        return false;
+    }
+    void stopTimer() {
+        if (!timer) return;
+        timer->target = nullptr;
+        activeLoop()->unregisterTimer(timer);
+        timer->release();
+        timer = nullptr;
+    }
+#endif
 public:
+#ifdef __linux__
+    Loop context;
+#endif
     View(Surface &s, IEditController *c) : surface(s), owner(c) { owner->addRef(); }
     ~View() { removed(); owner->release(); }
     tresult PLUGIN_API queryInterface(const TUID iid, void **out) override {
@@ -62,17 +136,26 @@ public:
         return n;
     }
     tresult PLUGIN_API isPlatformTypeSupported(FIDString type) override {
-        return type && Text(type) == kPlatformTypeNSView ? kResultTrue : kResultFalse;
+        return type && Text(type) == platform ? kResultTrue : kResultFalse;
     }
     tresult PLUGIN_API attached(void *parent, FIDString type) override {
         if (!parent || view || isPlatformTypeSupported(type) != kResultTrue) return kResultFalse;
+#ifdef __linux__
+        if (!activeLoop()) return kResultFalse;
+#endif
         view = openView(surface);
         if (!view) return kResultFalse;
         if (!attachView(view, parent)) { removed(); return kResultFalse; }
+#ifdef __linux__
+        if (!startTimer()) { removed(); return kResultFalse; }
+#endif
         showView(view, true);
         return kResultOk;
     }
     tresult PLUGIN_API removed() override {
+#ifdef __linux__
+        stopTimer();
+#endif
         if (view) closeView(view);
         view = nullptr;
         return kResultOk;
@@ -90,7 +173,16 @@ public:
             ? kResultTrue : kResultFalse;
     }
     tresult PLUGIN_API onFocus(TBool) override { return kResultOk; }
-    tresult PLUGIN_API setFrame(IPlugFrame *) override { return kResultOk; }
+    tresult PLUGIN_API setFrame(IPlugFrame *next) override {
+#ifdef __linux__
+        stopTimer();
+        frame.query(next);
+        if (view && next && !startTimer()) return kResultFalse;
+#else
+        (void)next;
+#endif
+        return kResultOk;
+    }
     tresult PLUGIN_API canResize() override { return kResultFalse; }
     tresult PLUGIN_API checkSizeConstraint(ViewRect *rect) override { return getSize(rect); }
 };
@@ -145,6 +237,9 @@ class PianoVst final : public Instrument, public IComponent, public IAudioProces
     double requestedRate = 48000.;
 
 public:
+#ifdef __linux__
+    Loop context;
+#endif
     ~PianoVst() override { setComponentHandler(nullptr); }
 
     /// Every interface hands out the same canonical FUnknown identity.
@@ -337,7 +432,11 @@ public:
     }
     IPlugView *PLUGIN_API createView(FIDString name) override {
         if (!name || Text(name) != ViewType::kEditor) return nullptr;
-        return new (std::nothrow) View(*this, this);
+        auto editor = new (std::nothrow) View(*this, this);
+#ifdef __linux__
+        if (editor) replace(editor->context.host, context.host);
+#endif
+        return editor;
     }
 
     /// Only main-thread gestures talk to the host's component handler.
@@ -461,6 +560,9 @@ tresult describe(int32 index, Info *info) {
 
 /// A fresh non-global factory can be released independently by each host.
 class Factory final : public IPluginFactory3 {
+#ifdef __linux__
+    Loop context;
+#endif
     std::atomic<uint32> refs{1};
 public:
     tresult PLUGIN_API queryInterface(const TUID iid, void **out) override {
@@ -486,13 +588,23 @@ public:
     tresult PLUGIN_API getClassInfo(int32 i, PClassInfo *info) override { return describe(i, info); }
     tresult PLUGIN_API getClassInfo2(int32 i, PClassInfo2 *info) override { return describe(i, info); }
     tresult PLUGIN_API getClassInfoUnicode(int32 i, PClassInfoW *info) override { return describe(i, info); }
-    tresult PLUGIN_API setHostContext(FUnknown *) override { return kResultOk; }
+    tresult PLUGIN_API setHostContext(FUnknown *host) override {
+#ifdef __linux__
+        context.query(host);
+#else
+        (void)host;
+#endif
+        return kResultOk;
+    }
     tresult PLUGIN_API createInstance(FIDString cid, FIDString iid, void **out) override {
         if (!out) return kInvalidArgument;
         *out = nullptr;
         if (!equal(cid, uid)) return kNoInterface;
         auto component = new (std::nothrow) PianoVst;
         if (!component) return kOutOfMemory;
+#ifdef __linux__
+        replace(component->context.host, context.host);
+#endif
         auto result = component->queryInterface(iid, out);
         component->release();
         return result;
@@ -500,9 +612,17 @@ public:
 };
 } // namespace
 
-/// macOS bundle entry points. No mutable global state needs initialisation.
+/// Native module entry points. No mutable global state needs initialisation.
+#if defined(__linux__)
+extern "C" SMTG_EXPORT_SYMBOL bool ModuleEntry(void *) { return true; }
+extern "C" SMTG_EXPORT_SYMBOL bool ModuleExit() { return true; }
+#elif defined(_WIN32)
+extern "C" SMTG_EXPORT_SYMBOL bool InitDll() { return true; }
+extern "C" SMTG_EXPORT_SYMBOL bool ExitDll() { return true; }
+#else
 extern "C" SMTG_EXPORT_SYMBOL bool bundleEntry(CFBundleRef) { return true; }
 extern "C" SMTG_EXPORT_SYMBOL bool bundleExit() { return true; }
+#endif
 extern "C" SMTG_EXPORT_SYMBOL Steinberg::IPluginFactory *PLUGIN_API GetPluginFactory() {
     return new (std::nothrow) Factory;
 }

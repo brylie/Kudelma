@@ -1,8 +1,19 @@
 // End-to-end tests exercise the exported entry points of both actual bundles.
 // The host links no Kudelma rendering code and reads no installed plug-ins.
+#ifdef __OBJC__
 #import <AppKit/AppKit.h>
+#elif defined(__linux__)
+#include <clap/ext/timer-support.h>
+#include <xcb/xcb.h>
+#else
+#include <windows.h>
+#endif
 #include "piano.hpp"
+#ifndef _WIN32
 #include <dlfcn.h>
+#endif
+#include <filesystem>
+#include <fstream>
 #include <chrono>
 #include <time.h>
 #include <numbers>
@@ -78,12 +89,56 @@ template<class T> struct Bus {
 };
 
 /// Resolve the exact local bundle without a host scan or installation.
-void *library(const char *package) {
-    std::string file = std::string(package) + "/Contents/MacOS/" + product;
+void *library(const char *package, bool vst3) {
+    std::filesystem::path file = package;
+#if defined(_WIN32)
+    if (vst3) file /= "Contents/x86_64-win/Kudelma Pianos.vst3";
+    auto h = LoadLibraryW(file.c_str());
+    if (!h) std::fprintf(stderr, "LoadLibrary failed with error %lu\n", GetLastError());
+#else
+#ifdef __linux__
+    if (vst3) file /= "Contents/x86_64-linux/Kudelma Pianos.so";
+#else
+    (void)vst3;
+    file /= "Contents/MacOS/Kudelma Pianos";
+#endif
     auto h = dlopen(file.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!h) std::fprintf(stderr, "%s\n", dlerror());
+#endif
     REQUIRE(h);
     return h;
+}
+
+void *symbol(void *h, const char *name) {
+#ifdef _WIN32
+    return reinterpret_cast<void *>(GetProcAddress(static_cast<HMODULE>(h), name));
+#else
+    return dlsym(h, name);
+#endif
+}
+
+void unload(void *h) {
+#ifdef _WIN32
+    REQUIRE(FreeLibrary(static_cast<HMODULE>(h)));
+#else
+    REQUIRE(dlclose(h) == 0);
+#endif
+}
+
+/// Read the CPU time of the calling thread only.
+uint64_t threadNanos() {
+#ifdef _WIN32
+    FILETIME created{}, exited{}, kernel{}, user{};
+    REQUIRE(GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel, &user));
+    auto ticks = [](FILETIME t) { return (uint64_t(t.dwHighDateTime) << 32) + t.dwLowDateTime; };
+    return (ticks(kernel) + ticks(user)) * 100;
+#elif defined(__linux__)
+    timespec t{};
+    REQUIRE(clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t) == 0);
+    return uint64_t(t.tv_sec) * 1000000000 + t.tv_nsec;
+#else
+    return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
+#endif
 }
 
 /// Capture changes initiated by the editor and ask the host to rescan on load.
@@ -124,11 +179,11 @@ void callback(TimeSample *micros, Callback &&invoke) {
         return;
     }
     using Clock = std::chrono::steady_clock;
-    const auto cpu = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
+    const auto cpu = threadNanos();
     const auto start = Clock::now();
     invoke();
     micros->elapsed = std::chrono::duration<double, std::micro>(Clock::now() - start).count();
-    const auto finish = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
+    const auto finish = threadNanos();
     REQUIRE(cpu != 0 && finish >= cpu);
     micros->cpu = double(finish - cpu) * 0.001;
 }
@@ -456,6 +511,7 @@ void finalRelease(Clap &c, VstHost &v, Chunk initial) {
     v.reset();
 }
 
+#ifdef __OBJC__
 /// Render the editor in an off-screen window owned by this test process.
 void capture(NSView *view, NSString *folder, NSString *stem) {
     auto bitmap = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
@@ -479,7 +535,7 @@ void editor(Host &x, NSString *folder, NSString *name, Chunk initial) {
                           styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
     window.releasedWhenClosed = NO;
     auto parent = window.contentView;
-    x.open(parent);
+    x.open((__bridge void *)parent);
     REQUIRE(parent.subviews.count == 1);
     NSView *view = parent.subviews.firstObject;
     REQUIRE(!view.hidden && view.subviews.count >= 15);
@@ -568,7 +624,7 @@ void editor(Host &x, NSString *folder, NSString *name, Chunk initial) {
     capture(view,folder,[name stringByAppendingString:@"-upright"]);
     x.close();
     REQUIRE(!parent.subviews.count);
-    x.open(parent);
+    x.open((__bridge void *)parent);
     REQUIRE(parent.subviews.count == 1);
     auto tail = play(x,{},4096,128,false);
     REQUIRE(rms(tail,0,4000) > 0.0005 && x.getValue(model) == 1.);
@@ -611,23 +667,31 @@ void studyRender(Clap &c,VstHost &v,NSString *folder,Chunk initial) {
                     choice(model,type),length,rms(a,0,length));
     }
 }
+#else
+#include "native_editor.hpp"
+#endif
 } // namespace
 
 #include "timing.hpp"
 
 /// No DAW settings, audio devices or MIDI devices are opened by the test.
 int main(int argc, char **argv) {
-    @autoreleasepool {
+#ifdef __OBJC__
+    @autoreleasepool
+#endif
+    {
         const bool headless = argc == 5 && Text(argv[4]) == "--headless";
         const bool measure = argc == 5 && Text(argv[4]) == "--timings";
         REQUIRE(argc == 4 || headless || measure);
         std::setbuf(stdout,nullptr);
+#ifdef __OBJC__
         if (!headless) {
             [NSApplication.sharedApplication setActivationPolicy:NSApplicationActivationPolicyProhibited];
         }
-        auto ch = library(argv[1]);
-        auto vh = library(argv[2]);
         NSString *folder = @(argv[3]);
+#endif
+        auto ch = library(argv[1], false);
+        auto vh = library(argv[2], true);
         {
             Clap c(ch,argv[1]); VstHost v(vh,argv[2]);
             auto initial = c.save();
@@ -649,10 +713,17 @@ int main(int argc, char **argv) {
             hiddenTails(c,v,initial);
             finalRelease(c,v,initial);
             if (!headless) {
+#ifdef __OBJC__
                 editor(c,folder,@"clap",initial);
                 editor(v,folder,@"vst3",initial);
+#else
+                editor(c, argv[3], "clap", initial);
+                editor(v, argv[3], "vst3", initial);
+#endif
             }
+#ifdef __OBJC__
             studyRender(c,v,folder,initial);
+#endif
             if (measure) {
                 for (uint32_t frames : {128u, 256u, 512u}) {
                     timings(c, "CLAP", initial, frames);
@@ -660,8 +731,8 @@ int main(int argc, char **argv) {
                 }
             }
         }
-        dlclose(vh);
-        dlclose(ch);
+        unload(vh);
+        unload(ch);
         std::puts("Both bundles passed.");
     }
     return 0;

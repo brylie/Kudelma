@@ -1,5 +1,20 @@
 # Kudelma Pianos
 
+## Install on Linux or Windows
+
+Get the `Kudelma-Pianos` archive for a 64-bit Intel or AMD computer from [GitHub Releases](https://github.com/brylie/Kudelma/releases). Linux uses `-linux-x86_64.tar.gz`. Windows uses `-windows-x86_64.zip` and is experimental and unsigned. If your system blocks a plug-in, leave your protections on and [report the problem](https://github.com/brylie/Kudelma/issues).
+
+1. Quit your recording software. Extract the archive.
+2. Copy the file **Kudelma Pianos.clap**, the entire folder **Kudelma Pianos.vst3** or both. Use the folders below, creating them if needed. On Windows, paste the path into the address bar in File Explorer. On Linux, show hidden files in your home folder.
+3. Reopen your recording software. Rescan plug-ins and add **Kudelma Pianos** to a stereo instrument track. If the instrument is missing, check that the host scans your account's folders.
+
+| System | CLAP file | VST3 folder |
+| --- | --- | --- |
+| Linux | `~/.clap/` | `~/.vst3/` |
+| Windows | `%LOCALAPPDATA%\Programs\Common\CLAP` | `%LOCALAPPDATA%\Programs\Common\VST3` |
+
+Linux needs `libxcb`. The editor uses X11 or XWayland and the host's UI timer. You can also use your host's parameter controls. To uninstall, quit your host, remove the file or folder you copied and rescan.
+
 ## Install on an Apple Silicon Mac
 
 On macOS 13 or later, download `Kudelma-Pianos-...-macos-arm64.dmg` from [GitHub Releases](https://github.com/brylie/Kudelma/releases). The release notes say whether the image is signed and notarised. Your host may block unsigned copies.
@@ -16,7 +31,7 @@ To uninstall a format, quit the host and remove the copy you made. Saved session
 
 Open **Pianos.html** in a browser to play without installing anything. Press Play to hear *First Light*. Choose **Middle register** to hear how the same notes settle on the other piano. **Pedal study** repeats a chord at three damper positions. Leave your foot off the pedal for that one. The browser only requests MIDI when you press MIDI.
 
-If you [build the instruments locally](README.md#build-from-the-workspace-root), you can open a bundle directly in a host that accepts a local file. These builds have ad hoc signatures. The build leaves your plug-in folders, host preferences and system security settings alone.
+If you [build the instruments locally](README.md#build-from-the-workspace-root), you can open a bundle directly in a host that accepts a local file. Local Mac builds have ad hoc signatures. The build leaves your plug-in folders, host preferences and system security settings alone.
 
 ## First session
 

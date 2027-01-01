@@ -113,9 +113,11 @@ jobs:
           python -m unittest discover -s scripts/tests -p test_test_time_limit.py
           python -m unittest discover -s scripts/tests -p test_test_time_total.py
       # The release tag rules (ADR-0097), so a bad rule shows before a tag.
-      - name: Release tags
+      - name: Release tags and piano downloads
         if: ${{ !cancelled() }}
-        run: python -m unittest discover -s scripts/tests -p test_release_version.py
+        run: |
+          python -m unittest discover -s scripts/tests -p test_release_version.py
+          python -m unittest discover -s scripts/tests -p test_package_pianos.py
       # install.sh writes into a player's own folders.
       - name: Linux install script
         if: ${{ !cancelled() }}

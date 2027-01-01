@@ -42,12 +42,14 @@ Each release carries these files, with `VERSION` as the tag without the `v`.
 | `Kudelma-VERSION-macos-arm64.dmg` | A disk image with `Kudelma.app` for Apple Silicon, with `LICENSE` inside the app, and a shortcut to the Applications folder |
 | `Kudelma-Pianos-VERSION-macos-arm64.dmg` | `Kudelma Pianos.clap`, `Kudelma Pianos.vst3` and `README.txt` for Apple Silicon on macOS 13 or later |
 | `Kudelma-VERSION-linux-x86_64.tar.gz` | `kudelma-app`, `kudelma`, `install.sh`, `desktop/` (the menu entry and the icons), `patch-library/patches/`, `LICENSE`, `README.txt` |
+| `Kudelma-Pianos-VERSION-linux-x86_64.tar.gz` | `Kudelma Pianos.clap`, the `Kudelma Pianos.vst3` folder, licences and instructions |
 | `Kudelma-VERSION-windows-x86_64.zip` | `kudelma-app.exe`, `kudelma.exe`, `patch-library/patches/`, `LICENSE`, `README.txt` |
+| `Kudelma-Pianos-VERSION-windows-x86_64.zip` | `Kudelma Pianos.clap`, the `Kudelma Pianos.vst3` folder, licences and instructions |
 | `SHA256SUMS.txt` | One SHA-256 line per file above |
 
-The [piano](piano-plugin.md#distribution) image is a separate download. Both formats contain the concert grand and upright, their artwork and the project and interface licences. A player copies either or both to the folders named in the instructions. The instrument needs no app, library patches or SDK. The desktop app image keeps its own install window.
+Each system has its own separate [piano](piano-plugin.md#distribution) download. Both formats contain the concert grand and upright, their artwork and the project and interface licences. A player copies either or both to the folders named in the instructions. The instrument needs no app, library patches or SDK. The desktop app image keeps its own install window.
 
-The Windows download is **experimental** (ADR-0102). The project has no Windows certificate and no Windows computer. So the website, the release's Downloads section, the README, and the getting-started guide all say that it is experimental and unsigned, and ask for reports. The word goes away when a person has passed the manual checks below on a Windows computer.
+The Windows downloads are **experimental** (ADR-0102). The project has no Windows certificate and no Windows computer. So the website, the release's Downloads section, the README, and the getting-started guide all say that it is experimental and unsigned, and ask for reports. The word goes away when a person has passed the manual checks below on a Windows computer.
 
 The Windows binaries hold Microsoft's C runtime, so they start on a computer that never installed it. A double-click on `kudelma-app.exe` opens the app with no console window beside it. If the app cannot start, or stops on a fault, a message box gives the reason and the address for reports. *Why:* without a console the player would otherwise see nothing. The box shows only when standard error leads nowhere, so a script or a CI run never waits for a click. The file shows the app's icon, `packaging/windows/kudelma.ico`, which `scripts/make-windows-icon.py` packs from the same pictures as the macOS icon.
 
@@ -67,7 +69,7 @@ The macOS app image opens as one Finder window, the install window: the app on t
 
 The app's icon is the canvas in one picture: modules woven together by cables, as in woven cloth. Kudelma is Finnish for something woven. `scripts/bundle-macos.sh` builds `AppIcon.icns` from `packaging/macos/AppIcon.iconset`, whose 16, 32, and 64 pixel sizes are drawn by hand rather than scaled down from the master. The SVG sources of the icon and the background are in `packaging/macos/source`. [dmgbuild](https://github.com/dmgbuild/dmgbuild) (MIT) writes the layout into the image, run at a pinned version through `uvx` or `pipx`. *Why a disk image:* it is how Mac players expect to install an app, and dragging to Applications puts Kudelma where Launchpad, Spotlight, and updates find it. *Why dmgbuild:* it writes the window's layout directly, while the usual way scripts Finder, which needs a screen and is unreliable on a CI machine. The disk image holds no patches, no `README.txt`, and no loose `LICENSE`: the window explains itself, the player copies only the app, and the app bundles no library patches ([patch library](patch-library.md), rule 12). Players get patches from the patch library.
 
-The `README.txt` in the Linux and Windows archives is short and plain. It says how to open the app (see "First launch") and links to the [getting-started guide](../guide/getting-started.md). Their `patch-library/patches` folder holds the [library patches](patch-library.md) until the app's patch library browser can download them. It has a `.kudelma-bundled-library` marker, so the app recognizes a library patch opened from the download folder.
+The `README.txt` in the Linux and Windows app archives is short and plain. It says how to open the app (see "First launch") and links to the [getting-started guide](../guide/getting-started.md). Their `patch-library/patches` folder holds the [library patches](patch-library.md) until the app's patch library browser can download them. It has a `.kudelma-bundled-library` marker, so the app recognizes a library patch opened from the download folder.
 
 The release notes are the changelog. The maintainer writes them in the GitHub interface: GitHub generates the list from the titles of the pull requests merged since a previous tag, grouped by the type in each Conventional Commits title (`.github/release.yml`), and the maintainer adds to **Breaking changes** how to move each patch. The workflow then adds a **Downloads** section at the end (see Workflow, step 10). `scripts/release_version.py` names the previous tag to pick:
 
@@ -83,9 +85,9 @@ The release notes are the changelog. The maintainer writes them in the GitHub in
 4. **Smoke test.** Each job runs the binary it just built, with no audio device and no window:
    - `kudelma-app patch-library/patches/subtractive.ron --dump-ui --frames 4800` exits with code 0 and prints JSON.
    - `kudelma render patch-library/patches/subtractive.ron -o smoke.wav --note 60` writes a non-empty file.
-   - On Apple Silicon the job fetches and verifies the pinned MIT interface headers before it prepares signing. It builds both piano bundles and plays them in the test host without a window or an audio device.
+   - Each job fetches and verifies the pinned MIT interface headers and builds both piano formats. On Apple Silicon the test host plays both without a window or an audio device before the job prepares signing.
 5. **Sign** (macOS, published releases only). With the six signing secrets set, fill a temporary keychain and name it for the packaging script (see Signing). With none set, note that the build is unsigned and go on. With only some set, fail.
-6. **Package.** Pack the app with `scripts/package-release.sh`. On Apple Silicon, `scripts/package_pianos.py` makes the second image and checks the contents and signatures from a read-only mount. Both formats must pass, including on a dry run.
+6. **Package.** Pack the app with `scripts/package-release.sh`. On Apple Silicon, `scripts/package_pianos.py` makes the second image and checks the contents and signatures from a read-only mount. On Linux and Windows it packs a separate piano archive, unpacks it and runs the test host against both formats, including their editors. Linux uses a virtual X screen. Both formats must pass, including on a dry run.
 7. **Check the Linux install.** `scripts/check-linux-install.sh` unpacks the download into a folder with a space and other awkward characters in its name, installs it into a temporary home, validates the menu entry, starts the app from it on a virtual X screen, checks the window's ID, and uninstalls.
 8. **Check signature** (macOS, when signed). Check both disk images' signatures, stapled tickets and Gatekeeper verdicts. Check the same for the app. Each plug-in must carry the release identity. Fail if any check fails.
 9. **Keep.** Upload each archive as a workflow artifact.
@@ -177,17 +179,17 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 - [x] Given an empty release list, then each entry says "Coming with 0.1"; given one that cannot be read, none does (`site/scripts/releases.test.mjs`).
 - [x] Given any page, then the main menu links to the downloads, and the front page's first section names the systems (`site/scripts/releases.test.mjs`).
 
-- [ ] Given a published release whose tag matches `Cargo.toml`, when the workflow ends, then the release has all five files in the table and a **Downloads** section with a separate link to Kudelma Pianos.
+- [ ] Given a published release whose tag matches `Cargo.toml`, when the workflow ends, then the release has all seven files in the table and a **Downloads** section with a separate link to Kudelma Pianos for each platform.
 - [x] Given a tag that does not match `Cargo.toml`, one written `rc1`, or a pre-release box that disagrees with the label, then the workflow fails before building (`scripts/tests/test_release_version.py`).
 - [ ] Given a tag whose commit is not on `main`, then the workflow fails before building.
 - [x] Given an rc tag after another, `scripts/release_version.py` names the previous tag as the notes' start; given a full release, the previous full release (`scripts/tests/test_release_version.py`).
-- [ ] Given a published release, when `gh attestation verify` checks each of its five files, then each one passes, and a file with one changed byte fails.
+- [ ] Given a published release, when `gh attestation verify` checks each of its seven files, then each one passes, and a file with one changed byte fails.
 - [ ] Given a saved draft, then no workflow runs.
 - [ ] Given all six signing secrets and a published release, then both macOS disk images and the app pass `codesign --verify`, `stapler validate` and `spctl --assess`. The Downloads section says which files are signed.
 - [ ] Given no signing secrets, when the workflow runs, then it notes that the build is unsigned, and the Downloads section says so.
 - [ ] Given only some signing secrets, when the workflow runs, then the macOS build fails and names the missing ones.
 - [x] A manual run builds artifacts for all three systems. The Mac artifact includes both images, with ad hoc signatures on the app and plug-ins. The run makes no attestation and changes no release.
-- [x] The piano image contains both formats and installation instructions. Missing bundles, incorrect versions or invalid signatures stop packaging (`scripts/tests/test_package_pianos.py` and the read-only mount check).
+- [x] Each piano download contains both formats and installation instructions. Missing bundles, incorrect versions or invalid signatures stop packaging (`scripts/tests/test_package_pianos.py` and the checks on the mounted or extracted download).
 - [ ] Manual, with a signed release on a second Mac, copy each format from the image to its user folder and open both pianos in a host.
 - [ ] Given a re-run of a published release, then the files and the Downloads section are replaced, and the notes above it are kept.
 - [x] Given a built binary, when the smoke test runs, then it exits with code 0 on each system.

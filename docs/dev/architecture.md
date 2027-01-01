@@ -87,6 +87,10 @@ The CLAP and VST3 adapters own opaque pointers to Rust state. The host can creat
 
 The native entry points in `api.rs` are private to the adapters. Each adapter copies both planes before the next engine call. CLAP tracks a released note through its decay. VST3 interpolates continuous parameter points and applies switches and MIDI at the requested frame. Both report a 52-second tail to allow for low strings and the room. A muted fader leaves those sounds running.
 
+Only the host UI thread owns editor windows. The Mac editor uses AppKit. Linux and Windows share the panel in `bridge/panel.cpp`. The build tool `panel_assets` draws Inter glyphs and decodes the artwork once. The result links into each instrument so the CLAP file can move on its own. The panel reads the shared values and repaints on a change. An editor releases its local key and ends any open gesture when it loses focus or closes.
+
+On Windows the host dispatches messages to a child window and its timer. On Linux a private XCB connection handles [XEmbed](https://specifications.freedesktop.org/xembed-spec/latest-single/) events. CLAP uses the host timer extension. VST3 takes the [host run loop](https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical%2BDocumentation/Provide%2BA%2BRunloop%2BOn%2BLinux/Index.html) from the frame or the factory context. Closing the editor unregisters its timer.
+
 ## Threads
 
 Why the audio thread must never allocate, lock, or wait: [Real-time safety](../learn/real-time-safety.md). Why loops run one sample at a time: [Feedback loops and the unit delay](../learn/feedback-loops.md).

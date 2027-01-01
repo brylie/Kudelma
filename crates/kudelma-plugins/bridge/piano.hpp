@@ -138,11 +138,14 @@ struct Surface {
     virtual void wake() {}
 };
 
-/// The only Cocoa entry points. The caller keeps its surface alive until close.
+/// Native editor entry points. The caller keeps its surface alive until close.
 void *openView(Surface &);
 void closeView(void *);
 bool attachView(void *view, void *parent);
 void showView(void *view, bool visible);
+#ifdef __linux__
+void pollView(void *view);
+#endif
 
 /// Stereo instrument with a single contiguous allocation phase per activation.
 struct Instrument : Surface {

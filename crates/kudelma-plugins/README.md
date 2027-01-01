@@ -6,11 +6,17 @@ Play a concert grand or an upright as a stereo instrument in a CLAP or VST3 host
 
 ## Download
 
-On an Apple Silicon Mac running macOS 13 or later, get `Kudelma-Pianos-...-macos-arm64.dmg` from [GitHub Releases](https://github.com/brylie/Kudelma/releases). See the [installation steps](PLAYING.md#install-on-an-apple-silicon-mac). Each format works without the desktop app.
+Choose the `Kudelma-Pianos` download for your system from [GitHub Releases](https://github.com/brylie/Kudelma/releases). See the installation steps for [Linux and Windows](PLAYING.md#install-on-linux-or-windows) or [Apple Silicon Macs](PLAYING.md#install-on-an-apple-silicon-mac). Each format works without the desktop app. The Windows builds are experimental and unsigned.
 
 ## Build from the workspace root
 
-Use [Kudelma's development tools](../../CONTRIBUTING.md#build-and-test). The normal Cargo build uses only Rust. The native adapters are a separate local build for Apple Silicon and macOS 13 or later. They require the Xcode command line tools. The player needs the `wasm32-unknown-unknown` target that mise installs.
+Use [Kudelma's development tools](../../CONTRIBUTING.md#build-and-test). The normal Cargo build uses only Rust. The player needs the `wasm32-unknown-unknown` target that mise installs. For a native build, use the system you are targeting.
+
+- Apple Silicon with macOS 13 or later needs the Xcode command line tools.
+- x86_64 Linux needs Clang, XCB and the X11 keysym headers. On Ubuntu install `clang libxcb1-dev x11proto-dev`. Use an X11 or XWayland session, or install `xvfb xauth` and run the test under `xvfb-run -a`.
+- x64 Windows needs the MSVC Rust toolchain, Visual Studio C++ Build Tools, a Windows SDK and LLVM with `clang++` and `lld-link` on the search path.
+
+The Linux and Windows build uses the workspace's `png` and `swash` crates to prepare the editor at build time. Run `cargo fetch --locked` once if your Cargo cache is empty.
 
 ```sh
 cargo test --locked -p kudelma-plugins
@@ -26,15 +32,15 @@ mise run plugins-sdk
 mise run plugins
 ```
 
-The first command fetches only the two pinned interface repositories. It checks the MIT notices and the SHA-256 digest of every required header. The second command rechecks the local headers, builds the bundles, signs them for local use, checks the signatures and runs the test host. The host opens each editor, so use a logged-in Mac session. The builds use the locked workspace and Cargo's local cache.
+The first command fetches only the two pinned interface repositories. It checks the MIT notices and the SHA-256 digest of every required header. The second command rechecks the local headers, builds both formats and runs the test host. It opens both editors. On macOS, use a logged-in session. The builds use the locked workspace and Cargo's local cache.
 
-Both `Kudelma Pianos.clap` and `Kudelma Pianos.vst3` go into `crates/kudelma-plugins/target/dist/`. Each contains both instruments. The build leaves existing installations and security settings alone. The local signatures are ad hoc. The [release workflow](../../docs/dev/releasing.md#how-the-workflow-signs) signs copies for distribution.
+Both `Kudelma Pianos.clap` and `Kudelma Pianos.vst3` go into `crates/kudelma-plugins/target/dist/`. Each contains both instruments. The build leaves existing installations and security settings alone. The Mac build applies and checks ad hoc signatures. The [release workflow](../../docs/dev/releasing.md#how-the-workflow-signs) signs copies for distribution when the signing credentials are present.
 
-To rehearse the release on a Mac without opening the editors, run these commands after `mise run plugins-sdk`. With the [signing settings](../../docs/dev/macos-signing.md) unset, the image in `dist/` is unsigned.
+To rehearse the release, run these commands after `mise run plugins-sdk`. Linux and Windows unpack the archive and test both editors. Use `xvfb-run -a` before the second command on a headless Linux machine. The Mac check opens no editor. With the [signing settings](../../docs/dev/macos-signing.md) unset, the image in `dist/` is unsigned.
 
 ```sh
-python3 crates/kudelma-plugins/tools/build.py --headless
-python3 scripts/package_pianos.py
+mise exec -- python crates/kudelma-plugins/tools/build.py --headless
+mise exec -- python scripts/package_pianos.py
 ```
 
 ## Use local SDKs
@@ -50,13 +56,13 @@ mise exec -- python crates/kudelma-plugins/tools/headers.py \
 mise run plugins
 ```
 
-Only the headers named in [the manifest](interfaces/sources.sha256) go into the ignored include directory. Each bundle carries its own [MIT notice](licenses/) and the [project licence](../../LICENSE). Kudelma implements both adapters directly ([ADR-0122](../../docs/adr/0122-direct-host-interfaces-for-the-piano.md)).
+Only the headers named in [the manifest](interfaces/sources.sha256) go into the ignored include directory. Each download carries the [MIT notices](licenses/) and the [project licence](../../LICENSE). Linux and Windows also include the [Inter font licence](../kudelma-ui/fonts/inter/OFL.txt). Kudelma implements both adapters directly ([ADR-0122](../../docs/adr/0122-direct-host-interfaces-for-the-piano.md)).
 
 ## Check a change
 
-`mise run plugins` exercises both formats in one process. It checks stereo output, event timing, pitch changes, all three pedals, preset streams, independent instances, the release tail and the editor. It writes the renders and editor images to `crates/kudelma-plugins/target/`. The host renders into memory and never opens an audio device.
+`mise run plugins` exercises both formats in one process. It checks stereo output, event timing, pitch changes, all three pedals, preset streams, independent instances, the release tail and the editor. It writes the editor images and, on macOS, the study renders to `crates/kudelma-plugins/target/`. The host renders into memory and never opens an audio device.
 
-After both builds, compare the WebAssembly and native performances with Node.js. The other commands below are independent checks. The sanitizer build stays in its own directory.
+On macOS, compare the WebAssembly and native performances with Node.js after both builds. The other commands below are independent checks. The sanitizer build on macOS or Linux stays in its own directory.
 
 ```sh
 node crates/kudelma-plugins/tests/player.cjs

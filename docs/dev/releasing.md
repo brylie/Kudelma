@@ -64,7 +64,7 @@ Then:
    shasum -a 256 -c SHA256SUMS.txt --ignore-missing
    ```
 
-   Then check that each file was built in this repository. Check the three app downloads, the piano image and `SHA256SUMS.txt`.
+   Then check that each file was built in this repository. Check the three app downloads, the three piano downloads and `SHA256SUMS.txt`.
 
    ```bash
    gh attestation verify <file> -R brylie/Kudelma
@@ -75,7 +75,7 @@ Then:
 2. On a Mac, open the app image. Check that the install window shows Kudelma, the Applications folder, and the background between them. Drag Kudelma to Applications and open it from there. A signed build opens after one question. An unsigned one needs the steps in the [getting-started guide](../guide/getting-started.md).
 3. Open `subtractive.ron` (from the [patch library](https://brylie.github.io/Kudelma/library/), or the Linux download's `patch-library/patches`), play it with a MIDI keyboard or **Hold note**, and hear sound.
 4. On Linux, run `./kudelma-app` and `./kudelma --help` from the unpacked folder.
-5. On an Apple Silicon Mac, open `Kudelma-Pianos-VERSION-macos-arm64.dmg`. Follow `README.txt` to install both formats in a test account. Eject the image and rescan the host. Open each editor, play both pianos, try sustain and reopen a saved session.
+5. On each system, get the separate `Kudelma-Pianos-VERSION` download. Open the Mac image or extract the Linux or Windows archive. Follow `README.txt` to install both formats in a test account. Eject the image on Mac. Rescan the host, open each editor, play both pianos, try sustain and reopen a saved session.
 
 ### If the build fails
 
@@ -262,4 +262,4 @@ The job that writes to the release holds no secrets. The build jobs cannot write
 mise run workflows
 ```
 
-This runs `actionlint`. If `shellcheck` is installed, actionlint also checks each step's script with it. shellcheck is GPL, so it is not in `mise.toml`; install it yourself if you want that check. The workflow cannot run on a laptop, because its macOS job needs a GitHub runner. Test a change with a dry run from its branch, which builds unsigned. The `Kudelma-macos-arm64` artifact holds both disk images and the signing marker. A dry run skips the final job, so **Attest** and the upload run for the first time on a real release.
+This runs `actionlint`. If `shellcheck` is installed, actionlint also checks each step's script with it. shellcheck is GPL, so it is not in `mise.toml`; install it yourself if you want that check. The workflow cannot run on a laptop, because its macOS job needs a GitHub runner. Test a change with a dry run from its branch, which builds unsigned. Each platform artifact holds an app download and a separate piano download. The Mac artifact also contains the signing marker. Linux and Windows load both plug-ins from the unpacked piano archive and test each editor. Dry runs keep the editor pictures as separate artifacts for seven days. A dry run skips the final job, so **Attest** and the upload run for the first time on a real release.

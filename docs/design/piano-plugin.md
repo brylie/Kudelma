@@ -1,7 +1,7 @@
 # Kudelma Pianos
 
-- **Status** Implemented for Apple Silicon Macs.
-- **Scope** One stereo instrument in CLAP and VST3 on Apple Silicon Macs. An offline browser player uses the same keyboard.
+- **Status** Implemented for Apple Silicon Macs and 64-bit Intel or AMD Linux and Windows.
+- **Scope** One stereo instrument in CLAP and VST3 on the three [desktop release targets](releases.md#downloads). An offline browser player uses the same keyboard.
 - **Decisions** [Host interfaces](../adr/0122-direct-host-interfaces-for-the-piano.md), [distribution](../adr/0123-release-the-fixed-piano-instrument.md)
 - **Related** [Instrument lab](instrument-lab.md), [physical instruments](physical-instruments.md) and [dependency policy](../adr/0006-dependency-and-licence-policy.md).
 
@@ -14,7 +14,7 @@ A player can use the lab's concert grand or upright in a recording session. Both
 - The sustain pedal (CC64) and the soft pedal (CC67) accept all 128 values. The further of the physical pedal and the saved control sets the travel. The editor shows both. The grand shifts the action and the upright shortens hammer travel.
 - Sostenuto (CC66) catches the keys down when the value reaches 64. Later strikes on other keys release as usual. A value below 64 releases the catch. All channels play one instrument.
 - All Sound Off (CC120) stops the instrument and its room. Reset All Controllers (CC121) clears live pedal and wheel positions. All Notes Off (CC123) lifts host keys. The pedals can still hold those notes.
-- The host and the editor can set the controls below. The dials between Voicing and Sustain trim the chosen sound around its centre. Double-click restores a starting value. Shift makes a drag finer. Keyboard arrows and accessibility actions can adjust the controls.
+- The host and the editor can set the controls below. The dials between Voicing and Sustain trim the chosen sound around its centre. Double-click restores a starting value. Shift makes a drag finer. Keyboard arrows adjust the controls. The Mac editor also supports accessibility actions.
 - Changing piano clears the strings and room. Changing voicing keeps the sounding notes. Reset restores the controls. Silence stops the strings and room. Bypass clears the sound and keeps the output silent until switched off. Turning down Level or Room leaves the acoustic decay running.
 - There is one stereo output and no audio input. The instrument renders single precision. A double precision host receives the same samples widened.
 
@@ -38,7 +38,13 @@ The host stores one versioned set of values per instance. The version 1 header s
 
 ## Distribution
 
-Each [release](releases.md#downloads) offers both native formats together for Apple Silicon on macOS 13 or later. Each format works on its own. A player copies the format their host supports to its plug-in folder. The disk image includes instructions. The browser player stays a separate local build.
+Each [release](releases.md#downloads) offers both native formats together in one piano download per system. Each format works on its own. A player copies the format their host supports to its plug-in folder. Each download includes instructions. The browser player stays a separate local build.
+
+- On macOS 13 or later, the Apple Silicon disk image contains two bundles. The editor uses the host's Cocoa view.
+- On 64-bit Intel or AMD Linux, the tar archive contains a CLAP shared object and a VST3 bundle. The editor needs X11 or XWayland and a host event loop. CLAP uses a host timer and VST3 uses the run loop from the frame or the host context. A host without editor support can still play the instrument and set its controls.
+- On 64-bit Intel or AMD Windows, the experimental unsigned zip contains a CLAP library and a VST3 bundle. The editor uses a child window inside the host.
+
+Both formats use the same keyboard, controls and saved data on every system. The Linux and Windows editors draw the piano artwork, text and moving controls on the host's UI thread. The audio thread only shares control values, keys and pedal positions with the editor.
 
 The host, the bundle properties and the VST3 class description report the numeric workspace version. The download name also includes any pre-release label. Updating the version leaves the instrument IDs, control IDs and saved state format alone.
 
@@ -50,7 +56,9 @@ The host, the bundle properties and the VST3 class description report the numeri
 - [x] A preset survives short stream transfers in either direction. A damaged preset leaves all controls unchanged.
 - [x] The processing path uses fixed storage. All 88 keys play at once with finite output and a release reaches silence within the reported tail.
 - [x] The headless release test loads both bundles, checks their versions and compares their output and saved controls without opening a window or an audio device.
+- [x] On Linux and Windows the release job loads the two formats from the unpacked download and exercises both editors, including closing one with a key down.
+- [ ] Manual, in a Linux and a Windows DAW, rescan, play, automate a dial, save the project and reopen it in each format.
 
 ## Outside this instrument
 
-The build leaves installations, host preferences, audio devices and system security settings alone. Other native platforms and plug-in hosting are outside this design.
+The build leaves installations, host preferences, audio devices and system security settings alone. Other targets and plug-in hosting are outside this design.

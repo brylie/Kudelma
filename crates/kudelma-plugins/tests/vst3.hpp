@@ -63,8 +63,48 @@ struct Handler : Service<IComponentHandler>, Gestures {
     tresult PLUGIN_API restartComponent(int32) override { return kResultOk; }
 };
 
+#ifdef __linux__
+/// The host retains the timer until removal. No real-time clock is needed.
+struct Frame final : IPlugFrame, Linux::IRunLoop {
+    uint32 refs = 1;
+    Linux::ITimerHandler *timer = nullptr;
+    tresult PLUGIN_API queryInterface(const TUID id, void **out) override {
+        *out = nullptr;
+        if (!std::memcmp(id,Linux::IRunLoop_iid,sizeof(TUID))) {
+            *out = static_cast<Linux::IRunLoop *>(this);
+            addRef();
+            return kResultOk;
+        }
+        return kNoInterface;
+    }
+    uint32 PLUGIN_API addRef() override { return ++refs; }
+    uint32 PLUGIN_API release() override { return --refs; }
+    tresult PLUGIN_API resizeView(IPlugView *,ViewRect *) override { return kResultFalse; }
+    tresult PLUGIN_API registerEventHandler(Linux::IEventHandler *,Linux::FileDescriptor) override {
+        return kResultFalse;
+    }
+    tresult PLUGIN_API unregisterEventHandler(Linux::IEventHandler *) override { return kResultFalse; }
+    tresult PLUGIN_API registerTimer(Linux::ITimerHandler *t, Linux::TimerInterval ms) override {
+        REQUIRE(!timer && t && ms > 0);
+        timer = t;
+        timer->addRef();
+        return kResultOk;
+    }
+    tresult PLUGIN_API unregisterTimer(Linux::ITimerHandler *t) override {
+        REQUIRE(timer && t == timer);
+        timer->release();
+        timer = nullptr;
+        return kResultOk;
+    }
+};
+#endif
+
 /// Load the component and obtain all additional interfaces through FUnknown.
 struct VstHost : Handler {
+#ifdef __linux__
+    Frame frame;
+    void tick() { REQUIRE(frame.timer); frame.timer->onTimer(); }
+#endif
     bool (*leave)();
     IPluginFactory *factory;
     IComponent *component;
@@ -83,16 +123,30 @@ struct VstHost : Handler {
         return static_cast<T *>(obj);
     }
     explicit VstHost(void *h, const char *package) {
-        auto enter = reinterpret_cast<bool (*)(CFBundleRef)>(dlsym(h,"bundleEntry"));
-        leave = reinterpret_cast<bool (*)()>(dlsym(h,"bundleExit"));
-        auto make = reinterpret_cast<IPluginFactory *(*)()>(dlsym(h,"GetPluginFactory"));
-        REQUIRE(enter && leave && make);
+#if defined(__linux__)
+        (void)package;
+        auto enter = reinterpret_cast<bool (*)(void *)>(symbol(h,"ModuleEntry"));
+        leave = reinterpret_cast<bool (*)()>(symbol(h,"ModuleExit"));
+        REQUIRE(enter && leave && enter(h));
+#elif defined(_WIN32)
+        (void)package;
+        auto enter = reinterpret_cast<bool (*)()>(symbol(h,"InitDll"));
+        leave = reinterpret_cast<bool (*)()>(symbol(h,"ExitDll"));
+        REQUIRE(enter && leave && enter());
+#else
+        auto enter = reinterpret_cast<bool (*)(CFBundleRef)>(symbol(h,"bundleEntry"));
+        leave = reinterpret_cast<bool (*)()>(symbol(h,"bundleExit"));
         NSBundle *bundle = [NSBundle bundleWithPath:@(package)];
-        REQUIRE(enter((__bridge CFBundleRef)bundle));
+        REQUIRE(enter && leave && enter((__bridge CFBundleRef)bundle));
+#endif
+        auto make = reinterpret_cast<IPluginFactory *(PLUGIN_API *)()>(symbol(h,"GetPluginFactory"));
+        REQUIRE(make);
         factory = make();
         PClassInfo cls{};
         REQUIRE(factory && factory->countClasses() == 1 && factory->getClassInfo(0,&cls) == kResultOk);
         REQUIRE(Text(cls.name) == product);
+        constexpr TUID expected = INLINE_UID(0x50A66A9F,0x4E894F07,0xBCAE178D,0x6F1E7F7A);
+        REQUIRE(!std::memcmp(cls.cid,expected,sizeof(TUID)));
         void *extended = nullptr;
         REQUIRE(factory->queryInterface(IPluginFactory2_iid,&extended) == kResultOk && extended);
         auto factory2 = static_cast<IPluginFactory2 *>(extended);
@@ -207,15 +261,29 @@ struct VstHost : Handler {
         silent = (stereo.silenceFlags & 3) == 3;
         bus.collect(dest);
     }
-    void open(NSView *parent) {
+    void open(void *parent) {
         view = controller->createView(ViewType::kEditor);
         REQUIRE(view);
         ViewRect rect{};
         REQUIRE(view->getSize(&rect) == kResultOk && rect.getWidth() == int32(width) && rect.getHeight() == int32(height));
-        REQUIRE(view->attached((__bridge void *)parent,kPlatformTypeNSView) == kResultOk);
+#if defined(__linux__)
+        auto type = kPlatformTypeX11EmbedWindowID;
+        REQUIRE(view->attached(parent,type) == kResultFalse);
+        REQUIRE(view->setFrame(&frame) == kResultOk);
+#elif defined(_WIN32)
+        auto type = kPlatformTypeHWND;
+#else
+        auto type = kPlatformTypeNSView;
+#endif
+        REQUIRE(view->isPlatformTypeSupported(type) == kResultTrue);
+        REQUIRE(view->attached(parent,type) == kResultOk);
     }
     void close() {
-        REQUIRE(view->removed() == kResultOk && view->release() == 0);
+        REQUIRE(view->removed() == kResultOk);
+        REQUIRE(view->setFrame(nullptr) == kResultOk && view->release() == 0);
+#ifdef __linux__
+        REQUIRE(!frame.timer && frame.refs == 1);
+#endif
         view = nullptr;
     }
     void flush() {}
