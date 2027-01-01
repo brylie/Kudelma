@@ -47,6 +47,16 @@ So a mixer is a special case. When one-voice and several-voice cables meet in it
 
 But sometimes the copies are what you want. In a synth, one noise source can feed every note, mixed with each note's oscillator. Each mix then goes through an amplifier with its own envelope, which opens when that note is played. If the mixer added the voices, every envelope would open on the whole chord. The cables tell the two cases apart: the amplifier after the mixer gets several envelopes, so something still needs the voices apart, and the mixer leaves them so. Nothing after the harp and the drum does.
 
+Add and Crossfade do the same when every cable in them carries a sound. But they also carry pitch and control signals, and there the copies are the point: an LFO added to eight pitches must reach all eight. So one cable that is not a sound keeps the voices apart.
+
+## When nothing ends a note
+
+A pitch says which note to play. It never says that the note is over: only a gate does. So patch the pitch of an eight-voice keyboard into an oscillator, and that into Audio Out, with no envelope. With one copy for each voice, every key would add a hum that never stops.
+
+So a chain that no gate reaches runs once, and it follows the newest note, as a synth with one voice does. Let that key go while an older one is held, and the pitch goes back to the older one. Patch the gate into an envelope, and the chain runs once for each voice again, because now each note has an end.
+
+A chord follows the same rule. A Chord Sequencer's pitch with no envelope plays one note of the chord, and with an envelope on its gate all of them sound.
+
 ## When an input has fewer voices
 
 A single voice fans out to every copy. A wider cable supplies its own voices,

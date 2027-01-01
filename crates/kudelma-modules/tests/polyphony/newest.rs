@@ -115,13 +115,19 @@ fn a_gate_takes_the_chain_apart() {
 }
 
 /// Plugging a gate in or out while two keys are held, the newest not on
-/// voice 1, makes no click: no step is more than twice those around it. Two
-/// voices at the top of an Envelope's attack reach twice the level of one.
+/// voice 1, makes no click: no step is more than the two sines give at their
+/// steepest together, with a cable fade of 5 ms on each. The level is low, so
+/// the output's ceiling hides nothing.
 #[test]
 fn a_gate_plugged_in_or_out_makes_no_click() {
     let held = [(60, 300, 30_000), (64, 2_000, 30_000)].map(|(note, on, off)| Note { note, on, off });
+    const LEVEL: f32 = 0.1;
+    let slope = |hz: f32| LEVEL * std::f32::consts::TAU * hz / 48_000.0;
+    let steepest = slope(261.63) + slope(329.63) + 2.0 * LEVEL / 240.0;
     for (name, gate_first) in [("plug", false), ("unplug", true)] {
         let (mut parts, [keys, _, amp]) = build(Shape::Hum, 8);
+        let gain = param!(level::AMP, "gain");
+        parts.controller.set(amp, gain, LEVEL).unwrap();
         let mut env = None;
         if gate_first {
             env = Some(add_gate(&mut parts.controller, keys, amp));
@@ -144,10 +150,34 @@ fn a_gate_plugged_in_or_out_makes_no_click() {
                 .map(|w| (w[1] - w[0]).abs())
                 .fold(0.0_f32, f32::max)
         };
-        let around = step(8_000, 12_000).max(step(18_000, 22_000));
         let at_the_swap = step(at - 8, at + 2_500);
-        assert!(around > 0.01, "{name}: it sounds");
-        assert!(at_the_swap < 2.0 * around, "{name}: {at_the_swap} against {around}");
+        assert!(step(8_000, 12_000) > 0.001, "{name}: it sounds");
+        assert!(at_the_swap < steepest, "{name}: {at_the_swap} against {steepest}");
+    }
+}
+
+/// In a feedback loop a source runs one frame at a time. Its newest voice is
+/// then named and read on each frame too, at every block size.
+#[test]
+fn a_source_in_a_feedback_loop_names_its_newest_voice_on_its_frame() {
+    let play = |count: u16, block: usize| {
+        let (mut parts, [source, osc, _]) = build(Shape::Hum, count);
+        let c = &mut parts.controller;
+        let env = c.add_module(&env::ENVELOPE).unwrap();
+        c.connect_ports(source, GATE, env, input!(env::ENVELOPE, "gate"))
+            .unwrap();
+        let level = input!(midi::NOTE_IN, "level");
+        c.connect_ports(env, output!(env::ENVELOPE, "out"), source, level)
+            .unwrap();
+        c.commit().unwrap();
+        assert_eq!(parts.controller.last_report().loops.len(), 1);
+        assert_eq!(voices(&parts, osc, OSC_OUT), 1);
+        render_with(&mut parts, 14_000, block, &keys(), |_, _| {}).0
+    };
+    let wanted = play(1, 512);
+    assert!(wanted.iter().any(|x| x.abs() > 0.1), "it sounds");
+    for block in [1, 77, 512] {
+        assert!(wanted == play(8, block), "in blocks of {block}");
     }
 }
 

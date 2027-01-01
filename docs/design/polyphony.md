@@ -114,7 +114,7 @@ What the player sees.
     - **The newest note** is the one that started last of those still held, and with none held, the one let go last. So the pitch is what one voice plays, and it goes back to a key that is still held.
     - **The voices stay apart** when a module with a `Voices` or `FixedVoices` port comes after, such as Voice Merge, and when another input has several voices that are not note values.
     - **The notes of a chord count as notes.** A Chord Sequencer's pitch in an Oscillator, with no gate, plays one note of the chord. With an Envelope on its gate, all of them sound.
-    - A gate that is plugged in later takes the chain apart on a swap. Each new copy starts from the state of the one, so the note that sounds goes on.
+    - A gate that is plugged in later takes the chain apart on a swap. Copy 1 goes on, and each new copy starts from `reset` (rule 14). The level that the gate drives fades to its new value as any changed cable does ([live patching](live-patching.md), rule 9), so nothing clicks. A gate that is taken out puts the chain together in the same way.
 
 ### The voice count
 
@@ -738,7 +738,7 @@ Bundles and copies:
 - [x] Given a feedback loop round a mixer, then it follows the mixer; given a one-voice cable plugged in and out while the instrument plays, then the output does not jump (`a_feedback_loop_follows_its_mixer`, `plugging_in_a_one_voice_sound_makes_no_jump`, `a_one_voice_sound_in_place_of_an_instrument_makes_no_jump`).
 - [x] Given two sounds into an Add, a Crossfade, or a Sum, one with one voice and one with four, then the one-voice sound plays once, also through a second Add; given a control signal on either cable, then it runs per voice, and so does a blend after it; given a loop of blends, then what goes into the loop decides (`a_blend_of_sounds_adds_their_voices`, `a_blend_with_a_control_signal_keeps_the_voices_apart`, `blends_in_a_loop_add_voices_when_only_sounds_go_in`, and in a layered sub-patch `a_layer_plays_a_one_voice_member_once`).
 - [x] Given a control cable in place of a sound on such a module while the instrument plays, and the sound back again, then the output does not jump (`a_blend_that_stops_or_starts_adding_makes_no_jump`).
-- [x] Given a source with eight voices and no gate patched, when its pitch plays an Oscillator, its velocity sets an Amplifier, or its pitch moves a parameter, then the sound is what one voice plays, bit for bit, at block sizes 1, 77, and 512 (`a_chain_that_nothing_ends_plays_as_one_voice_does`).
+- [x] Given a source with eight voices and no gate patched, when its pitch plays an Oscillator, its velocity sets an Amplifier, or its pitch moves a parameter, then the sound is what one voice plays, bit for bit, at block sizes 1, 77, and 512, also with the source in a feedback loop (`a_chain_that_nothing_ends_plays_as_one_voice_does`, `a_source_in_a_feedback_loop_names_its_newest_voice_on_its_frame`).
 - [x] Given such a chain, when a gate is plugged in or out while notes are held, then it runs per voice or as one, with no click (`a_gate_takes_the_chain_apart`, `a_gate_plugged_in_or_out_makes_no_click`).
 - [x] Every module with the role `Notes` names its newest voice on every frame (`every_source_names_its_newest_voice`).
 - [x] Given a stereo source inside an 8-voice chain, then the chain runs as 16 copies, and each side of each voice is bit-identical to a mono chain fed that side (test).
