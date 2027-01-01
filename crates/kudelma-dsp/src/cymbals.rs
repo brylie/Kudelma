@@ -859,6 +859,11 @@ impl Cymbal {
         let wanted = Some([settings.ring, press]);
         if self.damped != wanted {
             self.damped = wanted;
+            if self.instrument == Instrument::Ride
+                && let Some(tune) = self.made
+            {
+                self.tune_bell(tune, settings.ring);
+            }
             for k in LOW..MODES {
                 let turned = self.damp(k, settings.ring, press, 0.0);
                 self.high.set_turn(k - LOW, turned);
@@ -997,6 +1002,23 @@ fn tune_band(band: &mut Band, hz: f32, damping: f32, rate: f32) {
 }
 
 impl Cymbal {
+    /// Change the bell's decay without moving the pitch of a ringing stroke.
+    fn tune_bell(&mut self, tune: f32, ring: f32) {
+        // Inharmonic partials of the bell. The small split in
+        // the lowest pair makes a slow beat as the tip lifts.
+        for (i, (hz, seconds, gain)) in [
+            (2399.0, 1.9, 0.24),
+            (2405.0, 1.6, 0.13),
+            (4535.0, 0.72, 0.96),
+            (4681.0, 0.64, 0.82),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            self.bell.set(i, hz * tune, seconds * ring, gain);
+        }
+    }
+
     /// Tune and strike the plate and, on a ride, its raised bell.
     fn hit(&mut self, settings: &Settings, velocity: f32, colour: f32) {
         if self.instrument != settings.instrument {
@@ -1009,19 +1031,6 @@ impl Cymbal {
         self.look(settings, true);
         self.strike(settings.place, velocity);
         if self.instrument == Instrument::Ride {
-            // Inharmonic partials of the bell. The small split in
-            // the lowest pair makes a slow beat as the tip lifts.
-            for (i, (hz, seconds, gain)) in [
-                (2399.0, 1.9, 0.24),
-                (2405.0, 1.6, 0.13),
-                (4535.0, 0.72, 0.96),
-                (4681.0, 0.64, 0.82),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                self.bell.set(i, hz * settings.tune, seconds, gain);
-            }
             self.tip.strike(0.00010, 0.65 * LOUD * velocity * colour, self.rate);
         }
         self.wait = 0;

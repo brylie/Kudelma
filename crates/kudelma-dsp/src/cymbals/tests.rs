@@ -468,3 +468,30 @@ fn the_crash_has_a_wash() {
     }
     assert!(diff > 0.01);
 }
+
+/// The ride bell follows Ring both at the strike and while the plate rings.
+/// Changing Tune between strikes leaves the sounding pitch alone.
+#[test]
+fn ride_bell_follows_ring_at_the_struck_pitch() {
+    let mut ride = Cymbal::new(48_000.0, 1);
+    let mut settings = Settings {
+        ring: 0.5,
+        ..Settings::usual(Instrument::Ride)
+    };
+    for i in 0..480 {
+        ride.tick_with_colour(&settings, (i == 0).then_some(1.0), 1.0);
+    }
+    for ring in [0.5, 0.25] {
+        settings.ring = ring;
+        let start = ride.bell.height(0);
+        let mut unchanged = ride;
+        let same_pitch = settings;
+        settings.tune = 2.0;
+        for _ in 0..4800 {
+            assert_eq!(ride.tick(&settings, None), unchanged.tick(&same_pitch, None));
+        }
+        let expected = 10.0_f32.powf(-3.0 * 0.1 / (1.9 * ring));
+        assert!((ride.bell.height(0) / start - expected).abs() < 0.005);
+        settings.tune = 1.0;
+    }
+}

@@ -30,7 +30,7 @@ No bell is perfectly round. So a mode is really two, a little apart, and they dr
 
 ## A skin that falls in pitch
 
-A hard blow pulls a skin tighter for a moment, and a tighter skin is higher. As the swing dies, the pitch falls back. A soft stroke hardly stretches it. That is the **Pitch drop** control.
+A hard blow pulls a skin tighter for a moment, and a tighter skin is higher. As the swing dies, the pitch falls back. A soft stroke hardly stretches it. On Tom, **Sweep** sets how far the pitch falls.
 
 ## Shortening the whole stroke
 

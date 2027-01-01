@@ -426,3 +426,22 @@ fn the_djembe_slap_brings_out_the_finger_contact() {
         );
     }
 }
+
+/// A fresh envelope must not bring saturated wires back above their faded level.
+#[test]
+fn fading_a_rattle_scales_the_sound_of_the_wires() {
+    let wires = SNARE_DRUM.wires.unwrap();
+    let controls = [1.0, 0.4, 0.0];
+    let mut rattle = Rattle::new(RATE);
+    let mut seed = 7;
+    for _ in 0..4800 {
+        rattle.tick(0.35, &wires, controls, &mut seed);
+    }
+    let mut faded = rattle;
+    let mut same_noise = seed;
+    faded.attenuate(0.04);
+    let full = rattle.tick(0.0, &wires, controls, &mut seed);
+    let quiet = faded.tick(0.0, &wires, controls, &mut same_noise);
+    assert!(full.abs() > 1e-6);
+    assert!((quiet / full - 0.04).abs() < 1e-5);
+}

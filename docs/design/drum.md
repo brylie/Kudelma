@@ -101,7 +101,7 @@ in a module.
 | Damp | 0 to 100% | 0% | A hand on the skin. On bass drum, halfway gives a short, muffled stroke. Fully up stops the ring. |
 | Noise | 0 to 100% | 60% | How loud the wires are. Shown for the snare drum. |
 | Tension | 0 to 100% | 40% | Tighter wires need a harder stroke, and stop sooner. Shown for the snare drum. |
-| Variation | 0 to 100% | 50% | How much one stroke differs from the next, as a player's do: its strength, its place and how hard the stick or beater lands. 0% repeats every stroke exactly. |
+| Variation | 0 to 100% | 50% | Varies the strength, position and hardness of each stroke. At 0%, the same velocity repeats the touch. The noise stream continues. |
 | Seed | 1 to 65535 | 1 | Picks the upper ring of the bass drum, the sound of the snare wires, and how the strokes vary. Each voice has its own repeatable pattern. |
 | Octave | −4 to 4 | 0 | Shifts the pitch in octaves. In the inspector only. |
 

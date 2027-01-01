@@ -96,10 +96,24 @@ Still open for the whole family: a held note that stands still where a recorded 
 
 [drums]: https://github.com/brylie/LoomDSP/pulls?q=is%3Apr+head%3Acodex%2Fdrums-against-recordings
 
-The browser offers each drum on its own. In the first listening round
-Brylie liked Kick, Snare, Hat, Djembe and Concert Bass Drum. The Tom sounded
-hollow, Rim lacked a crack and the cymbals had too many clear overtones.
-The other skins needed more body. The [kit comparison](../research/2027-01-01-kit-voices.md)
+The browser offers each drum on its own. Brylie heard the first versions on 2027-01-01.
+
+- “I think the kick is usable as it is. Snare is pretty useful as it is.”
+- “Tom sounds like a sort of a milk jug, milk carton or jug.”
+- “Rim doesn't sound like a rim at all.”
+- “Clap's a good start.”
+- “The hats overall are pretty good.”
+- “The crash is like not very crashy.”
+- “Same thing with the ride. It's, it's real bad.”
+- Djembe “is great.”
+- On Bongo, “Maybe a little bit more body and punch to it.”
+- “The tablas are a really good foundation. Probably needing just a little bit more body.”
+- “Concert drum is good.”
+- Timpani “is flat.”
+- “Frame drum is also really thin. There's no body to it.”
+- “Hand drum sounds like a hollow cardboard tube.”
+
+The [kit comparison](../research/2027-01-01-kit-voices.md)
 covers the revised voices and CC0 strokes. Djembe and the Tin, Ge and Ke
 strokes of Tabla still have no recorded comparison. The rows above give
 the earlier measurements.

@@ -40,6 +40,9 @@ pub(super) struct Rattle {
 }
 
 impl Rattle {
+    /// How quickly the number of moving wires approaches its limit.
+    const SATURATION: f32 = 7.0;
+
     /// Wires at rest.
     pub(super) fn new(rate: f32) -> Self {
         Self {
@@ -61,9 +64,12 @@ impl Rattle {
 
     /// Keep the noise filters running and lower the motion that drives them.
     pub(super) fn attenuate(&mut self, gain: f32) {
-        self.thrown *= gain;
-        self.falling *= gain;
-        self.landing *= gain;
+        // The audible drive is x / (1 + k x). Invert that curve after
+        // applying the fade so opening the envelope cannot lift the rattle.
+        let fade = |x: f32| gain * x / (1.0 + Self::SATURATION * (1.0 - gain) * x);
+        self.thrown = fade(self.thrown);
+        self.falling = fade(self.falling);
+        self.landing = fade(self.landing);
     }
 
     /// Stills the wires. Their noise goes on from where it is.
@@ -104,7 +110,7 @@ impl Rattle {
         let noise = self.cut.tick(cut - self.low[1], self.top).low;
         // Once the whole set is moving, a stronger blow throws the wires
         // farther but brings fewer new wires into play.
-        noise * self.landing * wires.level * snares / (1.0 + 7.0 * self.landing)
+        noise * self.landing * wires.level * snares / (1.0 + Self::SATURATION * self.landing)
     }
 }
 
