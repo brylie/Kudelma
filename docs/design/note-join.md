@@ -19,8 +19,8 @@ A module that puts the notes of two sources on one set of voices.
 | ID | `core.note.join` |
 | Inputs | `pitch1`, `gate1`, `velocity1`, `pitch2`, `gate2`, `velocity2` (bundles; pitch and gate default 0, velocity defaults 1) |
 | Outputs | `pitch`, `gate`, `velocity` (bundles) |
-| Parameters | In the inspector: `mode`: Poly (default), Legato, or Retrigger ([polyphony](polyphony.md#allocation), rule 20) |
-| Panel | Voices (Number), centred under the ports |
+| Parameters | `mode`: Poly (default), Legato, or Retrigger ([polyphony](polyphony.md#allocation), rule 20) |
+| Panel | Mode (Select), centred under the ports |
 
 ## Rules
 
@@ -45,7 +45,7 @@ A module that puts the notes of two sources on one set of voices.
 - [ ] The same pitch on both sides sounds on two voices, and the end of one leaves the other (test).
 - [ ] With two full sides, no note hangs after both sides have ended (test).
 - [ ] A tail of side 1 keeps its pitch while side 2 starts, with a voice free (test).
-- [ ] With one side unplugged, the notes are those of a Voice Assigner with the same voices (test).
+- [ ] With one side unplugged, the notes are those of a Voice Assigner in the same Mode (test).
 - [ ] The output is the same at block sizes 1, 77, and 512 (reference test).
 
 ## Out of scope

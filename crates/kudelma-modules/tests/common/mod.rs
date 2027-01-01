@@ -575,6 +575,19 @@ pub fn load_patch(path: &std::path::Path) -> Patch {
     Patch::from_ron(&text).unwrap_or_else(|e| panic!("{} parses: {e}", path.display()))
 }
 
+/// The library patch `name` with Audio Out at 0 dB, for a test that measures
+/// what a module inside it makes. A patch may turn its output down to leave
+/// room for a chord, which says nothing about the module.
+pub fn load_at_full_level(name: &str) -> Patch {
+    let mut patch = load_patch(&patch_path(name));
+    for module in &mut patch.modules {
+        if module.kind == kudelma_modules::io::AUDIO_OUT.kind() {
+            module.params.remove("level");
+        }
+    }
+    patch
+}
+
 /// The values to try for parameters with named choices, one parameter at a time:
 /// `(parameter, value)` for each option not already set by `baseline`.
 pub fn choice_options(

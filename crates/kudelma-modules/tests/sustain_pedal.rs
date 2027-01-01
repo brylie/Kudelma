@@ -194,8 +194,8 @@ fn reset_all_controllers_lifts_the_pedal() {
 #[test]
 fn a_long_run_with_the_pedal_down_plays_every_key() {
     // The modes' places in MIDI Note's Mode list.
-    let (oldest, quietest, legato, retrigger) = (0.0, 1.0, 2.0, 3.0);
-    for (voices, mode) in [(1, legato), (1, retrigger), (4, oldest), (4, quietest), (16, oldest)] {
+    let (poly, quietest, legato, retrigger) = (0.0, 1.0, 2.0, 3.0);
+    for (voices, mode) in [(1, legato), (1, retrigger), (4, poly), (4, quietest), (16, poly)] {
         let keys = (0..40u32).map(|k| (20 + k * 20, 40 + k as u8));
         let events = [pedal(5, 0, 127)]
             .into_iter()

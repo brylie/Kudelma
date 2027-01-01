@@ -275,6 +275,11 @@ const _: () = {
 };
 
 impl Module for Keyboard {
+    /// The voices that hold a note, for the faces after it.
+    fn held_notes(&self) -> Option<kudelma_core::HeldNotes> {
+        Some(self.writer.held_notes())
+    }
+
     /// Takes the running state of another instance (ADR-0022).
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
         kudelma_core::copy_state(self, other)

@@ -517,7 +517,7 @@ impl Controller {
             }
         }
         schedule.generation = generation;
-        self.fill_voice_watch(&mut schedule);
+        self.fill_voice_watch(&wired, &mut schedule);
         let fading = schedule.fade_keys();
         // Live value cells, kept from the last compile where the parameter
         // is still modulated.

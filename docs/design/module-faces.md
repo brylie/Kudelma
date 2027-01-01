@@ -969,7 +969,7 @@ Melody Chain's face is the State space archetype in a form for a chain of notes.
 - **Reduced zoom (68%).** The decoration arcs are dropped, and the arcs out of the note now, the dots, and the readout stay. The arcs keep at least 1 px, and the dot now at least 3.4 px radius.
 - **Reduced motion.** Nothing moves between notes, and nothing flashes, so the form is the same.
 - **Redraw.** On change: when the read-out has a new buffer.
-- **Voices.** Voice 1, as every face ([One voice](#one-voice)). With more than one voice the readout adds "voice 1 of 4". A select for the voice waits for [#950](https://github.com/brylie/LoomDSP/issues/950).
+- **Voices.** Voice 1, as every face ([One voice](#one-voice)). With more than one voice the readout adds "voice 1", with no count: a player never sees how many voices there is room for ([polyphony](polyphony.md)). A select for the voice waits for [#950](https://github.com/brylie/LoomDSP/issues/950).
 - **Later, not now.** A larger view makes the same picture editable: drag an arc to change a learned weight, draw or erase a move. It waits for the table editor and saving ([generators](generators.md#melody-chain-mt-seq-10)).
 
 ### The rows form

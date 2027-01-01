@@ -13,6 +13,8 @@ mod examples;
 mod key_track;
 #[path = "polyphony/mixers.rs"]
 mod mixers;
+#[path = "polyphony/named_notes.rs"]
+mod named_notes;
 #[path = "polyphony/narrow_cables.rs"]
 mod narrow_cables;
 #[path = "polyphony/newest.rs"]
@@ -34,8 +36,8 @@ use kudelma_core::{
     input, output, output_index, param, param_index,
 };
 use kudelma_modules::{
-    dynamics, env, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc, phase, rand, register_all, route,
-    seq, test_modules, voice,
+    dynamics, env, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc, phase, pitch, rand, register_all,
+    route, seq, test_modules, voice,
 };
 use std::sync::Arc;
 

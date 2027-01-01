@@ -370,6 +370,11 @@ impl Hold {
 }
 
 impl Module for Hold {
+    /// The voices that hold a note, for the faces after it.
+    fn held_notes(&self) -> Option<kudelma_core::HeldNotes> {
+        Some(self.writer.held_notes())
+    }
+
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let capacity = io.output_width(Self::PITCH_OUT).voices.clamp(1, MAX_VOICES);
         self.reader.begin(io, Self::NOTE_INPUTS);

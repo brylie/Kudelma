@@ -340,6 +340,7 @@ pub use midi_map::MidiReader;
 pub use midi_map::MidiWaiting;
 pub use midi_map::NoteOnSeen;
 pub use module::AsAny;
+pub use module::HeldNotes;
 pub use module::Module;
 pub use module::Param;
 pub use module::PortIo;

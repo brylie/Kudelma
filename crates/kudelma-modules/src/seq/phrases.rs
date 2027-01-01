@@ -510,6 +510,11 @@ impl PhraseSequencer {
 }
 
 impl Module for PhraseSequencer {
+    /// The voices that hold a note, for the faces after it.
+    fn held_notes(&self) -> Option<kudelma_core::HeldNotes> {
+        Some(self.voices.held_notes())
+    }
+
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let [pitch, ..] = Self::VOICE_OUTS;
         let capacity = io.output_width(pitch).voices.clamp(1, MAX_VOICES);

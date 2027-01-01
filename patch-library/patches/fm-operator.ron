@@ -145,7 +145,8 @@ Patch(
         PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((-320.0, 0.0))),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", label: Some("Modulator"), subpatch: Some("fm operator 2"), params: {"level": 0.8, "attack": 0.03, "decay": 0.05, "sustain": 0.75}, position: Some((100.0, 20.0))),
         PatchModule(id: 3, kind: "core.struct.subpatch@1", label: Some("Carrier"), subpatch: Some("fm operator"), params: {"attack": 0.03, "decay": 0.05, "sustain": 0.75, "level": 0.5}, position: Some((580.0, 0.0))),
-        PatchModule(id: 4, kind: "core.io.audio-out@1", position: Some((1060.0, 0.0))),
+        // Turned down, so that three keys at once stay under the ceiling
+        PatchModule(id: 4, kind: "core.io.audio-out@1", params: {"level": 0.6}, position: Some((1060.0, 0.0))),
         // The patch's clock: one transport per patch (ADR-0015).
         PatchModule(id: 5, kind: "core.clock.transport@1", position: Some((-320.0, 440.0))),
     ],

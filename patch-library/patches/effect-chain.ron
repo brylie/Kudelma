@@ -58,7 +58,8 @@ Patch(
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.002, "decay": 0.15, "mode": "AD", "curve": 0.0}, position: Some((120.0, 400.0))),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((420.0, 0.0))),
         PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("effect chain"), position: Some((720.0, 0.0))),
-        PatchModule(id: 6, kind: "core.io.audio-out@1", position: Some((1060.0, 0.0))),
+        // Turned down, so that three keys at once stay under the ceiling
+        PatchModule(id: 6, kind: "core.io.audio-out@1", params: {"level": 0.6}, position: Some((1060.0, 0.0))),
         PatchModule(id: 7, kind: "core.clock.transport@1", position: Some((-320.0, 420.0))),
     ],
     cables: [

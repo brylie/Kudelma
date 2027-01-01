@@ -1377,6 +1377,11 @@ impl Assign {
 }
 
 impl Module for Assign {
+    /// The voices that hold a note, for the faces after it.
+    fn held_notes(&self) -> Option<kudelma_core::HeldNotes> {
+        Some(self.writer.held_notes())
+    }
+
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         use kudelma_dsp::voice::{MAX_VOICES, NoteId};
         // Capped so a broken width rule loses a voice instead of panicking.

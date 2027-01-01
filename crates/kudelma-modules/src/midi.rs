@@ -589,6 +589,11 @@ impl NoteIn {
 }
 
 impl Module for NoteIn {
+    /// The voices that hold a note, for the faces after it.
+    fn held_notes(&self) -> Option<kudelma_core::HeldNotes> {
+        Some(crate::note::stream::held_notes(&self.allocator))
+    }
+
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
         kudelma_core::copy_state(self, other)
     }
