@@ -683,7 +683,7 @@ int main(int argc, char **argv) {
         const bool headless = argc == 5 && Text(argv[4]) == "--headless";
         const bool measure = argc == 5 && Text(argv[4]) == "--timings";
         REQUIRE(argc == 4 || headless || measure);
-        std::setbuf(stdout,nullptr);
+        std::setvbuf(stdout, nullptr, _IONBF, BUFSIZ);
 #ifdef __OBJC__
         if (!headless) {
             [NSApplication.sharedApplication setActivationPolicy:NSApplicationActivationPolicyProhibited];
