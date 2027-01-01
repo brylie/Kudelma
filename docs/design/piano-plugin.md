@@ -1,8 +1,8 @@
 # Kudelma Pianos
 
-- **Status** Agreed for the local piano prototype.
+- **Status** Agreed.
 - **Scope** One stereo instrument in CLAP and VST3 on Apple Silicon Macs. An offline browser player uses the same keyboard.
-- **Decision** [ADR-0122](../adr/0122-direct-host-interfaces-for-the-piano.md)
+- **Decisions** [Host interfaces](../adr/0122-direct-host-interfaces-for-the-piano.md), [distribution](../adr/0123-release-the-fixed-piano-instrument.md)
 - **Related** [Instrument lab](instrument-lab.md), [physical instruments](physical-instruments.md) and [dependency policy](../adr/0006-dependency-and-licence-policy.md).
 
 A player can use the lab's concert grand or upright in a recording session. Both formats use the same physical models and the same controls. The instrument needs no recordings. This work covers a fixed instrument. Patch export stays on the [later roadmap](../product/roadmap.md).
@@ -36,6 +36,12 @@ The host stores one versioned set of values per instance. The version 1 header s
 | 9 | Level | 0.6 |
 | 10 | Bypass | 0 |
 
+## Distribution
+
+Each [release](releases.md#downloads) offers both native formats together for Apple Silicon on macOS 13 or later. Each format works on its own. A player copies the format their host supports to its plug-in folder. The disk image includes instructions. The browser player stays a separate local build.
+
+The host, the bundle properties and the VST3 class description report the numeric workspace version. The download name also includes any pre-release label. Updating the version leaves the instrument IDs, control IDs and saved state format alone.
+
 ## Acceptance
 
 - [x] Both bundles pass their format validators. The test host loads them together, opens and closes each editor during playback and plays independent instances.
@@ -43,7 +49,8 @@ The host stores one versioned set of values per instance. The version 1 header s
 - [x] A half-pedal release rings longer than a dry one and less than a full one. Sostenuto holds only the keys it catches.
 - [x] A preset survives short stream transfers in either direction. A damaged preset leaves all controls unchanged.
 - [x] The processing path uses fixed storage. All 88 keys play at once with finite output and a release reaches silence within the reported tail.
+- [x] The headless release test loads both bundles, checks their versions and compares their output and saved controls without opening a window or an audio device.
 
-## Outside this prototype
+## Outside this instrument
 
-The build writes local bundles. It does not install them or change the host, audio devices or system security settings. A public release, signing for distribution, other native platforms and plug-in hosting are separate decisions.
+The build leaves installations, host preferences, audio devices and system security settings alone. Other native platforms and plug-in hosting are outside this design.

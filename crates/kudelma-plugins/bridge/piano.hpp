@@ -34,7 +34,7 @@ constexpr std::array<const char *, count> names{
 };
 constexpr char brand[] = "Kudelma";
 constexpr char product[] = "Kudelma Pianos";
-constexpr char version[] = "0.1.0";
+constexpr char version[] = KP_VERSION;
 constexpr char site[] = "https://github.com/brylie/Kudelma";
 constexpr uint32_t width = 832, height = 462;
 using Chunk = std::array<uint8_t, 8 + 8 * count>;

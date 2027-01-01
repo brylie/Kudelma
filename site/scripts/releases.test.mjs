@@ -70,6 +70,17 @@ test("a Windows download is optional and must be the project's own file", () => 
   assert.equal(selectRelease([item]), undefined);
 });
 
+/** The two disk images have different destinations on the same Mac. */
+test("the app download never points to the piano plug-ins", () => {
+  const item = release("0.3.0", "dmg");
+  const app = item.assets[0];
+  const name = "Kudelma-Pianos-0.3.0-macos-arm64.dmg";
+  item.assets.unshift({ ...app, name, browser_download_url: `${releasesUrl}/download/v0.3.0/${name}` });
+  assert.equal(selectRelease([item]).mac, app);
+  app.state = "starter";
+  assert.equal(selectRelease([item]).mac, undefined);
+});
+
 /** Check both archive formats and never infer signing from a macOS file alone. */
 test("only workflow notes supply signing status", () => {
   for (const [format, message] of [

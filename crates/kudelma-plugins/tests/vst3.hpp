@@ -93,6 +93,13 @@ struct VstHost : Handler {
         PClassInfo cls{};
         REQUIRE(factory && factory->countClasses() == 1 && factory->getClassInfo(0,&cls) == kResultOk);
         REQUIRE(Text(cls.name) == product);
+        void *extended = nullptr;
+        REQUIRE(factory->queryInterface(IPluginFactory2_iid,&extended) == kResultOk && extended);
+        auto factory2 = static_cast<IPluginFactory2 *>(extended);
+        PClassInfo2 details{};
+        REQUIRE(factory2->getClassInfo2(0,&details) == kResultOk);
+        REQUIRE(Text(details.version) == piano::version);
+        factory2->release();
         void *instance = nullptr;
         REQUIRE(factory->createInstance(cls.cid,IComponent_iid,&instance) == kResultOk && instance);
         component = static_cast<IComponent *>(instance);

@@ -64,15 +64,25 @@ scripts/package-release.sh macos x86_64 x86_64-apple-darwin
 
 The disk images are in `dist/`. To sign an app that is already built, without packaging it: `scripts/sign-macos.sh path/to/Kudelma.app`. The same script signs a disk image: `scripts/sign-macos.sh path/to/Kudelma.dmg`.
 
+## Kudelma Pianos
+
+The [native build](../../crates/kudelma-plugins/README.md#build-from-the-workspace-root) checks the pinned interface headers and plays the bundles in a test host before the workflow prepares the signing keychain. On Apple Silicon, run `python3 scripts/package_pianos.py` after that build to package the instrument separately. The same two signing settings apply.
+
+The script signs copies of both plug-ins with the hardened runtime. The host owns the audio device, so the copies need no app entitlements. Following [Apple's distribution guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution), the script signs the disk image, submits that one image to Apple and staples its ticket. It mounts the result read-only and checks both plug-ins, their versions, signatures, artwork and licences. The original build keeps its local signatures.
+
 ## Check the result on a second Mac
 
-Download or copy the `.dmg` to a Mac that has never run Kudelma. Check the disk image, then open it, drag Kudelma to Applications, and check the app before you open it:
+Download both images to a Mac that has never run Kudelma. In a folder with only these two images, check each one.
 
 ```sh
-codesign --verify --strict --verbose=2 Kudelma-*.dmg
-spctl --assess --type open --context context:primary-signature --verbose=2 Kudelma-*.dmg
-xcrun stapler validate Kudelma-*.dmg
+for image in Kudelma-*.dmg; do
+    codesign --verify --strict --verbose=2 "$image"
+    spctl --assess --type open --context context:primary-signature --verbose=2 "$image"
+    xcrun stapler validate "$image"
+done
 ```
+
+Open the piano image and [check the plug-ins in a host](releasing.md#check-it). Open the app image, drag Kudelma to Applications and check the app before you open it.
 
 ```sh
 codesign --verify --deep --strict --verbose=2 /Applications/Kudelma.app
@@ -90,9 +100,9 @@ xcrun stapler validate /Applications/Kudelma.app
 
 ## What to send testers
 
-- The `.dmg` for Apple Silicon (`macos-arm64`). In System Settings, General, About, a chip name such as "Apple M1" means Apple Silicon. There is no Intel download.
+- The app or piano image for Apple Silicon (`macos-arm64`). In System Settings, General, About, a chip name such as "Apple M1" means Apple Silicon. There is no Intel download.
 - Its SHA-256, from `shasum -a 256 dist/*.dmg`, so they can check the download.
-- The note to open the disk image and drag Kudelma to Applications, and where patches are: the [patch library](https://brylie.github.io/Kudelma/library/).
+- For the app, the note to drag Kudelma to Applications and a link to the [patch library](https://brylie.github.io/Kudelma/library/). For the plug-ins, the [playing guide](../../crates/kudelma-plugins/PLAYING.md).
 
 ## In CI
 

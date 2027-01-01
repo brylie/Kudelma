@@ -1,10 +1,23 @@
 # Kudelma Pianos
 
-**Local preview · Apple Silicon · macOS 13 or later**
+## Install on an Apple Silicon Mac
+
+On macOS 13 or later, download `Kudelma-Pianos-...-macos-arm64.dmg` from [GitHub Releases](https://github.com/brylie/Kudelma/releases). The release notes say whether the image is signed and notarised. Your host may block unsigned copies.
+
+1. Quit your recording software. Open the piano disk image.
+2. In Finder, choose **Go > Go to Folder**. Enter `~/Library/Audio/Plug-Ins/` and create any missing folders.
+3. Copy **Kudelma Pianos.clap** into `CLAP` or **Kudelma Pianos.vst3** into `VST3`. Both formats contain both pianos. You can install either or both.
+4. Eject the image. Reopen your recording software, rescan plug-ins if needed and choose **Kudelma Pianos** on a stereo instrument track.
+
+To uninstall a format, quit the host and remove the copy you made. Saved sessions that use it need that format to play.
+
+## Local builds
 
 Open **Pianos.html** in a browser to play without installing anything. Press Play to hear *First Light*. Choose **Middle register** to hear how the same notes settle on the other piano. **Pedal study** repeats a chord at three damper positions. Leave your foot off the pedal for that one. The browser only requests MIDI when you press MIDI.
 
-For a host that can open a local plug-in file, choose either **Kudelma Pianos.clap** or **Kudelma Pianos.vst3** as a stereo instrument. Each contains both pianos. They are locally signed, without a Developer ID or notarization. Some hosts only find plug-ins in installed locations. This preview leaves your plug-in folders, host preferences and system security settings alone.
+If you [build the instruments locally](README.md#build-from-the-workspace-root), you can open a bundle directly in a host that accepts a local file. These builds have ad hoc signatures. The build leaves your plug-in folders, host preferences and system security settings alone.
+
+## First session
 
 For a first session, try **256 frames at 48 kHz**. A lower buffer gives a quicker response. Leave more time for large chords, many instances or high sample rates. Striking many keys at once costs more than holding them.
 

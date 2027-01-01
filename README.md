@@ -57,7 +57,7 @@ The goal is bigger than a synth. Kudelma is for **living musical systems**: patc
 | M3.5. Studio and polish | A locked performance mode, presets, and set lists. The patch library, open inside the app. Pitch, spectral, and other studio modules. |
 | M4. Sharing | Self-contained patch files, and a module SDK for community modules. |
 
-Plugin and standalone export (CLAP, VST3) and a browser version come after M3. They will ship: the roadmap sets when, not whether. See the full [roadmap](docs/product/roadmap.md).
+Exporting your own patches as plug-ins or standalone instruments and a browser version come after M3. See the full [roadmap](docs/product/roadmap.md). [Kudelma Pianos](crates/kudelma-plugins/PLAYING.md) is a fixed instrument for CLAP and VST3.
 
 ## What you can do today
 
@@ -82,7 +82,7 @@ More modules are planned in the [module catalogue](docs/product/module-catalogue
 
 ### Download
 
-Get the file for your computer from the [releases page](https://github.com/brylie/Kudelma/releases).
+Get the app for your computer from the [releases page](https://github.com/brylie/Kudelma/releases).
 
 | System | File |
 |---|---|
@@ -98,6 +98,10 @@ The Windows download is **experimental**: nobody on the project has a Windows co
 - **Windows:** unpack the `.zip` file and double-click `kudelma-app.exe`. The app is not signed yet, so Windows may show **Windows protected your PC**: choose **More info**, then **Run anyway**. If Smart App Control is on, Windows can block the app completely. Please leave your protection on, and wait for a signed build.
 
 Get a patch to start from: the Linux and Windows downloads have them in `patch-library/patches`, and every patch is in the [patch library](https://brylie.github.io/Kudelma/library/). Open `subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.
+
+### Play the pianos in a recording host
+
+On Apple Silicon Macs with macOS 13 or later, look for `Kudelma-Pianos-...-macos-arm64.dmg` on the [releases page](https://github.com/brylie/Kudelma/releases). This separate download includes both CLAP and VST3. Each plays the concert grand and the upright without the desktop app. See the [installation and playing guide](crates/kudelma-plugins/PLAYING.md).
 
 ### Build it yourself
 

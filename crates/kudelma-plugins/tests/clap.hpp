@@ -108,6 +108,7 @@ struct Clap : Gestures {
         REQUIRE(f && f->get_plugin_count(f) == 1);
         auto d = f->get_plugin_descriptor(f,0);
         REQUIRE(d && Text(d->name) == product);
+        REQUIRE(d->version && Text(d->version) == piano::version);
         p = f->create_plugin(f,&host,d->id);
         REQUIRE(p && p->init(p));
         params = static_cast<const clap_plugin_params_t *>(p->get_extension(p,CLAP_EXT_PARAMS));

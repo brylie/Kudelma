@@ -618,9 +618,13 @@ void studyRender(Clap &c,VstHost &v,NSString *folder,Chunk initial) {
 /// No DAW settings, audio devices or MIDI devices are opened by the test.
 int main(int argc, char **argv) {
     @autoreleasepool {
-        REQUIRE(argc == 4 || (argc == 5 && Text(argv[4]) == "--timings"));
+        const bool headless = argc == 5 && Text(argv[4]) == "--headless";
+        const bool measure = argc == 5 && Text(argv[4]) == "--timings";
+        REQUIRE(argc == 4 || headless || measure);
         std::setbuf(stdout,nullptr);
-        [NSApplication.sharedApplication setActivationPolicy:NSApplicationActivationPolicyProhibited];
+        if (!headless) {
+            [NSApplication.sharedApplication setActivationPolicy:NSApplicationActivationPolicyProhibited];
+        }
         auto ch = library(argv[1]);
         auto vh = library(argv[2]);
         NSString *folder = @(argv[3]);
@@ -644,10 +648,12 @@ int main(int argc, char **argv) {
             fullKeyboard(c,v,initial);
             hiddenTails(c,v,initial);
             finalRelease(c,v,initial);
-            editor(c,folder,@"clap",initial);
-            editor(v,folder,@"vst3",initial);
+            if (!headless) {
+                editor(c,folder,@"clap",initial);
+                editor(v,folder,@"vst3",initial);
+            }
             studyRender(c,v,folder,initial);
-            if (argc == 5) {
+            if (measure) {
                 for (uint32_t frames : {128u, 256u, 512u}) {
                     timings(c, "CLAP", initial, frames);
                     timings(v, "VST3", initial, frames);

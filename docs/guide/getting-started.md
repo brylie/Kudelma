@@ -12,7 +12,7 @@ Kudelma is in early alpha. This guide covers the current source build. Check the
 
 1. Open the [releases page](https://github.com/brylie/Kudelma/releases) and download the file for your computer: `macos-arm64` for Apple Silicon Macs, `linux-x86_64` for Linux, or `windows-x86_64` for Windows. The Windows download is **experimental**: nobody on the project has a Windows computer, so please [tell us](https://github.com/brylie/Kudelma/issues) how it works for you. There is no download yet for Intel Macs; build Kudelma from source there.
 2. Install it:
-   - **macOS:** open the `.dmg` file. A window shows Kudelma and your Applications folder. Drag Kudelma onto Applications.
+   - On **macOS**, open `Kudelma-VERSION-macos-arm64.dmg`. Drag Kudelma onto Applications. The separate `Kudelma-Pianos` image contains [CLAP and VST3 instruments](../../crates/kudelma-plugins/PLAYING.md) for recording hosts.
    - **Linux:** unpack the `.tar.gz` file with `tar -xzf`, and put the folder where you want to keep it. In a terminal in that folder, run `./install.sh`. It adds Kudelma to your applications menu. It needs no sudo, and changes only your own folders.
    - **Windows:** right-click the `.zip` file and choose **Extract All**.
 3. Open Kudelma. On macOS, open it from Applications. The first time, macOS asks whether to open an app downloaded from the internet; choose **Open**. The release notes say whether a release is signed. If it is not, your system warns the first time:

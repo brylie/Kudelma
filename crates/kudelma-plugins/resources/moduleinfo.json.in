@@ -1,6 +1,6 @@
 {
   "Name": "Kudelma Pianos",
-  "Version": "0.1.0",
+  "Version": "@VERSION@",
   "Factory Info": {
     "Vendor": "Kudelma",
     "URL": "https://github.com/brylie/Kudelma",
@@ -17,7 +17,7 @@
       "Category": "Audio Module Class",
       "Name": "Kudelma Pianos",
       "Vendor": "Kudelma",
-      "Version": "0.1.0",
+      "Version": "@VERSION@",
       "SDKVersion": "VST 3.8.1",
       "Sub Categories": [
         "Instrument",

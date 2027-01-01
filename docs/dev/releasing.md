@@ -46,7 +46,7 @@ The workflow stops before building, and signs nothing, when:
 7. Tick **Set as a pre-release**.
 8. Press **Publish release**.
 
-The release is public at once, with only GitHub's source archives, for the 20 to 30 minutes the build and notarisation take. Then the downloads appear, with the **Downloads** section at the end of the notes. The section says whether the macOS app is signed. No "downloads coming" line is needed.
+The release is public at once, with only GitHub's source archives, for the 20 to 30 minutes the build and notarisation take. Then the downloads appear, with the **Downloads** section at the end of the notes. The section links to Kudelma Pianos and says whether the Mac downloads are signed.
 
 ## Check it
 
@@ -64,7 +64,7 @@ Then:
    shasum -a 256 -c SHA256SUMS.txt --ignore-missing
    ```
 
-   Then check that it was built in this repository. Do this for all four files, `SHA256SUMS.txt` too:
+   Then check that each file was built in this repository. Check the three app downloads, the piano image and `SHA256SUMS.txt`.
 
    ```bash
    gh attestation verify <file> -R brylie/Kudelma
@@ -72,9 +72,10 @@ Then:
 
    [Attestations](../design/releases.md#attestations) says what this proves.
 
-2. On a Mac, open the `.dmg`. Check that the install window shows Kudelma, the Applications folder, and the background between them. Drag Kudelma to Applications and open it from there. A signed build opens after one question. An unsigned one needs the steps in the [getting-started guide](../guide/getting-started.md).
+2. On a Mac, open the app image. Check that the install window shows Kudelma, the Applications folder, and the background between them. Drag Kudelma to Applications and open it from there. A signed build opens after one question. An unsigned one needs the steps in the [getting-started guide](../guide/getting-started.md).
 3. Open `subtractive.ron` (from the [patch library](https://brylie.github.io/Kudelma/library/), or the Linux download's `patch-library/patches`), play it with a MIDI keyboard or **Hold note**, and hear sound.
 4. On Linux, run `./kudelma-app` and `./kudelma --help` from the unpacked folder.
+5. On an Apple Silicon Mac, open `Kudelma-Pianos-VERSION-macos-arm64.dmg`. Follow `README.txt` to install both formats in a test account. Eject the image and rescan the host. Open each editor, play both pianos, try sustain and reopen a saved session.
 
 ### If the build fails
 
@@ -249,8 +250,8 @@ The ruleset stops other people and other apps. It cannot tell you from an agent 
 
 1. The macOS build job of a published release imports the certificate into a keychain that lives only for that job, with a random password.
 2. It stores the API key as the `kudelma-notary` profile in that keychain.
-3. It sets `KUDELMA_SIGN_IDENTITY`, `KUDELMA_NOTARY_PROFILE`, and `KUDELMA_NOTARY_KEYCHAIN`. `scripts/package-release.sh` then signs, notarises, and staples the app and then the disk image, as it does on your Mac.
-4. **Check signature** checks the disk image's signature, stapled ticket, and Gatekeeper's verdict, then mounts it and checks the same for the app inside.
+3. It sets `KUDELMA_SIGN_IDENTITY`, `KUDELMA_NOTARY_PROFILE`, and `KUDELMA_NOTARY_KEYCHAIN`. `scripts/package-release.sh` signs, notarises and staples the app and its image. [Piano packaging](macos-signing.md#kudelma-pianos) signs both plug-ins, then signs, notarises and staples their image. It checks both bundles on a read-only mount even on dry runs.
+4. **Check signature** checks both images' signatures, stapled tickets and Gatekeeper verdicts. It mounts the app image and checks the same for the app inside.
 5. The keychain and the key files are deleted, even when a step fails.
 
 The job that writes to the release holds no secrets. The build jobs cannot write releases.
@@ -261,4 +262,4 @@ The job that writes to the release holds no secrets. The build jobs cannot write
 mise run workflows
 ```
 
-This runs `actionlint`. If `shellcheck` is installed, actionlint also checks each step's script with it. shellcheck is GPL, so it is not in `mise.toml`; install it yourself if you want that check. The workflow cannot run on a laptop, because its macOS job needs a GitHub runner. Test a change with a dry run from its branch, which builds unsigned. A dry run skips the final job, so **Attest** and the upload run for the first time on a real release.
+This runs `actionlint`. If `shellcheck` is installed, actionlint also checks each step's script with it. shellcheck is GPL, so it is not in `mise.toml`; install it yourself if you want that check. The workflow cannot run on a laptop, because its macOS job needs a GitHub runner. Test a change with a dry run from its branch, which builds unsigned. The `Kudelma-macos-arm64` artifact holds both disk images and the signing marker. A dry run skips the final job, so **Attest** and the upload run for the first time on a real release.
