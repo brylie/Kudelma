@@ -27,6 +27,9 @@ from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parent.parent / ".config" / "nextest.toml"
 
+# How many times as long this machine takes as an ordinary one, for test_time_total.py.
+SPEED = CONFIG.parent.parent / "target" / "machine-speed"
+
 # The period on an ordinary runner, and the longest one, in seconds. A test may take two.
 PERIOD = 5
 MOST = 18
@@ -97,6 +100,8 @@ def main():
     seconds = measured(counted)
     now = period(seconds, counted)
     CONFIG.write_text(with_period(CONFIG.read_text(), now))
+    SPEED.parent.mkdir(exist_ok=True)
+    SPEED.write_text(f"{seconds / ORDINARY[counted]:.2f}\n")
     print(f"This machine took {seconds:.2f} s where an ordinary one takes {ORDINARY[counted]} s.")
     print(f"Here a test is slow after {now} s, and may take {2 * now} s.")
 

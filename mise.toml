@@ -96,7 +96,7 @@ KUDELMA_SWEEPS_PACKAGES = "-p kudelma-modules -p kudelma-core -p kudelma-dsp -p 
 KUDELMA_SWEEPS = """\
 (binary_id(kudelma-modules::integration) & test(/^(\
 acoustic_knobs|arrangement|by_ear|cable_fade|copy_state|delay_effect|extreme|live_changes|live_ports|modulation|\
-non_finite|opening_stereo|param_glide|patches|phrases|reset|reverb|stop_is_a_note_off|sync|tours|unison)::/)) | \
+non_finite|opening_stereo|param_glide|patches|phrases|reset|reverb|stop_is_a_note_off|sweep_settings|sync|tours|unison)::/)) | \
 (binary_id(kudelma-modules::integration) & test(/^(\
 dynamics_eq_crossover::every_module_recovers|effect_chain::the_chain_passes|euclidean_rings::each_ring|\
 follows_the_bar::a_restarted|note_pictures::(arpeggiators|repeats)_picture|panels::.*light|panels::a_level_meter_after|\

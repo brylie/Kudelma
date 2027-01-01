@@ -111,6 +111,7 @@ jobs:
         run: |
           python -m unittest discover -s scripts/tests -p test_coverage_rustc.py
           python -m unittest discover -s scripts/tests -p test_test_time_limit.py
+          python -m unittest discover -s scripts/tests -p test_test_time_total.py
       # The release tag rules (ADR-0097), so a bad rule shows before a tag.
       - name: Release tags
         if: ${{ !cancelled() }}
@@ -339,6 +340,7 @@ jobs:
           path: |
             target/coverage-shards
             target/lcov.info
+            target/machine-speed
             target/nextest/ci/junit.xml
           retention-days: 1
           if-no-files-found: ignore
@@ -388,7 +390,9 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: module-sweeps
-          path: target/nextest/ci/junit.xml
+          path: |
+            target/machine-speed
+            target/nextest/ci/junit.xml
           retention-days: 1
           if-no-files-found: ignore
 
@@ -446,6 +450,27 @@ jobs:
             reports+=("${name%-*}=$report")
           done
           KUDELMA_COVERAGE_SHARDS="$total" mise run coverage-merge "${reports[@]}"
+      # The times of the last run on main that saved them, to list the tests
+      # that are new here. A run on main that a newer merge cancels saves none.
+      - uses: actions/cache/restore@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: target/main-test-times.json
+          key: main-test-times-none
+          restore-keys: main-test-times-
+      # Adds up the time of every test, and fails over the limit in
+      # .config/harness/limits.yaml (the script says how it compares runs on
+      # different processors).
+      - name: Total test time
+        if: ${{ !cancelled() }}
+        run: |
+          cp target/main-test-times.json target/before.json 2>/dev/null || true
+          python3 scripts/test_time_total.py shards --main target/before.json --save target/main-test-times.json
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('target/main-test-times.json') != '' }}
+        with:
+          path: target/main-test-times.json
+          key: main-test-times-${{ github.sha }}-${{ github.run_attempt }}
       - name: Coverage summary
         if: ${{ !cancelled() && hashFiles('target/coverage/coverage.txt') != '' }}
         run: |
