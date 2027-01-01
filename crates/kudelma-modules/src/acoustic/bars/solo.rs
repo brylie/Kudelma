@@ -1,0 +1,145 @@
+//! One struck instrument per module. The family modules share the same
+//! resonators and the same drawing of a struck body.
+
+use super::*;
+use crate::acoustic::hz_shifted;
+use kudelma_core::{input_index, output_index};
+use kudelma_dsp::{blend, oscillator::sine, phase::Phasor};
+
+mod panels;
+pub use panels::*;
+
+/// The controls that all five panels have in the same order. Only the
+/// vibraphone adds the last two. The panels check this layout at compile time.
+const TUNE: usize = param_index!(MARIMBA, "tune");
+const HARDNESS: usize = param_index!(MARIMBA, "hardness");
+const POSITION: usize = param_index!(MARIMBA, "position");
+const BEATS: usize = param_index!(TUBULAR_BELLS, "beats");
+const RING: usize = param_index!(MARIMBA, "ring");
+const DAMP: usize = param_index!(MARIMBA, "damp");
+const LEVEL: usize = param_index!(MARIMBA, "level");
+const PAN: usize = param_index!(MARIMBA, "pan");
+const LET_RING: usize = param_index!(MARIMBA, "let_ring");
+const SHIFT: usize = param_index!(MARIMBA, "octave");
+const RATE: usize = param_index!(VIBRAPHONE, "rate");
+const DEPTH: usize = param_index!(VIBRAPHONE, "depth");
+
+/// One sounding note, including the motor that turns between strikes.
+#[derive(Clone)]
+struct Solo<const N: usize> {
+    descriptor: &'static ModuleDescriptor,
+    settings: Settings,
+    rate: f32,
+    motor: Phasor,
+    gate: EdgeDetector,
+    knobs: Knobs<N>,
+    solid: Solid,
+}
+
+impl<const N: usize> Solo<N> {
+    /// A silent voice with its tube open.
+    fn new(d: &'static ModuleDescriptor, instrument: Instrument, rate: f32) -> Self {
+        Self {
+            descriptor: d,
+            settings: Settings::usual(instrument, d.params[TUNE].default),
+            rate,
+            motor: Phasor::new(),
+            gate: EdgeDetector::new(),
+            knobs: Knobs::new(d.params, core::array::from_fn(|i| i), rate),
+            solid: Solid::solo(rate),
+        }
+    }
+
+    /// The vane moves without retriggering on a new note. Only the
+    /// fundamental couples to the tube in the solid model.
+    #[inline]
+    fn opening(&mut self, p: &[f32]) -> f32 {
+        let phase = self.motor.tick(Phasor::step_for(p[RATE], self.rate));
+        if p[DEPTH] == 0.0 {
+            return 1.0;
+        }
+        1.0 - p[DEPTH] * (0.5 - 0.5 * sine(phase + 0.25))
+    }
+}
+
+impl<const N: usize> Module for Solo<N> {
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        let Some(old) = other.as_any().downcast_ref::<Self>() else {
+            return false;
+        };
+        if old.settings.instrument != self.settings.instrument {
+            return false;
+        }
+        self.clone_from(old);
+        true
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        if let Some(spec) = self.descriptor.params.get(index) {
+            self.knobs.set(index, bounded(spec, value));
+        }
+    }
+
+    fn param_glide(&self, index: usize) -> Option<f32> {
+        self.knobs.gliding(index)
+    }
+
+    fn reset(&mut self) {
+        self.motor = Phasor::new();
+        self.gate.reset();
+        self.knobs.settle();
+        self.solid.reset();
+        self.settings = Settings::usual(self.settings.instrument, self.knobs.knobs[TUNE].value());
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        if let [swing, rings] = values {
+            *swing = (2.0 * self.solid.swing()).min(1.0);
+            *rings = self.solid.rings(&self.settings).min(LONGEST);
+        }
+    }
+
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let d = self.descriptor;
+        let params = self.knobs.indices.map(|j| io.param(j));
+        let pitched = !io.uses_default(input_index!(MARIMBA, "pitch"));
+        let pitch = io.stereo_input(input_index!(MARIMBA, "pitch"))[0];
+        let gate = io.stereo_input(input_index!(MARIMBA, "gate"))[0];
+        let velocity = io.stereo_input(input_index!(MARIMBA, "velocity"))[0];
+        let [left, right] = io.stereo_output(output_index!(MARIMBA, "out"));
+        for i in 0..left.len() {
+            let mut p = self.knobs.tick();
+            for (j, v) in p.iter_mut().enumerate() {
+                *v = params[j].map_or(i, *v, |x| bounded(&d.params[j], x));
+            }
+            let strike = (self.gate.rising(gate[i]) && strength(velocity[i]) > 0.0).then(|| {
+                let octave = p[SHIFT].round();
+                self.settings.hz = if pitched {
+                    note(shifted(pitch[i], octave), self.settings.hz)
+                } else {
+                    hz_shifted(p[TUNE], octave)
+                };
+                self.settings.hardness = p[HARDNESS];
+                if self.settings.instrument.has_place() {
+                    self.settings.place = p[POSITION];
+                }
+                strength(velocity[i])
+            });
+            self.settings.ring = p[RING];
+            self.settings.damp = p[DAMP];
+            match self.settings.instrument {
+                Instrument::Vibraphone => self.settings.resonator = self.opening(&p),
+                Instrument::TubularBells => self.settings.beats = p[BEATS],
+                _ => {}
+            }
+            let free = p[LET_RING] >= 0.5 || self.gate.is_high();
+            let y = self.solid.tick(&self.settings, strike, free) * p[LEVEL];
+            let (l, r) = blend::pan(p[PAN]);
+            left[i] = l.max(0.0) * y;
+            right[i] = r * y;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

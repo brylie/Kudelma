@@ -1,0 +1,105 @@
+source_group,files,route,status,peak_ms,last_20_db_ms,early_centroid_hz,body_centroid_hz,body_count
+Aerophones/Edge-blown Aerophones/Ball Whistle,2,Ball whistle,new,175,545,2744,2720,2
+Aerophones/Edge-blown Aerophones/Baroque Alto Recorder,36,Recorder by size,relative,800,10155,870,850,36
+Aerophones/Edge-blown Aerophones/Baroque Bass Recorder,41,Recorder by size,relative,400,3970,578,473,41
+Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder,25,Soprano Recorder,solo,130,8710,1159,1061,25
+Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder,39,Recorder by size,relative,840,5120,725,597,39
+"Aerophones/Edge-blown Aerophones/Ocarina, Small",23,Ocarina,solo,150,230,1467,1485,23
+"Aerophones/Edge-blown Aerophones/Ocarina, Typical",42,Ocarina,solo,25,2510,729,730,42
+Aerophones/Edge-blown Aerophones/Pipe Organ,65,Organ by rank and period,new,5930,10650,800,668,65
+Aerophones/Edge-blown Aerophones/Renaissance Organ,81,Organ by rank and period,new,370,5960,749,489,81
+"Aerophones/Edge-blown Aerophones/Train Whistle, Toy",6,Toy train whistle,new,395,1775,66,790,6
+Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C,58,Harmonica by reed layout,new,60,1775,1854,1806,58
+Aerophones/Free Aerophones/Harmonica-Hohner-Special20-F,94,Harmonica by reed layout,new,80,160,3246,2710,94
+Aerophones/Free Aerophones/Harmonica-Hohner-Super64,78,Harmonica by reed layout,new,30,1705,1850,2112,78
+Aerophones/Free Aerophones/Siren,5,Siren,new,920,3830,55,153,5
+Aerophones/Lip Aerophones/Didgeridoo,12,Didgeridoo,consult,75,10540,352,570,12
+Aerophones/Reed Aerophones/Saxello,39,Saxello,relative,70,4380,1040,999,39
+Aerophones/Reed Aerophones/Tenor Saxophone,105,Tenor Sax,solo,130,5110,844,824,105
+Chordophones/Composite Chordophones/Concert Harp,45,Harp,solo,30,920,407,531,45
+Chordophones/Composite Chordophones/Folk Harp,58,Folk harp,relative,20,1340,524,494,58
+Chordophones/Composite Chordophones/Strumstick,57,Strumstick,new,10,1060,1179,885,57
+Chordophones/Zithers/Dan Tranh,115,Đàn tranh,new,20,1010,1185,845,115
+"Chordophones/Zithers/Grand Piano, Kawai - Legacy",134,Grand piano / Kawai,lab,60,610,589,446,134
+"Chordophones/Zithers/Grand Piano, Kawai",228,Grand piano / Kawai,lab,30,490,556,510,228
+"Chordophones/Zithers/Grand Piano, Steinway B",351,Grand piano / Steinway B,lab,20,840,548,495,351
+"Chordophones/Zithers/Harpsichord, English",110,Harpsichord / English,new,30,445,1564,507,110
+"Chordophones/Zithers/Harpsichord, Flemish",108,Harpsichord / Flemish,new,30,630,902,584,108
+"Chordophones/Zithers/Harpsichord, French",58,Harpsichord / French,new,50,950,654,337,58
+"Chordophones/Zithers/Harpsichord, Italian",63,Harpsichord / Italian,new,40,680,1264,906,63
+"Chordophones/Zithers/Harpsichord, Unk",122,Harpsichord / Unidentified,new,30,525,1506,731,122
+"Chordophones/Zithers/Psaltery, Bowed and Plucked",33,Psaltery / bow and pluck,new,40,1310,4772,3169,33
+"Chordophones/Zithers/Upright Piano, Knight",143,Upright piano / Knight,lab,30,940,410,406,143
+"Chordophones/Zithers/Upright Piano, Yamaha",142,Upright piano / Yamaha,lab,40,350,426,327,142
+Electrophones/TX81Z/Clavisynth,57,Clavisynth,electronic,10,1190,1100,1084,57
+Electrophones/TX81Z/FM Piano,66,FM Piano,electronic,0,2880,548,496,66
+Electrophones/TX81Z/Piano 1,66,Piano 1,electronic,10,1460,468,440,66
+Idiophones/Friction Idiophones/Wine Glasses,16,Wine glasses,new,1800,6345,966,850,16
+"Idiophones/Plucked Idiophones/Kalimba, Kenya",15,Kalimba / compare tine sets,family,0,320,660,503,15
+"Idiophones/Plucked Idiophones/Kalimba, Tanzania",27,Kalimba / compare tine sets,family,10,260,980,734,27
+"Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G",24,Mbira / check tuning and practice,consult,0,910,2602,2129,24
+"Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B",24,Mbira / check tuning and practice,consult,10,705,2531,1124,24
+"Idiophones/Plucked Idiophones/Nyunga Nyunga, Mozambique, Low F",19,Nyunga nyunga,consult,0,380,2298,1814,19
+Idiophones/Struck Idiophones/Agogo Bells,15,Agogô,new,10,180,3489,1591,15
+Idiophones/Struck Idiophones/Anvil,9,Anvil,new,0,260,5425,5644,9
+Idiophones/Struck Idiophones/Balafon,54,Balafon,new,0,150,1275,1088,54
+Idiophones/Struck Idiophones/Bell Tree - Legacy,5,Bell tree,new,120,670,7752,7034,5
+Idiophones/Struck Idiophones/Bell Tree,11,Bell tree,new,10,920,7285,6106,11
+Idiophones/Struck Idiophones/Brake Drum,17,Brake drum,new,10,200,1999,1586,17
+Idiophones/Struck Idiophones/Cabasa,6,Cabasa,new,30,100,12652,8004,6
+Idiophones/Struck Idiophones/Cajon,18,Cajón,new,10,90,141,234,18
+Idiophones/Struck Idiophones/Claps,10,Clap,solo,5,80,2772,2138,10
+Idiophones/Struck Idiophones/Clash Cymbals 1,10,Clash cymbals,new,20,460,5056,4297,10
+Idiophones/Struck Idiophones/Clash Cymbals 2,5,Clash cymbals,new,40,850,5461,4844,5
+Idiophones/Struck Idiophones/Claves,12,Claves,new,0,90,3572,3703,12
+Idiophones/Struck Idiophones/Cowbells,13,Cowbell,new,0,100,1188,1197,13
+Idiophones/Struck Idiophones/Finger Cymbals,1,Finger cymbals,new,50,2750,1460,5980,1
+Idiophones/Struck Idiophones/Flexatone,8,Flexatone,new,1200,3610,6054,5730,8
+Idiophones/Struck Idiophones/Glockenspiel,18,Glockenspiel,first,10,705,5031,3774,18
+Idiophones/Struck Idiophones/Gong 1,7,Gong,new,80,6470,315,318,7
+Idiophones/Struck Idiophones/Guiro,14,Güiro,new,175,290,1895,2466,14
+"Idiophones/Struck Idiophones/Hand Bells, Nepalese",3,Hand bells,new,10,310,4748,3115,3
+Idiophones/Struck Idiophones/Hand Chimes,19,Hand chimes,new,30,2730,1068,744,19
+Idiophones/Struck Idiophones/Hi-Hat Cymbal,15,Hat,solo,10,140,9878,6296,15
+Idiophones/Struck Idiophones/Marimba,30,Marimba,first,30,995,806,389,30
+Idiophones/Struck Idiophones/Mark Trees,6,Mark tree,new,2765,6185,8944,8837,6
+Idiophones/Struck Idiophones/Ratchet,8,Ratchet,new,800,2805,7878,7696,8
+Idiophones/Struck Idiophones/Shaker - Legacy,2,Shaker,family,5,75,7747,7065,2
+"Idiophones/Struck Idiophones/Shaker, Large",6,Shaker,family,65,205,5528,5491,6
+"Idiophones/Struck Idiophones/Shaker, Small",16,Shaker,family,45,155,9014,7172,13
+Idiophones/Struck Idiophones/Slapstick,5,Slapstick,new,0,70,4281,4239,5
+Idiophones/Struck Idiophones/Sleigh Bells,6,Sleigh bells,family,135,570,7626,7176,6
+Idiophones/Struck Idiophones/Slit Drum,6,Slit drum,new,0,255,231,146,6
+Idiophones/Struck Idiophones/Suspended Cymbal 1,25,Suspended cymbal,relative,350,3890,923,1722,25
+Idiophones/Struck Idiophones/Suspended Cymbal 2,23,Suspended cymbal,relative,190,4070,1189,1027,23
+Idiophones/Struck Idiophones/Tambourine 1,7,Tambourine,lab,160,280,9156,8962,7
+Idiophones/Struck Idiophones/Tambourine 2,7,Tambourine,lab,90,190,9104,9600,7
+Idiophones/Struck Idiophones/Tambourine 3 - Legacy,4,Tambourine,lab,25,245,7406,7253,4
+Idiophones/Struck Idiophones/Tambourine 4 - Legacy,6,Tambourine,lab,40,180,8520,8401,6
+Idiophones/Struck Idiophones/Tambourine 5 - Legacy,9,Tambourine,lab,10,190,5658,6302,9
+Idiophones/Struck Idiophones/Triangles,63,Triangle,new,0,590,8253,6782,63
+Idiophones/Struck Idiophones/Tubular Bells 1,18,Tubular Bells,first,40,6965,1455,1313,18
+Idiophones/Struck Idiophones/Tubular Bells 2,22,Tubular Bells,first,20,2815,1693,1504,22
+Idiophones/Struck Idiophones/Tubular Glockenspiel,27,Tubular glockenspiel,new,0,600,2990,2377,27
+Idiophones/Struck Idiophones/Vibraphone,50,Vibraphone,first,50,3445,1184,808,50
+Idiophones/Struck Idiophones/Vibraslap,4,Vibraslap,new,0,2015,4568,4701,4
+Idiophones/Struck Idiophones/Woodblock,10,Woodblock,new,10,110,1480,1498,10
+Idiophones/Struck Idiophones/Xylophone,48,Xylophone,first,10,235,2890,1583,48
+Membranophones/Other Membranophones/Ocean Drum,3,Ocean drum,new,22400,23590,3569,2512,3
+Membranophones/Struck Membranophones/Bass Drum 1,8,Concert Bass Drum,solo,25,270,90,102,8
+Membranophones/Struck Membranophones/Bass Drum 2,30,Concert Bass Drum,solo,110,2945,78,70,30
+Membranophones/Struck Membranophones/Bass Drum 3 - Legacy,39,Concert Bass Drum,solo,10,1040,124,126,39
+Membranophones/Struck Membranophones/Bongos,28,Bongo,solo,10,150,352,368,28
+Membranophones/Struck Membranophones/Conga,34,Conga / Quinto / Tumba,new,10,200,172,148,34
+Membranophones/Struck Membranophones/Darbuka,20,Darbuka,relative,5,155,1160,317,20
+Membranophones/Struck Membranophones/Frame Drum,18,Frame Drum,solo,20,345,405,227,18
+Membranophones/Struck Membranophones/Legacy Snares,108,Snare,solo,10,130,981,1714,105
+Membranophones/Struck Membranophones/Legacy Toms,41,Tom,solo,0,370,275,216,41
+"Membranophones/Struck Membranophones/Snare Drum, Modern 1",29,Snare,solo,10,180,665,1002,29
+"Membranophones/Struck Membranophones/Snare Drum, Modern 2",24,Snare,solo,10,125,464,711,24
+"Membranophones/Struck Membranophones/Snare Drum, Modern 3",19,Snare,solo,0,140,953,1345,19
+"Membranophones/Struck Membranophones/Snare Drum, Rope Tension",32,Snare,solo,0,575,286,117,32
+Membranophones/Struck Membranophones/Timpani 1,40,Timpani,solo,10,600,163,204,40
+Membranophones/Struck Membranophones/Timpani 2,204,Timpani,solo,10,485,202,236,204
+Membranophones/Struck Membranophones/Tom 1,22,Tom,solo,0,380,287,256,22
+Membranophones/Struck Membranophones/Tom 2,22,Tom,solo,0,365,319,160,22

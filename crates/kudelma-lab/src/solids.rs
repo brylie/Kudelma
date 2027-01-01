@@ -162,7 +162,7 @@ impl Played {
     /// A solid at rest.
     fn new(instrument: Solid, rate: f32) -> Self {
         Self {
-            solid: solids::Solid::new(rate),
+            solid: solids::Solid::solo(rate),
             settings: Settings::usual(instrument, 440.0),
         }
     }

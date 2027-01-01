@@ -134,6 +134,20 @@ impl Instrument {
         LN_1000 / (outside + wood * hz + inside * hz * hz)
     }
 
+    /// Relative lifetime of the lowest mode of the instrument in the
+    /// solo modules. Our fit to VCSL 1.2.2 RC (2027), described in
+    /// docs/research/2027-01-01-vcsl-survey.md. Keep the mallet transient
+    /// short even on a bar whose fundamental rings twice as long.
+    fn sustain(self, hz: f32) -> f32 {
+        match self {
+            Self::Marimba => 2.0,
+            Self::Xylophone => (2093.0 / hz).clamp(2.2, 4.0),
+            Self::Vibraphone => (950.0 / hz).clamp(1.15, 2.0),
+            Self::Glockenspiel => (1046.5 / hz).clamp(0.8, 1.0),
+            _ => 1.0,
+        }
+    }
+
     /// How far its tube is open when the player asks for `resonator`. One that has no
     /// tube is as if it were always open.
     fn tube_at(self, resonator: f32) -> f32 {
@@ -192,8 +206,13 @@ impl Settings {
     #[inline]
     #[must_use]
     pub fn rings(&self) -> f32 {
+        self.rings_with(1.0)
+    }
+
+    /// Count the player's damping after the bar's natural loss.
+    fn rings_with(&self, sustain: f32) -> f32 {
         let tube = self.instrument.tube_at(self.resonator);
-        let rings = self.instrument.rings_for(self.hz) * self.ring * self.instrument.longer_at(tube);
+        let rings = self.instrument.rings_for(self.hz) * self.ring * self.instrument.longer_at(tube) * sustain;
         if self.damp > 0.0 {
             both(rings, pressed_for(self.damp))
         } else {
@@ -639,6 +658,8 @@ const LOOK: u32 = 32;
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Solid {
+    /// Use the solo bar measurements, leaving the family tables intact.
+    solo: bool,
     instrument: Instrument,
     rate: f32,
     ring: Ring<MODES>,
@@ -666,6 +687,7 @@ impl Solid {
     pub fn new(rate: f32) -> Self {
         debug_assert!(rate > 0.0);
         let mut solid = Self {
+            solo: false,
             instrument: Instrument::Marimba,
             rate,
             ring: Ring::new(rate),
@@ -683,10 +705,35 @@ impl Solid {
         solid
     }
 
-    /// Back to the state of [`new`](Self::new).
+    /// A solid with the measured sustain of the solo bars.
+    #[must_use]
+    #[inline]
+    pub fn solo(rate: f32) -> Self {
+        Self {
+            solo: true,
+            ..Self::new(rate)
+        }
+    }
+
+    /// Lifetime of the first mode for this solid with the given controls.
+    #[must_use]
+    #[inline]
+    pub fn rings(&self, settings: &Settings) -> f32 {
+        let sustain = if self.solo {
+            settings.instrument.sustain(settings.hz)
+        } else {
+            1.0
+        };
+        settings.rings_with(sustain)
+    }
+
+    /// Silence the solid and keep its choice of bar measurements.
     #[inline]
     pub fn reset(&mut self) {
-        *self = Self::new(self.rate);
+        *self = Self {
+            solo: self.solo,
+            ..Self::new(self.rate)
+        };
     }
 
     /// How far it swings now: the height of all its modes together, which is
@@ -805,6 +852,9 @@ impl Solid {
             let (mut seconds, mut gain) = (decay * ring * partial.ring, self.level(k, partial) * even);
             if k == 0 {
                 seconds *= self.instrument.longer_at(tube);
+                if self.solo {
+                    seconds *= self.instrument.sustain(self.hz);
+                }
             }
             if !self.plays(hz) {
                 gain = 0.0;
@@ -822,6 +872,9 @@ impl Solid {
                 self.ring.set(mode, hz, seconds, gain);
                 mode += 1;
             }
+        }
+        if self.solo && self.instrument == Instrument::TubularBells {
+            self.contact.tune_tube(self.hz, ring);
         }
         self.first = self.ring.gain(0);
     }
@@ -875,7 +928,12 @@ impl Solid {
             } else {
                 seconds
             };
-            self.mallet.strike(seconds, velocity, self.rate);
+            let force = if self.solo && self.instrument == Instrument::TubularBells {
+                self.contact.strike_tube(settings, velocity)
+            } else {
+                velocity
+            };
+            self.mallet.strike(seconds, force, self.rate);
             if self.instrument == Instrument::Glockenspiel {
                 let share = contact::focus(self.hz);
                 // The short contact takes over the fourth mode around C6.
@@ -902,6 +960,8 @@ impl Solid {
         };
         let sound = if self.instrument == Instrument::Glockenspiel {
             rings + self.contact.tick(keep * free)
+        } else if self.solo && self.instrument == Instrument::TubularBells {
+            rings + self.contact.tick_tube(keep * free)
         } else {
             rings
         };

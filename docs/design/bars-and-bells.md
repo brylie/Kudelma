@@ -1,9 +1,9 @@
 # Bars and Bells Specification
 
-Two modules that calculate struck solids as they are played. **Bars** plays bars and tines: marimba, vibraphone, glockenspiel, kalimba, and more. **Bells** plays a tubular bell and a singing bowl.
+Five solo modules and two family modules calculate struck solids as they are played. **Bars** plays bars and tines: marimba, vibraphone, glockenspiel, kalimba, and more. **Bells** plays a tubular bell and a singing bowl.
 
 - **Kind:** living specification.
-- **Status:** Implemented. Agreed by Brylie, 2026-12-16. Split into two modules by Brylie, 2026-12-24, because bars and bells behave differently.
+- **Status:** Implemented. Agreed by Brylie, 2026-12-16. Solo modules agreed by Brylie, 2027-01-01.
 - **Catalogue entry:** MT-ACOUS-01. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
 - **Evidence:** [Struck bars and bells](../research/2026-12-15-struck-bars-and-bells.md).
 - **Advice taken:** the module designer's, 2026-12-15. The face and the icon are drawn on the design board, under "Acoustic instruments, stage A".
@@ -14,7 +14,7 @@ Two modules that calculate struck solids as they are played. **Bars** plays bars
 
 A keyboard plays a marimba, and it sounds even from the lowest bar to the highest. An LFO changes the mallet. A slow random source moves the place that is hit. A tubular bell beats as it dies, and a knob sets how fast. Nothing is recorded.
 
-## Name and ID
+## Family modules
 
 | What | Bars | Bells |
 |---|---|---|
@@ -37,7 +37,7 @@ A keyboard plays a marimba, and it sounds even from the lowest bar to the highes
 
 *Why split by the pairs:* a pair of modes that beat is what a bell does and a bar does not, and the algorithm draws the same line (`Instrument::beats`). The tubular bell stays on Bells: a tube is a bar in mechanics, but its modes beat in pairs, its pitch is heard where no mode is, and it has no Position or Resonator, so it behaves as a bell. *Why two modules, not one:* bars and bells behave differently, and share no control that only one of them has. With one module, half its controls were hidden for half its instruments.
 
-## Behaviour
+## Behaviour of the family modules
 
 ### Ports
 
@@ -108,6 +108,60 @@ Bars has the [body form](module-faces.md#the-body-form), and Bells the [bells fo
 
 Length is a share of the plot's width, and thickness of its height. Both, and the tubes' widths, are drawing choices, not measured numbers. The arch is a share of the thickness and comes from the second mode in the module's own table: that of C3, where the marimba's bars are tuned, and of the glockenspiel's top bar, which rings close to a plain bar.
 - **Bells.** A tube that hangs by its cord, or a bowl on its foot, with the mallet at its edge. Beside it, a stem for each tone, two close stems for each pair, and below, one line of the slowest pair's beat. A bell is struck in one place, so there is no Position dot; the one dot is Beats, on the beat line, and drags.
+
+## Solo instruments
+
+Marimba, Xylophone, Vibraphone, Glockenspiel and Tubular Bells each have a
+module in Acoustic. Their IDs use the prefix `core.acoustic.` and the names
+`marimba`, `xylophone`, `vibraphone`, `glockenspiel` and `tubular-bells`.
+Bars and Bells keep their controls and mono output for patches that change
+instruments.
+
+A rising Gate takes Pitch, Velocity and mallet Hardness. A zero velocity
+skips the stroke. Pitch, Gate and Velocity follow the same signal conventions
+as Bars. The bar takes Position at the strike. Ring and Damp follow the
+player during the note. All these controls use the family ranges and defaults.
+Let ring and the inspector's Octave work as on Bars. The face shows the
+body, its swing and the time it takes the note to fall by 60 dB.
+
+Tune sets the note in Hz when Pitch is unplugged. Its range follows the
+lab keys. Marimba runs from C2 to C7 and starts at C4. Xylophone runs
+from F4 to C8 and starts at C5. Vibraphone runs from F3 to F6 and starts
+at C4. Glockenspiel runs from G5 to C8 and starts at C6. Tubular Bells
+runs from C4 to F5 and starts at C4. A cable replaces Tune and can play
+outside these ranges. Octave shifts either source.
+
+Tubular Bells has Beats in place of Position. The mallet strikes near
+the top. The bars have open tubes where fitted. On Vibraphone the motor
+opens and closes the tubes in a smooth cycle. Rate sets 0.5 to 10 cycles
+per second and starts at 4 Hz. Depth starts at 0% with the tubes open.
+At 100% the vanes close fully once per cycle. The motor runs between
+notes. It changes how the fundamental radiates and loses energy.
+
+Level starts at 0 dB and runs from silence to +6 dB. Pan starts in
+the centre and uses equal power. Out carries both channels. The family
+modules keep their original response. For the listening comparison see
+[the recording survey](../research/2027-01-01-vcsl-survey.md).
+
+### Loss in the solo bars
+
+The solo models give the fundamental its own rate of loss. The short
+upper modes still decay at their original rates. This separates the body
+from the mallet attack. The marimba fundamental lasts twice as long. On
+xylophone the factor falls from 4 on the low bars to 2.2 at and above
+about C6. The vibraphone uses 2 at the bottom and 1.15 in the treble.
+Above C6 the glockenspiel factor falls towards 0.8. The ringing time
+on the face counts this change. The lab plays the solo response.
+
+### Contact on the solo tubular bells
+
+Four upper tones join the paired modes. The ratios interpolate between
+the C4 and F5 contacts in the second set of tubular bells. High tubes
+lose these tones sooner. Hard and fast strikes bring out the two highest
+tones. A loud strike on a low tube gives less force to all modes together
+to even out the level across the keyboard. The four follow Ring, Damp
+and the damper along with the rest of the tube. The older Bells module
+uses the paired modes alone.
 
 ## Recipe
 

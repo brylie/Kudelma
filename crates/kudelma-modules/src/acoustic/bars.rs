@@ -14,6 +14,9 @@ use kudelma_dsp::solids::{Instrument, Settings, Solid};
 
 use super::{GLIDE, Knobs, LONGEST, OCTAVE, STILL, bounded, note, octave_at, shifted, strength};
 
+mod solo;
+pub use solo::*;
+
 /// The instruments of Bars, in the order of its list: bars and tines.
 const BAR_INSTRUMENTS: &[Instrument] = &[
     Instrument::Marimba,
@@ -148,6 +151,11 @@ static BAR_FACE: FaceSpec = FaceSpec {
 fn bell_tones(params: &[f32]) -> Vec<BodyTone> {
     let instrument = choice(BELL_INSTRUMENTS, params[Struck::<true>::INSTRUMENT]);
     let beats = params[Struck::<true>::THIRD].max(0.0);
+    tones(instrument, beats)
+}
+
+/// Tones shown on both the family and the solo bell.
+fn tones(instrument: Instrument, beats: f32) -> Vec<BodyTone> {
     instrument
         .tones(440.0, beats)
         .map(|tone| BodyTone {

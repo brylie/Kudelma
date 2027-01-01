@@ -8,6 +8,11 @@ use kudelma_core::{ParamKey, param};
 pub(super) const MULTIPLES: &[ParamKey] = &[
     param!(acoustic::BARS, "ring"),
     param!(acoustic::BELLS, "ring"),
+    param!(acoustic::MARIMBA, "ring"),
+    param!(acoustic::XYLOPHONE, "ring"),
+    param!(acoustic::VIBRAPHONE, "ring"),
+    param!(acoustic::GLOCKENSPIEL, "ring"),
+    param!(acoustic::TUBULAR_BELLS, "ring"),
     param!(acoustic::CYMBAL, "ring"),
     param!(acoustic::CYMBAL, "size"),
     param!(acoustic::KICK, "ring"),
@@ -40,6 +45,11 @@ pub(super) const MULTIPLES: &[ParamKey] = &[
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
     param!(acoustic::BARS, "octave"),
     param!(acoustic::BELLS, "octave"),
+    param!(acoustic::MARIMBA, "octave"),
+    param!(acoustic::XYLOPHONE, "octave"),
+    param!(acoustic::VIBRAPHONE, "octave"),
+    param!(acoustic::GLOCKENSPIEL, "octave"),
+    param!(acoustic::TUBULAR_BELLS, "octave"),
     param!(acoustic::BOWED_STRING, "octave"),
     param!(acoustic::VIOLIN, "octave"),
     param!(acoustic::VIOLA, "octave"),
@@ -144,6 +154,11 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(acoustic::BARS, "let_ring"),
     param!(acoustic::BELLS, "instrument"),
     param!(acoustic::BELLS, "let_ring"),
+    param!(acoustic::MARIMBA, "let_ring"),
+    param!(acoustic::XYLOPHONE, "let_ring"),
+    param!(acoustic::VIBRAPHONE, "let_ring"),
+    param!(acoustic::GLOCKENSPIEL, "let_ring"),
+    param!(acoustic::TUBULAR_BELLS, "let_ring"),
     param!(acoustic::BOWED_STRING, "instrument"),
     param!(acoustic::BOWED_STRING, "technique"),
     param!(acoustic::VIOLIN, "technique"),
@@ -274,6 +289,11 @@ pub(super) const STREAMS: &[&crate::rand::Streams] = &[
 
 /// The drum panels share this control.
 pub(super) const TRIMS_IN_DB: &[ParamKey] = &[
+    param!(acoustic::MARIMBA, "level"),
+    param!(acoustic::XYLOPHONE, "level"),
+    param!(acoustic::VIBRAPHONE, "level"),
+    param!(acoustic::GLOCKENSPIEL, "level"),
+    param!(acoustic::TUBULAR_BELLS, "level"),
     param!(acoustic::KICK, "level"),
     param!(acoustic::SNARE, "level"),
     param!(acoustic::TOM, "level"),

@@ -1,5 +1,5 @@
-//! The brief extra ring of a glockenspiel near C6. The four short
-//! modes and the filtered noise are our own fit to VCSL Glockenspiel,
+//! The short ring of mallet contact on steel and tubes. The steel
+//! modes and filtered noise are our own fit to VCSL Glockenspiel,
 //! file C5 (CC0, 2026). The separation of tones and filtered noise
 //! follows X. Serra and J. O. Smith (1990).
 
@@ -79,6 +79,60 @@ impl Contact {
             self.hit += 0.19 * even * level * (rate / 9000.0).sqrt();
             self.awake = true;
         }
+    }
+
+    /// Distance from the low tube to the high one in VCSL Tubular Bells 2.
+    fn register(hz: f32) -> f32 {
+        ((hz - 261.63) / (698.46 - 261.63)).clamp(0.0, 1.0)
+    }
+
+    /// Keep the same four modes from C4 to F5. The higher tubes lose
+    /// these modes faster. Ring still acts on a note already sounding.
+    pub(super) fn tune_tube(&mut self, hz: f32, ring: f32) {
+        let size = Self::register(hz);
+        let lifetime = ring * (330.0 / hz).powi(2).clamp(0.25, 1.0);
+        let modes = [
+            (4.09, 3.95, 6.0),
+            (5.36, 5.07, 3.5),
+            (6.76, 6.29, 2.2),
+            (8.31, 7.58, 1.3),
+        ];
+        for (i, (low, high, seconds)) in modes.into_iter().enumerate() {
+            self.high
+                .set(i, hz * (low + size * (high - low)), seconds * lifetime, 1.0);
+        }
+    }
+
+    /// The two highest modes respond most to a hard blow on a long
+    /// tube. Alternating signs keep the first samples of the blow small.
+    /// Return the same force for the paired modes so the balance holds.
+    pub(super) fn strike_tube(&mut self, s: &Settings, speed: f32) -> f32 {
+        let size = Self::register(s.hz);
+        // The extra modes add most power on a loud, low note. Match
+        // the range of the lab strikes without changing the mallet time.
+        let force = speed / (1.0 + speed * (1.0 - 0.9 * size));
+        let edge = (0.25 + 1.5 * s.hardness).min(1.15) * (0.20 + 0.80 * speed);
+        let level = (0.205 - 0.13 * size) * force * edge;
+        let gains = [1.0, -0.8, (1.1 - 0.6 * size) * edge, -(1.4 - 0.9 * size) * edge];
+        for (i, gain) in gains.into_iter().enumerate() {
+            if self.high.gain(i) != 0.0 {
+                self.high.hit(i, level * gain);
+                self.awake = true;
+            }
+        }
+        force
+    }
+
+    /// A tube has no filtered mallet noise.
+    #[inline]
+    pub(super) fn tick_tube(&mut self, keep: f32) -> f32 {
+        if self.awake { self.high.tick(0.0, keep) } else { 0.0 }
+    }
+
+    /// Height of the lowest contact mode, for the decay check.
+    #[cfg(test)]
+    pub(super) fn height(&self) -> f32 {
+        self.high.height(0)
     }
 
     /// Discard motion that has fallen too far to hear.

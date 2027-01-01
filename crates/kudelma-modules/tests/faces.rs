@@ -314,6 +314,11 @@ const DRUMS: &[&ModuleDescriptor] = &[
 const BODIES: &[&ModuleDescriptor] = &[
     &acoustic::BARS,
     &acoustic::BELLS,
+    &acoustic::MARIMBA,
+    &acoustic::XYLOPHONE,
+    &acoustic::VIBRAPHONE,
+    &acoustic::GLOCKENSPIEL,
+    &acoustic::TUBULAR_BELLS,
     &acoustic::CYMBAL,
     &acoustic::SHAKER,
     &acoustic::BOWED_STRING,

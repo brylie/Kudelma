@@ -15,7 +15,7 @@ mod section;
 mod shaker;
 mod wind;
 
-pub use bars::{BARS, BELLS};
+pub use bars::{BARS, BELLS, GLOCKENSPIEL, MARIMBA, TUBULAR_BELLS, VIBRAPHONE, XYLOPHONE};
 #[cfg(test)]
 pub(crate) use bowed::{
     BOWED_STREAMS, CELLO_STREAMS, DOUBLE_BASS_STREAMS, ERHU_STREAMS, VIOLA_DA_GAMBA_STREAMS, VIOLA_STREAMS,
@@ -52,6 +52,11 @@ use crate::time::MappedKnob;
 pub(crate) const MODULES: &[&ModuleDescriptor] = &[
     &BARS,
     &BELLS,
+    &MARIMBA,
+    &XYLOPHONE,
+    &VIBRAPHONE,
+    &GLOCKENSPIEL,
+    &TUBULAR_BELLS,
     &BOWED_STRING,
     &NYLON_GUITAR,
     &STEEL_GUITAR,

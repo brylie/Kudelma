@@ -320,3 +320,60 @@ fn the_tones_beat_as_the_solid_does() {
         }
     }
 }
+
+/// Measured drops on the solo bars in the VCSL survey. The low mode
+/// lasts longer on wood without lengthening the short upper tones.
+#[test]
+fn the_solo_bars_follow_the_recorded_fundamental() {
+    for (instrument, hz, ms, drop) in [
+        (Instrument::Marimba, 523.25, 500, 13.9),
+        (Instrument::Xylophone, 523.25, 200, 4.7),
+        (Instrument::Xylophone, 1046.5, 200, 10.7),
+        (Instrument::Vibraphone, 587.33, 500, 3.1),
+        (Instrument::Glockenspiel, 1046.5, 500, 3.8),
+    ] {
+        let s = Settings::usual(instrument, hz);
+        let mut solo = Solid::solo(RATE);
+        let first = play(&mut solo, &s, Some(1.0), true, 4800 + 48 * ms);
+        let fall = level_at(RATE, &first[2400..4800], hz) - level_at(RATE, &first[2400 + 48 * ms..], hz);
+        assert!((fall - drop).abs() < 2.0, "{instrument:?} {hz} Hz fell {fall} dB");
+        assert!((fall - 0.06 * ms as f32 / solo.rings(&s)).abs() < 0.15);
+        solo.reset();
+        assert_eq!(first, play(&mut solo, &s, Some(1.0), true, first.len()));
+    }
+}
+
+/// The upper tones of the struck tube respond to touch, follow Ring after
+/// the strike and stay bounded on a fast roll.
+#[test]
+fn the_tube_contact_follows_the_mallet_and_damper() {
+    let mut tube = Solid::solo(RATE);
+    let mut s = Settings::usual(Instrument::TubularBells, 261.63);
+    let hard = play(&mut tube, &s, Some(1.0), true, 4800);
+    let soft = play(&mut Solid::solo(RATE), &s, Some(0.35), true, 4800);
+    let edge = |x: &[f32]| level_at(RATE, x, 2174.0) - level_at(RATE, x, 523.26);
+    assert!(edge(&hard) > edge(&soft) + 5.0);
+    let before = tube.contact.height();
+    s.ring = 0.25;
+    let _ = play(&mut tube, &s, None, true, 4800);
+    let fall = 20.0 * (before / tube.contact.height()).log10();
+    // 100 ms of a 6 s decay at a quarter of the natural ring.
+    assert!((fall - 4.0).abs() < 0.2);
+    for _ in 0..50 {
+        assert!(top(&play(&mut tube, &s, Some(1.0), true, 2400)) < 1.0);
+    }
+}
+
+/// The shorter F5 tube loses the same mode four times as fast as C4.
+#[test]
+fn the_high_tube_loses_its_strike_sooner() {
+    let mut tube = Solid::solo(RATE);
+    let s = Settings::usual(Instrument::TubularBells, 698.46);
+    let hit = play(&mut tube, &s, Some(1.0), true, 4800);
+    let before = tube.contact.height();
+    let _ = play(&mut tube, &s, None, true, 4800);
+    let fall = 20.0 * (before / tube.contact.height()).log10();
+    assert!((fall - 4.0).abs() < 0.2);
+    // The F5 recording has a peak near 2759 Hz.
+    assert!(level_at(RATE, &hit, 2759.0) > level_at(RATE, &hit, 2860.0) + 10.0);
+}
