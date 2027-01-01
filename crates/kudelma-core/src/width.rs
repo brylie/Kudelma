@@ -8,6 +8,10 @@ use crate::graph::{Graph, InputRef, ModuleId, OutputRef};
 use crate::names::ModuleNames;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+mod adding;
+
+pub(crate) use adding::is_mixer;
+
 /// Voice count and stereo side count of an output cable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Width {
@@ -50,6 +54,9 @@ pub(crate) struct Widths {
     pub voices: BTreeMap<ModuleId, usize>,
     /// Width of every output.
     pub outputs: BTreeMap<OutputRef, Width>,
+    /// The mixers that run as one and add the voices of their inputs
+    /// (polyphony.md, rule 18).
+    pub adding: BTreeSet<ModuleId>,
     /// Number of modules handled by the work queue.
     pub visited: usize,
 }
@@ -187,12 +194,12 @@ fn outputs(graph: &Graph, widths: &Widths, id: ModuleId, opening: bool) -> Vec<W
 /// width from such controls alone, and a module copied only the first time is
 /// copied by them alone.
 pub(crate) fn infer(graph: &Graph) -> Widths {
-    let mut widths = infer_with(graph, true);
+    let mut widths = infer_with(graph, true, &adding::adding(graph, true));
     let any_opened = graph
         .nodes()
         .any(|(id, node)| (0..node.descriptor.outputs.len()).any(|port| opens(graph, id, port)));
     if any_opened {
-        let closed = infer_with(graph, false);
+        let closed = infer_with(graph, false, &adding::adding(graph, false));
         let outputs = widths.stereo_outputs.difference(&closed.stereo_outputs);
         widths.opened_outputs = outputs.copied().collect();
         widths.opened_copies = widths.per_channel.difference(&closed.per_channel).copied().collect();
@@ -201,13 +208,16 @@ pub(crate) fn infer(graph: &Graph) -> Widths {
 }
 
 /// The widths, with the outputs that a control opens as they are, or with
-/// `opening` false, as if none were open.
-fn infer_with(graph: &Graph, opening: bool) -> Widths {
+/// `opening` false, as if none were open. The mixers in `adding` run as one.
+fn infer_with(graph: &Graph, opening: bool, adding: &BTreeSet<ModuleId>) -> Widths {
     let mut leaving: BTreeMap<ModuleId, Vec<(usize, InputRef)>> = BTreeMap::new();
     for (from, to) in graph.cables() {
         leaving.entry(from.module).or_default().push((from.port, to));
     }
-    let mut widths = Widths::default();
+    let mut widths = Widths {
+        adding: adding.clone(),
+        ..Widths::default()
+    };
     for (id, node) in graph.nodes() {
         widths.voices.insert(id, 1);
         for port in 0..node.output_count() {
@@ -241,6 +251,7 @@ fn infer_with(graph: &Graph, opening: bool) -> Widths {
             };
             let mut changed = false;
             if !bundles(target.descriptor)
+                && !adding.contains(&to.module)
                 && !matches!(
                     target.descriptor.role,
                     ModuleRole::AudioOutput(_) | ModuleRole::Scale { .. } | ModuleRole::Scene { .. }

@@ -93,6 +93,10 @@ pub type ModuleFactory = fn(&ModuleConfig) -> Box<dyn Module>;
 pub enum ModuleRole {
     /// A normal module created by this factory.
     Dsp(ModuleFactory),
+    /// A normal module that only adds its inputs, each at its own level. Where
+    /// one voice meets several, it can run as one and add the voices
+    /// (polyphony.md, rule 18).
+    Mixer(ModuleFactory),
     /// The patch's clock controls and signals, backed by a DSP module.
     Transport {
         /// Creates the Transport module.
@@ -160,6 +164,7 @@ impl ModuleRole {
     pub const fn factory(self) -> Option<ModuleFactory> {
         match self {
             Self::Dsp(create)
+            | Self::Mixer(create)
             | Self::Transport { create, .. }
             | Self::Scale { create, .. }
             | Self::Scene { create, .. }
@@ -225,6 +230,7 @@ impl std::fmt::Debug for ModuleRole {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ModuleRole::Dsp(_) => f.write_str("Dsp"),
+            ModuleRole::Mixer(_) => f.write_str("Mixer"),
             ModuleRole::Transport { .. } => f.write_str("Transport"),
             ModuleRole::Scale { .. } => f.write_str("Scale"),
             ModuleRole::Scene { .. } => f.write_str("Scene"),

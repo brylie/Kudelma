@@ -381,10 +381,9 @@ in_parts!(
     every_module_hears_an_opened_cable_as_mono,
     |part| {
         let mut different = Vec::new();
-        let modules = ALL
-            .iter()
-            .copied()
-            .filter(|d| matches!(d.role, ModuleRole::Dsp(_)) && !d.inputs.is_empty() && !d.outputs.is_empty());
+        let modules = ALL.iter().copied().filter(|d| {
+            matches!(d.role, ModuleRole::Dsp(_) | ModuleRole::Mixer(_)) && !d.inputs.is_empty() && !d.outputs.is_empty()
+        });
         for descriptor in in_part(modules, part) {
             for walked in [false, true] {
                 for port in 0..descriptor.outputs.len() {

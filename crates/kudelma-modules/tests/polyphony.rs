@@ -11,6 +11,8 @@ mod common;
 mod examples;
 #[path = "polyphony/key_track.rs"]
 mod key_track;
+#[path = "polyphony/mixers.rs"]
+mod mixers;
 #[path = "polyphony/narrow_cables.rs"]
 mod narrow_cables;
 #[path = "polyphony/staged.rs"]

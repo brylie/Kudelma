@@ -39,6 +39,14 @@ Notice that the saw's phase input and the envelope's gate input are declared `Do
 
 The mono LFO into a copied module is the common case, and it is free: every copy reads the same cable. That is the fan-out FR-VOICE-03 asks for, and it needs no module, for the same reason a mono cable into a stereo filter needs none.
 
+## When a drum meets a chord
+
+Put a harp that plays four voices and a drum that plays one into the same Mixer. By the rule above, the Mixer runs as four copies. Each copy gets one voice of the harp, and each gets the whole drum. The four copies are added at Audio Out, so the harp is right and the drum plays four times.
+
+So a mixer is a special case. When one-voice and several-voice cables meet in it, it runs once and adds the voices, as a mixing desk would. The drum keeps its level.
+
+But sometimes the copies are what you want. In a synth, one noise source can feed every note, mixed with each note's oscillator. Each mix then goes through an amplifier with its own envelope, which opens when that note is played. If the mixer added the voices, every envelope would open on the whole chord. The cables tell the two cases apart: the amplifier after the mixer gets several envelopes, so something still needs the voices apart, and the mixer leaves them so. Nothing after the harp and the drum does.
+
 ## When an input has fewer voices
 
 A single voice fans out to every copy. A wider cable supplies its own voices,

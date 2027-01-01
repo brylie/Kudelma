@@ -35,7 +35,8 @@ pub(crate) struct ModuleOp {
     pub follows_scale: bool,
 }
 
-/// How a downmix makes one channel from two (stereo spec, rule 11).
+/// How a downmix makes one channel from two (stereo spec, rule 11), or one
+/// voice from two (polyphony spec, rule 18).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DownmixKind {
     /// `(left + right) / 2`, for audio, modulation, and pitch.
@@ -45,6 +46,9 @@ pub(crate) enum DownmixKind {
     Max,
     /// The mean the shorter way round the circle, for phases.
     Phase,
+    /// `left + right`, for two voices that a mixer adds. Finite voices hold
+    /// at the largest finite value (ADR-0037).
+    Add,
 }
 
 impl DownmixKind {
@@ -63,6 +67,8 @@ impl DownmixKind {
         match self {
             Self::Mean => (left + right) * 0.5,
             Self::Max => left.max(right),
+            Self::Add if left.is_finite() && right.is_finite() => crate::signal::hold_finite(left + right),
+            Self::Add => left + right,
             // Two equal sides are what a mono cable gives, with no
             // rounding (stereo spec, rule 32).
             Self::Phase if left == right => left,

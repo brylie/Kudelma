@@ -186,7 +186,7 @@ pub static MIXER: ModuleDescriptor = ModuleDescriptor {
         mixer_solo("solo3", "Solo 3"),
         mixer_solo("solo4", "Solo 4"),
     ],
-    role: ModuleRole::Dsp(|config| Box::new(Mixer::new(config))),
+    role: ModuleRole::Mixer(|config| Box::new(Mixer::new(config))),
     // Four strips, each a fader whose slot is its meter, over M and S, and
     // the output's meter at the right (module-faces.md, Levels).
     panel: Panel::new(

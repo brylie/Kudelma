@@ -99,7 +99,8 @@ pub(super) struct FillSpec {
     pub(super) sources: Vec<SourceSpec>,
 }
 
-/// Mixes the two channels in `left` and `right` into `output`.
+/// Mixes the two channels, or adds the two voices, in `left` and `right` into
+/// `output`.
 pub(super) struct DownmixSpec {
     pub(super) kind: DownmixKind,
     pub(super) left: usize,
@@ -118,6 +119,9 @@ pub(super) struct Inputs {
     pub(super) output_downmixes: Vec<DownmixSpec>,
     /// The downmix buffer an input reads instead of its stereo cable.
     pub(super) downmixed: BTreeMap<(InputRef, usize), usize>,
+    /// The buffer with the voices of an input added together, by side, on a
+    /// mixer that adds voices (polyphony.md, rule 18).
+    pub(super) added: BTreeMap<(InputRef, usize), usize>,
     /// One buffer per distinct default that an unconnected input reads.
     pub(super) defaults: BTreeMap<DefaultKey, usize>,
 }
@@ -139,9 +143,11 @@ impl Inputs {
             downmixes: (0..n).map(|_| Vec::new()).collect(),
             output_downmixes: Vec::new(),
             downmixed: BTreeMap::new(),
+            added: BTreeMap::new(),
             defaults: BTreeMap::new(),
         };
         inputs.add_fills(layout, compiled, plan, live, fades, buffers);
+        inputs.add_voices(layout, plan, buffers);
         inputs.add_downmixes(layout, plan, buffers);
         inputs.add_defaults(layout, live, buffers);
         inputs
@@ -214,6 +220,54 @@ impl Inputs {
         }
     }
 
+    /// On a mixer that adds voices, each side of an input with several voices
+    /// gets a buffer with their sum (polyphony.md, rule 18). Two voices are
+    /// added at a time, in voice order. A downmix of the two sides reads
+    /// these, so they come first.
+    fn add_voices(&mut self, layout: &Layout, plan: &Plan, buffers: &mut Buffers) {
+        for &module in &layout.widths.adding {
+            let v = layout.index(module);
+            for port in 0..layout.nodes[v].input_count() {
+                let input = InputRef { module, port };
+                let Some(from) = layout.graph.source_of(input) else {
+                    continue;
+                };
+                let width = layout.widths.outputs[&from];
+                if width.voices == 1 {
+                    continue;
+                }
+                for side in 0..width.sides {
+                    let mut voices =
+                        (0..width.voices).filter_map(|voice| plan.input_buffer(layout, input, voice * 2 + side));
+                    let Some(mut sum) = voices.next() else { continue };
+                    for voice in voices {
+                        let output = buffers.add();
+                        self.downmixes[v].push(DownmixSpec {
+                            kind: DownmixKind::Add,
+                            left: sum,
+                            right: voice,
+                            output,
+                        });
+                        sum = output;
+                    }
+                    self.added.insert((input, side), sum);
+                }
+            }
+        }
+    }
+
+    /// The buffer channel `ch` of `input` reads: the voices added together
+    /// where its mixer adds them, and otherwise the cable's own.
+    /// `None` when unconnected.
+    pub(super) fn buffer(&self, layout: &Layout, plan: &Plan, input: InputRef, ch: usize) -> Option<usize> {
+        // A mono cable carries the same sum on both sides.
+        self.added
+            .get(&(input, ch % 2))
+            .or_else(|| self.added.get(&(input, 0)))
+            .copied()
+            .or_else(|| plan.input_buffer(layout, input, ch))
+    }
+
     /// Where stereo meets an input of a module that runs as one, a downmix
     /// fills a buffer of its own (stereo spec, rule 11). A `Stereo` input
     /// reads both channels itself instead. The copies of a module that only a
@@ -241,10 +295,10 @@ impl Inputs {
                         continue;
                     }
                     // Missing voices read defaults, rather than downmixing other voices.
-                    let Some(left) = plan.input_buffer(layout, input, voice * 2) else {
+                    let Some(left) = self.buffer(layout, plan, input, voice * 2) else {
                         continue;
                     };
-                    let Some(right) = plan.input_buffer(layout, input, voice * 2 + 1) else {
+                    let Some(right) = self.buffer(layout, plan, input, voice * 2 + 1) else {
                         continue;
                     };
                     let output = buffers.add();
@@ -256,6 +310,7 @@ impl Inputs {
                     };
                     match layout.nodes[v].descriptor.role {
                         ModuleRole::Dsp(_)
+                        | ModuleRole::Mixer(_)
                         | ModuleRole::Transport { .. }
                         | ModuleRole::Scale { .. }
                         | ModuleRole::Scene { .. }

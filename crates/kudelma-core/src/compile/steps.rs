@@ -172,6 +172,7 @@ impl Plan {
         }
         match role {
             ModuleRole::Dsp(_)
+            | ModuleRole::Mixer(_)
             | ModuleRole::Transport { .. }
             | ModuleRole::Scale { .. }
             | ModuleRole::Scene { .. }
@@ -210,6 +211,7 @@ impl Plan {
         for &v in scc {
             match layout.nodes[v].descriptor.role {
                 ModuleRole::Dsp(_)
+                | ModuleRole::Mixer(_)
                 | ModuleRole::Transport { .. }
                 | ModuleRole::Scale { .. }
                 | ModuleRole::Scene { .. }

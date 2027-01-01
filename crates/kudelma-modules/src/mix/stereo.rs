@@ -87,7 +87,7 @@ pub static STEREO_MIXER: ModuleDescriptor = ModuleDescriptor {
         mixer_solo("solo3", "Solo 3"),
         mixer_solo("solo4", "Solo 4"),
     ],
-    role: ModuleRole::Dsp(|config| Box::new(StereoMixer::new(config))),
+    role: ModuleRole::Mixer(|config| Box::new(StereoMixer::new(config))),
     // The Mixer's strips with a pan bar on top, so a strip reads top to
     // bottom: pan, fader, number, M, S (module-faces.md, Levels).
     panel: Panel::new(

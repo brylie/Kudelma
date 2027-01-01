@@ -6,9 +6,7 @@ const RATE: f32 = 48_000.0;
 
 /// Builds a module from a descriptor, settled at the given parameters.
 fn make(descriptor: &ModuleDescriptor, params: &[(usize, f32)]) -> Box<dyn Module> {
-    let ModuleRole::Dsp(create) = descriptor.role else {
-        unreachable!()
-    };
+    let create = descriptor.role.factory().unwrap();
     let mut m = create(&ModuleConfig {
         sample_rate: RATE,
         max_block: 4_800,

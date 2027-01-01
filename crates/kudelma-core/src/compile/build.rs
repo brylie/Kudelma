@@ -264,6 +264,10 @@ impl<'l, 'a> Builder<'l, 'a> {
     fn read_input(&mut self, input: InputRef, ch: usize, copies: bool) -> (*const f32, bool) {
         let (target, connected) = self.resolve_input(input, ch);
         let constant = self.constant_of(input, ch);
+        // A mixer's new copies are added to its first, so a sound that fades
+        // in all of them from copy 0 would play once for each
+        // (polyphony.md, rule 18).
+        let copies = copies && !crate::width::is_mixer(self.layout.nodes[self.layout.index(input.module)].descriptor);
         (self.read_through_fade((input, ch, copies), target, constant), connected)
     }
 
@@ -324,7 +328,7 @@ impl<'l, 'a> Builder<'l, 'a> {
         let connected = self.layout.graph.cables.contains_key(&input);
         if let Some(&buf) = self.inputs.downmixed.get(&(input, ch / 2)) {
             (self.ptr(buf), connected)
-        } else if let Some(buf) = self.plan.input_buffer(self.layout, input, ch) {
+        } else if let Some(buf) = self.inputs.buffer(self.layout, self.plan, input, ch) {
             (self.ptr(buf), connected)
         } else if let Some(key) = DefaultKey::of(self.layout.default_of(input)) {
             (self.ptr(self.inputs.defaults[&key]), connected)
