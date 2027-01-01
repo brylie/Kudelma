@@ -36,7 +36,7 @@ use crate::filter::flushed;
 use crate::random::Rng;
 use crate::ring::heard;
 use crate::share::{Parting, per_sample, sin_cos};
-use crate::string::{Loss, Make, reading_loss, weights};
+use crate::string::{Loss, Make, round_trip_loss, weights};
 use arm::Arm;
 use contact::{COMES_BACK, HALVED_AT, SLIDING, STICKING, TOUCHES, TWIST_PERIODS};
 use grain::Grain;
@@ -452,7 +452,9 @@ impl Half {
     }
 
     /// Works out the weights for a delay of `at` samples, at the delay now.
-    #[inline]
+    /// Keep the six weights out of the usual read. It runs twice
+    /// per player and sample, most often with the same weights.
+    #[inline(never)]
     fn point_at(&mut self, at: f32) {
         self.whole = at as usize;
         self.weights = weights(at - self.whole as f32);
@@ -460,7 +462,7 @@ impl Half {
     }
 
     /// The wave that comes back in this sample on its `line`.
-    #[inline]
+    #[inline(always)]
     fn read(&mut self, line: &[f32]) -> f32 {
         if self.step != 0.0 {
             self.delay += self.step;
@@ -922,7 +924,8 @@ impl State {
                 && (centre / self.lossy[0] - 1.0).abs() < 2e-3
                 && (place / self.lossy[1] - 1.0).abs() < 1e-2
                 && (held - self.lossy[2]).abs() <= 1e-2 * self.lossy[2].abs();
-            if (self.looks >= 8 && !kept) || jumped {
+            let rebuild = (self.looks >= 8 && !kept) || jumped;
+            if rebuild {
                 (self.looks, self.lossy) = (0, rocked);
                 self.untwist = per_sample(TWIST_PERIODS / centre, self.rate);
                 // The loss depends on where the waves are read, and that on the
@@ -930,7 +933,7 @@ impl State {
                 for _ in 0..if jumped { 2 } else { 1 } {
                     let (near, far) = split(late_at(&self.loss, hz));
                     let (near, far) = (weights(near.fract()), weights(far.fract()));
-                    let read = |turn: f32| reading_loss(&near, turn) + reading_loss(&far, turn);
+                    let read = |turn: f32| round_trip_loss(&near, &far, turn);
                     (self.loss, self.keep) = make(centre, rings).losses(self.rate, &read);
                 }
                 self.late = late_at(&self.loss, centre);
@@ -938,7 +941,9 @@ impl State {
             // While the hand rocks, the loss delays every swing as it does the
             // note. On E6 the pitch differs by a fifth of a cent at most at 12
             // cents, and by a cent and a half, 3% of the swing, at 50.
-            let late = if swung == 1.0 {
+            // A rebuild already measured this delay at the centre.
+            // With a still hand the centre is exactly hz.
+            let late = if !rebuild && swung == 1.0 {
                 late_at(&self.loss, hz)
             } else {
                 self.late
@@ -1013,9 +1018,19 @@ impl State {
         self.wait = 0;
     }
 
-    /// The next sample, with the waves on `lines`.
+    /// Advance the stroke even when the bow's target stays the same.
     #[inline]
-    fn tick(&mut self, [nut, bridge, memory]: &mut [Box<[f32]>; 3], settings: &Settings, play: Play) -> f32 {
+    fn advance(&mut self) {
+        self.age = (self.age + self.beat).min(LONG_AGO);
+        self.tremble += TREMBLES * self.pace * self.beat;
+        if self.tremble >= 1.0 {
+            self.tremble -= 1.0;
+        }
+    }
+
+    /// Start, change or release a stroke and follow the hand when due.
+    #[inline(never)]
+    fn adjust(&mut self, memory: &mut [f32], settings: &Settings, play: Play) -> f32 {
         let &Settings { speed, place, .. } = settings;
         if self.instrument != settings.instrument {
             self.become_one(settings.instrument);
@@ -1024,7 +1039,6 @@ impl State {
             memory.fill(0.0);
             self.clear = false;
         }
-        self.rough = settings.hair * self.roughest;
         if let Some(pull) = play.strike {
             self.start(settings, pull, play.hz);
             self.hand.lands();
@@ -1037,11 +1051,7 @@ impl State {
         let stroke = self
             .technique
             .stroke(self.age, self.tremble, play.gate, self.over, self.draws);
-        self.age = (self.age + self.beat).min(LONG_AGO);
-        self.tremble += TREMBLES * self.pace * self.beat;
-        if self.tremble >= 1.0 {
-            self.tremble -= 1.0;
-        }
+        self.advance();
         if self.stroke.down && !stroke.down {
             // The weight goes on from what the stroke left, and from there to the
             // plain one if the arm moves.
@@ -1098,6 +1108,7 @@ impl State {
             self.look([hz, swung], fastest, weight, place, [playing, bowed]);
         }
         self.wait -= 1;
+
         let most = match self.technique {
             Technique::Tremolo if stroke.down => self.most.max(HURRIES),
             // Only while the bow stops the string. An arm that moves later starts
@@ -1107,7 +1118,40 @@ impl State {
         };
         let bows = self.technique != Technique::Pizzicato;
         let drawn = speed * stroke.speed;
-        let bow = self.arm.tick(drawn, play.arm, stroke.down, settings.turns, most, bows);
+        self.arm.tick(drawn, play.arm, stroke.down, settings.turns, most, bows)
+    }
+
+    /// Draw at the current speed with a steady stroke, or adjust the stroke.
+    #[inline(always)]
+    fn draw(&mut self, memory: &mut [f32], settings: &Settings, play: Play) -> f32 {
+        // A held stroke with constant shape needs only the new speed
+        // and arm position between looks. Never skip a strike or lift.
+        if self.wait != 0
+            && play.strike.is_none()
+            && play.gate
+            && self.stroke.down
+            && matches!(
+                self.technique,
+                Technique::Detache | Technique::Legato | Technique::Harmonic | Technique::HighHarmonic
+            )
+            && self.instrument == settings.instrument
+            && !self.clear
+        {
+            self.advance();
+            self.over = 0.0;
+            self.wait -= 1;
+            self.arm
+                .tick(settings.speed, play.arm, true, settings.turns, self.most, true)
+        } else {
+            self.adjust(memory, settings, play)
+        }
+    }
+
+    /// The next sample, with the waves on `lines`.
+    #[inline]
+    fn tick(&mut self, [nut, bridge, memory]: &mut [Box<[f32]>; 3], settings: &Settings, play: Play) -> f32 {
+        let bow = self.draw(memory, settings, play);
+        self.rough = settings.hair * self.roughest;
         self.turned = false;
         if bow.abs() > GOES && bow.signum() != self.goes {
             self.turned = self.goes != 0.0;
@@ -1122,12 +1166,8 @@ impl State {
         }
         let from_nut = -self.nut.read(nut);
         let at_bridge = self.bridge.read(bridge);
-        let from_bridge = -self.loss.tick(at_bridge * self.keep, &mut self.lost);
-        let free = from_nut + from_bridge;
-        let adds = self.under_bow(bow, self.force * self.arm.on, free) + self.finger(free);
-        self.nut.write(nut, from_bridge + adds);
-        self.bridge.write(bridge, from_nut + adds);
-        self.highest = self.highest.max(at_bridge.abs());
+        // The body and the returning wave both start at the bridge.
+        // Let the body run independently of the friction calculation.
         let sound = self.wood.mixed(at_bridge * self.level, settings.body);
         let sound = self.grain.tick(memory, sound, settings.body);
         // A heavy bridge passes less of what is fast.
@@ -1138,6 +1178,12 @@ impl State {
         // Leave the low end alone. The shares combine as two losses.
         self.round = flushed(self.round + self.follow * (self.target_round - self.round));
         let dark = settings.mute + (1.0 - settings.mute) * self.round;
+        let from_bridge = -self.loss.tick(at_bridge * self.keep, &mut self.lost);
+        let free = from_nut + from_bridge;
+        let adds = self.under_bow(bow, self.force * self.arm.on, free) + self.finger(free);
+        self.nut.write(nut, from_bridge + adds);
+        self.bridge.write(bridge, from_nut + adds);
+        self.highest = self.highest.max(at_bridge.abs());
         self.parting.tick(sound + dark * (self.muted - sound))
     }
 }

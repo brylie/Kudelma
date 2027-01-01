@@ -18,7 +18,7 @@
 
 use crate::exact::{exp, exp_m1, ln};
 use crate::filter::flushed;
-use crate::interpolate::lagrange6;
+use crate::interpolate::lagrange6_weights;
 use crate::ring::LN_1000;
 use crate::share::{angle, far, sin_cos};
 use core::f32::consts::{PI, TAU};
@@ -186,16 +186,13 @@ impl Loss {
     }
 }
 
-/// The polynomial through six samples ([`lagrange6`]), as
+/// The polynomial through six samples ([`crate::interpolate::lagrange6`]), as
 /// the weight of each, for a place `part` of the way from the third to the
 /// fourth.
 #[inline]
 pub fn weights(part: f32) -> [f32; 6] {
-    core::array::from_fn(|i| {
-        let mut one = [0.0; 6];
-        one[i] = 1.0;
-        lagrange6(&one, part)
-    })
+    // The sum for a unit impulse gives positive zero even at the endpoints.
+    lagrange6_weights(part).map(|w| w + 0.0)
 }
 
 /// What reading between samples with `weights` takes off a sine that turns
@@ -203,7 +200,20 @@ pub fn weights(part: f32) -> [f32; 6] {
 /// top, so without this a high note was duller at a low sample rate.
 #[inline]
 pub fn reading_loss(weights: &[f32; 6], turn: f32) -> f32 {
-    let (sin, cos) = sin_cos(turn);
+    reading_at(weights, sin_cos(turn))
+}
+
+/// Loss of the two reads on the way round a bowed string. Both
+/// waves turn through the same angle.
+#[inline]
+pub(crate) fn round_trip_loss(near: &[f32; 6], far: &[f32; 6], turn: f32) -> f32 {
+    let phase = sin_cos(turn);
+    reading_at(near, phase) + reading_at(far, phase)
+}
+
+/// Evaluates one read at a phase shared by both halves of a string.
+#[inline(always)]
+fn reading_at(weights: &[f32; 6], (sin, cos): (f32, f32)) -> f32 {
     // Horner's rule: from the last weight to the first, with one turn at each step.
     let (across, up) = weights.iter().rev().fold((0.0, 0.0), |(across, up), weight| {
         (across * cos - up * sin + weight, across * sin + up * cos)
@@ -430,7 +440,7 @@ impl Wire {
     }
 
     /// Points the reading at the delay: the polynomial through six samples
-    /// around it ([`lagrange6`]), as the weight of each.
+    /// around it ([`crate::interpolate::lagrange6`]), as the weight of each.
     #[inline]
     fn aim(&mut self) {
         let delay = self.now.delay.clamp(3.0, self.line.len() as f32 - 4.0);

@@ -42,7 +42,7 @@ The numbers come from what the prototypes already reach, with room for what is m
 | Limit | Value | Today's sketches |
 |---|---|---|
 | Cost of one voice with its body | Under 0.3% of real time | 0.07% to 0.29% |
-| Cost of 64 voices | Under 16% of real time | Single instruments 3% to 15.81%. Eight sections of eight violins cost 18.39%, which is over ([measurements](../research/2027-01-01-steel-and-bow.md#checks)). |
+| Cost of 64 voices | Under 16% of real time | Single instruments 3% to 15.81%. Eight sections of eight players cost 15.23% to 15.53% ([measurements](../research/2027-01-01-steel-and-bow.md#string-section)). |
 | Memory of one voice | Under 64 KB | Up to 17 KB for a wind player, including the reflection from a brass bell. A solo bow uses 28 KB. Other instruments use 1 to 20 KB. |
 | Data one family adds to the program | Under 100 KB | None |
 | Pitch, over the instrument's normal range, at its normal settings | Within 5 cents | Struck, plucked, and bowed: 0 to 4 cents. The 18 winds stay within 4.3 cents on the soft and loud notes in the default report. With other seeds and longer holds the wind study measures up to 4.91 cents. |

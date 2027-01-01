@@ -124,4 +124,75 @@ eight violins directly in the DSP at 100 to 163 Hz in 9 Hz steps.
 Use the usual section settings, including 12 cents of vibrato. Hold
 one note per group and alternate the two builds over 36 blocks of
 4,800 samples. The minimum fell from 21.19% to 18.39% and the median
-from 21.73% to 18.83%. This remains above the target.
+from 21.73% to 18.83%. That build still exceeded the target.
+
+## String Section
+
+Compare with `7e01093dd` on an Apple M1 Pro with rustc 1.100.1.
+Keep all eight players in each of eight sections. The section can
+reuse each player's speed, weight and contact point once everyone
+has heard the latest strike and joined at full level. A change to
+those controls, the players, their differences or their drift ends
+the reuse. Each hand still moves and reads its delayed pitch and
+gate on every sample.
+
+A steady stroke follows the arm between updates without working
+out its shape again. The two waves use the same angle to measure
+their loss, and each reads with the six polynomial weights directly.
+The body filters, the bow noise and the rate of every update stay
+the same.
+
+Use the release lab's `report::cost` for exactly eight copies.
+Each run takes the shortest of twenty 4,800 sample blocks at 48 kHz.
+The table gives the median of three runs and the range across them.
+Alternate which build runs first. The clock returns seconds.
+
+```rust
+use kudelma_lab::{find, report};
+use std::time::Instant;
+
+let clock = |play: &mut dyn FnMut()| {
+    let start = Instant::now();
+    play();
+    start.elapsed().as_secs_f64()
+};
+for id in ["violins", "violas", "cellos", "double-basses"] {
+    let cost = report::cost(find(id).unwrap(), 8, Some(&clock));
+    println!("{id} {:.3}%", cost.percent.unwrap());
+}
+```
+
+| Eight sections | Before | After |
+|---|---:|---:|
+| Violins | 20.059% (19.534 to 20.079%) | 15.494% (15.327 to 15.604%) |
+| Violas | 19.603% (19.571 to 19.906%) | 15.534% (15.479 to 15.581%) |
+| Cellos | 19.438% (19.388 to 19.535%) | 15.273% (15.159 to 15.317%) |
+| Double basses | 19.397% (19.204 to 20.015%) | 15.234% (15.231 to 15.241%) |
+
+The same lab runs for 64 solo copies of each of the six instruments
+gave medians from 10.88% to 12.88%. The lab measures held notes.
+It gives no upper bound for a busy machine or a passage with rapid
+changes to the controls.
+
+Repeat the direct violin test above, with bow turns. The minimum
+fell from 18.51% to 15.11% and the median from 18.94% to 15.70%.
+Run all six section choices directly as well, including the two
+without section entries in the lab. In instrument order, the
+minimum and median of 36 blocks were as follows.
+
+| Section | Minimum | Median |
+|---|---:|---:|
+| Violins | 15.247% | 15.741% |
+| Violas | 14.995% | 15.372% |
+| Cellos | 15.444% | 15.725% |
+| Double basses | 15.532% | 15.770% |
+| Violas da gamba | 15.285% | 15.946% |
+| Erhus | 13.249% | 13.792% |
+
+Compare the bits against `7e01093dd` at 44.1, 48 and 96 kHz.
+Repeat the solo and section comparison above, then hold each
+technique with steady and changing controls. Include player counts
+of 3, 8 and 12, delayed strikes, gate lifts, new seeds, resets and
+state transfers. Check the mix at every sample and individual
+players every seventeenth sample in the changing section test.
+All 37,695,240 output samples and the individual checks matched.

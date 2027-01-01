@@ -92,10 +92,13 @@ impl Arm {
     /// and `bows` whether an arm that moves bows.
     #[inline]
     pub(super) fn tick(&mut self, drawn: f32, place: f32, gate: bool, turns: bool, most: f32, bows: bool) -> f32 {
-        let moved = (place - self.last.unwrap_or(place)) * 0.5 * self.length * self.rate;
-        self.last = Some(place);
-        let moved = if bows { moved.clamp(-FASTEST, FASTEST) } else { 0.0 };
-        self.moved += self.smooth * (moved - self.moved);
+        // After the arm settles, a stationary control adds no motion.
+        if self.moved != 0.0 || self.last != Some(place) {
+            let moved = (place - self.last.unwrap_or(place)) * 0.5 * self.length * self.rate;
+            self.last = Some(place);
+            let moved = if bows { moved.clamp(-FASTEST, FASTEST) } else { 0.0 };
+            self.moved += self.smooth * (moved - self.moved);
+        }
         let mut drawn = if gate { drawn } else { 0.0 };
         if turns {
             // A bow that gathers speed slowly draws no faster than lets it speed

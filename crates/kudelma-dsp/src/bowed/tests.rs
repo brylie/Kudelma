@@ -745,3 +745,30 @@ fn force_rounds_the_corner_without_changing_the_loop() {
     let _ = played(&mut bowed, &settings, 440.0, 4800);
     assert_eq!(bowed.state.target_round, 0.0);
 }
+
+/// Following the arm between looks gives the same bow as working
+/// out the full stroke. Include lifts, new strokes and a moving arm.
+#[test]
+fn a_steady_stroke_follows_the_arm() {
+    let mut bowed = Bowed::new(RATE, 11);
+    let mut full = bowed.clone();
+    let mut settings = VIOLA_PLAYED;
+    for technique in Technique::ALL {
+        settings.technique = technique;
+        for i in 0..8000 {
+            settings.speed = if i < 3901 { 0.3 } else { -0.2 };
+            let play = Play {
+                gate: !(551..631).contains(&i),
+                strike: matches!(i, 0 | 5037).then_some(0.7),
+                arm: if i < 1513 { 0.0 } else { 0.1 },
+                ..held(330.0)
+            };
+            let actual = bowed.state.draw(&mut bowed.lines[2], &settings, play);
+            let expected = full.state.adjust(&mut full.lines[2], &settings, play);
+            assert_eq!(actual.to_bits(), expected.to_bits(), "{technique:?} at {i}");
+            if i % 101 == 0 {
+                assert_eq!(bowed.state, full.state);
+            }
+        }
+    }
+}

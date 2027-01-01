@@ -101,3 +101,28 @@ fn a_changing_string_stays_bounded() {
         assert!(highest < 1.01, "{highest} at {rate} from a push of 1");
     }
 }
+
+/// Direct weights must match six separate reads, including the sign of zero.
+#[test]
+fn weights_match_impulse_reads() {
+    for step in 0..=1024 {
+        let part = step as f32 / 1024.0;
+        for (i, weight) in weights(part).into_iter().enumerate() {
+            let mut impulse = [0.0; 6];
+            impulse[i] = 1.0;
+            let read = crate::interpolate::lagrange6(&impulse, part);
+            assert_eq!(weight.to_bits(), read.to_bits(), "tap {i} at {part}");
+        }
+    }
+}
+
+/// Sharing a phase between the two waves preserves the loss at every test frequency.
+#[test]
+fn round_trip_matches_two_reads() {
+    let (near, far) = (weights(0.125), weights(0.71));
+    for step in 0..=128 {
+        let turn = PI * step as f32 / 128.0;
+        let separate = reading_loss(&near, turn) + reading_loss(&far, turn);
+        assert_eq!(round_trip_loss(&near, &far, turn).to_bits(), separate.to_bits());
+    }
+}

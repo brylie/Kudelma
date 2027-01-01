@@ -77,11 +77,11 @@ impl State {
         let gap = (bow - skin).abs();
         // The friction holds up to its grip. Past that the hair slides.
         let push = 0.5 * force / both;
-        // Hair that rests on the string is quiet.
-        let slip = gap - gap.min(push * self.grip);
+        // A positive gap beyond the grip is the slip speed.
+        let slip = gap - push * self.grip;
         // The hair sticks for much of the stroke. Then the target is
         // exactly STICKING and both divisions have constant arguments.
-        if slip == 0.0 {
+        if slip <= 0.0 {
             self.grip += self.heal * (STICKING - self.grip);
         } else {
             let to = SLIDING + (STICKING - SLIDING) / (1.0 + slip * (1.0 / HALVED_AT));

@@ -118,6 +118,9 @@ pub(super) struct Grain {
     level: f32,
     /// How much of it is heard at the whole body. Zero for a body without it.
     mix: f32,
+    /// The matching direct gain only changes with the mix.
+    last_mix: f32,
+    dry: f32,
 }
 
 impl Grain {
@@ -162,6 +165,8 @@ impl Grain {
             // each, and one Nth of the sum of their squares comes out.
             level: LINES as f32 / kept.sqrt(),
             mix: MIX * mix,
+            last_mix: 0.0,
+            dry: 0.0,
         }
     }
 
@@ -183,9 +188,15 @@ impl Grain {
         let wet = outs.iter().zip(OUT_OF).map(|(out, sign)| out * sign).sum::<f32>();
         let fed = high * SCALE;
         let back = hadamard(outs);
+        // Work out all four filters together before scattering the
+        // results to the separate delays.
+        let mut send = [0.0; LINES];
         for k in 0..LINES {
             self.held[k] = self.lose[k] * back[k] + self.pole[k] * self.held[k];
-            memory[self.at[k]] = flushed(self.held[k] + INTO[k] * fed);
+            send[k] = flushed(self.held[k] + INTO[k] * fed);
+        }
+        for k in 0..LINES {
+            memory[self.at[k]] = send[k];
             self.at[k] = if self.at[k] + 1 == self.end[k] {
                 self.start[k]
             } else {
@@ -196,7 +207,11 @@ impl Grain {
         let mix = (self.mix * share).min(MOST);
         // What lies below passes as it is. Above, the plain sound gives way to
         // the network by as much power as the network adds.
-        sound + ((1.0 - mix * mix).sqrt() - 1.0) * high + mix * wet
+        if self.last_mix != mix {
+            self.dry = (1.0 - mix * mix).sqrt() - 1.0;
+            self.last_mix = mix;
+        }
+        sound + self.dry * high + mix * wet
     }
 
     /// Sets what the loops hold to 0 where it is too small to hear, so that a

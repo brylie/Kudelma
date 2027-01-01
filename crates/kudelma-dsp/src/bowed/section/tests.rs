@@ -537,3 +537,48 @@ fn the_pitch_wanders_little() {
     }
     assert!(most <= WANDER[3] + 0.01 && most > 1.0, "{most} cents");
 }
+
+/// Compare a section reusing its bow settings with one that recalculates
+/// them on every sample. Changes fall between the regular drift updates.
+#[test]
+fn steady_bows_follow_every_change() {
+    let mut group = Section::new(RATE, &seeds(7));
+    let mut fresh = group.clone();
+    let mut settings = VIOLINS;
+    settings.each.technique = Technique::Legato;
+    let mut reused = 0;
+    for i in 0..28_000 {
+        match i {
+            3203 => settings.each.speed = -0.3,
+            3451 => settings.each.place = 0.21,
+            3657 => settings.each.weight = 0.55,
+            4137 => settings.wander = 0.42,
+            4825 => settings.difference = 0.95,
+            8103 => settings.players = 3,
+            9851 => settings.players = 12,
+            11_541 => {
+                group.reseed(&seeds(15));
+                fresh.reseed(&seeds(15));
+            }
+            22_861 => settings.each.technique = Technique::Tremolo,
+            _ => {}
+        }
+        let play = Play {
+            hz: if i < 12_077 { 330.0 } else { 392.0 },
+            gate: !(18_093..19_139).contains(&i),
+            strike: matches!(i, 0 | 12_077 | 19_139 | 23_027).then_some(0.7),
+            arm: 0.0,
+        };
+        if group.state.settled.is_some() && group.state.wait != 0 {
+            reused += 1;
+        }
+        fresh.state.settled = None;
+        let sample = |section: &mut Section| {
+            let mut heard = [None; MOST];
+            let out = section.tick_each(&settings, play, |n, x| heard[n] = Some(x.to_bits()));
+            (out.to_bits(), heard)
+        };
+        assert_eq!(sample(&mut group), sample(&mut fresh), "sample {i}");
+    }
+    assert!(reused > 10_000);
+}

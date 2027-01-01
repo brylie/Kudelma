@@ -55,6 +55,13 @@ pub fn catmull_rom(before: f32, y0: f32, y1: f32, after: f32, t: f32) -> f32 {
 #[inline]
 #[must_use]
 pub fn lagrange6(y: &[f32; 6], t: f32) -> f32 {
+    lagrange6_weights(t).iter().zip(y).map(|(w, y)| w * y).sum()
+}
+
+/// The six multipliers, for a delay line that holds its position for
+/// several samples.
+#[inline]
+pub(crate) fn lagrange6_weights(t: f32) -> [f32; 6] {
     // The distance from `t` to each of the six positions.
     let (a, b, c, d, e, f) = (t + 2.0, t + 1.0, t, t - 1.0, t - 2.0, t - 3.0);
     // Products of the distances to every position but one, built from the
@@ -65,15 +72,14 @@ pub fn lagrange6(y: &[f32; 6], t: f32) -> f32 {
     let ef = e * f;
     let def = d * ef;
     let cdef = c * def;
-    let weights = [
+    [
         -(b * cdef) / 120.0,
         (a * cdef) / 24.0,
         -(ab * def) / 12.0,
         (abc * ef) / 12.0,
         -(abcd * f) / 24.0,
         (abcd * e) / 120.0,
-    ];
-    weights.iter().zip(y).map(|(w, y)| w * y).sum()
+    ]
 }
 
 #[cfg(test)]

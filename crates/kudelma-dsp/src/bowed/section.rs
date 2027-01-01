@@ -161,6 +161,8 @@ struct Told {
 /// How one player differs, each about from -1 to 1, and what moves for them.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Own {
+    /// Speed, weight and place after this player's drift and lean.
+    bow: [f32; 3],
     /// How large their instrument is, as a multiple of the usual one.
     size: f32,
     tuning: f32,
@@ -283,6 +285,9 @@ struct Player {
 /// Everything else that moves.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct State {
+    /// Once every player has arrived, these controls alone can move
+    /// the bows between two updates of drift and lean.
+    settled: Option<(usize, [f32; 5])>,
     write: usize,
     /// The most samples a player is late.
     latest: f32,
@@ -339,6 +344,7 @@ impl Own {
     fn new(person: [f32; TRAITS], rate: f32) -> Self {
         let [sized, tuning, speed, weight, late, wide, rocks, turn] = person;
         Self {
+            bow: [0.0; 3],
             size: 1.0 + SIZED * sized,
             tuning,
             speed,
@@ -371,6 +377,20 @@ impl Own {
         };
     }
 
+    /// Applies this player’s touch and saves it until the bow or drift changes.
+    #[inline(never)]
+    fn draw(&mut self, each: &mut super::Settings, drift: &Wander, difference: f32, wander: f32) {
+        each.speed *= 1.0 + BOWED * difference * self.speed;
+        each.weight *= 1.0 + BOWED * difference * self.weight;
+        each.speed *= 1.0 + wander * WANDER[0] * drift.now(0);
+        each.weight *= 1.0 + wander * WANDER[1] * drift.now(1);
+        each.place *= 1.0 + wander * WANDER[2] * drift.now(2);
+        let [speed, weight] = drift.leaned();
+        each.speed *= speed;
+        each.weight *= weight;
+        self.bow = [each.speed, each.weight, each.place];
+    }
+
     /// Rocks the hand on, and tunes towards where it is by the next look. `mean` is
     /// the tuning of all who play.
     #[inline]
@@ -386,6 +406,7 @@ impl State {
     /// A section that waits for its first note.
     fn new(rate: f32) -> Self {
         Self {
+            settled: None,
             write: 0,
             latest: LATEST * rate,
             wait: 0,
@@ -473,6 +494,7 @@ impl Section {
             self.reset(seeds);
             return;
         }
+        self.state.settled = None;
         for ((player, person), &hair) in self.players.iter_mut().zip(people(seeds[0])).zip(&seeds[1..]) {
             player.own.become_like(Own::new(person, self.rate));
             player.wander.become_like(Wander::new(hair, player.own.late, self.rate));
@@ -551,6 +573,7 @@ impl Section {
         } = settings;
         let state = &mut self.state;
         if let Some(pull) = play.strike {
+            state.settled = None;
             state.now.notes = state.now.notes.wrapping_add(1);
             state.now.pull = pull;
             // Only a Legato note leans, and only when it comes slowly.
@@ -593,6 +616,9 @@ impl Section {
         state.wait -= 1;
         state.part += state.part_step;
         let mask = self.told.len() - 1;
+        let gesture = Some((count, [each.speed, each.weight, each.place, difference, wander]));
+        let steady = !look && state.settled == gesture;
+        let mut settled = true;
         let first = self.players[0].string.bowing();
         let mut sum = 0.0;
         for (number, player) in self.players.iter_mut().enumerate() {
@@ -601,56 +627,61 @@ impl Section {
                 own,
                 wander: drift,
             } = player;
-            let wanted = number < count;
-            if !wanted && own.here == 0.0 {
-                continue;
-            }
-            // A note that leans spreads the players further, up to twice as far.
-            let lag = state.latest * (1.0 + state.now.deep) * difference * own.late;
-            own.lag = if new || own.here == 0.0 || lag <= own.lag {
-                lag
-            } else {
-                (own.lag + 1.0).min(lag)
-            };
-            let late = own.lag as usize;
-            let told = self.told[state.write.wrapping_sub(late) & mask];
-            if own.here == 0.0 && !new {
-                // Whoever joins takes their seat with a still string, and hears
-                // what is told from now on. Until a new note they play as
-                // the first player does.
-                string.sit(first);
-                own.notes = told.notes;
-                own.step = 0.0;
-            }
-            own.here = if new {
-                1.0
-            } else if wanted {
-                (own.here + state.joins).min(1.0)
-            } else {
-                (own.here - state.joins).max(0.0)
-            };
-            // A note is new if it is ahead of the last one they started.
-            let ahead = told.notes.wrapping_sub(own.notes) as i32;
-            if ahead > 0 {
-                drift.deep = told.deep;
-                drift.lean = 0.0;
-            }
-            if look {
-                drift.look();
-                own.look(difference, vibrato, mean, wander * WANDER[3] * drift.now(3));
-            }
-            own.bend += own.step;
             let mut each = each;
-            each.speed *= 1.0 + BOWED * difference * own.speed;
-            each.weight *= 1.0 + BOWED * difference * own.weight;
-            each.speed *= 1.0 + wander * WANDER[0] * drift.now(0);
-            each.weight *= 1.0 + wander * WANDER[1] * drift.now(1);
-            each.place *= 1.0 + wander * WANDER[2] * drift.now(2);
-            let [speed, weight] = drift.leaned();
-            each.speed *= speed;
-            each.weight *= weight;
-            let strike = (ahead > 0).then_some(told.pull);
-            own.notes = own.notes.wrapping_add(ahead.max(0) as u32);
+            let (told, strike) = if steady {
+                if number >= count {
+                    break;
+                }
+                // Pitch and gate can change at any sample, even with
+                // a steady bow. Keep reading the delayed instructions.
+                [each.speed, each.weight, each.place] = own.bow;
+                (self.told[state.write.wrapping_sub(own.lag as usize) & mask], None)
+            } else {
+                let wanted = number < count;
+                if !wanted && own.here == 0.0 {
+                    continue;
+                }
+                // A note that leans spreads the players further, up to twice as far.
+                let lag = state.latest * (1.0 + state.now.deep) * difference * own.late;
+                own.lag = if new || own.here == 0.0 || lag <= own.lag {
+                    lag
+                } else {
+                    (own.lag + 1.0).min(lag)
+                };
+                let told = self.told[state.write.wrapping_sub(own.lag as usize) & mask];
+                if own.here == 0.0 && !new {
+                    // Whoever joins takes their seat with a still string, and hears
+                    // what is told from now on. Until a new note they play as
+                    // the first player does.
+                    string.sit(first);
+                    own.notes = told.notes;
+                    own.step = 0.0;
+                }
+                own.here = if new {
+                    1.0
+                } else if wanted {
+                    (own.here + state.joins).min(1.0)
+                } else {
+                    (own.here - state.joins).max(0.0)
+                };
+                // A note is new if it is ahead of the last one they started.
+                let ahead = told.notes.wrapping_sub(own.notes) as i32;
+                if ahead > 0 {
+                    drift.deep = told.deep;
+                    drift.lean = 0.0;
+                }
+                if look {
+                    drift.look();
+                    own.look(difference, vibrato, mean, wander * WANDER[3] * drift.now(3));
+                }
+                own.draw(&mut each, drift, difference, wander);
+                // Until everyone has heard the latest note, a late
+                // arrival can start a lean between two looks.
+                settled &= wanted && own.here == 1.0 && lag == own.lag && state.now.notes == told.notes;
+                own.notes = own.notes.wrapping_add(ahead.max(0) as u32);
+                (told, (ahead > 0).then_some(told.pull))
+            };
+            own.bend += own.step;
             let play = Play {
                 hz: told.hz * own.bend,
                 gate: told.gate,
@@ -661,6 +692,7 @@ impl Section {
             hear(number, sound);
             sum += sound;
         }
+        state.settled = if settled { gesture } else { None };
         state.write = (state.write + 1) & mask;
         state.part * sum
     }
