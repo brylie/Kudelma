@@ -223,7 +223,9 @@ def make_native(fmt, stage, flags, library, version, editor):
         link_windows(
             flags, stage, f"bridge/{fmt}.cpp", executable, "/DLL", *editor, library,
             "advapi32.lib", "bcrypt.lib", "dbghelp.lib", "kernel32.lib", "ntdll.lib",
-            "ole32.lib", "shell32.lib", "userenv.lib", "ws2_32.lib", f"/IMPLIB:{stage / (fmt + '.lib')}",
+            # Rust's standard library uses WaitOnAddress and WakeByAddress.
+            "synchronization.lib", "ole32.lib", "shell32.lib", "userenv.lib", "ws2_32.lib",
+            f"/IMPLIB:{stage / (fmt + '.lib')}",
         )
     else:
         symbols = ["clap_entry"] if fmt == "clap" else ["GetPluginFactory", "ModuleEntry", "ModuleExit"]
