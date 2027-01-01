@@ -1,0 +1,32 @@
+Kudelma Pianos
+==============
+
+Concert grand and upright for Apple Silicon Macs running macOS 13 or later.
+Both formats include both pianos. Choose the format your recording software
+supports. The Kudelma desktop app is optional.
+
+Install for your account
+------------------------
+
+1. Quit your recording software.
+2. In Finder, choose Go > Go to Folder, enter ~/Library/ and press Return.
+3. Open Audio, then Plug-Ins, then CLAP or VST3. At each step, if the folder
+   is missing, choose File > New Folder, give it that name and open it.
+4. Copy the whole plug-in from this disk image to the matching folder.
+
+   Kudelma Pianos.clap    ~/Library/Audio/Plug-Ins/CLAP/
+   Kudelma Pianos.vst3    ~/Library/Audio/Plug-Ins/VST3/
+
+5. Eject this disk image. Reopen your recording software and rescan its
+   plug-ins if needed. Add Kudelma Pianos to a stereo instrument track.
+
+Play a note on the keyboard or connect a MIDI controller. Use Piano to
+choose Concert Grand or Upright. Sustain follows the full travel of a
+continuous damper pedal.
+
+To remove a format, quit your recording software and remove the copy
+you made in step 4. Projects using that format need it to play again.
+
+Each plug-in carries the project and interface licences in Contents/Resources.
+Playing guide and source
+https://github.com/brylie/Kudelma/tree/main/crates/kudelma-plugins

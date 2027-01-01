@@ -1,4 +1,4 @@
-"""Build the two local Apple Silicon bundles. Never install them."""
+"""Build the two Apple Silicon bundles. Never install them."""
 
 import argparse
 import json
@@ -15,7 +15,6 @@ from artifact import BUILD, DIST, HOME, ROOT, keyboard
 import headers
 
 PRODUCT = "Kudelma Pianos"
-VERSION = "0.1.0"
 MINIMUM = "13.0"
 FRAMEWORKS = ["-framework", "AppKit", "-framework", "CoreFoundation", "-framework", "Security"]
 
@@ -25,7 +24,15 @@ def run(*cmd):
     subprocess.run(cmd, check=True, cwd=HOME)
 
 
-def compiler(sanitize):
+def package_version():
+    """Ask Cargo to resolve the inherited workspace version, even with system Python."""
+    data = subprocess.check_output(
+        ["cargo", "metadata", "--locked", "--offline", "--no-deps", "--format-version=1"], cwd=HOME
+    )
+    return next(p["version"] for p in json.loads(data)["packages"] if p["name"] == "kudelma-plugins")
+
+
+def compiler(sanitize, version):
     """Use only the verified includes, our bridge and the macOS SDK."""
     flags = [
         "clang++",
@@ -34,6 +41,7 @@ def compiler(sanitize):
         "-arch",
         "arm64",
         "-mmacosx-version-min=" + MINIMUM,
+        f'-DKP_VERSION="{version}"',
         "-Wall",
         "-Wextra",
         "-Werror",
@@ -57,7 +65,7 @@ def compiler(sanitize):
     return flags
 
 
-def make_bundle(fmt, stage, flags, library):
+def make_bundle(fmt, stage, flags, library, version):
     """Link one format, exporting only its host entry points."""
     bundle = stage / f"{PRODUCT}.{fmt}"
     contents = bundle / "Contents"
@@ -70,8 +78,8 @@ def make_bundle(fmt, stage, flags, library):
         CFBundleName=PRODUCT,
         CFBundleDisplayName=PRODUCT,
         CFBundlePackageType="BNDL",
-        CFBundleVersion=VERSION,
-        CFBundleShortVersionString=VERSION,
+        CFBundleVersion=version,
+        CFBundleShortVersionString=version,
         CFBundleIdentifier="org.kudelma.pianos." + fmt,
         CFBundleDevelopmentRegion="en",
         CFBundleInfoDictionaryVersion="6.0",
@@ -86,7 +94,8 @@ def make_bundle(fmt, stage, flags, library):
     for name in ("grand.png", "upright.png"):
         shutil.copyfile(HOME / "resources" / name, resources / name)
     if fmt == "vst3":
-        shutil.copyfile(HOME / "resources/moduleinfo.json", resources / "moduleinfo.json")
+        template = (HOME / "resources/moduleinfo.json.in").read_text()
+        (resources / "moduleinfo.json").write_text(template.replace("@VERSION@", version))
     symbols = ["clap_entry"] if fmt == "clap" else ["GetPluginFactory", "bundleEntry", "bundleExit"]
     exports = stage / (fmt + ".symbols")
     exports.write_text("".join("_" + name + "\n" for name in symbols))
@@ -111,14 +120,14 @@ def make_bundle(fmt, stage, flags, library):
     return bundle
 
 
-def verify_metadata(tool, vst3):
-    """Compare the checked-in JSON to the classes discovered by Steinberg's tool."""
+def verify_metadata(tool, vst3, version):
+    """Compare the packaged JSON to the classes discovered by Steinberg's tool."""
     metadata = vst3.parent / "generated.json"
-    run(tool, "-create", "-version", VERSION, "-path", vst3, "-output", metadata)
+    run(tool, "-create", "-version", version, "-path", vst3, "-output", metadata)
     # The SDK permits trailing commas. Keep the file we ship valid as strict JSON.
     generated = re.sub(r",(\s*[\]}])", r"\1", metadata.read_text())
-    if json.loads(generated) != json.loads((HOME / "resources/moduleinfo.json").read_text()):
-        raise SystemExit("VST3 factory and resources/moduleinfo.json disagree.")
+    if json.loads(generated) != json.loads((vst3 / "Contents/Resources/moduleinfo.json").read_text()):
+        raise SystemExit("VST3 factory and moduleinfo.json disagree.")
     run(tool, "-validate", "-path", vst3)
 
 
@@ -128,6 +137,7 @@ def main():
     options.add_argument("--module-info", type=Path, help="Official VST3 moduleinfotool executable")
     options.add_argument("--test", action="store_true", help="Run Rust and both native host tests")
     mode = options.add_mutually_exclusive_group()
+    mode.add_argument("--headless", action="store_true", help="Run the native host without opening editors")
     mode.add_argument("--sanitize", action="store_true", help="Check C++ and Cocoa with ASan and UBSan")
     mode.add_argument("--timings", action="store_true", help="Measure the two host callbacks")
     args = options.parse_args()
@@ -137,7 +147,8 @@ def main():
     test = args.test or args.sanitize or args.timings
     build = BUILD / "sanitize" if args.sanitize else BUILD
     dist = build / "dist" if args.sanitize else DIST
-    flags = compiler(args.sanitize)
+    version = package_version()
+    flags = compiler(args.sanitize, version)
     if test:
         run(sys.executable, "-m", "unittest", "discover", "-s", "tests")
         run("cargo", "test", "--locked", "--offline", "-p", "kudelma-plugins", "--lib")
@@ -145,14 +156,15 @@ def main():
     dist.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=build) as temp:
         stage = Path(temp)
-        clap = make_bundle("clap", stage, flags, library)
-        vst3 = make_bundle("vst3", stage, flags, library)
+        clap = make_bundle("clap", stage, flags, library, version)
+        vst3 = make_bundle("vst3", stage, flags, library, version)
         if args.module_info:
-            verify_metadata(args.module_info.resolve(), vst3)
-        if test:
+            verify_metadata(args.module_info.resolve(), vst3, version)
+        if test or args.headless:
             host = build / "piano-host"
             run(*flags, "tests/host.mm", *FRAMEWORKS, "-o", host)
-            run(host, clap, vst3, build, *(["--timings"] if args.timings else []))
+            extra = ["--headless"] if args.headless else ["--timings"] if args.timings else []
+            run(host, clap, vst3, build, *extra)
         for bundle in (clap, vst3):
             previous = dist / bundle.name
             if previous.exists():

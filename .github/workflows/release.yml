@@ -1,8 +1,9 @@
 name: Release
 
-# Builds Kudelma for macOS (Apple Silicon) and Linux when a release is
-# published, signs and notarises the macOS app, attests every download to this
-# build, and uploads the downloads and checksums to that release. The maintainer creates and publishes the release
+# Builds Kudelma for macOS, Linux and Windows and Kudelma Pianos for Apple
+# Silicon. Signs and notarises the Mac downloads, attests every download to
+# this build and uploads the files and checksums to the published release.
+# The maintainer creates and publishes the release
 # in the GitHub interface: the tag, the generated notes, and the pre-release
 # box. A saved draft starts nothing. Run it by hand (workflow_dispatch) for a
 # dry run that builds unsigned and uploads artifacts only. Decision: ADR-0097.
@@ -146,6 +147,14 @@ jobs:
           Write-Output "The window's title: '$title'"
           if ($title -ne $wanted) { exit 1 }
 
+      # Verify the pinned MIT headers and run the test host before the
+      # signing keychain exists. No editor, audio device or installed plug-ins.
+      - name: Build and play Kudelma Pianos in CLAP and VST3
+        if: matrix.os == 'macos' && matrix.arch == 'arm64'
+        run: |
+          python3 crates/kudelma-plugins/tools/headers.py --fetch
+          python3 crates/kudelma-plugins/tools/build.py --headless
+
       # Fills a temporary keychain with the Developer ID certificate and a
       # notarytool profile, and names them for scripts/sign-macos.sh, which
       # scripts/package-release.sh runs. With no secrets set, it says so and
@@ -168,7 +177,7 @@ jobs:
             if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
           done
           if [ "$missing" = " $names" ]; then
-            echo "::notice title=macOS app not signed::No signing secrets are set, so the app is not signed or notarised, and the release notes say so. docs/dev/releasing.md lists the secrets."
+            echo "::notice title=Mac downloads not signed::No signing secrets are set, so the app and plug-ins keep their ad hoc signatures. docs/dev/releasing.md lists the secrets."
             echo "signed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -221,6 +230,12 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: sh scripts/package-release.sh "$OS" "$ARCH"
 
+      - name: Package and check the Kudelma Pianos disk image
+        if: matrix.os == 'macos' && matrix.arch == 'arm64'
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: python3 scripts/package_pianos.py
+
       # Installs the packed download into a temporary home, starts the app
       # from its menu entry on a virtual screen, and uninstalls it.
       - name: Check the Linux install
@@ -233,8 +248,8 @@ jobs:
             mesa-vulkan-drivers libxkbcommon-x11-0 libxcursor1 libxi6
           sh scripts/check-linux-install.sh "dist/Kudelma-$VERSION-linux-$ARCH.tar.gz"
 
-      # With the secrets set, the disk image and the app in it must both be
-      # signed, notarised, and stapled. This catches a packaging script that
+      # With the secrets set, both images and the app must be signed,
+      # notarised and stapled. This catches a packaging script that
       # skipped a step, so a release never says "signed" about one that is not.
       - name: Check signature
         if: matrix.os == 'macos'
@@ -243,12 +258,18 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
           ARCH: ${{ matrix.arch }}
         run: |
-          echo "${SIGNED:-false}" > dist/macos-signing.txt
-          if [ "$SIGNED" != true ]; then exit 0; fi
           dmg="dist/Kudelma-$VERSION-macos-$ARCH.dmg"
-          codesign --verify --strict --verbose=2 "$dmg"
-          xcrun stapler validate "$dmg"
-          spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+          images=("$dmg")
+          if [ "$ARCH" = arm64 ]; then images+=("dist/Kudelma-Pianos-$VERSION-macos-$ARCH.dmg"); fi
+          echo "${SIGNED:-false}" > dist/macos-signing.txt
+          for image in "${images[@]}"; do
+            test -s "$image"
+            if [ "$SIGNED" != true ]; then continue; fi
+            codesign --verify --strict --verbose=2 "$image"
+            xcrun stapler validate "$image"
+            spctl --assess --type open --context context:primary-signature --verbose=2 "$image"
+          done
+          if [ "$SIGNED" != true ]; then exit 0; fi
           check="$RUNNER_TEMP/check"
           rm -rf "$check" && mkdir -p "$check"
           hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$check" "$dmg"
@@ -302,7 +323,14 @@ jobs:
           merge-multiple: true
       - name: Checksums
         working-directory: dist
-        run: sha256sum Kudelma-*.dmg Kudelma-*.tar.gz Kudelma-*.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # A glob still matches when either of the two Mac downloads is missing.
+          test -s "Kudelma-$VERSION-macos-arm64.dmg"
+          test -s "Kudelma-Pianos-$VERSION-macos-arm64.dmg"
+          sha256sum Kudelma-*.dmg Kudelma-*.tar.gz Kudelma-*.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       # Signs a public statement that this workflow, at this commit, made these
       # files. It needs no secret: GitHub vouches for the run. The list must
       # name every file that the next step uploads. Pinned by commit, because
@@ -347,6 +375,14 @@ jobs:
               echo "The macOS disk image and the app in it are signed and notarised. Open the image and drag Kudelma to Applications."
             else
               echo "**The macOS app is not signed.** macOS warns the first time you open it. The getting-started guide has the steps."
+            fi
+            echo
+            pianos="Kudelma-Pianos-$VERSION-macos-arm64.dmg"
+            echo "**[Kudelma Pianos for CLAP and VST3]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$pianos)** is a separate download for Apple Silicon Macs on macOS 13 or later. Each format includes the concert grand and upright. Open README.txt in the image for installation steps."
+            if [ "$signed" = true ]; then
+              echo "Both plug-ins are signed. The piano disk image is signed and notarised."
+            else
+              echo "**The plug-ins have no Developer ID signature or notarisation.** Your host may block them."
             fi
             echo
             # ADR-0102: these words stay until a person has checked Windows.
