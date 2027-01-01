@@ -757,12 +757,6 @@ impl Solid {
                 velocity
             };
             self.mallet.strike(seconds, force, self.rate);
-            // The fork and the lowest keys speak before the air does.
-            self.filling = match self.instrument {
-                Instrument::HandChimes => 0.15,
-                Instrument::Balafon => ((self.hz - 320.0) / 180.0).clamp(0.05, 1.0),
-                _ => 1.0,
-            };
             if self.instrument == Instrument::Glockenspiel {
                 let share = contact::focus(self.hz);
                 // The short contact takes over the fourth mode around C6.
@@ -808,7 +802,17 @@ impl Solid {
     fn turn_to(&mut self, settings: &Settings) {
         self.wait = 0;
         let other = self.instrument != settings.instrument;
-        if !other && self.hz == settings.hz {
+        let same = !other && self.hz == settings.hz;
+        // The fork and the lowest keys speak before the air does. A
+        // repeated note shares the air already moving. Restarting its
+        // rise would cut the ringing fundamental in one sample.
+        self.filling = match settings.instrument {
+            Instrument::HandChimes | Instrument::Balafon if same && self.ring.height(0) > 1e-5 => self.filling,
+            Instrument::HandChimes => 0.15,
+            Instrument::Balafon => ((settings.hz - 320.0) / 180.0).clamp(0.05, 1.0),
+            _ => 1.0,
+        };
+        if same {
             return;
         }
         self.parting.cut();

@@ -51,6 +51,9 @@ modules still need a listening decision. See the comparisons for the
 | Xylophone | Compared | VCSL, C6, medium mallets, a soft and a loud take | Soft: +0.13 and −0.01. Loud: −0.43 and −0.02. | 2026-12-18: "all good", with the other bars | The loud take's attack is brighter than ours at full strength. Iowa also has a xylophone, which is not fetched. |
 | Vibraphone | Compared | VCSL, A4, a hard and a soft mallet | −0.06 and 0.0, +0.01 and 0.0 | 2026-12-18: "a little like a lo-fi ringtone, still a good start" | Motor and pedal are not compared |
 | Glockenspiel | Accepted | VCSL, G5, C6, C7 and C8 | +0.56, +0.13 | 2026-12-21: "Glockenspiel is ready." | The C5 file measures 1054 Hz, a C6. The four takes sound an octave above their names. #1324. |
+| Hand Chimes | Refined | VCSL, 19 strikes from C4 to C7 | | | At C7 the upper tones die too soon. #1539 |
+| Tubular Glockenspiel | Refined | VCSL, nine tubes from G6 to A7 at three strengths | | | D7 rings too briefly and G7 too long. #1539 |
+| Balafon | Refined | VCSL, six keys with three beaters at three strengths | | | The upper tone on F4 is weak. Check the buzz and the balance between beaters. #1539 |
 | Celesta | Built | None | | | VCSL and Iowa have none |
 | Tubular bells | Compared | VCSL, C4, a soft and a loud take | Soft: −1.03 and −0.82. Loud: −1.54 and −1.11. | | Far duller than both takes in the attack. The tour lets our note go after 190 ms while the take rings on, and what that does to the body measure was not measured. |
 | Singing bowl | Built | None | | | VCSL and Iowa have none |

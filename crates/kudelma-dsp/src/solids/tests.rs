@@ -410,3 +410,27 @@ fn the_balafon_changes_register_and_beater() {
     assert!(rubber > 12.0);
     assert!(balance(1046.5, 1.0) < -10.0);
 }
+
+/// A second blow adds energy to the ringing mode. Its air gain must
+/// follow the uninterrupted note, both during the rise and after it.
+#[test]
+fn the_air_keeps_moving_on_a_repeated_note() {
+    for (instrument, hz) in [(Instrument::HandChimes, 261.63), (Instrument::Balafon, 277.18)] {
+        let s = Settings::usual(instrument, hz);
+        for delay in [1200, 6000] {
+            let mut voice = Solid::solo(RATE);
+            play(&mut voice, &s, Some(1.0), true, delay);
+            let mut held = voice;
+            held.tick(&s, None, true);
+            voice.tick(&s, Some(0.45), true);
+            assert_eq!(voice.ring.gain(0), held.ring.gain(0));
+            assert!(voice.ring.height(0) > 0.8 * held.ring.height(0));
+        }
+        let mut voice = Solid::solo(RATE);
+        voice.tick(&s, Some(1.0), true);
+        let fresh = voice.ring.gain(0);
+        play(&mut voice, &s, None, false, 24000);
+        voice.tick(&s, Some(1.0), true);
+        assert_eq!(voice.ring.gain(0), fresh);
+    }
+}

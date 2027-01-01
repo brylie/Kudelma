@@ -167,6 +167,10 @@ draws on a modern pitched instrument. The patch supplies the tuning.
 The upper bending modes vary with the size of the key. A short group
 of harmonics suggests the buzz of the gourd.
 
+On Hand Chimes and Balafon a repeated strike at the same pitch
+keeps the air moving. The rise starts again when the tone has
+died away or the next note changes pitch.
+
 The [comparison with 100 strikes](../research/2027-01-01-chimes-and-balafon.md)
 gives the mode ratios, rise times and listening examples.
 
