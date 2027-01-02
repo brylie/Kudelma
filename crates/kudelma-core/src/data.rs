@@ -30,7 +30,7 @@ pub use notes::{Note, NoteEvent, NotePlayer, Notes, Playing};
 pub use pattern::{Chord, ChordEntry, ChordRoot, ChordShape, Lane, NoteName, Pattern, Step};
 pub use scale::Scale;
 pub use tuning::{ImportedTuning, TuningRefused};
-pub use wavetable::{Levels, Wavetable, builtin_levels, cache_builtin};
+pub use wavetable::{BuiltinTables, Levels, Wavetable, builtin_levels, cache_builtin};
 
 /// The value of one data slot.
 #[derive(Debug, Clone, Default, PartialEq)]

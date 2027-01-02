@@ -62,13 +62,15 @@ struct ClapInstrument final : Instrument {
     const clap_host_timer_support_t *timers = nullptr;
     clap_id timer = CLAP_INVALID_ID;
 #endif
-    std::array<Token, player ? 16 * 128 : 128> tokens{};
+#ifndef KP_PLAYER
+    std::array<Token, 128> tokens{};
     // The host can run out of event space on a dense re-strike. Two
     // full MIDI keyboards fit here without allocating on the audio thread.
     std::array<Note, 256> deferred{};
     size_t read = 0, pending = 0;
-    std::array<std::atomic<unsigned>, kudelma::count> gestures{};
     uint32_t quiet = 0;
+#endif
+    std::array<std::atomic<unsigned>, kudelma::count> gestures{};
 
     explicit ClapInstrument(const clap_host_t *h) : host(h) {}
     ~ClapInstrument() override { destroyEditor(); }
@@ -196,6 +198,15 @@ struct ClapInstrument final : Instrument {
         }
     }
 
+    /// Only the piano tracks the lifetime of individual host voices.
+    void clearNotes() {
+#ifndef KP_PLAYER
+        tokens = {};
+        read = pending = quiet = 0;
+#endif
+    }
+
+#ifndef KP_PLAYER
     /// Retry a bounded number of outstanding releases at the next block
     /// boundary. A full host list must never block a new acoustic strike.
     void retry(Out out) {
@@ -206,15 +217,9 @@ struct ClapInstrument final : Instrument {
         }
     }
 
-    /// The piano has one physical key. Patches can use all MIDI channels.
-    static uint32_t token(int16_t key, int16_t ch) {
-        return uint32_t(key) + (player ? uint32_t(ch) * 128 : 0);
-    }
-
     /// Release the host's note token on voice theft, mute or acoustic decay.
-    void endNote(uint32_t slot, uint32_t time, Out out, bool replace = false) {
-        auto &t = tokens[slot];
-        uint32_t key = slot % 128;
+    void endNote(uint32_t key, uint32_t time, Out out, bool replace = false) {
+        auto &t = tokens[key];
         if (t.channel < 0 || (!replace && kp_alive(engine, key, t.channel, t.id))) return;
         Note done{};
         done.header = {sizeof(done), time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_END, 0};
@@ -234,16 +239,19 @@ struct ClapInstrument final : Instrument {
         }
         t = {};
     }
+#endif
 
     /// Raw MIDI has a distinct velocity-zero convention from CLAP notes.
-    void midi(const uint8_t *d, uint32_t time, Out out) {
+    void midi(const uint8_t *d, [[maybe_unused]] uint32_t time, [[maybe_unused]] Out out) {
         auto ch = int16_t(d[0] & 15);
         auto key = int16_t(d[1] & 127);
         float value = float(d[2] & 127) / 127.f;
         switch (d[0] & 0xf0) {
             case 0x80: kp_note(engine, state, off, key, ch, -1, 0.f); break;
             case 0x90:
-                if (value > 0) endNote(token(key, ch), time, out, true);
+#ifndef KP_PLAYER
+                if (value > 0) endNote(key, time, out, true);
+#endif
                 kp_note(engine, state, value > 0 ? on : off, key, ch, -1, value);
                 break;
             case 0xa0: if (player) kp_controller(engine, state, uint16_t(130 + key), value, uint8_t(ch)); break;
@@ -302,19 +310,21 @@ struct ClapInstrument final : Instrument {
             if (!m.port_index) midi(m.data, time, out);
             return;
         }
+#ifndef KP_PLAYER
         if (h.size < sizeof(Note) || h.type > CLAP_EVENT_NOTE_CHOKE) return;
         auto &n = reinterpret_cast<const Note &>(h);
         if (n.channel < -1 || n.channel >= 16 || n.port_index < -1 || n.port_index > 0 ||
             n.key < -1 || n.key > 127 || n.note_id < -1) return;
         if (h.type == CLAP_EVENT_NOTE_ON) {
             if (n.channel < 0 || n.key < 0 || n.port_index < 0 || !std::isfinite(n.velocity)) return;
-            endNote(token(n.key, n.channel), time, out, true);
-            tokens[token(n.key, n.channel)] = {n.note_id, n.channel};
+            endNote(n.key, time, out, true);
+            tokens[n.key] = {n.note_id, n.channel};
             kp_note(engine, state, on, n.key, n.channel, n.note_id, float(n.velocity));
         } else {
             kp_note(engine, state, h.type == CLAP_EVENT_NOTE_OFF ? off : choke,
                     n.key, n.channel, n.note_id, 0.f);
         }
+#endif
     }
 
     /// Render to the next ordered event. No allocation, locks or host UI calls.
@@ -326,8 +336,9 @@ struct ClapInstrument final : Instrument {
         kp_begin(engine, state);
 #ifdef KP_PLAYER
         transport(p.transport);
-#endif
+#else
         retry(p.out_events);
+#endif
         send(p.out_events);
         uint32_t pos = 0;
         bool audible = false;
@@ -345,6 +356,10 @@ struct ClapInstrument final : Instrument {
             receive(*h, pos, p.out_events);
         }
         advance(p.frames_count);
+#ifdef KP_PLAYER
+        // A patch may become audible after an arbitrarily long rest.
+        return CLAP_PROCESS_CONTINUE;
+#else
         if (p.frames_count) {
             for (uint32_t key = 0; key < tokens.size(); ++key)
                 endNote(key, p.frames_count - 1, p.out_events);
@@ -354,6 +369,7 @@ struct ClapInstrument final : Instrument {
         if (audible || n || pending || kp_motion(engine)) quiet = 0;
         else quiet = std::min(uint32_t(rate), quiet + p.frames_count);
         return quiet > rate * 0.15 ? CLAP_PROCESS_SLEEP : CLAP_PROCESS_CONTINUE;
+#endif
     }
 };
 
@@ -381,8 +397,11 @@ const clap_plugin_note_ports_t notePorts{
     [](Plugin, uint32_t index, bool input, clap_note_port_info_t *info) {
         if (index || !input || !info) return false;
         *info = {};
-        copy(info->name, "Keyboard and pedals");
-        info->supported_dialects = CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI;
+        copy(info->name, player ? "MIDI input" : "Keyboard and pedals");
+        // A patch can mix notes and share tails across the whole graph.
+        // It cannot end or choke a single native voice after that mix.
+        info->supported_dialects = CLAP_NOTE_DIALECT_MIDI;
+        if (!player) info->supported_dialects |= CLAP_NOTE_DIALECT_CLAP;
         info->preferred_dialect = CLAP_NOTE_DIALECT_MIDI;
         return true;
     }
@@ -526,9 +545,7 @@ const clap_plugin_factory_t factory{
             [](Plugin p) { delete &self(p); },
             [](Plugin p, double rate, uint32_t min, uint32_t max) {
                 auto &unit = self(p);
-                unit.tokens = {};
-                unit.read = unit.pending = 0;
-                unit.quiet = 0;
+                unit.clearNotes();
                 return min > 0 && max >= min && unit.activate(rate);
             },
             [](Plugin p) { self(p).deactivate(); },
@@ -536,9 +553,7 @@ const clap_plugin_factory_t factory{
             [](Plugin) {},
             [](Plugin p) {
                 auto &unit = self(p);
-                unit.tokens = {};
-                unit.read = unit.pending = 0;
-                unit.quiet = 0;
+                unit.clearNotes();
                 if (unit.engine) kp_reset(unit.engine, unit.state);
             },
             [](Plugin p, const clap_process_t *block) -> clap_process_status {

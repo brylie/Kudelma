@@ -182,7 +182,19 @@ impl Browser {
                 return;
             }
         };
-        for item in items.flatten() {
+        self.list(items);
+    }
+
+    /// Keep the readable entries and explain why a list may be incomplete.
+    pub(super) fn list(&mut self, items: impl Iterator<Item = std::io::Result<std::fs::DirEntry>>) {
+        for item in items {
+            let item = match item {
+                Ok(item) => item,
+                Err(error) => {
+                    self.error = format!("Some entries could not be read. {error}");
+                    continue;
+                }
+            };
             let name = item.file_name().to_string_lossy().into_owned();
             if name.starts_with('.') {
                 continue;
@@ -227,6 +239,12 @@ impl Browser {
         }
     }
 
+    /// Move to a visible entry or command, and repaint its focus ring.
+    pub(super) fn focus_on(&mut self, target: usize) {
+        self.focus = target;
+        self.drawn = 0;
+    }
+
     /// Find a row or button once. Motion and release never activate a second one.
     pub(super) fn press(&mut self, state: &Shared, x: i32, y: i32) -> Changes {
         let count = self.visible().len();
@@ -237,7 +255,7 @@ impl Browser {
                 .map(|i| i + count)
         });
         if let Some(i) = index {
-            self.focus = i;
+            self.focus_on(i);
             self.choose(state)
         } else {
             Changes::default()

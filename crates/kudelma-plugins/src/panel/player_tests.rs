@@ -123,3 +123,35 @@ fn reset_only_targets_bound_dials() {
     assert_eq!(reset.edits[0].id, LEVEL as u32);
     paint_once(&mut panel, &s, 1);
 }
+
+/// A directory can change during enumeration. Files read successfully
+/// remain available and an incomplete list has a visible explanation.
+#[test]
+fn listing_a_partly_readable_directory_keeps_good_entries() {
+    let mut panel = Panel::default();
+    let entries = std::fs::read_dir("resources").unwrap();
+    let failed = Err(std::io::Error::other("Directory changed"));
+    panel.browser.list(std::iter::once(failed).chain(entries));
+    assert!(panel.browser.error.contains("Directory changed"));
+    assert!(
+        panel
+            .browser
+            .visible()
+            .iter()
+            .any(|entry| entry.name == "amber-glass.ron")
+    );
+}
+
+/// A dialog may ask about Escape several times before delivering it.
+#[test]
+fn escape_goes_to_the_editor_only_with_an_open_list() {
+    let (mut panel, state) = (Panel::default(), Shared::new());
+    let escape = Key::Cancel as u32;
+    assert!(kp_panel_boundary(&panel, escape));
+    panel.browser.open(true);
+    assert!(!kp_panel_boundary(&panel, escape));
+    assert!(!kp_panel_boundary(&panel, escape));
+    assert!(kp_panel_key(&mut panel, &state, escape, false).handled);
+    assert!(kp_panel_boundary(&panel, escape));
+    assert!(!kp_panel_key(&mut panel, &state, escape, false).handled);
+}

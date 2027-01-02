@@ -10,9 +10,11 @@ Load **Kudelma Patch Player** on an instrument track. It starts with Amber Glass
 - Press Play in the DAW to start a sequence. When the host supplies playback and tempo, the patch follows them, including loops. With no host clock the patch uses its own settings.
 - Save the DAW project to keep a copy of the patch and its controls. You can reopen it without the original file. To edit the graph, use the desktop app and open the changed file again.
 
-For a sharp automation change, use adjacent points in your DAW. Some hosts send a short slope to VST3 and a step to CLAP at the same place. Patch Player follows the events supplied by the host.
+On macOS, use VoiceOver to select a patch, read the current clock, adjust the dials or play the keys. Each key press lasts a quarter of a second.
 
-Patch Player is available from a [local build](#build-from-the-workspace-root). It uses the desktop module library and built-in wavetables. It has no audio input and cannot load patches that need external recordings. See [controls and recall](../../docs/design/patch-player.md) and [host architecture](../../docs/dev/architecture.md#a-patch-in-a-host).
+Use a MIDI 1.0 track for CLAP. All 16 channels are available. Patches can share tails between notes, so the player does not offer CLAP per-note control. For a sharp automation change, use adjacent points in your DAW. Some hosts send a short slope to VST3 and a step to CLAP at the same place. Patch Player follows the events supplied by the host.
+
+Patch Player is available from a [local build](#build-from-the-workspace-root). It uses the desktop module library and built-in wavetables. It has no audio input and cannot load patches that need a separate `.audio` folder. See [controls and recall](../../docs/design/patch-player.md) and [host architecture](../../docs/dev/architecture.md#a-patch-in-a-host).
 
 ## Kudelma Pianos
 
@@ -83,6 +85,8 @@ Only the headers named in [the manifest](interfaces/sources.sha256) go into the 
 
 The Rust tests check parameter text, incomplete streams, pitch changes and panel gestures without a display or an SDK. The native host checks the exported interfaces and the operating system's input and drawing. On Linux and Windows it tests both 100% and 200% and a host that declines a size change.
 
+On macOS the native test host also reads Patch Player through AppKit accessibility. It changes a dial, plays and releases a key, browses pages and checks that old controls stop accepting actions.
+
 On Linux, use a private virtual screen for the focus test. It moves the pointer, changes input focus and briefly grabs the keyboard. Leave the variable unset on a shared display. This also gives the test enough space to capture the 200% editor.
 
 ```sh
@@ -97,6 +101,8 @@ mise run plugins -- --sanitize
 mise run plugins -- --timings
 mise run plugins -- --module-info /path/to/moduleinfotool
 ```
+
+In the Linux Patch Player test, LeakSanitizer runs after all instances close and before the host unloads the two libraries. This keeps the static type information in the RON reader visible to the checker. The plug-in releases its registry and shared tables at the last close.
 
 For a format check, run the external CLAP validator and Steinberg's VST3 validator against the normal bundles. They are test tools only.
 

@@ -76,7 +76,8 @@ struct Window {
                 bool back = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
                 int flags = DLGC_WANTARROWS;
                 if (!panel.atBoundary(back ? Key::previous : Key::next)) flags |= DLGC_WANTTAB;
-                if (w == VK_RETURN) flags |= DLGC_WANTMESSAGE;
+                if (w == VK_RETURN || (w == VK_ESCAPE && !panel.atBoundary(Key::cancel)))
+                    flags |= DLGC_WANTMESSAGE;
                 return flags;
             }
             case WM_KEYDOWN:

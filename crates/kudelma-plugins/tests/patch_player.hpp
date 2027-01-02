@@ -130,6 +130,12 @@ void playerChecks(Clap &c, VstHost &v, const Chunk &initial, void *ch, void *vh,
     auto firstRender = play(c, events, 8291, 257);
     REQUIRE(rms(firstRender,0,73) == 0. && rms(firstRender,73,4000) > .0001);
     REQUIRE(firstRender == play(v,events,8291,1024));
+    // MIDI velocity zero is a release. The graph can ring beyond it.
+    auto zero = events;
+    for (auto &point : zero) if (point.kind == lift) point.kind = raw;
+    REQUIRE(c.load(initial));
+    REQUIRE(firstRender == play(c,zero,8291,113));
+    REQUIRE(c.ended.empty() && rms(firstRender,3111,4001) > .0001);
     auto changed = c.save();
     REQUIRE(changed != initial && changed == v.save());
     {
@@ -205,6 +211,63 @@ void playerEditor(Host &x, const Chunk &initial, Send send, Capture capture) {
 }
 
 #ifdef __OBJC__
+/// Exercise AppKit's accessibility actions without taking system focus
+/// or changing the user's VoiceOver settings.
+template<class Host>
+void accessiblePlayer(Host &x, NSView *parent, const Chunk &initial) {
+    x.open((__bridge void *)parent);
+    NSView *view = parent.subviews.firstObject;
+    REQUIRE(view && [view.accessibilityRole isEqualToString:NSAccessibilityGroupRole]);
+    auto find = [&](NSString *name) -> NSAccessibilityElement * {
+        for (NSAccessibilityElement *item in view.accessibilityChildren)
+            if ([item.accessibilityLabel isEqualToString:name]) return item;
+        return nil;
+    };
+    REQUIRE(view.accessibilityChildren.count == 1 + 14 + 88);
+    REQUIRE([[[view.accessibilityChildren firstObject] accessibilityLabel] hasPrefix:@"Amber Glass"]);
+    auto dial = find(@"Colour");
+    REQUIRE(dial && [dial.accessibilityRole isEqualToString:NSAccessibilitySliderRole]);
+    REQUIRE([dial.accessibilityValueDescription isEqualToString:@"45%"]);
+    REQUIRE(dial.accessibilityParent == view && NSWidth(dial.accessibilityFrame) > 0);
+    dial.accessibilityFocused = YES;
+    REQUIRE(dial.isAccessibilityFocused);
+    REQUIRE([dial accessibilityPerformIncrement]);
+    x.flush(); x.verify(macro1);
+    REQUIRE(std::abs(x.getValue(macro1) - .47) < .000001);
+    REQUIRE([dial.accessibilityValueDescription isEqualToString:@"47%"]);
+    REQUIRE([dial accessibilityPerformDecrement]);
+    x.flush(); x.verify(macro1);
+    dial.accessibilityValue = @0.28;
+    x.flush(); x.verify(macro1);
+    REQUIRE(x.getValue(macro1) == .28);
+    auto note = find(@"C#4");
+    REQUIRE(find(@"A0") && find(@"C8") && [note accessibilityPerformPress]);
+    REQUIRE(rms(play(x,{},3072,128,false),0,3072) > .0001);
+    settle();
+    REQUIRE([note.accessibilityValueDescription isEqualToString:@"Pressed"]);
+    for (int i = 0; i < 5; ++i) settle();
+    play(x,{},128,128,false);
+    settle();
+    REQUIRE(!note.accessibilityValueDescription);
+    REQUIRE([find(@"Library") accessibilityPerformPress]);
+    REQUIRE(!find(@"Colour") && !dial.isAccessibilityEnabled && ![dial accessibilityPerformIncrement]);
+    REQUIRE(!find(@"Previous") && [find(@"Next") accessibilityPerformPress]);
+    REQUIRE([find(@"Previous") accessibilityPerformPress]);
+    REQUIRE([find(@"Keys") accessibilityPerformPress]);
+    REQUIRE([find(@"Keys").accessibilityValue boolValue]);
+    auto row = (NSAccessibilityElement *)view.accessibilityChildren[2];
+    REQUIRE([row accessibilityPerformPress]);
+    x.flush();
+    REQUIRE(!find(@"Close") && ![row accessibilityPerformPress]);
+    REQUIRE(x.save() != initial);
+    auto library = find(@"Library");
+    REQUIRE(library);
+    x.close();
+    REQUIRE(!library.accessibilityParent && ![library accessibilityPerformPress]);
+    REQUIRE(parent.subviews.count == 0 && x.load(initial));
+    std::puts("AppKit accessibility labels, gestures, keys, pages and detachment passed.");
+}
+
 /// Use a window owned by the test and never send input to another app.
 template<class Host>
 void editor(Host &x, NSString *folder, NSString *name, Chunk initial) {
@@ -213,6 +276,7 @@ void editor(Host &x, NSString *folder, NSString *name, Chunk initial) {
                           styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
     window.releasedWhenClosed = NO;
     auto parent = window.contentView;
+    accessiblePlayer(x, parent, initial);
     x.open((__bridge void *)parent);
     REQUIRE(parent.subviews.count == 1);
     NSView *view = parent.subviews.firstObject;
@@ -248,6 +312,16 @@ void editor(Host &x, const char *folder, const std::string &name, Chunk initial)
     auto send = [&](int px, int py, int kind) {
         host.send(x,kind == 0 ? Mouse::down : kind == 1 ? Mouse::drag : Mouse::up,px*int(factor),py*int(factor),false);
     };
+#ifdef _WIN32
+    if constexpr (std::is_same_v<Host,Clap>) {
+        auto wantsEscape = [&] { return SendMessageW(host.child,WM_GETDLGCODE,VK_ESCAPE,0) & DLGC_WANTMESSAGE; };
+        REQUIRE(!wantsEscape());
+        send(472,31,0); send(472,31,2);
+        REQUIRE(wantsEscape());
+        SendMessageW(host.child,WM_KEYDOWN,VK_ESCAPE,0);
+        REQUIRE(!wantsEscape());
+    }
+#endif
     playerEditor(x,initial,send,[&](bool bank) {
         auto image = host.read(x,factor,bank);
         capture(image,folder,name + (bank ? "-bank" : "-player"),factor,bank);

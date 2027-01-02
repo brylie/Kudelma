@@ -76,7 +76,25 @@ impl Engine {
     /// The host calls this between renders on the audio thread.
     pub fn reset_voices(&mut self) {
         self.apply_pending();
-        self.collect_midi(1);
+        // An ordinary render gives pending releases priority. They can fill
+        // the entire scratch buffer, leaving pre-reset strikes queued. Drain
+        // only the ingress snapshot, even if a device keeps sending.
+        for _ in 0..self.midi_in.slots() {
+            if self.midi_in.pop().is_err() {
+                break;
+            }
+            self.midi_position = crate::midi::releases::next_position(self.midi_position);
+        }
+        // Every input can have one deferred release per channel and note.
+        // Consume them through the snapshot so the same key can play again.
+        self.midi_releases.drain(
+            &mut self.release_cursor,
+            self.midi_position,
+            usize::from(crate::MAX_MIDI_INPUTS) * 16 * 128,
+            |_| {},
+        );
+        self.midi.clear();
+        self.mapped_controls.clear();
         self.panic_reset();
     }
 }

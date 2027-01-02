@@ -7,7 +7,7 @@ use super::{
 use crate::state::{Params, Shared};
 use std::io::Read;
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard, atomic::Ordering::Acquire};
+use std::sync::{Arc, Mutex, MutexGuard, RwLock, atomic::Ordering::Acquire};
 
 pub(crate) const MACROS: usize = 8;
 pub(crate) const LEVEL: usize = MACROS;
@@ -50,6 +50,32 @@ struct Document {
     info: Option<Arc<Details>>,
 }
 
+/// Keep the lock in the plug-in, away from the engine and audio callback.
+/// The first open and last close only exchange a handle. Slow builds run
+/// without the lock, so another instance can open or finish at any time.
+struct Library {
+    instances: usize,
+    cache: Option<Arc<kudelma_modules::ModuleCache>>,
+}
+
+/// RwLock keeps the lock inline on macOS, where a static Mutex would
+/// retain a heap allocation on unload.
+static LIBRARY: RwLock<Library> = RwLock::new(Library {
+    instances: 0,
+    cache: None,
+});
+
+/// The callback is only used to prepare a graph. A standalone caller
+/// outside a host session gets temporary storage.
+fn resources() -> Arc<kudelma_modules::ModuleCache> {
+    LIBRARY
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .cache
+        .clone()
+        .unwrap_or_default()
+}
+
 /// The audio thread sees only the exchange. No host stream call holds the lock.
 pub(crate) struct Session {
     clock: std::sync::atomic::AtomicU32,
@@ -57,9 +83,31 @@ pub(crate) struct Session {
     pub(super) exchange: Exchange,
 }
 
+impl Drop for Session {
+    /// A DAW can unload the library without exiting. Drop our references
+    /// to the registry and tables while the library is still mapped.
+    fn drop(&mut self) {
+        let mut library = LIBRARY.write().unwrap_or_else(|e| e.into_inner());
+        library.instances -= 1;
+        if library.instances == 0 {
+            let last = library.cache.take();
+            drop(library);
+            drop(last);
+        }
+    }
+}
+
 impl Session {
     /// A DAW can query the controls and save state before activation.
     pub(crate) fn new() -> Self {
+        {
+            let mut library = LIBRARY.write().unwrap_or_else(|e| e.into_inner());
+            if library.instances == 0 {
+                kudelma_modules::ModuleCache::set_source(resources);
+                library.cache = Some(Arc::default());
+            }
+            library.instances += 1;
+        }
         Self {
             clock: std::sync::atomic::AtomicU32::new(0),
             document: Mutex::new(Document {
@@ -127,14 +175,13 @@ impl Shared {
         let (mut graph, details) = Graph::prepare(&text, doc.rate)?;
         // Browsing another sound must not raise a quiet fader or unmute
         // the track. Only a host state includes output controls.
-        let values = values.unwrap_or_else(|| {
-            let mut selected = details.defaults;
-            selected[LEVEL] = self.get(LEVEL);
-            selected[BYPASS] = self.get(BYPASS);
-            selected
-        });
-        graph.apply(values);
-        if !self.replace(values, |revision| {
+        let update = values.as_ref().map_or(&details.defaults[..MACROS], |saved| &saved[..]);
+        graph.apply(values.unwrap_or(details.defaults));
+        if !self.replace(update, |revision| {
+            if values.is_none() {
+                graph.values[LEVEL] = self.get(LEVEL);
+                graph.values[BYPASS] = self.get(BYPASS);
+            }
             // Queued taps and lit keys belong to the previous sound.
             // A suspended host might not run another callback for a while.
             for key in self.pending.iter().chain(&self.keys) {

@@ -259,3 +259,41 @@ fn host_clock_can_supply_only_the_play_state() {
     parts.engine.set_host_transport(None);
     assert!(parts.engine.transport.info(50).playing());
 }
+
+/// Releasing a busy input and resetting the host must leave no old MIDI
+/// behind, even when the pending releases alone exceed one block's space.
+#[test]
+fn host_reset_discards_ingress_and_all_pending_control_changes() {
+    let config = EngineConfig {
+        midi_capacity: 2,
+        ..EngineConfig::default()
+    };
+    let mut parts = crate::create_engine(Arc::new(crate::Registry::default()), config);
+    let source = crate::MidiInputId(1);
+    parts.controller.open_midi_input(source).unwrap();
+    let engine = &mut parts.engine;
+    for key in 60..64 {
+        assert!(parts.midi.send(MidiEvent::note_on(0, 0, key, 100).from_input(source)));
+        engine.process(&mut [0.], &mut [0.]);
+    }
+    parts.controller.release_midi_input(source).unwrap();
+    engine.apply_pending();
+    assert!(engine.input_notes.releases.len() > engine.midi.capacity());
+    assert!(parts.midi.send(MidiEvent::note_on(0, 0, 77, 96)));
+    assert!(parts.midi.send(MidiEvent::note_on(0, 1, 78, 80)));
+    assert!(parts.midi.send(MidiEvent::note_off(0, 1, 78)));
+    engine.mapped_controls.push(MappedControl {
+        frame: engine.frame + 5,
+        control: MidiControl {
+            channel: 0,
+            controller: 74,
+        },
+        value: 100,
+    });
+    engine.reset_voices();
+    assert!(engine.mapped_controls.is_empty());
+    assert!(engine.input_notes.releases.is_empty());
+    assert!(parts.midi.send(MidiEvent::note_on(0, 1, 78, 47)));
+    engine.collect_midi(1);
+    assert_eq!(engine.midi.as_slice(), &[MidiEvent::note_on(0, 1, 78, 47)]);
+}

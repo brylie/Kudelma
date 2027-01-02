@@ -8,6 +8,8 @@ use crate::{
 };
 use layout::*;
 
+#[cfg(all(feature = "patch-player", any(test, target_os = "macos")))]
+mod accessibility;
 #[cfg(feature = "patch-player")]
 mod browser;
 mod layout;
@@ -209,16 +211,18 @@ impl Panel {
         }
     }
 
-    /// At the first and last controls the host may continue the Tab sequence.
+    /// Give Escape back to the host outside a list. Let Tab move out of
+    /// the editor at the first and last controls.
     fn boundary(&self, key: Key) -> bool {
         #[cfg(feature = "patch-player")]
         if self.browser.active() {
             return false;
         }
-        self.focused
-            && matches!(self.contact, Contact::Idle)
-            && ((key == Key::Previous && self.focus == Some(0))
-                || (key == Key::Next && self.focus == Some(CONTROLS.len() - 1)))
+        key == Key::Cancel
+            || self.focused
+                && matches!(self.contact, Contact::Idle)
+                && ((key == Key::Previous && self.focus == Some(0))
+                    || (key == Key::Next && self.focus == Some(CONTROLS.len() - 1)))
     }
 }
 
@@ -343,9 +347,6 @@ extern "C" fn kp_panel_key(panel: &mut Panel, state: &Shared, code: u32, fine: b
     #[cfg(feature = "patch-player")]
     if panel.browser.active() {
         return panel.browser.key(state, key);
-    }
-    if key == Key::Cancel {
-        return reply;
     }
     let focus = panel.focus.filter(|_| panel.focused);
     if matches!(key, Key::Next | Key::Previous) {

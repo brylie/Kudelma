@@ -49,7 +49,7 @@ fn mix(a: Color, b: Color, portion: f64) -> Color {
 }
 
 /// Use concert note names with C4 for MIDI 60.
-fn note_name(n: usize) -> String {
+pub(super) fn note_name(n: usize) -> String {
     let name = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][n % 12];
     format!("{name}{}", n / 12 - 1)
 }

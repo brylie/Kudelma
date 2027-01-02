@@ -221,6 +221,7 @@ pub(crate) extern "C" fn kp_note(
     );
 }
 
+#[cfg(not(feature = "patch-player"))]
 /// Ask if a CLAP note still has an acoustic tail.
 // SAFETY: this symbol is unique to the private Kudelma bridge ABI.
 #[unsafe(no_mangle)]
@@ -228,6 +229,7 @@ pub(crate) extern "C" fn kp_alive(e: &Engine, key: u32, channel: i16, id: i32) -
     e.alive(key as usize, channel, id)
 }
 
+#[cfg(not(feature = "patch-player"))]
 /// Query acoustic activity before the room and master faders.
 // SAFETY: this symbol is unique to the private Kudelma bridge ABI.
 #[unsafe(no_mangle)]

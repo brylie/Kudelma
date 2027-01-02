@@ -6,25 +6,33 @@
 // Both formats can be open at once in the same Objective-C runtime.
 #ifdef KP_CLAP
 #define KPPlayerView KudelmaClapPlayerView
+#define KPPlayerElement KudelmaClapPlayerElement
 #else
 #define KPPlayerView KudelmaVstPlayerView
+#define KPPlayerElement KudelmaVstPlayerElement
 #endif
 
 using namespace kudelma;
+@class KPPlayerElement;
 
 /// The host owns the parent window. One view owns the panel for one attachment.
 @interface KPPlayerView : NSView
 - (instancetype)initWithSurface:(Surface *)surface source:(KeySource)source;
 - (void)shutdown;
+- (BOOL)act:(PanelAction)action on:(KPPlayerElement *)element value:(double)value;
 - (void)refresh;
 - (void)blur;
 - (BOOL)route:(Key)action fine:(BOOL)fine;
 @end
 
+#include "player_accessibility.hpp"
+
 @implementation KPPlayerView {
     std::unique_ptr<Panel> _panel;
     KeySource _source;
     NSTimer *_timer;
+    NSArray<KPPlayerElement *> *_elements;
+    NSTimeInterval _tap;
 }
 
 /// Poll changed values on the UI thread, including during a mouse drag.
@@ -34,6 +42,8 @@ using namespace kudelma;
         _panel = std::make_unique<Panel>(*surface);
         _source = source;
         self.hidden = YES;
+        self.accessibilityElement = YES;
+        self.accessibilityRole = NSAccessibilityGroupRole;
         self.accessibilityLabel = @"Kudelma Patch Player";
         __weak KPPlayerView *weak = self;
         _timer = [NSTimer timerWithTimeInterval:1. / 30 repeats:YES block:^(NSTimer *) {
@@ -48,7 +58,86 @@ using namespace kudelma;
 - (void)refresh {
     if (!_panel || self.hidden) return;
     _panel->scale = self.window.backingScaleFactor >= 1.5 ? 2 : 1;
-    if (_panel->refresh()) self.needsDisplay = YES;
+    if (_tap && NSProcessInfo.processInfo.systemUptime >= _tap) [self endTap];
+    if (_panel && _panel->refresh()) {
+        self.needsDisplay = YES;
+        if (_elements) [self updateElements];
+    }
+}
+
+/// Build the tree on the first accessibility request. Keep element
+/// identities while a dial moves, and detach stale rows on a page change.
+- (void)updateElements {
+    if (!_panel) return;
+    NSMutableArray<KPPlayerElement *> *next = [NSMutableArray array];
+    NSMutableArray<KPPlayerElement *> *changed = [NSMutableArray array];
+    KPPlayerElement *focus = nil;
+    for (uint32_t i = 0;; ++i) {
+        auto item = _panel->item(i);
+        if (item.role == PanelRole::end) break;
+        NSString *name = [NSString stringWithUTF8String:item.label];
+        KPPlayerElement *element = i < _elements.count ? _elements[i] : nil;
+        if (!element || element.kind != item.role ||
+            (item.role != PanelRole::text && ![element.accessibilityLabel isEqualToString:name])) {
+            element = [KPPlayerElement new];
+            element.ordinal = i;
+            element.accessibilityParent = self;
+            element.accessibilityElement = YES;
+        }
+        id previous = element.accessibilityValue;
+        if (item.focused && !element.isAccessibilityFocused) focus = element;
+        [element update:item name:name];
+        if (previous && ![previous isEqual:element.accessibilityValue]) [changed addObject:element];
+        [next addObject:element];
+    }
+    BOOL layout = ![_elements isEqualToArray:next];
+    if (layout) {
+        for (KPPlayerElement *element in _elements) {
+            if (element.ordinal >= next.count || next[element.ordinal] != element) {
+                element.accessibilityParent = nil;
+                element.accessibilityEnabled = NO;
+            }
+        }
+        _elements = [next copy];
+        NSAccessibilityPostNotification(self, NSAccessibilityLayoutChangedNotification);
+    }
+    for (KPPlayerElement *element in changed)
+        NSAccessibilityPostNotification(element, NSAccessibilityValueChangedNotification);
+    if (focus) NSAccessibilityPostNotification(focus, NSAccessibilityFocusedUIElementChangedNotification);
+}
+
+- (NSArray *)accessibilityChildren {
+    if (!_elements) [self updateElements];
+    return _elements ?: @[];
+}
+
+/// Hit testing follows screen coordinates. A black key sits on top.
+- (id)accessibilityHitTest:(NSPoint)point {
+    KPPlayerElement *hit = nil;
+    for (KPPlayerElement *item in self.accessibilityChildren) {
+        if (!NSPointInRect(point, item.accessibilityFrame)) continue;
+        if (!hit || item.accessibilityFrame.size.height < hit.accessibilityFrame.size.height) hit = item;
+    }
+    return hit ?: self;
+}
+
+/// A piano key activated by a screen reader has no mouse-up event.
+- (void)endTap {
+    if (_tap && _panel) {
+        _tap = 0;
+        _panel->release();
+    }
+}
+
+- (BOOL)act:(PanelAction)action on:(KPPlayerElement *)element value:(double)value {
+    if (!_panel || !self.window || self.hidden || element.ordinal >= _elements.count ||
+        _elements[element.ordinal] != element) return NO;
+    [self endTap];
+    if (action == PanelAction::focus && ![self.window makeFirstResponder:self]) return NO;
+    if (!_panel || !_panel->action(element.ordinal, action, value)) return NO;
+    if (element.kind == PanelRole::pianoKey) _tap = NSProcessInfo.processInfo.systemUptime + 0.25;
+    [self refresh];
+    return YES;
 }
 
 /// Give Core Graphics its own immutable image. The Rust frame may be
@@ -100,6 +189,7 @@ using namespace kudelma;
 - (void)lostFocus:(NSNotification *)note { (void)note; [self blur]; }
 
 - (void)blur {
+    _tap = 0;
     if (_panel) _panel->blur();
 }
 
@@ -109,6 +199,7 @@ using namespace kudelma;
     NSPoint pos = [self convertPoint:event.locationInWindow fromView:nil];
     int x = int(std::floor(pos.x)) * int(_panel->scale);
     int y = int(std::floor(height - pos.y)) * int(_panel->scale);
+    if (press) _tap = 0;
     if (press) _panel->press(x, y, event.clickCount == 2);
     else _panel->move(x, y, (event.modifierFlags & NSEventModifierFlagShift) != 0);
     [self refresh];
@@ -162,6 +253,11 @@ using namespace kudelma;
     [_timer invalidate];
     [self removeFromSuperview];
     _panel.reset();
+    for (KPPlayerElement *item in _elements) {
+        item.accessibilityParent = nil;
+        item.accessibilityEnabled = NO;
+    }
+    _elements = nil;
 }
 @end
 

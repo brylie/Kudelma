@@ -169,11 +169,6 @@ impl Engine {
         self.graph.midi.send(message);
     }
 
-    /// A patch may become audible after an arbitrarily long rest.
-    pub(crate) fn motion(&self) -> bool {
-        true
-    }
-
     /// The same stereo engine and safety stage run at every block size.
     pub(crate) fn render(&mut self, s: &Shared, count: usize) -> &[f32] {
         let _denormals = kudelma_rt::ScopedFlushDenormals::new();

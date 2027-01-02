@@ -13,6 +13,19 @@ struct Edit {
     uint32_t id;
     bool begin, change, end;
 };
+#if defined(KP_PLAYER) && defined(__APPLE__)
+/// Match the logical elements in src/panel/accessibility.rs.
+enum class PanelRole : uint32_t { end, text, button, toggle, dial, pianoKey, filter };
+enum class PanelAction : uint32_t { focus, press, increment, decrement, set };
+struct PanelItem {
+    double value;
+    int32_t x, y, w, h;
+    PanelRole role;
+    bool enabled, focused;
+    char label[512];
+};
+#endif
+
 struct Response {
     uint32_t length;
     bool wake, handled, replaced;
@@ -21,6 +34,10 @@ struct Response {
 extern "C" {
 Controller *kp_panel_new();
 void kp_panel_delete(Controller *);
+#if defined(KP_PLAYER) && defined(__APPLE__)
+PanelItem kp_panel_element(const Controller *, uint32_t);
+Response kp_panel_action(Controller *, const Shared *, uint32_t, PanelAction, double);
+#endif
 Response kp_panel_press(Controller *, const Shared *, int32_t, int32_t, bool);
 Response kp_panel_move(Controller *, const Shared *, int32_t, int32_t, bool);
 Response kp_panel_release(Controller *, const Shared *, bool);
@@ -70,6 +87,14 @@ public:
     void enter(Focus where) { kp_panel_enter(controller, where); }
     bool atBoundary(Key action) const { return kp_panel_boundary(controller, action); }
     bool key(Key action, bool fine) { return apply(kp_panel_key(controller, surface.state, action, fine)); }
+
+#if defined(KP_PLAYER) && defined(__APPLE__)
+    /// The view can keep the description through a host callback.
+    PanelItem item(uint32_t index) const { return kp_panel_element(controller, index); }
+    bool action(uint32_t index, PanelAction action, double value) {
+        return apply(kp_panel_action(controller, surface.state, index, action, value));
+    }
+#endif
 
     /// The controller owns the buffer until replacement or close.
     bool refresh() {

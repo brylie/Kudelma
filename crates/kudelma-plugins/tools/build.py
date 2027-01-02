@@ -347,7 +347,8 @@ def build_product(product, build, dist, flags, version, args, test):
             elif WINDOWS:
                 link_windows(flags, stage, "tests/host.cpp", host, "/SUBSYSTEM:CONSOLE")
             else:
-                run(*flags, "tests/host.cpp", *LINUX_LIBS, "-o", host)
+                leak_check = ["-DKP_PLAYER_LSAN"] if args.sanitize and product.patch else []
+                run(*flags, *leak_check, "tests/host.cpp", *LINUX_LIBS, "-o", host)
             extra = ["--headless"] if args.headless else ["--timings"] if args.timings else []
             run(host, clap, vst3, build, *extra)
         for bundle in (clap, vst3):

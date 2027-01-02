@@ -25,6 +25,7 @@ fn start(s: &Shared) -> Engine {
 /// The eight starter controls and sound come from an ordinary patch.
 #[test]
 fn first_sound_is_the_desktop_graph() {
+    let s = Shared::new();
     let (graph, info) = Graph::prepare(START, 48000.).unwrap();
     assert_eq!(info.title, "Amber Glass");
     assert_eq!(info.labels.len(), MACROS);
@@ -37,7 +38,6 @@ fn first_sound_is_the_desktop_graph() {
         .prepare(kudelma_modules::registry(), kudelma_core::EngineConfig::default(), None)
         .unwrap()
         .parts;
-    let s = Shared::new();
     let mut e = start(&s);
     let mut peak = 0f32;
     e.begin(&s);
@@ -60,6 +60,7 @@ fn first_sound_is_the_desktop_graph() {
 /// the nested, polyphonic, built-in table and stored pattern examples.
 #[test]
 fn bundled_patches_prepare_and_play() {
+    let _session = Session::new();
     let mut failures = Vec::new();
     let mut tested = 0;
     for entry in std::fs::read_dir("../../patch-library/patches").unwrap() {
@@ -384,4 +385,53 @@ fn host_ramps_preserve_the_clock_across_render_splits() {
     e.render(&s, 32);
     assert_eq!(s.session.clock(), (1200, true, false));
     assert!(e.graph.engine.transport_info().position() > 1.5);
+}
+
+/// The knob on the left comes first, even when it was exposed later
+/// and is stored later in the file. The same ranges follow the knobs.
+#[test]
+fn fallback_controls_follow_the_settled_panel() {
+    let swapped = PAD
+        .replace("at: (5, 1)", "at: (30, 1)")
+        .replace("at: (9, 1)", "at: (5, 1)")
+        .replace("at: (30, 1)", "at: (9, 1)");
+    let (_, info) = Graph::prepare(&swapped, 48000.).unwrap();
+    assert_eq!(
+        info.labels,
+        ["Detune", "Resonance", "Cutoff", "LFO rate", "LFO depth", "Release"]
+    );
+    let (_, original) = Graph::prepare(PAD, 48000.).unwrap();
+    assert_eq!(info.defaults[1], original.defaults[2]);
+    assert_eq!(info.defaults[2], original.defaults[1]);
+}
+
+/// A browse operation has no authority over the output controls. Reproduce
+/// a host edit between preparing the new dials and publishing the change.
+#[test]
+fn publishing_macro_defaults_leaves_concurrent_output_edits_alone() {
+    let state = Shared::new();
+    let defaults = state.snapshot().unwrap();
+    assert!(state.set(LEVEL, 0.125));
+    assert!(state.set(BYPASS, 1.));
+    assert!(state.replace(&defaults[..MACROS], |_| {}));
+    assert_eq!(state.get(LEVEL), 0.125);
+    assert_eq!(state.get(BYPASS), 1.);
+}
+
+/// Closing one of two instruments must not evict the other instrument's
+/// registry or tables. A new patch still gets the same prepared resources.
+#[test]
+fn the_library_keeps_tables_until_the_last_instance_closes() {
+    use kudelma_core::{Builtin, builtin_levels, cache_builtin};
+    let first = Shared::new();
+    let registry = kudelma_modules::registry();
+    let levels = cache_builtin(Builtin::Basic);
+    let second = Shared::new();
+    drop(first);
+    let mut player = start(&second);
+    assert!(Arc::ptr_eq(&registry, &kudelma_modules::registry()));
+    assert!(Arc::ptr_eq(&levels, &builtin_levels(Builtin::Basic).unwrap()));
+    player.begin(&second);
+    player.note(&second, strike());
+    assert!(player.render(&second, 512).iter().any(|v| v.abs() > 0.0001));
 }

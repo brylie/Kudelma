@@ -66,9 +66,10 @@ void kp_deactivate(Engine *);
 void kp_reset(Engine *, const Shared *);
 void kp_begin(Engine *, const Shared *);
 void kp_note(Engine *, const Shared *, int16_t, int16_t, int16_t, int32_t, float);
+#ifndef KP_PLAYER
 bool kp_alive(const Engine *, uint32_t, int16_t, int32_t);
 bool kp_motion(const Engine *);
-#ifdef KP_PLAYER
+#else
 void kp_transport(Engine *, bool, bool, double, double, uint32_t, uint32_t, double);
 #endif
 void kp_controller(Engine *, const Shared *, uint16_t, float, uint8_t = 0);

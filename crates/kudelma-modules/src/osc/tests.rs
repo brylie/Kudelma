@@ -340,7 +340,7 @@ fn a_pulse_is_one_gate_edge_per_cycle() {
                 .filter(|&i| {
                     // Starts low, so each cycle's rise is seen.
                     let phase = (i as f64 * step + f64::from(width) + 0.5 * f64::from(1.0 - width)).fract();
-                    gate.rising(osc.tick(table, phase as f32, width))
+                    gate.rising(osc.tick(&table, phase as f32, width))
                 })
                 .count();
             assert!(

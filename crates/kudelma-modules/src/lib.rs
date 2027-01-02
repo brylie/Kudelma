@@ -187,20 +187,47 @@ pub fn register_all(registry: &mut Registry) -> Result<(), KudelmaError> {
     Ok(())
 }
 
-/// A registry with every built-in module. It is built and checked once: the built-in
-/// modules never change while the program runs.
+/// Immutable resources filled by the controller when a graph first
+/// needs them. A plug-in can release them when its last instance closes.
+#[derive(Default)]
+pub struct ModuleCache {
+    registry: OnceLock<Arc<Registry>>,
+    saw: OnceLock<Arc<kudelma_dsp::saw_table::SawTable>>,
+    tables: Arc<kudelma_core::BuiltinTables>,
+}
+
+/// A function pointer owns no heap memory when the host unloads a library.
+static CACHE_SOURCE: OnceLock<fn() -> Arc<ModuleCache>> = OnceLock::new();
+
+impl ModuleCache {
+    /// Install the library's control-thread source before the first graph.
+    pub fn set_source(source: fn() -> Arc<Self>) {
+        if CACHE_SOURCE.set(source).is_ok() {
+            kudelma_core::BuiltinTables::set_source(|| Arc::clone(&cache().tables));
+        }
+    }
+}
+
+/// Desktop and web applications keep a single cache for their lifetime.
+fn cache() -> Arc<ModuleCache> {
+    static PROCESS: OnceLock<Arc<ModuleCache>> = OnceLock::new();
+    match CACHE_SOURCE.get() {
+        Some(source) => source(),
+        None => Arc::clone(PROCESS.get_or_init(Arc::default)),
+    }
+}
+
+/// A registry with every built-in module, built and checked once per load.
 #[expect(
     clippy::expect_used,
     reason = "the built-in modules are fixed; every test that loads the registry checks them"
 )]
 pub fn registry() -> Arc<Registry> {
-    static BUILT_IN: OnceLock<Arc<Registry>> = OnceLock::new();
-    let built_in = BUILT_IN.get_or_init(|| {
+    Arc::clone(cache().registry.get_or_init(|| {
         let mut registry = Registry::new();
         register_all(&mut registry).expect("built-in modules are valid and unique");
         Arc::new(registry)
-    });
-    Arc::clone(built_in)
+    }))
 }
 
 #[cfg(test)]

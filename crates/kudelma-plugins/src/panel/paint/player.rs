@@ -5,6 +5,44 @@ use super::*;
 
 const TEAL: Color = 0x7edacc;
 
+impl Snapshot {
+    /// The patch name before shortening it to fit the picture.
+    pub(in crate::panel) fn title(&self) -> &str {
+        self.details.as_ref().map_or("Kudelma", |d| d.title.as_str())
+    }
+
+    /// Keep the spoken details and the clock on the panel in step.
+    pub(in crate::panel) fn status(&self) -> String {
+        let modules = self.details.as_ref().map_or(0, |d| d.modules);
+        let macros = self.details.as_ref().map_or(0, |d| d.labels.len());
+        let (tempo, playing, hosted) = self.clock;
+        let mut status = format!("{modules} modules    /    {macros} controls");
+        if tempo != 0 {
+            let clock = if hosted { "Host" } else { "Patch" };
+            let state = if playing { "Playing" } else { "Stopped" };
+            let _ = write!(
+                status,
+                "    /    {clock}   {} BPM    /    {state}",
+                f64::from(tempo) / 10.
+            );
+        }
+        status
+    }
+
+    /// Names on the panel and in the host accessibility tree agree.
+    pub(in crate::panel) fn label(&self, control: Control) -> Option<&str> {
+        match control {
+            Control::Library => Some("Library"),
+            Control::Open => Some("Open file"),
+            Control::Reset => Some("Reset"),
+            Control::Silence => Some("Silence"),
+            Control::Bypass => Some("Bypass"),
+            Control::Slider(LEVEL) => Some("Level"),
+            Control::Slider(id) => self.details.as_ref()?.labels.get(id).map(String::as_str),
+        }
+    }
+}
+
 impl Painter<'_> {
     /// Stop measuring at the right edge, even for an unusually long label.
     fn fitted<'a>(&self, label: &'a str, face: Face, width: i32) -> std::borrow::Cow<'a, str> {
@@ -51,10 +89,8 @@ impl Painter<'_> {
     /// Show the active clock. Before the first buffer the host has
     /// provided no timing information, so omit the tempo.
     fn header(&mut self, frame: &Snapshot) {
-        let info = frame.details.as_deref();
-        let name = info.map_or("Kudelma", |d| d.title.as_str());
-        let modules = info.map_or(0, |d| d.modules);
-        let macros = info.map_or(0, |d| d.labels.len());
+        let name = frame.title();
+        let modules = frame.details.as_ref().map_or(0, |d| d.modules);
         self.fill(rect(0, 0, WIDTH, HERO), 0x0d1a1d, 0x193437, 0, 1.);
         self.ribbon(modules + name.len());
         self.mark();
@@ -66,18 +102,7 @@ impl Painter<'_> {
             Brand
         };
         self.text(&self.fitted(name, face, 365), 25, 96, face, IVORY, false);
-        let (tempo, playing, hosted) = frame.clock;
-        let mut status = format!("{modules} modules    /    {macros} controls");
-        if tempo != 0 {
-            let clock = if hosted { "Host" } else { "Patch" };
-            let state = if playing { "Playing" } else { "Stopped" };
-            let _ = write!(
-                status,
-                "    /    {clock}   {} BPM    /    {state}",
-                f64::from(tempo) / 10.
-            );
-        }
-        self.text(&status, 27, 131, Small, GREY, false);
+        self.text(&frame.status(), 27, 131, Small, GREY, false);
     }
 
     /// Dim unbound slots. Level stays in the same position for every sound.
@@ -87,23 +112,10 @@ impl Painter<'_> {
         self.fill(rect(731, 178, 1, 92), RAIL, RAIL, 0, 1.);
         for (i, (r, control)) in CONTROLS.into_iter().enumerate() {
             let focused = frame.focus == Some(i);
+            let label = frame.label(control);
             match control {
-                Control::Library => self.button(r, "Library", true, focused),
-                Control::Open => self.button(r, "Open file", false, focused),
-                Control::Reset => self.button(r, "Reset", false, focused),
-                Control::Silence => self.button(r, "Silence", false, focused),
-                Control::Bypass => self.button(r, "Bypass", frame.values[BYPASS] >= 0.5, focused),
                 Control::Slider(id) => {
                     let x = r.x + r.w / 2;
-                    let label = if id == LEVEL {
-                        Some("Level")
-                    } else {
-                        frame
-                            .details
-                            .as_ref()
-                            .and_then(|d| d.labels.get(id))
-                            .map(String::as_str)
-                    };
                     if let Some(name) = label {
                         let value = frame.values[id];
                         self.dial(x, 208, value, focused);
@@ -123,6 +135,11 @@ impl Painter<'_> {
                         self.text(&format!("{}", id + 1), x, 213, Normal, GREY, true);
                         self.text("Unused", x, 267, Small, GREY, true);
                     }
+                }
+                _ => {
+                    let active = matches!(control, Control::Library)
+                        || matches!(control, Control::Bypass) && frame.values[BYPASS] >= 0.5;
+                    self.button(r, label.unwrap_or_default(), active, focused);
                 }
             }
         }

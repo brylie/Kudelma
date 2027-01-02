@@ -124,29 +124,50 @@ impl Levels {
     }
 }
 
-/// The levels of each built-in table, once built. One build serves every
-/// patch the process opens (rule 22).
-static BUILTINS: [OnceLock<Arc<Levels>>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+/// The three built-in tables, prepared once per application or loaded
+/// plug-in library. The controller builds the levels. A running schedule
+/// only sees its own reference to the finished levels.
+#[derive(Default)]
+pub struct BuiltinTables([OnceLock<Arc<Levels>>; 3]);
 
-/// The cache entry of `table`.
-fn builtin_cell(table: Builtin) -> &'static OnceLock<Arc<Levels>> {
-    match table {
-        Builtin::Basic => &BUILTINS[0],
-        Builtin::Harmonics => &BUILTINS[1],
-        Builtin::PulseWidth => &BUILTINS[2],
+/// An application uses process storage. A plug-in supplies its own owner
+/// before its first graph, so no heap storage has to outlive the library.
+static TABLE_SOURCE: OnceLock<fn() -> Arc<BuiltinTables>> = OnceLock::new();
+
+impl BuiltinTables {
+    /// Install a control-thread source once, before preparing any graphs.
+    /// A later caller cannot change another host's choice.
+    pub fn set_source(source: fn() -> Arc<Self>) {
+        _ = TABLE_SOURCE.set(source);
+    }
+
+    /// The desktop path needs no allocation or wait for a readiness check.
+    fn with<R>(table: Builtin, read: impl FnOnce(&OnceLock<Arc<Levels>>) -> R) -> R {
+        static PROCESS: BuiltinTables = BuiltinTables([const { OnceLock::new() }; 3]);
+        let index = match table {
+            Builtin::Basic => 0,
+            Builtin::Harmonics => 1,
+            Builtin::PulseWidth => 2,
+        };
+        match TABLE_SOURCE.get() {
+            Some(source) => read(&source().0[index]),
+            None => read(&PROCESS.0[index]),
+        }
     }
 }
 
 /// The levels of `table`, when they are built. Never builds.
 pub fn builtin_levels(table: Builtin) -> Option<Arc<Levels>> {
-    builtin_cell(table).get().cloned()
+    BuiltinTables::with(table, |entry| entry.get().cloned())
 }
 
 /// The levels of `table`, built now if they are not yet. Allocates, and can
 /// take a second: never on the audio thread, and not on a thread that must
 /// answer the player at once.
 pub fn cache_builtin(table: Builtin) -> Arc<Levels> {
-    Arc::clone(builtin_cell(table).get_or_init(|| Arc::new(Levels::builtin(table))))
+    BuiltinTables::with(table, |entry| {
+        Arc::clone(entry.get_or_init(|| Arc::new(Levels::builtin(table))))
+    })
 }
 
 /// A table with its levels: the value the engine reads for a wavetable slot.

@@ -100,6 +100,7 @@ pub use controller::TableKey;
 pub use controller::create_engine;
 pub use data::AudioFile;
 pub use data::Buffer;
+pub use data::BuiltinTables;
 pub use data::Chord;
 pub use data::ChordEntry;
 pub use data::ChordRoot;

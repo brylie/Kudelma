@@ -259,8 +259,12 @@ fn a_swap_carries_the_fade_over() {
     let mut old = oscillator(0);
     render(&mut old, drive, 1_000, 512, &[(900, 2)]);
     let mut new = oscillator(0);
+    // Distinct tables make an accidental transfer of ownership visible.
+    new.table = Arc::new(SawTable::new());
+    let table = Arc::downgrade(&new.table);
     assert!(new.copy_state_from(&old));
-    assert!(new.fade.is_fading());
+    assert!(table.upgrade().is_some());
+    assert!(new.voice.fade.is_fading());
     let (went_on, stayed) = (
         render(&mut new, drive, 600, 512, &[]),
         render(&mut old, drive, 600, 512, &[]),
@@ -274,7 +278,7 @@ fn a_reset_ends_a_fade() {
     let drive = Drive { hz: 440.0, sync: None };
     let mut module = oscillator(0);
     render(&mut module, drive, 1_000, 512, &[(950, 3)]);
-    assert!(module.fade.is_fading());
+    assert!(module.voice.fade.is_fading());
     module.reset();
     assert_eq!(
         render(&mut module, drive, 600, 512, &[]),

@@ -19,6 +19,7 @@ use kudelma_dsp::oscillator::{Basic, Blended, Shaped};
 use kudelma_dsp::saw_table::SawTable;
 use kudelma_dsp::unison::{Copies, Together};
 use kudelma_rt::Smoothed;
+use std::sync::Arc;
 
 /// How long a change of shape fades, in seconds.
 const SHAPE_FADE: f32 = 0.005;
@@ -93,13 +94,19 @@ pub static OSCILLATOR: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
-/// State for `core.osc.oscillator`.
-#[derive(Clone)]
+/// A schedule owns its table for its whole lifetime. Neither hard sync
+/// nor a live swap needs to clone or drop an owning reference.
 struct Oscillator {
+    table: Arc<SawTable>,
+    voice: Voice,
+}
+
+/// The running state of `core.osc.oscillator`.
+#[derive(Clone)]
+struct Voice {
     /// Reads every shape from one last phase, so a new shape goes on where
     /// the old one was.
     reader: Shaped,
-    table: &'static SawTable,
     phase: PitchedPhase,
     sync: HardSync,
     /// The sync of the right side, while the output has one and syncs.
@@ -127,15 +134,17 @@ impl Oscillator {
         let width = &WIDTH_PARAM;
         let shape = shape_number(SHAPE_PARAM.default);
         Self {
-            reader: Shaped::new(),
             table: saw_table(),
-            phase: PitchedPhase::new(rate),
-            sync: HardSync::new(),
-            right_sync: None,
-            copies: Copied::new(rate),
-            shape,
-            fade: MemberFade::new((SHAPE_FADE * rate).round() as u32, shape),
-            width: Smoothed::new(width.default, rate, width.options.smooth_seconds),
+            voice: Voice {
+                reader: Shaped::new(),
+                phase: PitchedPhase::new(rate),
+                sync: HardSync::new(),
+                right_sync: None,
+                copies: Copied::new(rate),
+                shape,
+                fade: MemberFade::new((SHAPE_FADE * rate).round() as u32, shape),
+                width: Smoothed::new(width.default, rate, width.options.smooth_seconds),
+            },
         }
     }
 }
@@ -143,6 +152,7 @@ impl Oscillator {
 /// The parameters of one call that shape the wave.
 #[derive(Clone, Copy)]
 struct WaveIn<'a> {
+    table: &'a SawTable,
     shape: Param<'a>,
     width: Param<'a>,
     copies: CopiesIn<'a>,
@@ -155,7 +165,7 @@ enum Side {
     Right,
 }
 
-impl Oscillator {
+impl Voice {
     /// The shapes and gains of frame `i`, called once per frame.
     #[inline]
     fn wave(&mut self, input: &WaveIn<'_>, i: usize) -> Blended {
@@ -178,20 +188,20 @@ impl Oscillator {
             // on every frame.
             let mut reader = self.reader;
             for (i, out) in out.iter_mut().enumerate() {
-                *out = reader.tick(self.table, &wave, phase_in.at(i, &mut self.phase));
+                *out = reader.tick(input.table, &wave, phase_in.at(i, &mut self.phase));
             }
             self.reader = reader;
         } else if plain {
             // One plain wave: no copy costs anything.
             for (i, out) in out.iter_mut().enumerate() {
                 let wave = self.wave(input, i);
-                *out = self.reader.tick(self.table, &wave, phase_in.at(i, &mut self.phase));
+                *out = self.reader.tick(input.table, &wave, phase_in.at(i, &mut self.phase));
             }
         } else {
             for (i, out) in out.iter_mut().enumerate() {
                 let (wave, copies) = (self.wave(input, i), self.copies_at(input, phase_in, i));
                 let phase = phase_in.at(i, &mut self.phase);
-                *out = self.reader.tick_copies(self.table, &wave, phase, &copies);
+                *out = self.reader.tick_copies(input.table, &wave, phase, &copies);
             }
         }
         self.sync.rest();
@@ -207,7 +217,7 @@ impl Oscillator {
         for (i, (left, right)) in left.iter_mut().zip(right).enumerate() {
             let (wave, copies) = (self.wave(input, i), self.copies_at(input, phase_in, i));
             let phase = phase_in.at(i, &mut self.phase);
-            [*left, *right] = self.reader.tick_copies_wide(self.table, &wave, phase, &copies);
+            [*left, *right] = self.reader.tick_copies_wide(input.table, &wave, phase, &copies);
         }
         self.sync.rest();
     }
@@ -223,7 +233,6 @@ impl Oscillator {
     fn play_synced(&mut self, input: &WaveIn<'_>, phase_in: &PhaseIn<'_>, side: Side, out: &mut [f32]) {
         let Self {
             reader,
-            table,
             phase,
             sync,
             copies,
@@ -238,7 +247,7 @@ impl Oscillator {
             Blended::new(fade.tick_with(target, Law::Linear), width)
         };
         if copies.rests(&input.copies) {
-            return sync.run(phase_in, phase, out, wave, |wave, p| reader.tick(table, wave, p));
+            return sync.run(phase_in, phase, out, wave, |wave, p| reader.tick(input.table, wave, p));
         }
         // The own phase's speed, from a copy, as `run` holds the phase.
         let speed = phase.clone();
@@ -254,7 +263,7 @@ impl Oscillator {
             }
         };
         sync.run(phase_in, phase, out, together, |sum: &Together<Blended>, p| {
-            reader.tick_copies(table, &sum.wave, p, &sum.copies)
+            reader.tick_copies(input.table, &sum.wave, p, &sum.copies)
         });
     }
 }
@@ -276,86 +285,92 @@ impl Module for Oscillator {
     /// Takes the running state of another instance, a fade included
     /// (ADR-0022).
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
-        kudelma_core::copy_state(self, other)
+        let Some(other) = other.as_any().downcast_ref::<Self>() else {
+            return false;
+        };
+        self.voice.clone_from(&other.voice);
+        true
     }
 
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        self.copies.listen(ctx);
+        let voice = &mut self.voice;
+        voice.copies.listen(ctx);
         let input = WaveIn {
+            table: &self.table,
             shape: io.param(Self::SHAPE),
             width: io.param(Self::WIDTH),
             copies: CopiesIn::read(io),
         };
         let (phase_in, out, right) = own_phase::split_wide(io, Self::PORTS, Self::OUT);
-        self.copies.hear(right.is_some());
-        let synced = phase_in.syncing() || self.sync.fading();
+        voice.copies.hear(right.is_some());
+        let synced = phase_in.syncing() || voice.sync.fading();
         let Some(right) = right else {
-            self.right_sync = None;
+            voice.right_sync = None;
             return if synced {
-                self.play_synced(&input, &phase_in, Side::Left, out);
+                voice.play_synced(&input, &phase_in, Side::Left, out);
             } else {
-                self.play(&input, &phase_in, out);
+                voice.play(&input, &phase_in, out);
             };
         };
         if synced {
             // The sync filter runs over the sum, so each side has a run of its
             // own, from the same phase. A side that comes in goes on from the
             // left one.
-            let mut other = self.clone();
-            if let Some(sync) = self.right_sync.take() {
+            let mut other = voice.clone();
+            if let Some(sync) = voice.right_sync.take() {
                 other.sync = sync;
             }
-            self.play_synced(&input, &phase_in, Side::Left, out);
+            voice.play_synced(&input, &phase_in, Side::Left, out);
             other.play_synced(&input, &phase_in, Side::Right, right);
-            self.right_sync = Some(other.sync);
+            voice.right_sync = Some(other.sync);
         } else {
-            self.right_sync = None;
-            self.play_wide(&input, &phase_in, out, right);
+            voice.right_sync = None;
+            voice.play_wide(&input, &phase_in, out, right);
         }
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
-        if Self::PORTS.set_param(&mut self.phase, index, value) || self.copies.set_param(index, value) {
+        if Self::PORTS.set_param(&mut self.voice.phase, index, value) || self.voice.copies.set_param(index, value) {
             return;
         }
         match index {
-            Self::SHAPE => self.shape = shape_number(value),
-            Self::WIDTH => self.width.set_target(value),
+            Self::SHAPE => self.voice.shape = shape_number(value),
+            Self::WIDTH => self.voice.width.set_target(value),
             _ => {}
         }
     }
 
     fn param_glide(&self, index: usize) -> Option<f32> {
         if index == Self::WIDTH {
-            self.width.gliding()
+            self.voice.width.gliding()
         } else {
-            self.copies.param_glide(index)
+            self.voice.copies.param_glide(index)
         }
     }
 
     /// Each voice's note, for the face (oscillators.md, Face).
     fn displays(&self, values: &mut [f32]) {
-        values[0] = self.phase.pitch();
+        values[0] = self.voice.phase.pitch();
     }
 
     /// The copies that play, for the strip.
     fn readout_version(&self) -> u32 {
-        self.copies.now().version()
+        self.voice.copies.now().version()
     }
 
     fn readout(&self, words: &mut [u32]) {
-        self.copies.now().write(words);
+        self.voice.copies.now().write(words);
     }
 
     fn reset(&mut self) {
-        let width = self.width.target();
-        self.width.reset(width);
-        self.reader.reset(limited_width(width));
-        self.fade.reset(self.shape);
-        self.phase.reset();
-        self.sync.reset();
-        self.right_sync = None;
-        self.copies.reset();
+        let width = self.voice.width.target();
+        self.voice.width.reset(width);
+        self.voice.reader.reset(limited_width(width));
+        self.voice.fade.reset(self.voice.shape);
+        self.voice.phase.reset();
+        self.voice.sync.reset();
+        self.voice.right_sync = None;
+        self.voice.copies.reset();
     }
 }
 

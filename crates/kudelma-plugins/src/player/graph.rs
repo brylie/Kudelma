@@ -54,6 +54,21 @@ fn bind(
     Some((Binding { address, spec }, f64::from(position)))
 }
 
+/// The desktop settles widgets in reading order. Their bindings address
+/// the exposure list by name, and a flowing panel follows that list directly.
+fn panel_order(patch: &PreparedPatch, root: &ModulePath) -> Vec<usize> {
+    let items = patch.hierarchy.surface_items(root);
+    let Some(panel) = patch.hierarchy.panel_at(root) else {
+        return (0..items.len()).collect();
+    };
+    let indices: std::collections::BTreeMap<_, _> = items.iter().enumerate().map(|(i, item)| (&item.name, i)).collect();
+    panel
+        .widgets
+        .iter()
+        .filter_map(|widget| indices.get(&widget.bind).copied())
+        .collect()
+}
+
 /// Explicit Macro modules take priority. A patch with an authored front
 /// panel and no macros can still be played from its continuous controls.
 fn controls(patch: &mut PreparedPatch, info: &mut Details) -> Vec<Binding> {
@@ -84,8 +99,8 @@ fn controls(patch: &mut PreparedPatch, info: &mut Details) -> Vec<Binding> {
         return result;
     }
     let mut seen = Vec::new();
-    for i in 0..patch.patch.exposed.len() {
-        let control = &patch.patch.exposed[i];
+    for i in panel_order(patch, &root) {
+        let control = &patch.hierarchy.surface_items(&root)[i];
         let graph = patch.parts.controller.graph();
         let Some((module, index)) = patch.hierarchy.exposed_parameter(graph, &root, control) else {
             continue;

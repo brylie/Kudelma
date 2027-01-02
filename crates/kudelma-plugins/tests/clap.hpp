@@ -48,11 +48,20 @@ struct ClapEvents {
                 break;
             }
             default:
+#ifdef KP_PLAYER
+                REQUIRE(p.kind == Kind::strike || p.kind == Kind::lift);
+                b.midi = {};
+                b.midi.header = head(sizeof(b.midi), CLAP_EVENT_MIDI);
+                b.midi.data[0] = uint8_t((p.kind == Kind::strike ? 0x90 : 0x80) | p.channel);
+                b.midi.data[1] = uint8_t(p.data);
+                b.midi.data[2] = p.kind == Kind::strike ? uint8_t(std::clamp(std::lround(float(p.v)*127.f),1L,127L)) : 0;
+#else
                 b.note = {};
                 b.note.header = head(sizeof(b.note),p.kind == Kind::strike ? CLAP_EVENT_NOTE_ON :
                                      p.kind == Kind::cut ? CLAP_EVENT_NOTE_CHOKE : CLAP_EVENT_NOTE_OFF);
                 b.note.channel = p.channel;
                 b.note.key = p.data; b.note.note_id = p.id; b.note.velocity = p.v;
+#endif
         }
         packets.push_back(b);
     }
@@ -160,6 +169,12 @@ struct Clap : Gestures {
         gui = static_cast<const clap_plugin_gui_t *>(p->get_extension(p,CLAP_EXT_GUI));
         states = static_cast<const clap_plugin_state_t *>(p->get_extension(p,CLAP_EXT_STATE));
         REQUIRE(params && gui && states && params->count(p) == kudelma::count);
+        auto ports = static_cast<const clap_plugin_note_ports_t *>(p->get_extension(p,CLAP_EXT_NOTE_PORTS));
+        clap_note_port_info_t input{};
+        REQUIRE(ports && ports->count(p,true) == 1 && ports->count(p,false) == 0);
+        REQUIRE(ports->get(p,0,true,&input) && input.preferred_dialect == CLAP_NOTE_DIALECT_MIDI);
+        REQUIRE(input.supported_dialects == (player ? CLAP_NOTE_DIALECT_MIDI :
+                    (CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI)));
         for (uint32_t i = 0; i < kudelma::count; ++i) {
             clap_param_info_t info{};
             REQUIRE(params->get_info(p,i,&info));

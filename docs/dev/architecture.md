@@ -81,6 +81,8 @@ The portable crates are `kudelma-core`, `kudelma-dsp`, `kudelma-codecs`, `kudelm
 
 [`kudelma-plugins`](../../crates/kudelma-plugins/README.md) builds a separate pair of bundles for each instrument. The CLAP and VST3 adapters translate host calls into the same private Rust interface. Each product has its own IDs, parameter list and state header. The default `pianos` build needs no patch library. The `patch-player` build links the patch reader, the production modules and the engine. Neither opens a device.
 
+The module registry, saw table and built-in wavetables live in `ModuleCache`. The desktop and web apps keep one cache each. Patch Player supplies a shared cache during graph preparation. Its last instance releases the cache on the control thread. The audio thread only reads prepared tables. A DAW can unload a library and then open it again in the same process.
+
 The Patch Player editor and host state callbacks own a document with the RON text and a table of controls. They parse it, prepare the graph and build wavetable levels on a control thread. They use the sub-patches in that text. They never follow a link to a library or read audio files. A stream carries the text, its bounded length and the normalised controls. No file path or playback position is needed to restore a sound.
 
 A successful load publishes one prepared engine. At a buffer boundary the audio thread can take it and leave the old engine for the control thread to drop. The exchange has one pending slot and two return slots. A newer load can replace an unclaimed one. A revision ties the control snapshot to its graph. Reading a snapshot never takes the document lock on the audio thread.

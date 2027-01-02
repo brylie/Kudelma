@@ -17,7 +17,7 @@ use kudelma_core::{FaceDraw, FaceKind, FaceSpec, FillsRole, Slope, SlopesDraw, r
 use kudelma_dsp::noise;
 use kudelma_dsp::noise::Colour;
 use kudelma_dsp::saw_table::SawTable;
-use std::sync::OnceLock;
+use std::sync::Arc;
 
 // The Wavetable oscillator. Its table slot holds built-in tables only, until
 // each audio file can state its rights (module-data.md, Built-in tables only).
@@ -34,9 +34,8 @@ pub(crate) mod copies;
 /// allocates and can wait for another thread, so only a module's constructor
 /// calls this, on the control thread. The module keeps the reference, and the
 /// audio thread only reads through it.
-fn saw_table() -> &'static SawTable {
-    static TABLE: OnceLock<SawTable> = OnceLock::new();
-    TABLE.get_or_init(SawTable::new)
+fn saw_table() -> Arc<SawTable> {
+    Arc::clone(crate::cache().saw.get_or_init(|| Arc::new(SawTable::new())))
 }
 
 /// `core.osc.noise`: white noise from a seeded generator.

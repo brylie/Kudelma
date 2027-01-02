@@ -70,12 +70,14 @@ fn raw_shape(name: &str, phases: &[f32]) -> Vec<f32> {
         }
         "Saw" => {
             let mut saw = waves::Saw::new();
-            phases.iter().map(|&p| saw.tick(saw_table(), p)).collect()
+            let table = saw_table();
+            phases.iter().map(|&p| saw.tick(&table, p)).collect()
         }
         "Pulse" => {
             let mut pulse = waves::Pulse::new();
             pulse.reset(0.5);
-            phases.iter().map(|&p| pulse.tick(saw_table(), p, 0.5)).collect()
+            let table = saw_table();
+            phases.iter().map(|&p| pulse.tick(&table, p, 0.5)).collect()
         }
         _ => unreachable!("not a shape: {name}"),
     }

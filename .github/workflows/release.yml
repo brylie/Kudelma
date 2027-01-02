@@ -159,7 +159,7 @@ jobs:
           "$PYTHON" crates/kudelma-plugins/tools/build.py --headless --only piano
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             if [ "$RUNNER_OS" = Linux ]; then
-              "$PYTHON" crates/kudelma-plugins/tools/build.py --headless --only player
+              KUDELMA_TEST_X11_FOCUS=1 xvfb-run -a -s "-screen 0 1920x1080x24" "$PYTHON" crates/kudelma-plugins/tools/build.py --test --only player
             else
               "$PYTHON" crates/kudelma-plugins/tools/build.py --test --only player
             fi

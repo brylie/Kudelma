@@ -10,6 +10,9 @@
 #include <windows.h>
 #endif
 #include "instrument.hpp"
+#ifdef KP_PLAYER_LSAN
+#include <sanitizer/lsan_interface.h>
+#endif
 #ifndef _WIN32
 #include <dlfcn.h>
 #endif
@@ -26,6 +29,7 @@
 #include <clap/entry.h>
 #include <clap/factory/plugin-factory.h>
 #include <clap/ext/gui.h>
+#include <clap/ext/note-ports.h>
 #include <clap/ext/params.h>
 #include <clap/ext/state.h>
 #include <clap/ext/tail.h>
@@ -778,6 +782,12 @@ int main(int argc, char **argv) {
                 }
             }
         }
+#ifdef KP_PLAYER_LSAN
+        // Every instance, editor and factory has shut down. Run the normal
+        // exit check here, while both libraries still have symbols and the
+        // two static TypeId values in ron still have their owning pointers.
+        __lsan_do_leak_check();
+#endif
         unload(vh);
         unload(ch);
         std::puts("Both bundles passed.");

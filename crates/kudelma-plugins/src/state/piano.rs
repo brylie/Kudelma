@@ -62,6 +62,6 @@ impl Shared {
         if !bytes.starts_with(&HEADER) {
             return false;
         }
-        Self::read_controls(&bytes[HEADER.len()..]).is_some_and(|values| self.replace(values, |_| {}))
+        Self::read_controls(&bytes[HEADER.len()..]).is_some_and(|values| self.replace(&values, |_| {}))
     }
 }

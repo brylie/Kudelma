@@ -75,9 +75,11 @@ impl Shared {
         (before == self.revision.load(Acquire)).then_some(values)
     }
 
-    /// Publish all controls and the associated graph at one revision.
+    /// Publish the supplied controls and the associated graph at one revision.
+    /// Browsing only supplies the macro prefix. Concurrent automation of
+    /// the trailing output controls keeps its own atomic writes.
     /// No host or stream callback runs while the revision is odd.
-    pub(crate) fn replace(&self, values: Params, publish: impl FnOnce(u64)) -> bool {
+    pub(crate) fn replace(&self, values: &[f64], publish: impl FnOnce(u64)) -> bool {
         let rev = self.revision.load(Acquire);
         if rev & 1 != 0
             || self

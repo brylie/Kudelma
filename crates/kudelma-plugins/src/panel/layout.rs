@@ -11,6 +11,7 @@ pub(super) const PEDAL_START: i32 = 613;
 pub(super) const TRAVEL: i32 = 193;
 
 /// A half-open rectangle in the editor's unscaled coordinate system.
+#[repr(C)]
 #[derive(Clone, Copy)]
 pub(super) struct Rect {
     pub x: i32,
