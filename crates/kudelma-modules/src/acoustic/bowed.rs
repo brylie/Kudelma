@@ -10,7 +10,7 @@ use kudelma_core::{
 use kudelma_dsp::bowed::Bowed;
 
 use super::bowing::{self, CONTROLS, DISPLAYS, INPUTS, OUT, PLAYER, Player, starts};
-use super::{OCTAVE, StringLayout, bounded};
+use super::{OCTAVE, Rest, StringLayout, bounded};
 use crate::osc::stream_channel;
 use crate::rand::{Streams, seed_from, seed_param};
 
@@ -255,6 +255,7 @@ struct BowedString {
     channel: usize,
     /// How far the hand swings, in cents, as last set.
     vibrato: f32,
+    rest: Rest,
 }
 
 impl BowedString {
@@ -285,6 +286,7 @@ impl BowedString {
             active: seed,
             channel: 0,
             vibrato: NATURAL_VIBRATO,
+            rest: Rest::new(config.sample_rate),
         }
     }
 
@@ -310,6 +312,7 @@ impl Module for BowedString {
         self.active = other.active;
         self.channel = other.channel;
         self.vibrato = other.vibrato;
+        self.rest = other.rest;
         true
     }
 
@@ -323,7 +326,17 @@ impl Module for BowedString {
         let vibrato = self.layout.read(io, Self::VIBRATO);
         let octave = self.layout.read(io, Self::OCTAVE);
         let (inputs, [out, bow, turn]) = io.split::<{ INPUTS.len() }, 3>();
+        let [_, gate, _, arm] = inputs;
         for i in 0..out.len() {
+            if self.rest.is_on() {
+                if self.player.rests(gate[i], arm[i]) {
+                    out[i] = 0.0;
+                    bow[i] = self.string.used();
+                    turn[i] = trigger(false);
+                    continue;
+                }
+                self.rest.wake();
+            }
             let next = seed.map_or(i, self.seed, seed_from);
             let (mut settings, play) = self.player.tick(i, &params, &octave, &inputs);
             settings.vibrato = bounded(&PARAMS[Self::VIBRATO], vibrato.at_or(i, self.vibrato));
@@ -331,6 +344,7 @@ impl Module for BowedString {
                 self.reseed(next);
             }
             out[i] = self.string.tick(&settings, play);
+            self.rest.hear(out[i], play.gate);
             bow[i] = self.string.used();
             turn[i] = trigger(self.string.turned());
         }
@@ -339,6 +353,7 @@ impl Module for BowedString {
     fn set_param(&mut self, index: usize, value: f32) {
         let index = self.layout.player(index);
         let value = bounded(&BOWED_STRING.params[index], value);
+        self.rest.wake();
         if index == Self::SEED {
             self.seed = seed_from(value);
         } else if index == Self::VIBRATO {
@@ -367,6 +382,7 @@ impl Module for BowedString {
         self.string
             .reset(self.streams.word(self.active, self.channel, 0).max(1));
         self.player.reset();
+        self.rest.wake();
     }
 }
 

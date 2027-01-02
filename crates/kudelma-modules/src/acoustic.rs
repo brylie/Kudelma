@@ -11,6 +11,7 @@ mod hand;
 #[cfg(test)]
 mod playing;
 mod plucked;
+mod rest;
 mod section;
 mod shaker;
 mod wind;
@@ -50,6 +51,7 @@ pub(crate) use wind::{
 };
 
 use crate::time::MappedKnob;
+use rest::Rest;
 
 /// Every module of this set.
 pub(crate) const MODULES: &[&ModuleDescriptor] = &[

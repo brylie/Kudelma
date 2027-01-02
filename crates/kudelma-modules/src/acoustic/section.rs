@@ -9,7 +9,7 @@ use kudelma_core::{
 use kudelma_dsp::bowed::section::{SEEDS, Section, Settings};
 
 use super::bowing::{self, CONTROLS, DISPLAYS, INPUTS, OUT, PLAYER, Player, share, starts};
-use super::{GLIDE, Knobs, OCTAVE, bounded};
+use super::{GLIDE, Knobs, OCTAVE, Rest, bounded};
 use crate::osc::stream_channel;
 use crate::rand::{Streams, seed_from, seed_param};
 
@@ -208,6 +208,10 @@ fn words_for(seed: u32, channel: usize) -> [u32; SEEDS] {
     core::array::from_fn(|lane| SECTION_STREAMS.word(seed, channel, lane as u32))
 }
 
+/// How long silence counts for the lean of the next note, in seconds. A section that
+/// rests does not count, so it waits this long first.
+const LEAN_COUNTS: f32 = 0.75;
+
 /// State for `core.acoustic.string-section`.
 struct StringSection {
     section: Section,
@@ -219,6 +223,9 @@ struct StringSection {
     seed: u32,
     active: u32,
     channel: usize,
+    rest: Rest,
+    /// How many played in the last sample.
+    count: u8,
 }
 
 impl StringSection {
@@ -246,6 +253,8 @@ impl StringSection {
             seed,
             active: seed,
             channel: 0,
+            rest: Rest::after(LEAN_COUNTS, config.sample_rate),
+            count: count_of(default(Self::PLAYERS)),
         }
     }
 
@@ -272,6 +281,8 @@ impl Module for StringSection {
         self.seed = other.seed;
         self.active = other.active;
         self.channel = other.channel;
+        self.rest = other.rest;
+        self.count = other.count;
         true
     }
 
@@ -287,7 +298,18 @@ impl Module for StringSection {
         let octave = io.param(Self::OCTAVE);
         let (inputs, [out]) = io.split::<{ INPUTS.len() }, 1>();
         let read = |index: usize, value: f32| bounded(&STRING_SECTION.params[index], value);
+        let [_, gate, _, arm] = inputs;
         for (i, out) in out.iter_mut().enumerate() {
+            let count = count_of(read(Self::PLAYERS, players.at_or(i, self.players)));
+            if self.rest.is_on() {
+                // Who joins needs some samples to sit down before the next note.
+                if count == self.count && self.player.rests(gate[i], arm[i]) {
+                    *out = 0.0;
+                    continue;
+                }
+                self.rest.wake();
+            }
+            self.count = count;
             let next = seed.map_or(i, self.seed, seed_from);
             let (each, play) = self.player.tick(i, &params, &octave, &inputs);
             if next != self.active && (self.section.is_new() || starts(&play, self.section.leader())) {
@@ -296,18 +318,20 @@ impl Module for StringSection {
             let [own_difference, own_vibrato, own_wander, own_lean] = self.knobs.tick();
             let settings = Settings {
                 each,
-                players: usize::from(count_of(read(Self::PLAYERS, players.at_or(i, self.players)))),
+                players: usize::from(count),
                 difference: read(Self::DIFFERENCE, difference.at_or(i, own_difference)),
                 vibrato: read(Self::VIBRATO, vibrato.at_or(i, own_vibrato)),
                 wander: read(Self::WANDER, wander.at_or(i, own_wander)),
                 lean: read(Self::LEAN, lean.at_or(i, own_lean)),
             };
             *out = self.section.tick(&settings, play);
+            self.rest.hear(*out, play.gate);
         }
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
         let value = bounded(&STRING_SECTION.params[index], value);
+        self.rest.wake();
         match index {
             Self::PLAYERS => self.players = value,
             Self::SEED => self.seed = seed_from(value),
@@ -339,6 +363,7 @@ impl Module for StringSection {
         self.section.reset(&words_for(self.active, self.channel));
         self.player.reset();
         self.knobs.settle();
+        self.rest.wake();
     }
 }
 

@@ -217,6 +217,12 @@ What the player sees.
 
 30. **The compile report lists the width of every output,** voices and sides, so the canvas and the inspector can show it ([stereo](stereo.md), rule 19).
 
+34. **A voice that has rung out does no work, in the instruments with a pitch that ring or are blown.** These are the strings, the bars and bells, and the winds of the [acoustic modules](physical-instruments.md). Once the voice's key is up and its sound has stayed under -140 dB below full scale for half a second, it rests: it plays exact silence and its state stands still. The next note wakes it on that note's own sample. *Why:* a physical model costs as much in silence as in a note, and most of a source's eight voices have no note most of the time. *Why -140 dB:* it is about the smallest step of a 24-bit recording. A model takes far longer to reach exact zero, up to half a minute on a low string, so a voice in use would hardly ever rest. *Why half a second:* a wave passes through zero, so one quiet sample says nothing. And a wind player who breathes in needs up to 0.36 s before the lungs are full. A String Section waits 0.75 s: it leans by the gap since its last note, which counts up to that long.
+    - **Slow chance movements wait too.** The drift of a player's hand and breath, and the phase of a vibrato or a tremolo, stop while the voice rests and go on with the next note. So a note after a rest differs a little from the one a running voice would have played, as two notes of a player do. The same patch and input still give the same output, at every block size.
+    - **What moves without a note goes on.** The motor of the Vibraphone turns, so a Vibraphone does not rest. An Arm that moves wakes a bowed string. With a cable in Lungs a wind does not rest, as Breath follows the cable.
+    - **Turning a control wakes the voice** for at least half a second, so a control that glides arrives before the next note.
+    - **Drums, cymbals, and the Shaker** do not use this rule. A drum already stops its model at the end of its Decay. A cymbal and a shaker can sound from a pedal or a hand that moves.
+
 ## Voice modules (M2)
 
 The [rules for M2 modules](p2-modules.md#rules-for-all-modules-here) apply.
@@ -795,6 +801,10 @@ Voice modules:
 - [x] Voice merge with a stereo `in`: its `gate` output has two equal sides (test).
 - [x] Note input in Legato gives the same output as a mono note input on every reference render of one (reference tests).
 - [x] No module in the registry has a parameter named `voices`, and every source starts in Poly (`every_source_starts_in_poly_and_no_module_counts_voices`).
+- [x] A released note fades under -140 dB and then the voice plays exact silence, and the next note is as loud as the first, in each kind of instrument that rests (`a_note_that_rang_out_ends`).
+- [x] Over 24 notes, those after a rest start as loud as those of a voice that goes on running, within 5%, and still vary from one to the next (`a_note_after_a_rest_starts_as_after_silence`). So do those of a String Section with a full Lean (`a_section_leans_after_a_rest`), which counts the whole gap before it rests (`a_section_counts_the_gap_before_it_rests`).
+- [x] An instrument that goes to rest and wakes plays the same bits at block sizes 1, 77, and 512 (`rest_is_the_same_at_every_block_size`).
+- [x] An Arm wakes a bowed string, Breath follows its cable with no note, and the Vibraphone's motor turns on (`an_arm_wakes_a_bowed_string`, `breath_follows_its_cable_with_no_note`, `a_vibraphone_motor_turns_with_no_note`).
 - [x] No tile, panel, or hover text shows a voice that has no note, or how many there could be (`the_spoken_line_names_the_held_notes`, `a_played_chord_shows_its_notes`, `the_polysynth_says_what_is_polyphonic`).
 - [x] MIDI Note into an instrument into Audio Out, with nothing set, sounds all three notes of a chord (`a_chord_sounds_with_nothing_set`).
 - [x] An arpeggio into a Harp: each note rings on until the ninth takes the voice that started first (`harp_notes_ring_on_until_the_ninth`).
