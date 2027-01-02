@@ -2,6 +2,7 @@
 //! modes with a finite contact pulse. See OpenStax, University Physics I,
 //! §15.5 (2016), and the force model in [`crate::ring::Mallet`].
 //!
+//! See [how a high tone emerges as the bell fades](https://github.com/brylie/Kudelma/blob/main/docs/learn/how-struck-things-ring.md#a-rising-tone-in-a-fading-note).
 //! The recorded strikes, individual fits and limits of the model are in
 //! docs/research/2027-01-02-wood-and-metal.md.
 
@@ -261,7 +262,7 @@ pub struct Body {
 }
 
 impl Body {
-    /// An instrument at rest.
+    /// An instrument at rest. The sample rate in Hz must be finite and positive.
     #[inline]
     #[must_use]
     pub fn new(rate: f32) -> Self {
@@ -276,28 +277,37 @@ impl Body {
         }
     }
 
-    /// Change the stream for the stick contact without cutting the note.
+    /// Choose a nonzero seed for the stick contact without cutting the note.
     #[inline]
     pub fn reseed(&mut self, seed: u32) {
         debug_assert_ne!(seed, 0);
         self.contact.seed = seed;
     }
 
-    /// Silence the contact and all modes.
+    /// Return to the initial state, including the default noise seed.
     #[inline]
     pub fn reset(&mut self) {
-        let seed = self.contact.seed;
         *self = Self::new(self.rate);
+    }
+
+    /// End a stroke without restarting the stick noise on the next hit.
+    #[inline]
+    pub fn silence(&mut self) {
+        let seed = self.contact.seed;
+        self.reset();
         self.reseed(seed);
     }
 
     /// Carry the audible fraction of a stroke into a fresh envelope.
+    /// The gain ranges from zero to one inclusive.
     #[inline]
     pub fn attenuate(&mut self, gain: f32) {
         debug_assert!((0.0..=1.0).contains(&gain));
         self.ring.attenuate(gain);
     }
 
+    /// The frequency in Hz must be finite and positive. Velocity, hardness,
+    /// position and mute each range from zero to one inclusive.
     /// Changes to the strike point and touch affect the incoming force
     /// alone. A new gain on the ringing motion would click.
     #[inline]

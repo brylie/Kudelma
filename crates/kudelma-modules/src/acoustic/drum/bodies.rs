@@ -245,7 +245,7 @@ impl Body for Struck {
         self.body.attenuate(gain);
     }
     fn silence(&mut self) {
-        self.body.reset();
+        self.body.silence();
     }
     fn play(&mut self, p: &[f32], _: Option<f32>, hit: Option<Stroke>) -> f32 {
         use percussion::Voice;

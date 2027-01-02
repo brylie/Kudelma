@@ -94,17 +94,19 @@ covers an octave either side of its starting value. Hardness runs from
 | Claves | claves | 2000 | 0.35 | Pair selects I or II. I starts selected. Tune sets the main tone of I. II sounds higher at 2352/2000 times that pitch. |
 | Woodblock | woodblock | 1390 | 0.35 | Position moves from edge to centre. It starts halfway. |
 
-A cable can change Bell, Pair or Position between strokes. Each agogô
-bell has its own ringing modes and envelope. Striking one leaves the
-other free to ring. Claves plays one pair at a time. On Cowbell,
+Assign a modulation source to Bell, Pair or Position to change it
+between strokes. Each agogô bell has its own ringing modes and
+envelope. Striking one leaves the other free to ring.
+Claves plays one pair at a time. On Cowbell,
 Mute changes the balance of the next hit and can stop a ringing note.
 Opening Mute again cannot bring back the energy lost. On Woodblock
 a centre hit brings out the hollow low tone.
 
 A short mallet pulse drives eight main modes per body. High and
 Cowbell add two pairs of modes whose responses start in opposition.
-As the faster one dies away, its partner becomes audible. A strong
-hit excites less of this late ring on High. Mute reduces it on Cowbell. The modes
+As the faster one dies away,
+[its partner becomes audible](../learn/how-struck-things-ring.md#a-rising-tone-in-a-fading-note).
+A strong hit excites less of this late ring on High. Mute reduces it on Cowbell. The modes
 follow OpenStax, University Physics I, §15.5 (2016). A harder strike
 shortens the pulse. Each body has its own frequencies and decay times
 fitted to VCSL strikes (2027). On wood, the high agogô and a stopped

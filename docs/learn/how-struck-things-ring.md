@@ -54,6 +54,8 @@ Try **Ring** at 3 for a long tail. While the drum rings, turn up **Damp**. A han
 
 Play the high bell on [Agogô](../modules/core.acoustic.agogo.md) at a third of full **Velocity**. Listen for a high ringing tone that comes forward as the lower note fades. Two motions at the same frequency start by working against each other. One fades faster, so for a moment you hear more as the two cancel less. Play at full strength and compare.
 
+The [wood and metal percussion specification](../design/drum.md#wood-and-metal-percussion) describes how the controls shape the stroke. The [percussion code](https://github.com/brylie/Kudelma/blob/main/crates/kudelma-dsp/src/percussion.rs) shows how the two motions combine.
+
 ## Where the stick lands
 
 Try [Woodblock](../modules/core.acoustic.woodblock.md) with **Variation** at zero. The two strongest vibrations start in opposite directions. As one moves a little faster, they start to add together. Listen for a hollow swell just after contact. Move **Position** towards the edge. The stick now puts more energy into the high, short tones.

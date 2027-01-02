@@ -127,9 +127,25 @@ fn upper_modes_are_removed_and_reset_forgets_the_stick() {
         body.strike(Strike { hz: s.hz * 2.0, ..s }, 0.0);
         assert_eq!(body.ring.height(7), 0.0);
         body.reset();
-        assert!(body.ring.is_still());
+        assert_eq!(body, Body::new(rate));
         assert_eq!(body.tick(0.0), 0.0);
     }
+}
+
+/// Ending a stroke clears all motion but keeps the next noise draw.
+#[test]
+fn silence_keeps_the_contact_stream_at_its_current_position() {
+    let mut body = Body::new(RATE);
+    body.reseed(11537);
+    body.strike(strike(Voice::Claves), 0.0);
+    for _ in 0..48 {
+        body.tick(0.0);
+    }
+    let mut expected = Body::new(RATE);
+    assert_ne!(body.contact.seed, 11537);
+    expected.reseed(body.contact.seed);
+    body.silence();
+    assert_eq!(body, expected);
 }
 
 /// A rapid roll stays finite and a long silence leaves exact zero.
@@ -163,7 +179,7 @@ fn the_stick_attack_has_a_seeded_contact() {
             body.strike(strike(voice), mute);
             let audio: Vec<_> = (0..67200).map(|_| body.tick(mute)).collect();
             body.reset();
-            assert_eq!(body.tick(0.0), 0.0);
+            assert_eq!(body, Body::new(RATE));
             audio
         };
         let a = render(1);
