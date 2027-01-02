@@ -1,15 +1,32 @@
 //! The knobs of the acoustic modules, turned while something else moves them too.
 
 use kudelma_core::{
-    Controller, EngineConfig, EngineParts, ModuleDescriptor, ModuleId, OutputSafety, create_engine, input, output,
-    param,
+    Controller, EngineConfig, EngineParts, ModuleDescriptor, ModuleId, OutputSafety, Registry, create_engine, input,
+    output, param,
 };
 use kudelma_modules::{acoustic, io, lfo::LFO, register_all, test_modules};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// Samples from the start of the note to the turn, and from there to the end.
 const BEFORE: usize = 12_000;
 const AFTER: usize = 4800;
+
+/// Each render gets a fresh engine. Only the immutable module descriptions
+/// are shared across the hundreds of knob turns.
+fn acoustic_engine() -> EngineParts {
+    static REGISTRY: OnceLock<Arc<Registry>> = OnceLock::new();
+    let registry = REGISTRY.get_or_init(|| {
+        let mut registry = Registry::new();
+        register_all(&mut registry).expect("built-ins");
+        test_modules::register(&mut registry).expect("test modules");
+        Arc::new(registry)
+    });
+    let config = EngineConfig {
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(48_000.0)
+    };
+    create_engine(Arc::clone(registry), config)
+}
 
 /// A source that stands still at `level`.
 fn steady(controller: &mut Controller, level: f32) -> ModuleId {
@@ -40,14 +57,7 @@ fn bend(sound: &[f32]) -> f32 {
 /// The largest bend after the knob at `index` goes from `from` to `to` in a held note
 /// of `descriptor`, while the knob is modulated too.
 fn turned(descriptor: &'static ModuleDescriptor, index: usize, from: f32, to: f32) -> f32 {
-    let mut registry = kudelma_core::Registry::new();
-    register_all(&mut registry).expect("built-ins");
-    test_modules::register(&mut registry).expect("test modules");
-    let config = EngineConfig {
-        output_safety: OutputSafety::Off,
-        ..EngineConfig::with_sample_rate(48_000.0)
-    };
-    let mut parts = create_engine(Arc::new(registry), config);
+    let mut parts = acoustic_engine();
     let knob = descriptor.param_keys().nth(index).expect("a parameter");
     #[expect(clippy::disallowed_methods, reason = "the module is one of a list")]
     let (gate, out) = (descriptor.input_key("gate"), descriptor.output_key("out"));
@@ -153,8 +163,10 @@ fn check_turns(descriptors: &[&'static ModuleDescriptor]) -> usize {
                 continue;
             }
             seen += 1;
-            for (from, to) in [(spec.default, spec.min), (spec.default, spec.max)] {
-                let mut still = turned(descriptor, index, from, from).max(turned(descriptor, index, to, to));
+            let from = spec.default;
+            let at_default = turned(descriptor, index, from, from);
+            for to in [spec.min, spec.max] {
+                let mut still = at_default.max(turned(descriptor, index, to, to));
                 if spec.name == "pressure" && to > 1.0 {
                     // A reed shuts at the high end. On the way there
                     // the wave has sharper bends than at either end.
@@ -183,14 +195,7 @@ fn with_moving_seed(descriptor: &'static ModuleDescriptor, gate: f32, arm: f32, 
 
 /// The same, with the Seed at `at` before the LFO moves it.
 fn with_seed(descriptor: &'static ModuleDescriptor, at: f32, gate: f32, arm: f32, rate: f32) -> Vec<f32> {
-    let mut registry = kudelma_core::Registry::new();
-    register_all(&mut registry).expect("built-ins");
-    test_modules::register(&mut registry).expect("test modules");
-    let config = EngineConfig {
-        output_safety: OutputSafety::Off,
-        ..EngineConfig::with_sample_rate(48_000.0)
-    };
-    let mut parts = create_engine(Arc::new(registry), config);
+    let mut parts = acoustic_engine();
     #[expect(clippy::disallowed_methods, reason = "the module is one of a list")]
     let (gate_in, arm_in, out, seed) = (
         descriptor.input_key("gate"),
