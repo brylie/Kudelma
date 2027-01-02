@@ -1,8 +1,5 @@
 //! Both the renderer and pointer hit testing use these logical coordinates.
-use crate::{
-    keyboard::{FIRST, VOICES},
-    state::*,
-};
+use crate::{FIRST, VOICES, state::*};
 
 pub(super) const WIDTH: i32 = 832;
 pub(super) const HEIGHT: i32 = 462;
@@ -37,6 +34,11 @@ impl Rect {
 /// A button chooses one setting or performs an action. A slider owns one gesture.
 #[derive(Clone, Copy)]
 pub(super) enum Control {
+    #[cfg(feature = "patch-player")]
+    Library,
+    #[cfg(feature = "patch-player")]
+    Open,
+    #[cfg(not(feature = "patch-player"))]
     Select(usize, bool, &'static str),
     Reset,
     Silence,
@@ -47,6 +49,7 @@ pub(super) enum Control {
 use Control::*;
 
 /// The table order also defines Tab navigation and the Reset targets.
+#[cfg(not(feature = "patch-player"))]
 pub(super) const CONTROLS: [(Rect, Control); 15] = [
     (rect(26, 109, 78, 31), Select(MODEL, false, "Grand")),
     (rect(106, 109, 78, 31), Select(MODEL, true, "Upright")),
@@ -64,6 +67,36 @@ pub(super) const CONTROLS: [(Rect, Control); 15] = [
     (rect(604, 169, 211, 49), Slider(DAMPER)),
     (rect(604, 226, 211, 49), Slider(SOFT)),
 ];
+
+/// Eight stable slots followed by the instrument's own output level.
+#[cfg(feature = "patch-player")]
+pub(super) const CONTROLS: [(Rect, Control); 5 + MACROS + 1] = {
+    let mut list = [(rect(0, 0, 0, 0), Reset); 5 + MACROS + 1];
+    list[0] = (rect(432, 17, 83, 30), Library);
+    list[1] = (rect(521, 17, 85, 30), Open);
+    list[2] = (rect(619, 17, 58, 30), Reset);
+    list[3] = (rect(681, 17, 64, 30), Silence);
+    list[4] = (rect(749, 17, 65, 30), Bypass);
+    let mut i = 0;
+    while i <= LEVEL {
+        list[5 + i] = (rect(11 + 90 * i as i32, 167, 90, 112), Slider(i));
+        i += 1;
+    }
+    list
+};
+
+/// Only Pianos has two horizontal pedal sliders.
+pub(super) fn horizontal(id: usize) -> bool {
+    #[cfg(not(feature = "patch-player"))]
+    {
+        matches!(id, DAMPER | SOFT)
+    }
+    #[cfg(feature = "patch-player")]
+    {
+        let _ = id;
+        false
+    }
+}
 
 /// Black keys sit above the neighbouring white keys in both drawing and input.
 pub(super) const fn black(note: usize) -> bool {

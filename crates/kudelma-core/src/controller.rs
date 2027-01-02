@@ -785,6 +785,7 @@ mod displays;
 mod midi;
 mod modules;
 mod params;
+pub use params::HostControl;
 mod scenes;
 mod transport;
 mod wavetables;

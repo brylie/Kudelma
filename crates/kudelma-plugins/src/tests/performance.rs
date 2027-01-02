@@ -234,9 +234,9 @@ fn the_pitch_wheel_moves_the_fading_blow_too() {
                 kp_begin(&mut e, &s);
                 match frame {
                     0 => kp_note(&mut e, &s, ON, 57, 0, 1, 1.),
-                    3840 => kp_controller(&mut e, &s, 128, wheel),
+                    3840 => kp_controller(&mut e, &s, 128, wheel, 0),
                     4800 => kp_note(&mut e, &s, ON, 57, 0, 2, 0.08),
-                    5280 => kp_controller(&mut e, &s, 128, 1.),
+                    5280 => kp_controller(&mut e, &s, 128, 1., 0),
                     _ => {}
                 }
                 let audio = e.render(&s, 480);

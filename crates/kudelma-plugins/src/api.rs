@@ -2,9 +2,9 @@
 //! All references are non-null. Each engine has exactly one caller at a time.
 //! C++ must copy the returned samples before calling that engine again.
 use crate::{
-    engine::{Engine, Event},
+    engine::Engine,
     parameter,
-    state::{BYTES, DEFAULT, Shared, stepped},
+    state::{DEFAULT, Shared, stepped},
 };
 use std::ffi::{CStr, c_char, c_void};
 
@@ -48,7 +48,7 @@ pub(crate) extern "C" fn kp_set(s: &Shared, id: u32, value: f64) -> bool {
 // SAFETY: this symbol is unique to the private Kudelma bridge ABI.
 #[unsafe(no_mangle)]
 pub(crate) extern "C" fn kp_name(id: u32) -> *const c_char {
-    parameter::NAMES.get(id as usize).copied().unwrap_or(c"").as_ptr()
+    crate::state::NAMES.get(id as usize).copied().unwrap_or(c"").as_ptr()
 }
 
 /// Match host step counts to the exact controls quantised by Shared.
@@ -111,20 +111,17 @@ type Step = unsafe extern "C" fn(*mut c_void, *mut u8, i32) -> i64;
 // SAFETY: this symbol belongs only to Kudelma's private bridge.
 #[unsafe(no_mangle)]
 pub(crate) unsafe extern "C" fn kp_stream(state: &Shared, load: bool, context: *mut c_void, step: Step) -> bool {
-    let mut bytes = [0; BYTES];
-    if !load && !state.save(&mut bytes) {
-        return false;
-    }
-    let mut tail = &mut bytes[..];
-    while !tail.is_empty() {
-        // SAFETY: the live closure gets only the remaining, exclusively borrowed slice.
-        let n = unsafe { step(context, tail.as_mut_ptr(), tail.len() as i32) };
-        if n <= 0 || n > tail.len() as i64 {
-            return false;
+    state.transfer(load, |mut tail| {
+        while !tail.is_empty() {
+            // SAFETY: the live closure gets only the remaining, exclusively borrowed slice.
+            let n = unsafe { step(context, tail.as_mut_ptr(), tail.len() as i32) };
+            if n <= 0 || n > tail.len() as i64 {
+                return false;
+            }
+            tail = &mut tail[n as usize..];
         }
-        tail = &mut tail[n as usize..];
-    }
-    !load || state.load(&bytes)
+        true
+    })
 }
 
 /// Send a local key from the editor without touching the audio object.
@@ -158,11 +155,11 @@ pub(crate) extern "C" fn kp_pedal(s: &Shared, index: u32) -> f32 {
 /// Prepare a particular instance and sample rate on the control thread.
 // SAFETY: this symbol is unique to the private Kudelma bridge ABI.
 #[unsafe(no_mangle)]
-pub(crate) extern "C" fn kp_activate(rate: f64) -> *mut Engine {
+pub(crate) extern "C" fn kp_activate(s: &Shared, rate: f64) -> *mut Engine {
     if !(1000.0..=1536000.0).contains(&rate) {
         return std::ptr::null_mut();
     }
-    Box::into_raw(Box::new(Engine::new(rate as f32)))
+    Engine::activate(s, rate as f32).map_or(std::ptr::null_mut(), |engine| Box::into_raw(Box::new(engine)))
 }
 
 /// Give back the buffers after the last block.
@@ -185,6 +182,19 @@ pub(crate) extern "C" fn kp_reset(e: &mut Engine, s: &Shared) {
 #[unsafe(no_mangle)]
 pub(crate) extern "C" fn kp_begin(e: &mut Engine, s: &Shared) {
     e.begin(s)
+}
+
+pub(crate) const ON: i16 = 1;
+pub(crate) const OFF: i16 = 0;
+
+/// A host note. Release and choke can include wildcard address fields.
+#[derive(Clone, Copy)]
+pub(crate) struct Event {
+    pub(crate) kind: i16,
+    pub(crate) key: i16,
+    pub(crate) channel: i16,
+    pub(crate) id: i32,
+    pub(crate) velocity: f32,
 }
 
 /// Play, release or choke one addressed note.
@@ -228,8 +238,8 @@ pub(crate) extern "C" fn kp_motion(e: &Engine) -> bool {
 /// Apply a normalised external controller.
 // SAFETY: this symbol is unique to the private Kudelma bridge ABI.
 #[unsafe(no_mangle)]
-pub(crate) extern "C" fn kp_controller(e: &mut Engine, s: &Shared, id: u16, v: f32) {
-    e.controller(s, id, v)
+pub(crate) extern "C" fn kp_controller(e: &mut Engine, s: &Shared, id: u16, v: f32, channel: u8) {
+    e.channel_control(s, id, v, channel)
 }
 
 /// Render up to 1024 stereo frames, with a fixed plane stride.

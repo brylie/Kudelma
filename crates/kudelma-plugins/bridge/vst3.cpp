@@ -1,6 +1,6 @@
 // Kudelma's implementation of the official MIT VST 3 interfaces.
 // A single component also provides the editor controller and MIDI map.
-#include "piano.hpp"
+#include "instrument.hpp"
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
 #endif
@@ -15,14 +15,19 @@
 #include <pluginterfaces/vst/ivstevents.h>
 #include <pluginterfaces/vst/ivstmidicontrollers.h>
 #include <pluginterfaces/vst/ivstparameterchanges.h>
+#include <pluginterfaces/vst/ivstprocesscontext.h>
 #include <pluginterfaces/vst/vstspeaker.h>
 
 namespace {
-using namespace piano;
+using namespace kudelma;
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
+#ifdef KP_PLAYER
+constexpr TUID uid = INLINE_UID(0x81365D2C, 0x53A64DA5, 0x90D7CA03, 0x7A13204F);
+#else
 constexpr TUID uid = INLINE_UID(0x50A66A9F, 0x4E894F07, 0xBCAE178D, 0x6F1E7F7A);
+#endif
 
 /// All interface IDs come from the SDK headers.
 bool equal(const TUID a, const TUID b) {
@@ -199,8 +204,11 @@ public:
         code = virtualKey(text, code);
         switch (code) {
             case KEY_TAB: action = fine ? Key::previous : Key::next; break;
-            case KEY_LEFT: case KEY_DOWN: action = Key::less; break;
-            case KEY_RIGHT: case KEY_UP: action = Key::more; break;
+            case KEY_LEFT: action = Key::less; break;
+            case KEY_DOWN: action = Key::down; break;
+            case KEY_RIGHT: action = Key::more; break;
+            case KEY_UP: action = Key::up; break;
+            case KEY_ESCAPE: action = Key::cancel; break;
             case KEY_HOME: action = Key::minimum; break;
             case KEY_END: action = Key::maximum; break;
             case KEY_SPACE: case KEY_RETURN: case KEY_ENTER: action = Key::press; break;
@@ -282,12 +290,27 @@ struct Mapping {
     const char *title;
     uint16_t code;
 };
+#ifdef KP_PLAYER
+// One hidden destination per channel and controller. A patch can use any
+// of the 128 CCs. Channel pressure and pitch wheel follow them in the SDK.
+constexpr ParamID total = kudelma::count + 16 * kCountCtrlNumber;
+Mapping mapping(ParamID id) {
+    auto cc = CtrlNumber((id - kudelma::count) % kCountCtrlNumber);
+    if (cc == kPitchBend) return {cc, "Pitch wheel", 128};
+    if (cc == kAfterTouch) return {cc, "Pressure", 129};
+    return {cc, "CC", uint16_t(cc)};
+}
+uint8_t channelOf(ParamID id) { return uint8_t((id - kudelma::count) / kCountCtrlNumber); }
+#else
 constexpr Mapping mappings[] = {
     {64, "MIDI sustain", 64}, {67, "MIDI soft", 67}, {kPitchBend, "Pitch wheel", 128},
     {120, "All sound off", 120}, {121, "Reset controllers", 121}, {123, "All notes off", 123},
     {66, "MIDI sostenuto", 66}
 };
-constexpr ParamID total = piano::count + std::size(mappings);
+constexpr ParamID total = kudelma::count + std::size(mappings);
+Mapping mapping(ParamID id) { return mappings[id - kudelma::count]; }
+uint8_t channelOf(ParamID) { return 0; }
+#endif
 
 /// A bounded cursor over one of the block's host-owned automation queues.
 struct Lane {
@@ -312,24 +335,27 @@ struct Lane {
     /// The previous block's last value lies at sample -1. Interpolate through
     /// consecutive points. Mapped MIDI data and switch changes are steps.
     bool ramp() const {
-        return id < piano::count && !kp_stepped(id) && origin != target;
+        return id < kudelma::count && !kp_stepped(id) && origin != target;
     }
 };
 
 /// One VST3 object implements both halves of a non-distributable instrument.
-class PianoVst final : public Instrument, public IComponent, public IAudioProcessor,
+class VstInstrument final : public Instrument, public IComponent, public IAudioProcessor,
                        public IEditController, public IMidiMapping, public IProcessContextRequirements {
     std::atomic<uint32> refs{1};
     IComponentHandler *handler = nullptr;
     bool initialized = false;
     bool output = true, events = true;
     double requestedRate = 48000.;
+    // Room for all host mappings, off the audio thread's stack. Process only
+    // touches the prefix of lanes the host actually supplied.
+    std::array<Lane, total> lanes{};
 
 public:
 #ifdef __linux__
     Loop context;
 #endif
-    ~PianoVst() override { setComponentHandler(nullptr); }
+    ~VstInstrument() override { setComponentHandler(nullptr); }
 
     /// Every interface hands out the same canonical FUnknown identity.
     tresult PLUGIN_API queryInterface(const TUID iid, void **out) override {
@@ -401,8 +427,10 @@ public:
     tresult PLUGIN_API canProcessSampleSize(int32 size) override {
         return size == kSample32 || size == kSample64 ? kResultTrue : kResultFalse;
     }
-    /// Neither the hammer nor the room requires a tempo, bar or transport clock.
-    uint32 PLUGIN_API getProcessContextRequirements() override { return 0; }
+    /// Only the modular instrument follows the host timeline.
+    uint32 PLUGIN_API getProcessContextRequirements() override {
+        return player ? kNeedTransportState | kNeedTempo | kNeedProjectTimeMusic | kNeedTimeSignature : 0;
+    }
     uint32 PLUGIN_API getLatencySamples() override { return 0; }
     uint32 PLUGIN_API getTailSamples() override { return tail(); }
     tresult PLUGIN_API setupProcessing(ProcessSetup &setup) override {
@@ -435,15 +463,24 @@ public:
         return ok ? kResultOk : kResultFalse;
     }
 
-    /// The first eleven parameters have the same IDs in both formats.
+    /// Public parameters have the same IDs in both formats.
     int32 PLUGIN_API getParameterCount() override { return total; }
     tresult PLUGIN_API getParameterInfo(int32 index, ParameterInfo &info) override {
         if (index < 0 || uint32(index) >= total) return kInvalidArgument;
         ParamID id = uint32(index);
         info = {};
         info.id = id;
-        bool mapped = id >= piano::count;
-        const char *name = mapped ? mappings[id - piano::count].title : kp_name(id);
+        bool mapped = id >= kudelma::count;
+        const char *name = mapped ? mapping(id).title : kp_name(id);
+#ifdef KP_PLAYER
+        char label[48];
+        if (mapped) {
+            auto cc = mapping(id).controller;
+            if (cc < 128) std::snprintf(label, sizeof(label), "Ch %d CC %d", channelOf(id) + 1, int(cc));
+            else std::snprintf(label, sizeof(label), "Ch %d %s", channelOf(id) + 1, name);
+            name = label;
+        }
+#endif
         copy(info.title, name);
         copy(info.shortTitle, name);
         if (!kp_stepped(id)) copy(info.units, "%");
@@ -452,13 +489,13 @@ public:
         info.flags = mapped ? ParameterInfo::kIsHidden | ParameterInfo::kIsReadOnly :
                               ParameterInfo::kCanAutomate;
         if (id == bypass) info.flags |= ParameterInfo::kIsBypass;
-        if (id == model || id == voicing) info.flags |= ParameterInfo::kIsList;
+        if (kp_stepped(id) && id != bypass) info.flags |= ParameterInfo::kIsList;
         return kResultOk;
     }
     tresult PLUGIN_API getParamStringByValue(ParamID id, ParamValue v, String128 text) override {
         if (!text || id >= total) return kInvalidArgument;
         char buf[64];
-        if (!kp_format(id >= piano::count ? uint32(lid) : id, v, buf, sizeof(buf))) return kResultFalse;
+        if (!kp_format(id >= kudelma::count ? uint32(level) : id, v, buf, sizeof(buf))) return kResultFalse;
         auto n = std::strlen(buf);
         if (n && buf[n - 1] == '%') buf[--n] = 0;
         std::copy_n(buf, n + 1, text);
@@ -474,7 +511,7 @@ public:
             ++n;
         }
         if (text[n]) return kResultFalse;
-        return kp_parse(id >= piano::count ? uint32(lid) : id, buf, &v) ? kResultTrue : kResultFalse;
+        return kp_parse(id >= kudelma::count ? uint32(level) : id, buf, &v) ? kResultTrue : kResultFalse;
     }
     ParamValue PLUGIN_API normalizedParamToPlain(ParamID id, ParamValue v) override {
         return kp_stepped(id) ? std::round(v) : v * 100.;
@@ -483,25 +520,31 @@ public:
         return std::clamp(kp_stepped(id) ? std::round(v) : v / 100., 0., 1.);
     }
     ParamValue PLUGIN_API getParamNormalized(ParamID id) override {
-        if (id >= piano::count)
-            return id < total && mappings[id - piano::count].controller == kPitchBend ? 0.5 : 0.;
+        if (id >= kudelma::count)
+            return id < total && mapping(id).controller == kPitchBend ? 0.5 : 0.;
         return kp_get(state, id);
     }
     tresult PLUGIN_API setParamNormalized(ParamID id, ParamValue value) override {
         if (id >= total || !std::isfinite(value)) return kInvalidArgument;
-        if (id < piano::count) kp_set(state, id, value);
+        if (id < kudelma::count) kp_set(state, id, value);
         return kResultOk;
     }
     tresult PLUGIN_API getMidiControllerAssignment(int32 bus, int16 channel, CtrlNumber cc, ParamID &id) override {
         id = kNoParamId;
         if (bus != 0 || channel < 0 || channel >= 16) return kResultFalse;
+#ifdef KP_PLAYER
+        if (cc < 0 || cc >= kCountCtrlNumber) return kResultFalse;
+        id = kudelma::count + ParamID(channel) * kCountCtrlNumber + ParamID(cc);
+        return kResultTrue;
+#else
         for (uint32 i = 0; i < std::size(mappings); ++i) {
             if (mappings[i].controller == cc) {
-                id = piano::count + i;
+                id = kudelma::count + i;
                 return kResultTrue;
             }
         }
         return kResultFalse;
+#endif
     }
     tresult PLUGIN_API setComponentHandler(IComponentHandler *h) override {
         replace(handler, h);
@@ -516,6 +559,20 @@ public:
         return editor;
     }
 
+#ifdef KP_PLAYER
+    /// Opening a file replaces private state and refreshes the host controls.
+    void replaced() override {
+        if (!handler) return;
+        void *ext = nullptr;
+        if (handler->queryInterface(IComponentHandler2_iid, &ext) == kResultOk && ext) {
+            auto *h = static_cast<IComponentHandler2 *>(ext);
+            h->setDirty(true);
+            h->release();
+        }
+        if (handler) handler->restartComponent(kParamValuesChanged);
+    }
+#endif
+
     /// Only main-thread gestures talk to the host's component handler.
     void beginGesture(uint32_t id) override { if (handler) handler->beginEdit(id); }
     void edit(uint32_t id, double v) override {
@@ -526,8 +583,8 @@ public:
 private:
     /// Apply a control at the exact sample requested by the host.
     void apply(ParamID id, double v) {
-        if (id < piano::count) kp_set(state, id, v);
-        else if (engine) kp_controller(engine, state, mappings[id - piano::count].code, float(v));
+        if (id < kudelma::count) kp_set(state, id, v);
+        else if (engine) kp_controller(engine, state, mapping(id).code, float(v), channelOf(id));
     }
 
     /// VST3 notes can overlap at the same pitch. Release by note ID.
@@ -541,12 +598,16 @@ private:
             auto &n = e.noteOff;
             if (n.channel < 0 || n.channel >= 16 || n.pitch < 0 || n.pitch > 127) return;
             kp_note(engine, state, off, n.pitch, n.channel, n.noteId, n.velocity);
+        } else if (player && e.type == Event::kPolyPressureEvent) {
+            auto &n = e.polyPressure;
+            if (n.channel < 0 || n.channel >= 16 || n.pitch < 0 || n.pitch > 127) return;
+            kp_controller(engine, state, uint16_t(130 + n.pitch), n.pressure, uint8_t(n.channel));
         }
     }
 };
 
 /// Merge sorted parameter queues and the event bus with bounded storage.
-tresult PLUGIN_API PianoVst::process(ProcessData &block) {
+tresult PLUGIN_API VstInstrument::process(ProcessData &block) {
     int32 frames = block.numSamples;
     if (frames < 0 || (!engine && frames) ||
         (frames && canProcessSampleSize(block.symbolicSampleSize) != kResultTrue))
@@ -556,15 +617,27 @@ tresult PLUGIN_API PianoVst::process(ProcessData &block) {
     bool write = output && bus && bus->numChannels == 2;
     if (engine) kp_begin(engine, state);
 
-    std::array<Lane, total> lanes{};
+#ifdef KP_PLAYER
+    if (engine) {
+        auto ctx = block.processContext;
+        auto flags = ctx ? ctx->state : 0;
+        bool meter = flags & ProcessContext::kTimeSigValid;
+        kp_transport(engine, ctx != nullptr, (flags & ProcessContext::kPlaying) != 0,
+            (flags & ProcessContext::kTempoValid) ? ctx->tempo : NAN,
+            (flags & ProcessContext::kProjectTimeMusicValid) ? ctx->projectTimeMusic : NAN,
+            meter ? ctx->timeSigNumerator : 0, meter ? ctx->timeSigDenominator : 0, 0.);
+    }
+#endif
+
+    size_t used = 0;
     auto changes = block.inputParameterChanges;
     int32 number = changes ? changes->getParameterCount() : 0;
     for (int32 i = 0; i < number; ++i) {
         auto q = changes->getParameterData(i);
         if (!q) continue;
         auto id = q->getParameterId();
-        if (id >= total) continue;
-        auto &lane = lanes[id];
+        if (id >= total || used == lanes.size()) continue;
+        auto &lane = lanes[used++];
         lane = {};
         lane.id = id;
         lane.queue = q;
@@ -587,7 +660,8 @@ tresult PLUGIN_API PianoVst::process(ProcessData &block) {
     int32 at = 0;
     do {
         int32 end = frames;
-        for (auto &lane : lanes) {
+        for (size_t i = 0; i < used; ++i) {
+            auto &lane = lanes[i];
             while (lane.queue && lane.at <= at) {
                 apply(lane.id, lane.target);
                 lane.previous = lane.at;
@@ -628,9 +702,9 @@ tresult describe(int32 index, Info *info) {
     copy(info->name, product);
     if constexpr (requires { info->vendor; }) {
         copy(info->vendor, brand);
-        copy(info->version, piano::version);
+        copy(info->version, kudelma::version);
         copy(info->sdkVersion, kVstVersionString);
-        copy(info->subCategories, PlugType::kInstrumentPiano);
+        copy(info->subCategories, player ? PlugType::kInstrumentSynth : PlugType::kInstrumentPiano);
     }
     return kResultOk;
 }
@@ -677,7 +751,7 @@ public:
         if (!out) return kInvalidArgument;
         *out = nullptr;
         if (!equal(cid, uid)) return kNoInterface;
-        auto component = new (std::nothrow) PianoVst;
+        auto component = new (std::nothrow) VstInstrument;
         if (!component) return kOutOfMemory;
 #ifdef __linux__
         replace(component->context.host, context.host);

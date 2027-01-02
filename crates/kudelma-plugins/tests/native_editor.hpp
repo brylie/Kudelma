@@ -3,6 +3,10 @@
 using Picture = std::vector<uint32_t>;
 enum class Mouse { down, drag, up };
 
+/// Wait for the bottom row of the requested page. The previous page
+/// may still be visible while X11 copies the window in strips.
+constexpr uint32_t corner(bool library) { return library ? 0x172326 : 0x101719; }
+
 #ifdef __linux__
 struct Parent {
     xcb_connection_t *display = xcb_connect(nullptr, nullptr);
@@ -138,6 +142,7 @@ struct Parent {
         return isolated && Text(isolated) == "1";
     }
 
+#ifndef KP_PLAYER
     /// Only run in a private Xvfb server. Observe the server's real FocusOut
     /// events independently of the editor, including two keyboard transfers.
     template<class Host>
@@ -196,6 +201,7 @@ struct Parent {
         checked(xcb_destroy_window_checked(display,proxy));
         std::puts("X11 pointer focus, keyboard grab, ungrab and real focus loss passed.");
     }
+#endif
 
     /// GetImage requires the entire child to fit on the screen.
     bool fits(uint32_t factor) {
@@ -209,7 +215,7 @@ struct Parent {
     }
 
     template<class Host>
-    Picture read(Host &x, uint32_t factor = 1) {
+    Picture read(Host &x, uint32_t factor = 1, bool library = false) {
         auto w = width * factor, h = height * factor;
         Picture pixels(w * h);
         // The child's connection can still be sending the bottom of the picture.
@@ -221,14 +227,14 @@ struct Parent {
             REQUIRE(image && xcb_get_image_data_length(image) == int(w * h * 4));
             std::memcpy(pixels.data(), xcb_get_image_data(image), pixels.size()*4);
             std::free(image);
-            if ((pixels.back() & 0xffffff) == 0x101719) break;
+            if ((pixels.back() & 0xffffff) == corner(library)) break;
         } while (std::chrono::steady_clock::now() < deadline);
         return pixels;
     }
 };
 #else
 struct Parent {
-    HWND parent = CreateWindowExW(0,L"STATIC",L"Piano host",WS_POPUP,0,0,width,height,
+    HWND parent = CreateWindowExW(0,L"STATIC",L"Kudelma test host",WS_POPUP,0,0,width,height,
                                   nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
     HWND child = nullptr;
     ~Parent() { REQUIRE(DestroyWindow(parent)); }
@@ -281,7 +287,7 @@ struct Parent {
 
     /// WM_PRINTCLIENT exercises the same DIB paint path with a hidden parent.
     template<class Host>
-    Picture read(Host &, uint32_t factor = 1) {
+    Picture read(Host &, uint32_t factor = 1, bool = false) {
         auto w = width * factor, h = height * factor;
         HDC dc = CreateCompatibleDC(nullptr);
         BITMAPINFO info{};
@@ -306,17 +312,20 @@ struct Parent {
 };
 #endif
 
-/// Check that the OS received a painted keyboard and save a local visual check.
-void capture(const Picture &pixels, const char *folder, const std::string &name, uint32_t factor = 1) {
+/// Check that the OS received the expected page and save a visual check.
+void capture(const Picture &pixels, const char *folder, const std::string &name, uint32_t factor = 1,
+             bool library = false) {
     auto w = width * factor, h = height * factor;
-    REQUIRE(pixels.size() == w * h && (pixels.back() & 0xffffff) == 0x101719);
-    REQUIRE((pixels[(390 * w + 23) * factor] & 0xffffff) > 0xcc0000);
+    REQUIRE(pixels.size() == w * h && (pixels.back() & 0xffffff) == corner(library));
+    if (library) REQUIRE((pixels[(100 * w + 25) * factor] & 0xffffff) == 0x38352c);
+    else REQUIRE((pixels[(390 * w + 23) * factor] & 0xffffff) > 0xcc0000);
     std::ofstream out(std::filesystem::path(folder) / (name + ".ppm"),std::ios::binary);
     out << "P6\n" << w << " " << h << "\n255\n";
     for (auto v : pixels) { out.put(char(v >> 16)); out.put(char(v >> 8)); out.put(char(v)); }
     REQUIRE(out.good());
 }
 
+#ifndef KP_PLAYER
 template<class Host>
 void editor(Host &x, const char *folder, const std::string &name, Chunk initial) {
     REQUIRE(x.load(initial));
@@ -453,3 +462,4 @@ void editor(Host &x, const char *folder, const std::string &name, Chunk initial)
     REQUIRE(x.load(initial));
     std::printf("%s editor passed input, automation, painting, close and reopen.\n",name.c_str());
 }
+#endif

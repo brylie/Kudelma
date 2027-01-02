@@ -48,8 +48,8 @@ fn typeface(out: &Path) -> std::io::Result<()> {
                 .build();
             let metrics = font.glyph_metrics(&coords).scale(size);
             writeln!(table, "[")?;
-            for byte in b' '..=b'~' {
-                let id = font.charmap().map(char::from(byte));
+            for symbol in (' '..='~').chain('\u{a0}'..='\u{17f}') {
+                let id = font.charmap().map(symbol);
                 let advance = metrics.advance_width(id);
                 let image = render.render(&mut scaler, id).unwrap_or_default();
                 let p = image.placement;
@@ -72,6 +72,24 @@ fn typeface(out: &Path) -> std::io::Result<()> {
     fs::write(out.join("ink.bin"), ink)
 }
 
+/// Ship the same ordered collection as the desktop patch library.
+/// New files join on the next build. No paths or reads survive at runtime.
+fn library(out: &Path) -> std::io::Result<()> {
+    let dir = Path::new("../../patch-library/patches");
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let mut files = fs::read_dir(dir)?
+        .map(|e| e.map(|f| f.path()))
+        .collect::<Result<Vec<_>, _>>()?;
+    files.sort();
+    let mut table = BufWriter::new(fs::File::create(out.join("library.rs"))?);
+    writeln!(table, "&[")?;
+    for path in files.iter().filter(|p| p.extension().is_some_and(|x| x == "ron")) {
+        writeln!(table, "{:?},", fs::read_to_string(path)?)?;
+    }
+    writeln!(table, "]")?;
+    table.flush()
+}
+
 /// Only the desktop panel and its native Rust tests need these assets.
 fn main() -> std::io::Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
@@ -80,7 +98,11 @@ fn main() -> std::io::Result<()> {
     }
     let dir = env::var_os("OUT_DIR").expect("Cargo output directory");
     let out = Path::new(&dir);
-    artwork(out, "grand")?;
-    artwork(out, "upright")?;
+    if env::var_os("CARGO_FEATURE_PATCH_PLAYER").is_some() {
+        library(out)?;
+    } else {
+        artwork(out, "grand")?;
+        artwork(out, "upright")?;
+    }
     typeface(out)
 }

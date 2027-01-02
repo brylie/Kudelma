@@ -149,7 +149,10 @@ run = "cargo fmt --all --check"
 
 [tasks.clippy]
 description = "Lint, with warnings as errors (lint groups are in Cargo.toml)"
-run = "cargo clippy --workspace --all-targets -- -D warnings"
+run = [
+  "cargo clippy --workspace --all-targets -- -D warnings",
+  "cargo clippy -p kudelma-plugins --all-targets --no-default-features --features patch-player -- -D warnings",
+]
 
 [tasks.test]
 description = "Run every test (debug build, so the no-allocation test is active)"
@@ -278,11 +281,11 @@ description = "Serve the instrument lab: play, see, and measure a sound algorith
 run = "cargo run --release -p kudelma-lab -- serve"
 
 [tasks.plugins-sdk]
-description = "Fetch and verify only the pinned CLAP and VST3 interface headers for the local piano"
+description = "Fetch and verify only the pinned CLAP and VST3 interface headers for native instruments"
 run = "python crates/kudelma-plugins/tools/headers.py --fetch"
 
 [tasks.plugins]
-description = "Build and test the native CLAP and VST3 pianos after plugins-sdk"
+description = "Build and test the native CLAP and VST3 instruments after plugins-sdk"
 run = "python crates/kudelma-plugins/tools/build.py --test"
 
 [tasks.piano-player]

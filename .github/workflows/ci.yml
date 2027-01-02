@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       rust: ${{ steps.reach.outputs.rust }}
-      pianos: ${{ steps.reach.outputs.pianos }}
+      plugins: ${{ steps.reach.outputs.plugins }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -65,7 +65,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             python3 scripts/test_run.py --ci-jobs | tee -a "$GITHUB_OUTPUT"
           else
-            printf 'rust=true\npianos=true\n' | tee -a "$GITHUB_OUTPUT"
+            printf 'rust=true\nplugins=true\n' | tee -a "$GITHUB_OUTPUT"
           fi
 
   # The checks that need no Rust build, in one job so they pay for the
@@ -203,10 +203,10 @@ jobs:
       # Lint groups are configured in the workspace Cargo.toml.
       - name: Clippy
         run: mise run clippy
-      # Cargo checks the Rust controller. Only the native host loads the two
+      # Cargo checks the Rust controller. Only the native host loads the
       # exported binaries and exercises their X11 windows and keyboard focus.
-      - name: Linux piano editors in CLAP and VST3
-        if: ${{ !cancelled() && needs.changes.outputs.pianos == 'true' }}
+      - name: Linux Pianos and Patch Player editors in CLAP and VST3
+        if: ${{ !cancelled() && needs.changes.outputs.plugins == 'true' }}
         env:
           KUDELMA_TEST_X11_FOCUS: "1"
         run: |

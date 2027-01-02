@@ -1,4 +1,4 @@
-"""Build the piano keyboard with the workspace toolchain and target directory."""
+"""Build a selected instrument with the workspace toolchain and target directory."""
 
 import json
 import sys
@@ -11,7 +11,7 @@ BUILD = HOME / "target"
 DIST = BUILD / "dist"
 
 
-def keyboard(*, browser=False):
+def instrument(*, browser=False, patch=False):
     """Ask Cargo for its actual output path, including any external target directory."""
     kind, profile, suffix = ("cdylib", "web", ".wasm") if browser else ("staticlib", "plugins", ".a")
     if not browser and sys.platform == "win32":
@@ -30,6 +30,8 @@ def keyboard(*, browser=False):
         profile,
         "--message-format=json-render-diagnostics",
     ]
+    if patch:
+        command.extend(["--no-default-features", "--features", "patch-player"])
     if browser:
         command.extend(["--target", "wasm32-unknown-unknown"])
     result = subprocess.run(command, cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True)

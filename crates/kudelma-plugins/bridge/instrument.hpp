@@ -1,4 +1,4 @@
-// The format-neutral half of the two Kudelma Pianos adapters.
+// The private Rust interface shared by both native instruments and both formats.
 #pragma once
 
 #include <algorithm>
@@ -11,7 +11,7 @@
 #include <new>
 #include <string_view>
 
-namespace piano {
+namespace kudelma {
 using std::uint32_t;
 using std::int32_t;
 using std::int16_t;
@@ -25,11 +25,22 @@ struct Shared;
 struct Engine;
 constexpr uint32_t first = 21, keys = 88, stride = 1024;
 constexpr int16_t on = 1, off = 0, choke = 2;
+constexpr char brand[] = "Kudelma";
+#ifdef KP_PLAYER
+constexpr bool player = true;
+constexpr char product[] = "Kudelma Patch Player";
+constexpr char identifier[] = "org.kudelma.patch-player";
+constexpr char description[] = "Play Kudelma patches with MIDI, automation and host sync.";
+enum Param : uint32_t { macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, level, bypass, count };
+#else
+constexpr bool player = false;
+constexpr char product[] = "Kudelma Pianos";
+constexpr char identifier[] = "org.kudelma.pianos";
+constexpr char description[] = "A concert grand and an upright with continuous pedals.";
 enum Param : uint32_t {
     model, voicing, lid, hammer, resonance, room, action, damper, soft, level, bypass, count
 };
-constexpr char brand[] = "Kudelma";
-constexpr char product[] = "Kudelma Pianos";
+#endif
 constexpr char version[] = KP_VERSION;
 constexpr char site[] = "https://github.com/brylie/Kudelma";
 constexpr uint32_t width = 832, height = 462;
@@ -50,14 +61,17 @@ void kp_audition(const Shared *, uint32_t, float);
 void kp_panic(const Shared *);
 float kp_held(const Shared *, uint32_t);
 float kp_pedal(const Shared *, uint32_t);
-Engine *kp_activate(double);
+Engine *kp_activate(const Shared *, double);
 void kp_deactivate(Engine *);
 void kp_reset(Engine *, const Shared *);
 void kp_begin(Engine *, const Shared *);
 void kp_note(Engine *, const Shared *, int16_t, int16_t, int16_t, int32_t, float);
 bool kp_alive(const Engine *, uint32_t, int16_t, int32_t);
 bool kp_motion(const Engine *);
-void kp_controller(Engine *, const Shared *, uint16_t, float);
+#ifdef KP_PLAYER
+void kp_transport(Engine *, bool, bool, double, double, uint32_t, uint32_t, double);
+#endif
+void kp_controller(Engine *, const Shared *, uint16_t, float, uint8_t = 0);
 const float *kp_render(Engine *, const Shared *, uint32_t);
 }
 
@@ -88,11 +102,12 @@ struct Surface {
     virtual void edit(uint32_t id, double value) = 0;
     virtual void endGesture(uint32_t id) = 0;
     virtual void wake() {}
+    virtual void replaced() {}
 };
 
 /// VST3 hosts deliver keys through IPlugView. CLAP uses the child window.
 enum class KeySource { host, window };
-enum class Key : uint32_t { next, previous, less, more, minimum, maximum, press };
+enum class Key : uint32_t { next, previous, less, more, minimum, maximum, press, up, down, cancel };
 extern "C" double kp_key_value(Key, uint32_t, double, bool);
 extern "C" double kp_drag(double, double, double, bool);
 
@@ -128,7 +143,7 @@ struct Instrument : Surface {
     /// The host calls this before handing the instance to its audio thread.
     bool activate(double sampleRate) {
         if (engine || !std::isfinite(sampleRate)) return false;
-        engine = kp_activate(sampleRate);
+        engine = kp_activate(state, sampleRate);
         if (!engine) return false;
         rate = sampleRate;
         return true;
@@ -143,9 +158,9 @@ struct Instrument : Surface {
         }
     }
 
-    /// A bass wire can ring for 38 seconds. Leave six 2.14-second room
+    /// A patch can play forever. A bass wire can ring for 38 seconds. Leave six 2.14-second room
     /// decays and a margin for the filters to reach numerical silence.
-    uint32_t tail() const { return uint32_t(std::ceil(rate * 52.)); }
+    uint32_t tail() const { return player ? UINT32_MAX : uint32_t(std::ceil(rate * 52.)); }
 
     /// Advance exactly to the next event. Each chunk has a fixed stereo stride.
     template<class T>
@@ -166,4 +181,4 @@ struct Instrument : Surface {
         return audible;
     }
 };
-} // namespace piano
+} // namespace kudelma

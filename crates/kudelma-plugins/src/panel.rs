@@ -1,16 +1,20 @@
-//! The Linux and Windows editors share one Rust controller and pixel surface.
+//! The native editors share one Rust controller and pixel surface.
 //! Input returns complete edits before the window calls back into the host.
 //! No host call can re-enter a live mutable borrow of the panel.
 use crate::{
-    keyboard::{FIRST, VOICES},
+    FIRST, VOICES,
     parameter::{Key, kp_drag},
     state::*,
 };
 use layout::*;
 
+#[cfg(feature = "patch-player")]
+mod browser;
 mod layout;
 mod paint;
-#[cfg(test)]
+#[cfg(all(test, feature = "patch-player"))]
+mod player_tests;
+#[cfg(all(test, not(feature = "patch-player")))]
 mod tests;
 
 /// One host edit. A toggle carries begin, value and end together.
@@ -31,6 +35,7 @@ struct Changes {
     len: u32,
     wake: bool,
     handled: bool,
+    replaced: bool,
     edits: [Edit; COUNT],
 }
 
@@ -53,11 +58,30 @@ impl Changes {
     }
 
     /// Both mouse presses and keyboard actions reach the same controls.
-    fn activate(&mut self, state: &Shared, control: Control, key: Key, fine: bool) {
+    fn activate(&mut self, panel: &mut Panel, state: &Shared, control: Control, key: Key, fine: bool) {
+        #[cfg(not(feature = "patch-player"))]
+        let _ = panel;
         self.handled = true;
         match control {
-            Control::Slider(id) => self.click(id, key.value(id, state.get(id), fine)),
+            Control::Slider(id) => {
+                if let Some(start) = initial(state, id) {
+                    let v = if key == Key::Press && !horizontal(id) {
+                        start
+                    } else {
+                        key.value(id, state.get(id), fine)
+                    };
+                    self.click(id, v);
+                } else {
+                    self.handled = false;
+                }
+            }
             _ if key != Key::Press => self.handled = false,
+            #[cfg(feature = "patch-player")]
+            Control::Library | Control::Open => {
+                panel.browser.open(matches!(control, Control::Library));
+                panel.drawn = None;
+            }
+            #[cfg(not(feature = "patch-player"))]
             Control::Select(id, second, _) => self.click(id, f64::from(second)),
             Control::Bypass => self.click(BYPASS, f64::from(state.get(BYPASS) < 0.5)),
             Control::Silence => {
@@ -66,12 +90,28 @@ impl Changes {
             }
             Control::Reset => {
                 for (_, target) in CONTROLS {
-                    if let Control::Slider(id) = target {
-                        self.click(id, DEFAULT[id]);
+                    if let Control::Slider(id) = target
+                        && let Some(start) = initial(state, id)
+                    {
+                        self.click(id, start);
                     }
                 }
             }
         }
+    }
+}
+
+/// Unused macro slots do not send gestures or changes.
+fn initial(state: &Shared, id: usize) -> Option<f64> {
+    #[cfg(feature = "patch-player")]
+    {
+        let details = state.session.details()?;
+        (id == LEVEL || id < details.labels.len()).then_some(details.defaults[id])
+    }
+    #[cfg(not(feature = "patch-player"))]
+    {
+        let _ = state;
+        Some(DEFAULT[id])
     }
 }
 
@@ -92,6 +132,10 @@ enum Contact {
 /// Only visible changes require a repaint. A held key has one pressed colour.
 #[derive(PartialEq)]
 struct Snapshot {
+    #[cfg(feature = "patch-player")]
+    details: Option<std::sync::Arc<crate::player::Details>>,
+    #[cfg(feature = "patch-player")]
+    clock: (u32, bool, bool),
     values: Params,
     held: [bool; VOICES],
     pedals: [f32; 3],
@@ -102,6 +146,8 @@ struct Snapshot {
 /// One editor attachment. All calls and all pixel reads occur on the host UI thread.
 #[derive(Default)]
 struct Panel {
+    #[cfg(feature = "patch-player")]
+    browser: browser::Browser,
     contact: Contact,
     focused: bool,
     focus: Option<usize>,
@@ -165,6 +211,10 @@ impl Panel {
 
     /// At the first and last controls the host may continue the Tab sequence.
     fn boundary(&self, key: Key) -> bool {
+        #[cfg(feature = "patch-player")]
+        if self.browser.active() {
+            return false;
+        }
         self.focused
             && matches!(self.contact, Contact::Idle)
             && ((key == Key::Previous && self.focus == Some(0))
@@ -193,15 +243,20 @@ unsafe extern "C" fn kp_panel_delete(panel: *mut Panel) {
 extern "C" fn kp_panel_press(panel: &mut Panel, state: &Shared, x: i32, y: i32, twice: bool) -> Changes {
     let mut reply = panel.release(state);
     panel.focused = true;
+    #[cfg(feature = "patch-player")]
+    if panel.browser.active() {
+        return panel.browser.press(state, x, y);
+    }
     panel.focus = CONTROLS.iter().position(|(area, _)| area.contains(x, y));
     if let Some(i) = panel.focus {
         let (area, control) = CONTROLS[i];
         if let Control::Slider(id) = control {
-            let track = matches!(id, DAMPER | SOFT);
+            let track = horizontal(id);
+            let Some(start) = initial(state, id) else { return reply };
             if twice {
-                reply.click(id, DEFAULT[id]);
+                reply.click(id, start);
             } else if track && y < area.y + 24 {
-                reply.activate(state, control, Key::Press, false);
+                reply.activate(panel, state, control, Key::Press, false);
             } else {
                 panel.contact = Contact::Drag {
                     id,
@@ -212,7 +267,7 @@ extern "C" fn kp_panel_press(panel: &mut Panel, state: &Shared, x: i32, y: i32, 
                 reply.push(id, true, track.then(|| pedal(x)), false);
             }
         } else {
-            reply.activate(state, control, Key::Press, false);
+            reply.activate(panel, state, control, Key::Press, false);
         }
     } else if (KEY_TOP..KEY_TOP + KEY_HEIGHT).contains(&y) {
         panel.contact = Contact::Keys(None);
@@ -235,7 +290,7 @@ extern "C" fn kp_panel_move(panel: &mut Panel, state: &Shared, x: i32, y: i32, f
             y: last_y,
             value,
         } => {
-            let value = if matches!(id, DAMPER | SOFT) {
+            let value = if horizontal(id) {
                 pedal(x)
             } else {
                 kp_drag(
@@ -285,6 +340,13 @@ extern "C" fn kp_panel_key(panel: &mut Panel, state: &Shared, code: u32, fine: b
     if !matches!(panel.contact, Contact::Idle) || panel.boundary(key) {
         return reply;
     }
+    #[cfg(feature = "patch-player")]
+    if panel.browser.active() {
+        return panel.browser.key(state, key);
+    }
+    if key == Key::Cancel {
+        return reply;
+    }
     let focus = panel.focus.filter(|_| panel.focused);
     if matches!(key, Key::Next | Key::Previous) {
         let step = if key == Key::Next { 1 } else { -1 };
@@ -295,7 +357,7 @@ extern "C" fn kp_panel_key(panel: &mut Panel, state: &Shared, code: u32, fine: b
         }
         reply.handled = true;
     } else if let Some(i) = focus {
-        reply.activate(state, CONTROLS[i].1, key, fine);
+        reply.activate(panel, state, CONTROLS[i].1, key, fine);
     }
     reply
 }
@@ -308,7 +370,15 @@ extern "C" fn kp_panel_pixels(panel: &mut Panel, state: &Shared, density: i32) -
     if !matches!(density, 1 | 2) {
         return std::ptr::null();
     }
+    #[cfg(feature = "patch-player")]
+    if panel.browser.active() {
+        return panel.browser.pixels(&mut panel.pixels, density);
+    }
     let next = Snapshot {
+        #[cfg(feature = "patch-player")]
+        details: state.session.details(),
+        #[cfg(feature = "patch-player")]
+        clock: state.session.clock(),
         values: std::array::from_fn(|i| state.get(i)),
         held: std::array::from_fn(|i| state.held(FIRST + i) > 0.),
         pedals: std::array::from_fn(|i| state.pedal(i)),

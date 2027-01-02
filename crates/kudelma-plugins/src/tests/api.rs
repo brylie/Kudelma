@@ -5,13 +5,13 @@ use crate::{api::*, engine::*, keyboard::N, state::*};
 #[test]
 fn the_host_owns_one_engine_per_activation() {
     for rate in [f64::NAN, f64::INFINITY, -1., 999., 1_536_001.] {
-        assert!(kp_activate(rate).is_null());
+        assert!(kp_activate(&Shared::new(), rate).is_null());
     }
     let raw = kp_new();
     // SAFETY: this test is the sole owner until kp_delete below.
     let shared = unsafe { &*raw };
     for rate in [1000., 8000., 44100., 96000.] {
-        let handle = kp_activate(rate);
+        let handle = kp_activate(shared, rate);
         assert!(!handle.is_null());
         // SAFETY: the owner lends the live engine to one thread until kp_deactivate.
         let engine = unsafe { &mut *handle };
@@ -19,7 +19,7 @@ fn the_host_owns_one_engine_per_activation() {
         kp_note(engine, shared, ON, 60, 3, 29, 0.8);
         assert_eq!(kp_held(shared, 60), 0.8);
         assert!(kp_alive(engine, 60, 3, 29));
-        kp_controller(engine, shared, 64, 0.63);
+        kp_controller(engine, shared, 64, 0.63, 0);
         let audio = kp_render(engine, shared, N as u32);
         // SAFETY: both planes contain N samples and no other call can overwrite them.
         let samples = unsafe { std::slice::from_raw_parts(audio, 2 * N) };
@@ -102,8 +102,8 @@ fn bad_addresses_are_ignored() {
     ] {
         kp_note(&mut e, &s, ON, key, channel, id, velocity);
     }
-    kp_controller(&mut e, &s, 64, f32::NAN);
-    kp_controller(&mut e, &s, 999, 1.);
+    kp_controller(&mut e, &s, 64, f32::NAN, 0);
+    kp_controller(&mut e, &s, 999, 1., 0);
     kp_audition(&s, 109, 0.4);
     kp_audition(&s, 60, f32::NAN);
     kp_begin(&mut e, &s);

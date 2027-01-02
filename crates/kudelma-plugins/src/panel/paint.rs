@@ -1,7 +1,11 @@
-//! CPU drawing for the Win32 DIB and X11 ZPixmap. A density of two uses
+//! CPU drawing for native instrument windows. A density of two uses
 //! the original artwork, double-size glyphs and twice the drawing resolution.
 use super::{Snapshot, layout::*};
-use crate::{keyboard::FIRST, parameter::NAMES, state::*};
+use crate::{FIRST, state::*};
+#[cfg(feature = "patch-player")]
+mod player;
+#[cfg(feature = "patch-player")]
+pub(super) use player::{draw, draw_browser};
 use std::fmt::Write;
 
 type Color = u32;
@@ -12,8 +16,11 @@ const RAIL: Color = 0x53605d;
 const DARK: Color = 0x101719;
 const BRONZE: Color = 0xa18455;
 const OPAQUE: Color = 0xff000000;
+#[cfg(not(feature = "patch-player"))]
 const ART: usize = (WIDTH * HERO * 4 * 3) as usize;
+#[cfg(not(feature = "patch-player"))]
 static GRAND: &[u8; ART] = include_bytes!(concat!(env!("OUT_DIR"), "/grand.rgb"));
+#[cfg(not(feature = "patch-player"))]
 static UPRIGHT: &[u8; ART] = include_bytes!(concat!(env!("OUT_DIR"), "/upright.rgb"));
 
 /// Offset into the alpha mask, bearings, dimensions and unrounded advance.
@@ -31,7 +38,7 @@ enum Face {
 }
 use Face::*;
 
-static GLYPHS: [[Glyph; 95]; 10] = include!(concat!(env!("OUT_DIR"), "/glyphs.rs"));
+static GLYPHS: [[Glyph; 319]; 10] = include!(concat!(env!("OUT_DIR"), "/glyphs.rs"));
 static INK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ink.bin"));
 
 /// Blend red and blue in parallel, then green. The weights always sum to 256.
@@ -55,6 +62,7 @@ struct Painter<'a> {
 
 impl Painter<'_> {
     /// At 1x each pixel averages one 2 by 2 square of the original RGB image.
+    #[cfg(not(feature = "patch-player"))]
     fn artwork(&mut self, data: &[u8; ART]) {
         if self.scale == 2 {
             for (dst, &[r, g, b]) in self.pixels.iter_mut().zip(data.as_chunks::<3>().0) {
@@ -110,18 +118,30 @@ impl Painter<'_> {
         }
     }
 
+    /// Atlas order in build.rs skips control codes. Unknown characters
+    /// take one replacement glyph each, regardless of their UTF-8 length.
+    fn glyph(&self, face: Face, ch: char) -> Glyph {
+        let index = match ch {
+            ' '..='~' => ch as usize - 32,
+            '\u{a0}'..='\u{17f}' => ch as usize - 160 + 95,
+            '‘' | '’' => '\'' as usize - 32,
+            '“' | '”' => '"' as usize - 32,
+            '–' | '—' => '-' as usize - 32,
+            _ => '?' as usize - 32,
+        };
+        GLYPHS[face as usize + (self.scale as usize - 1) * 5][index]
+    }
+
     /// Centre from the advances before rounding any glyph to its pixel grid.
     fn text(&mut self, label: &str, x: i32, baseline: i32, face: Face, color: Color, centre: bool) {
-        let atlas = &GLYPHS[face as usize + (self.scale as usize - 1) * 5];
-        let glyph = |b| atlas[(if (32..127).contains(&b) { b } else { b'?' } - 32) as usize];
         let mut pen = (x * self.scale) as f32;
         if centre {
-            for ch in label.bytes() {
-                pen -= glyph(ch).5 / 2.;
+            for ch in label.chars() {
+                pen -= self.glyph(face, ch).5 / 2.;
             }
         }
-        for ch in label.bytes() {
-            let Glyph(mut offset, left, top, w, h, advance) = glyph(ch);
+        for ch in label.chars() {
+            let Glyph(mut offset, left, top, w, h, advance) = self.glyph(face, ch);
             let x = pen.round() as i32 + left;
             for j in 0..h {
                 for i in 0..w {
@@ -230,6 +250,7 @@ impl Painter<'_> {
     }
 
     /// Show saved travel and the live MIDI position separately.
+    #[cfg(not(feature = "patch-player"))]
     fn pedal(&mut self, y: i32, value: f64, live: f32, label: &str, percent: &str, selected: bool) {
         let x = PEDAL_START;
         self.text(label, x, y + 17, Normal, if selected { GOLD } else { IVORY }, false);
@@ -298,6 +319,7 @@ impl Painter<'_> {
     }
 
     /// Draw each control in its hit area, including focus and live pedal travel.
+    #[cfg(not(feature = "patch-player"))]
     fn controls(&mut self, frame: &Snapshot) {
         let v = &frame.values;
         let upright = v[MODEL] >= 0.5;
@@ -407,6 +429,7 @@ impl Painter<'_> {
 }
 
 /// Paint the art, controls and 88 keys in their stacking order.
+#[cfg(not(feature = "patch-player"))]
 pub(super) fn draw(pixels: &mut [Color], frame: &Snapshot) {
     let mut p = Painter {
         pixels,

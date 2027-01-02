@@ -129,6 +129,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Panic](panic.md) | None (builds on [ADR-0001](../adr/0001-lock-free-control-audio-boundary.md) and [ADR-0019](../adr/0019-output-safety-stage.md)) | Agreed, M1 |
 | [Patch library](patch-library.md) | [ADR-0084](../adr/0084-the-patch-library-is-served-as-static-files-from-the-project-site.md), [ADR-0085](../adr/0085-a-patch-credits-where-its-idea-came-from-never-as-author.md), [ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md) | Agreed, M3.5 |
 | [Patch metadata](patch-metadata.md) | [ADR-0023](../adr/0023-patch-licences-spdx-and-creative-commons.md) | Implemented, M2; the library browser's filters M3.5 |
+| [Patch Player](patch-player.md) | [FR-NATIVE-06](../product/requirements.md#14-native-export-native-deferred) | Agreed for a CLAP and VST3 instrument |
 | [Patch upgrades](patch-upgrades.md) | [ADR-0112](../adr/0112-a-patch-counts-its-upgrades.md) | Implemented, 0.2 |
 | [Phaser](phaser.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md), and [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)) | Agreed, M3 |
 | [Phrase Sequencer](phrase-sequencer.md) | [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) | Agreed, M3; the module is built, its tile is not |

@@ -164,17 +164,18 @@ class DocsOnlyTests(unittest.TestCase):
         self.assertTrue(test_run.needs_rust_jobs(None))
         self.assertTrue(test_run.needs_rust_jobs([]))
 
-    def test_piano_host_runs_with_its_inputs(self):
+    def test_plugin_host_runs_with_its_inputs(self):
         """A bridge-only change must compile and exercise both real plug-in formats."""
-        for path in ("crates/kudelma-plugins/bridge/x11.cpp", "crates/kudelma-plugins/src/lib.rs",
+        for path in ("patch-library/patches/subtractive.ron", "crates/kudelma-core/src/engine/host.rs",
+                     "crates/kudelma-plugins/bridge/x11.cpp", "crates/kudelma-plugins/src/lib.rs",
                      "crates/kudelma-plugins/interfaces/sources.sha256", "crates/kudelma-plugins/tests/host.cpp",
                      "crates/kudelma-ui/fonts/inter/InterVariable.ttf", "scripts/package_pianos.py",
                      ".github/workflows/ci.yml", ".github/workflows/release.yml"):
-            self.assertTrue(test_run.needs_piano_host(["README.md", path]), path)
+            self.assertTrue(test_run.needs_plugin_host(["README.md", path]), path)
             self.assertTrue(test_run.needs_rust_jobs([path]), path)
-        self.assertTrue(test_run.needs_piano_host(None))
-        self.assertTrue(test_run.needs_piano_host([]))
-        self.assertFalse(test_run.needs_piano_host(["crates/kudelma-core/src/lib.rs", "docs/dev/commands.md"]))
+        self.assertTrue(test_run.needs_plugin_host(None))
+        self.assertTrue(test_run.needs_plugin_host([]))
+        self.assertFalse(test_run.needs_plugin_host(["crates/kudelma-core/src/lib.rs", "docs/dev/commands.md"]))
 
     def test_the_paths_that_a_source_names(self):
         """Paths from the crate and from the root are found; other text is not."""

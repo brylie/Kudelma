@@ -1,7 +1,7 @@
 // Native Cocoa editor shared by both adapters. All methods run on the main thread.
 #import <AppKit/AppKit.h>
 #include <dlfcn.h>
-#include "piano.hpp"
+#include "instrument.hpp"
 
 // A host may open both formats at the same time. Cocoa class names are global.
 #ifdef KP_CLAP
@@ -15,7 +15,7 @@
 #endif
 
 namespace {
-using namespace piano;
+using namespace kudelma;
 
 constexpr CGFloat hero = 158, keyTop = 296, keyHeight = 134, edge = 16;
 constexpr CGFloat step = (width - 2 * edge) / 52.0;
@@ -556,7 +556,7 @@ void arc(CGFloat x, CGFloat y, CGFloat r, double amount, NSColor *ink) {
 }
 @end
 
-namespace piano {
+namespace kudelma {
 /// Keep the Cocoa object alive between the two explicit host callbacks.
 void *openView(Surface &surface, KeySource) {
     if (!NSThread.isMainThread) return nullptr;
@@ -572,6 +572,7 @@ bool keyView(void *opaque, Key action, bool fine) {
     auto controls = panel.subviews;
     NSResponder *responder = panel.window.firstResponder;
     NSUInteger index = [controls indexOfObjectIdenticalTo:(id)responder];
+    if (action == Key::cancel) return false;
     if (action == Key::next || action == Key::previous) {
         NSInteger step = action == Key::next ? 1 : -1;
         NSInteger start = step > 0 ? -1 : NSInteger(controls.count);
@@ -611,4 +612,4 @@ void showView(void *opaque, bool visible) {
     else [panel endInteraction];
     panel.hidden = !visible;
 }
-} // namespace piano
+} // namespace kudelma

@@ -805,6 +805,11 @@ fn exposed_ranges_overlap_outer_then_inner() {
     let voice = ModulePath::top(2);
     // The Voice's entry: its own range, then the Filter's behind it.
     let exposed = hierarchy.definition_at(&voice).unwrap().exposed[0].clone();
+    let svf = hierarchy.id_at(&voice.child(5), 3).unwrap();
+    assert_eq!(
+        hierarchy.exposed_parameter(controller.graph(), &voice, &exposed),
+        Some((svf, param!(filter::SVF, "cutoff").index()))
+    );
     assert_eq!(hierarchy.exposed_range(&voice, &exposed), Some((100.0, 500.0)));
     assert_eq!(
         hierarchy.exposed_value(controller.graph(), &voice, &exposed),

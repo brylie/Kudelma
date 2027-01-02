@@ -1,32 +1,8 @@
 //! Text and editing rules for host parameters, independent of the host locale.
-use crate::state::{BYPASS, COUNT, DAMPER, DEFAULT, MODEL, SOFT, VOICING};
-use std::ffi::CStr;
+use crate::state::{COUNT, DEFAULT, choices};
+#[cfg(not(feature = "patch-player"))]
+use crate::state::{DAMPER, SOFT};
 use std::io::Write;
-
-/// Stable host names in saved parameter order. The desktop editor also uses them.
-pub(crate) const NAMES: [&CStr; COUNT] = [
-    c"Piano",
-    c"Voicing",
-    c"Lid",
-    c"Hammer",
-    c"Resonance",
-    c"Room",
-    c"Action",
-    c"Sustain",
-    c"Soft pedal",
-    c"Level",
-    c"Bypass",
-];
-
-/// The two labels are the complete set of values for a switch.
-pub(crate) fn choices(id: usize) -> Option<[&'static str; 2]> {
-    match id {
-        MODEL => Some(["Concert Grand", "Upright"]),
-        VOICING => Some(["Warm", "Deep"]),
-        BYPASS => Some(["Off", "On"]),
-        _ => None,
-    }
-}
 
 /// Write one host-facing value, with a final zero even when truncated.
 pub(crate) fn format(id: usize, value: f64, out: &mut [u8]) -> bool {
@@ -91,13 +67,16 @@ pub(crate) enum Key {
     Minimum,
     Maximum,
     Press,
+    Up,
+    Down,
+    Cancel,
 }
 
 impl Key {
     /// Decode the small, format-independent set of editor commands.
     pub(crate) fn decode(code: u32) -> Option<Self> {
         use Key::*;
-        [Next, Previous, Less, More, Minimum, Maximum, Press]
+        [Next, Previous, Less, More, Minimum, Maximum, Press, Up, Down, Cancel]
             .get(code as usize)
             .copied()
     }
@@ -106,10 +85,11 @@ impl Key {
     pub(crate) fn value(self, id: usize, current: f64, fine: bool) -> f64 {
         let step = if fine { 0.002 } else { 0.02 };
         match self {
-            Self::Less => current - step,
-            Self::More => current + step,
+            Self::Less | Self::Down => current - step,
+            Self::More | Self::Up => current + step,
             Self::Minimum => 0.,
             Self::Maximum => 1.,
+            #[cfg(not(feature = "patch-player"))]
             Self::Press if matches!(id, DAMPER | SOFT) => f64::from(current == 0.),
             Self::Press => DEFAULT.get(id).copied().unwrap_or(current),
             _ => current,

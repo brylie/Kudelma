@@ -5,9 +5,15 @@
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
-namespace piano {
+namespace kudelma {
 namespace {
+#if defined(KP_PLAYER)
+constexpr wchar_t className[] = L"Kudelma.PatchPlayer.Editor";
+constexpr wchar_t windowName[] = L"Kudelma Patch Player";
+#else
 constexpr wchar_t className[] = L"Kudelma.Pianos.Editor";
+constexpr wchar_t windowName[] = L"Kudelma Pianos";
+#endif
 constexpr UINT_PTR refreshTimer = 1;
 
 /// Keep the window class local to the DLL, even if a host opens both formats.
@@ -43,8 +49,11 @@ struct Window {
     bool key(WPARAM code, bool shift) {
         switch (code) {
             case VK_TAB: return panel.key(shift ? Key::previous : Key::next, shift);
-            case VK_LEFT: case VK_DOWN: return panel.key(Key::less, shift);
-            case VK_RIGHT: case VK_UP: return panel.key(Key::more, shift);
+            case VK_LEFT: return panel.key(Key::less, shift);
+            case VK_DOWN: return panel.key(Key::down, shift);
+            case VK_RIGHT: return panel.key(Key::more, shift);
+            case VK_UP: return panel.key(Key::up, shift);
+            case VK_ESCAPE: return panel.key(Key::cancel, shift);
             case VK_HOME: return panel.key(Key::minimum, shift);
             case VK_END: return panel.key(Key::maximum, shift);
             case VK_SPACE: case VK_RETURN: return panel.key(Key::press, shift);
@@ -137,7 +146,7 @@ bool attachView(void *view, void *parent) {
     cls.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     cls.style = CS_DBLCLKS;
     if (!RegisterClassW(&cls) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
-    HWND child = CreateWindowExW(0, className, L"Kudelma Pianos", WS_CHILD | WS_TABSTOP,
+    HWND child = CreateWindowExW(0, className, windowName, WS_CHILD | WS_TABSTOP,
                                  0, 0, int(win->panel.cols()), int(win->panel.rows()), host, nullptr, module(), win);
     if (!child) return false;
     if (SetTimer(child, refreshTimer, 33, nullptr)) return true;
@@ -173,4 +182,4 @@ void closeView(void *view) {
     UnregisterClassW(className, module());
     delete win;
 }
-} // namespace piano
+} // namespace kudelma

@@ -7,9 +7,18 @@ void timings(Host &host, const char *format, Chunk initial, uint32_t frames) {
     constexpr int trials = 51;
     constexpr int sustainBlocks = 9;
     REQUIRE(host.load(initial));
-    for (int which : {0, 1}) {
-        host.set(model, which);
-        for (int count : {1, 10, 64, 88}) {
+#ifdef KP_PLAYER
+    constexpr std::array names{"Amber Glass"};
+    constexpr std::array sizes{1, 8};
+#else
+    constexpr std::array names{"grand","upright"};
+    constexpr std::array sizes{1, 10, 64, 88};
+#endif
+    for (size_t which = 0; which < names.size(); ++which) {
+#ifndef KP_PLAYER
+        host.set(model, double(which));
+#endif
+        for (int count : sizes) {
             Score keys;
             for (int i = 0; i < count; ++i) {
                 int key = std::clamp(60 - count / 2, 21, 109 - count) + i;
@@ -45,7 +54,7 @@ void timings(Host &host, const char *format, Chunk initial, uint32_t frames) {
             std::printf("%s %s %d keys @%u: median attack %.1f us (%.1f%%), held %.1f us (%.1f%%), "
                         "p95 attack %.1f us, held %.1f us, late %zu/%zu attacks, %zu/%zu held, "
                         "CPU max %.1f us, CPU late %zu\n",
-                        format, which ? "upright" : "grand", count, unsigned(frames),
+                        format, names[which], count, unsigned(frames),
                         attacks[trials / 2], 100. * attacks[trials / 2] / deadline,
                         held[held.size() / 2], 100. * held[held.size() / 2] / deadline,
                         attacks[trials * 95 / 100], held[held.size() * 95 / 100],

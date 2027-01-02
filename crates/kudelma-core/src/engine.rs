@@ -21,9 +21,7 @@ use crate::module::{Module, PortIo, ProcessContext};
 use crate::panic::{PanicState, PanicTrigger, TriggerWatch};
 use crate::safety::{OutputSafety, SafetyStage};
 use crate::telemetry::TelemetrySender;
-use crate::transport::{
-    MidiClock, TRANSPORT_GRID, TimeSignature, Transport, TransportRequest, TransportSettings, clamp_tempo,
-};
+use crate::transport::{MidiClock, TRANSPORT_GRID, Transport, TransportRequest, TransportSettings, clamp_tempo};
 use input_notes::InputNotes;
 use params::set_base;
 use rtrb::{Consumer, Producer, RingBuffer};
@@ -211,13 +209,9 @@ pub(crate) enum Command {
         slot: usize,
         note: crate::Note,
     },
-    /// Already clamped by the controller.
-    SetTempo(f64),
+    /// Local clock changes use the same request as the Transport module.
+    Transport(TransportRequest),
     SelectMidiClock(Option<crate::MidiInputId>, bool),
-    /// Already checked by the controller.
-    SetTimeSignature(TimeSignature),
-    SetRunning(bool),
-    ResetTransport,
     SetOutputSafety(OutputSafety),
     /// Fade the output to silence and keep it there (output safety, rule 14).
     FadeOut,
@@ -312,6 +306,7 @@ pub struct Engine {
     transport: Transport,
     midi_clock: MidiClock,
     local_transport: TransportSettings,
+    host_transport: Option<HostTransport>,
     run_gate: bool,
     restore_run_gate: bool,
     clock_output: Option<crate::clock_output::ClockOutput>,
@@ -394,6 +389,7 @@ impl Engine {
             transport: Transport::new(config.sample_rate),
             midi_clock: MidiClock::default(),
             local_transport: TransportSettings::default(),
+            host_transport: None,
             run_gate: false,
             restore_run_gate: false,
             clock_output: None,
@@ -627,7 +623,8 @@ impl Engine {
         if let Some(run) = request.running.filter(|_| cable) {
             self.run_gate = run;
         }
-        if self.midi_clock.input.is_none() && self.restore_run_gate && (grid || !cable) {
+        if self.host_transport.is_none() && self.midi_clock.input.is_none() && self.restore_run_gate && (grid || !cable)
+        {
             self.restore_run_gate = false;
             if cable && request.running.is_none() {
                 request.running = Some(self.run_gate);
@@ -641,7 +638,18 @@ impl Engine {
         if let Some(tempo) = request.tempo {
             self.local_transport.tempo = clamp_tempo(tempo);
         }
-        let request = if self.midi_clock.input.is_some() {
+        if let Some(signature) = request.time_signature.filter(|s| s.is_valid()) {
+            self.local_transport.time_signature = signature;
+        }
+        let request = if let Some(host) = self.host_transport {
+            // Keep tracking the patch while a host owns playback. A field
+            // omitted by the host still follows the patch.
+            TransportRequest {
+                tempo: request.tempo.filter(|_| host.tempo.is_none()),
+                time_signature: request.time_signature.filter(|_| host.time_signature.is_none()),
+                ..TransportRequest::default()
+            }
+        } else if self.midi_clock.input.is_some() {
             TransportRequest {
                 time_signature: request.time_signature,
                 ..TransportRequest::default()
@@ -654,6 +662,9 @@ impl Engine {
 
     /// Selects the clock source and restores the local settings on return.
     fn select_midi_clock(&mut self, input: Option<crate::MidiInputId>, reconnect: bool) {
+        if input.is_some() {
+            self.set_host_transport(None);
+        }
         let following = self.midi_clock.input.is_some();
         self.midi_clock
             .select(input, reconnect, &mut self.transport, self.frame);
@@ -1004,22 +1015,12 @@ impl Engine {
                 Command::ResetModule { slot } => self.on_every_copy(slot, |module| module.reset()),
                 Command::Hear { slot, note } => self.on_every_copy(slot, |module| module.hear(note)),
                 Command::SelectMidiClock(input, reconnect) => self.select_midi_clock(input, reconnect),
-                Command::SetTempo(tempo) => self.apply_local_transport(TransportRequest {
-                    tempo: Some(tempo),
-                    ..TransportRequest::default()
-                }),
-                Command::SetTimeSignature(time_signature) => self.transport.set_time_signature(time_signature),
-                Command::SetRunning(running) => {
-                    self.local_transport.running = running;
-                    self.apply_local_transport(TransportRequest {
-                        running: Some(running),
-                        ..TransportRequest::default()
-                    });
+                Command::Transport(request) => {
+                    if let Some(run) = request.running {
+                        self.local_transport.running = run;
+                    }
+                    self.apply_local_transport(request);
                 }
-                Command::ResetTransport => self.apply_local_transport(TransportRequest {
-                    reset: true,
-                    ..TransportRequest::default()
-                }),
                 Command::SetOutputSafety(mode) => self.safety.set_mode(mode),
                 Command::FadeOut => self.safety.fade_out(),
                 Command::SetPanicTrigger(trigger) => self.panic_trigger.set(trigger),
@@ -1552,6 +1553,8 @@ fn fill_param(fill: &mut ParamFill, assignments: &[AssignmentRuntime], offset: u
     }
 }
 
+mod host;
+pub use host::HostTransport;
 mod input_notes;
 mod params;
 mod scenes;

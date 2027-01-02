@@ -57,7 +57,7 @@ The goal is bigger than a synth. Kudelma is for **living musical systems**: patc
 | M3.5. Studio and polish | A locked performance mode, presets, and set lists. The patch library, open inside the app. Pitch, spectral, and other studio modules. |
 | M4. Sharing | Self-contained patch files, and a module SDK for community modules. |
 
-Exporting your own patches as plug-ins or standalone instruments and a browser version come after M3. See the full [roadmap](docs/product/roadmap.md). [Kudelma Pianos](crates/kudelma-plugins/PLAYING.md) is a fixed instrument for CLAP and VST3.
+Exporting your own patches as plug-ins or standalone instruments and a browser version come after M3. See the full [roadmap](docs/product/roadmap.md). [Kudelma Pianos](crates/kudelma-plugins/PLAYING.md) is a fixed instrument for CLAP and VST3. [Patch Player](crates/kudelma-plugins/README.md#patch-player) plays existing patches in a DAW from a local build.
 
 ## What you can do today
 

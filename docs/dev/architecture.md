@@ -25,7 +25,7 @@ flowchart BT
     cli[kudelma-cli<br/>the kudelma tool]
     app[kudelma-app<br/>desktop app]
     lab[kudelma-lab<br/>the instrument lab]
-    plugins[kudelma-plugins<br/>the piano and its host adapters]
+    plugins[kudelma-plugins<br/>native instruments and adapters]
     web[kudelma-web<br/>plays a patch in a web page]
 
     core --> rt & dsp & midi
@@ -42,7 +42,8 @@ flowchart BT
     style --> uicore
     lab --> dsp
     lab -. tools .-> analysis
-    plugins --> lab
+    plugins -. pianos .-> lab
+    plugins -. patch-player .-> core & modules & patch & rt
     app --> modules & patch & host & canvas & picture & style & uicore & dsp
 ```
 
@@ -66,8 +67,8 @@ flowchart BT
 | `kudelma-canvas` | The patch canvas, in two parts with no UI toolkit in either: input and drawing. `input` is plain code: `CanvasInput` keeps the lasting state and takes one `kudelma-ui-core` event at a time (`CanvasInput::handle` takes the `Event` and the `Moment` it arrived in: the pointer, the canvas's bounds, and the time), `CanvasModel` is its view model for one frame, the answer is a `Reaction` (events to report, whether the input was used, whether to redraw), and `next_deadline` says when the canvas next needs to wake. Drawing is plain code too: `CanvasRenderer` (`gpu.rs`) draws a `CanvasFrame` into a `wgpu` render pass the host gives it, and `CanvasInput::paint` hands text and floating boxes to a `TextPainter` from `kudelma_ui::paint`. A `TextPainter` also measures text, so the canvas names no text renderer. Its geometry and colours, and those of the app's canvas code, are `kudelma-ui-core` types (`Point`, `Vector`, `Size`, `Rect`, `Color`). Every colour comes from the style the model borrows (`CanvasModel::style`); the scene holds signal roles, never colours, and each cache and GPU upload keys on the style, so a new style reaches every built tile. The app hosts the canvas as a `kudelma-ui` custom element (`kudelma-app/src/canvas.rs`) and draws its frame in the root panel's paint (`drawing.rs`). `tests/purity.rs` checks that the input code never reads the clock and that the crate takes `kudelma-ui` without its window shell. | Knows nothing about the engine. It draws a `Scene` and reports gestures. |
 | `kudelma-cli` | The `kudelma` command: list modules, check, render, play, stress-test, measure WAV files, compare sounds on a listening page (`kudelma review`, which also plays every acoustic instrument through the engine, [acoustic review](acoustic-review.md)), draw a patch's picture, write the patch library's data, and act as a virtual MIDI controller for tests. `kudelma modules --markdown` writes the module help pages in `docs/modules/` ([help pages](../design/help-pages.md)). | |
 | `kudelma-app` | The desktop app: canvas, inspector, audio, MIDI. | Owns the application state. |
-| `kudelma-lab` | The [instrument lab](../design/instrument-lab.md): plays, shows, and measures a sound algorithm alone. Its library is one `Player` and the measurements, which the `kudelma-lab` command and the page both run, the page as WebAssembly (`page.rs` holds the calls). `serve.rs` serves the page to this computer only, and `rebuild.rs` builds it again when a source file changes. The wind instruments run the algorithms in `kudelma-dsp::wind`. `study.rs` holds the command's fixed study of the violin and the marimba against audited recordings (`fit`, `map`, `drive`, [acoustic review](acoustic-review.md)). | A developer tool that never ships. No crate depends on it. Its code need not be real-time safe. |
-| `kudelma-plugins` | [Kudelma Pianos](../design/piano-plugin.md), a stereo keyboard for CLAP, VST3 and an offline web page. | Uses the lab's instruments with the `tools` feature off. No SDK or native editor enters the Rust dependency tree. |
+| `kudelma-lab` | The [instrument lab](../design/instrument-lab.md): plays, shows, and measures a sound algorithm alone. Its library is one `Player` and the measurements, which the `kudelma-lab` command and the page both run, the page as WebAssembly (`page.rs` holds the calls). `serve.rs` serves the page to this computer only, and `rebuild.rs` builds it again when a source file changes. The wind instruments run the algorithms in `kudelma-dsp::wind`. `study.rs` holds the command's fixed study of the violin and the marimba against audited recordings (`fit`, `map`, `drive`, [acoustic review](acoustic-review.md)). | The lab tools stay out of released builds. Kudelma Pianos uses the library without the `tools` feature. Its audio path follows the real-time rules. |
+| `kudelma-plugins` | [Kudelma Pianos](../design/piano-plugin.md) and [Patch Player](../design/patch-player.md), stereo instruments for CLAP and VST3. The piano also plays on an offline web page. | Each native build selects one engine. No SDK or native editor enters the Rust dependency tree. |
 | `kudelma-web` | Plays one patch in a web page ([web player](../design/web-player.md)). `Player` reads a patch's text, holds both halves of the engine, and turns controls; `page.rs` holds the calls the site's audio worklet makes. The Pages workflow builds it, with the `web` profile. | Portable. Depends on the engine, the modules, and the patch file alone. No crate depends on it. |
 
 `mise run wasm` also builds the lab page, the web player and the piano keyboard. A separate Cargo invocation keeps the lab page's exports out of the piano. Of the UI crates, `kudelma-style` and `kudelma-picture` build for WebAssembly (the `mise.toml` wasm build); `kudelma-ui`, `kudelma-canvas`, and `kudelma-app` are built for the desktop today, though every target is first class for the UI layer ([UI layer](../design/ui-layer.md#design-goals)). The engine crates never depend on UI or device crates. That keeps the same engine usable in the app, the command-line tool, tests, a future plugin, and the browser (NFR-PORT-02).
@@ -75,6 +76,16 @@ flowchart BT
 ### Portable crates
 
 The portable crates are `kudelma-core`, `kudelma-dsp`, `kudelma-codecs`, `kudelma-modules`, `kudelma-patch`, `kudelma-picture`, `kudelma-rt`, `kudelma-theory`, and `kudelma-web`. `mise run wasm` builds them for `wasm32-unknown-unknown`. That build cannot catch a file, process, thread, or clock call, because `std` builds those there as stubs that fail only when they run. So `mise run portable` (`scripts/check-portable.sh`) looks for them in these crates' `src`. It skips test files (`tests.rs`, `*_tests.rs`, and files under a `tests` folder), since test code never builds for `wasm32-unknown-unknown`. `mise run same-bits` builds the integration tests of `kudelma-dsp` and `kudelma-core` for `wasm32-wasip1`, runs their `same_bits` modules under wasmtime so the exact functions and the parameter mappings are checked to give the same bits there. The file I/O lives outside them: the desktop host reads patch files and audio files (`kudelma-host-desktop/src/patch_file.rs`, `audio_file.rs`) and writes the audio beside a patch (`audio_folder.rs`), and the app saves patches (`kudelma-app/src/patch_file.rs`).
+
+### A patch in a host
+
+[`kudelma-plugins`](../../crates/kudelma-plugins/README.md) builds a separate pair of bundles for each instrument. The CLAP and VST3 adapters translate host calls into the same private Rust interface. Each product has its own IDs, parameter list and state header. The default `pianos` build needs no patch library. The `patch-player` build links the patch reader, the production modules and the engine. Neither opens a device.
+
+The Patch Player editor and host state callbacks own a document with the RON text and a table of controls. They parse it, prepare the graph and build wavetable levels on a control thread. They use the sub-patches in that text. They never follow a link to a library or read audio files. A stream carries the text, its bounded length and the normalised controls. No file path or playback position is needed to restore a sound.
+
+A successful load publishes one prepared engine. At a buffer boundary the audio thread can take it and leave the old engine for the control thread to drop. The exchange has one pending slot and two return slots. A newer load can replace an unclaimed one. A revision ties the control snapshot to its graph. Reading a snapshot never takes the document lock on the audio thread.
+
+The controller resolves each Macro or exposed control to a `HostControl` during preparation. `Engine::set_host_control` applies an event directly to that prepared parameter, including copies, glide and modulation. A different engine or a newer schedule refuses the address. The adapters split the render at event offsets. The engine reads MIDI and runs the graph with low latency output safety. `Engine::set_host_transport` applies the host's play state, tempo, musical position and meter. Missing fields use the [patch clock](../design/patch-player.md#clock).
 
 ### The piano in a host
 

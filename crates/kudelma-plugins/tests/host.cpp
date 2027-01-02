@@ -9,7 +9,7 @@
 #else
 #include <windows.h>
 #endif
-#include "piano.hpp"
+#include "instrument.hpp"
 #ifndef _WIN32
 #include <dlfcn.h>
 #endif
@@ -40,9 +40,10 @@
 #include <pluginterfaces/vst/ivstevents.h>
 #include <pluginterfaces/vst/ivstmidicontrollers.h>
 #include <pluginterfaces/vst/ivstparameterchanges.h>
+#include <pluginterfaces/vst/ivstprocesscontext.h>
 
 namespace {
-using namespace piano;
+using namespace kudelma;
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Stereo = std::array<float,2>;
@@ -50,15 +51,19 @@ using Sound = std::vector<Stereo>;
 
 /// The public metadata and preset size are checked independently of the plug-in.
 constexpr std::array<const char *, count> names{
+#ifdef KP_PLAYER
+    "Macro 1", "Macro 2", "Macro 3", "Macro 4", "Macro 5", "Macro 6", "Macro 7", "Macro 8", "Level", "Bypass"
+#else
     "Piano", "Voicing", "Lid", "Hammer", "Resonance", "Room", "Action",
     "Sustain", "Soft pedal", "Level", "Bypass"
+#endif
 };
-using Chunk = std::array<uint8_t, 8 + 8 * count>;
+using Chunk = std::vector<uint8_t>;
 
 /// A failed check is a normal failing tool exit, even with NDEBUG.
 void check(bool valid, const char *description, int line) {
     if (!valid) {
-        std::fprintf(stderr, "Piano host check failed on line %d: %s\n", line, description);
+        std::fprintf(stderr, "%s host check failed on line %d: %s\n", product, line, description);
         std::exit(1);
     }
 }
@@ -72,6 +77,7 @@ struct Point {
     int data;
     double v;
     int32_t id = -1;
+    int16_t channel = 0;
 };
 using Score = std::vector<Point>;
 using Points = std::span<const Point>;
@@ -105,15 +111,15 @@ template<class T> struct Bus {
 void *library(const char *package, bool vst3) {
     std::filesystem::path file = package;
 #if defined(_WIN32)
-    if (vst3) file /= "Contents/x86_64-win/Kudelma Pianos.vst3";
+    if (vst3) file /= std::string("Contents/x86_64-win/") + product + ".vst3";
     auto h = LoadLibraryW(file.c_str());
     if (!h) std::fprintf(stderr, "LoadLibrary failed with error %lu\n", GetLastError());
 #else
 #ifdef __linux__
-    if (vst3) file /= "Contents/x86_64-linux/Kudelma Pianos.so";
+    if (vst3) file /= std::string("Contents/x86_64-linux/") + product + ".so";
 #else
     (void)vst3;
-    file /= "Contents/MacOS/Kudelma Pianos";
+    file /= std::string("Contents/MacOS/") + product;
 #endif
     auto h = dlopen(file.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!h) std::fprintf(stderr, "%s\n", dlerror());
@@ -157,7 +163,7 @@ uint64_t threadNanos() {
 /// Capture changes initiated by the editor and ask the host to rescan on load.
 struct Gestures {
     std::vector<std::pair<uint32_t,int>> actions;
-    unsigned rescans = 0, requests = 0;
+    unsigned rescans = 0, requests = 0, dirtyCount = 0;
     void verify(uint32_t id) {
         REQUIRE(actions.size() == 3);
         for (int i = 0; i < 3; ++i) REQUIRE(actions[i] == std::make_pair(id,i));
@@ -168,9 +174,12 @@ struct Gestures {
 /// Deliberately short stream transfers exercise both adapters' state loops.
 struct Memory {
     Chunk chunk{};
-    size_t cursor = 0, limit = chunk.size();
+    size_t cursor = 0, limit = SIZE_MAX;
     size_t transfer(void *data, size_t n, bool writing) {
-        size_t piece = std::min({n, limit - cursor, size_t(7)});
+        auto end = writing ? limit : std::min(limit,chunk.size());
+        if (cursor >= end || !n) return 0;
+        size_t piece = std::min({n, end - cursor, size_t(7)});
+        if (writing) chunk.resize(cursor + piece);
         if (writing) std::memcpy(chunk.data() + cursor, data, piece);
         else std::memcpy(data, chunk.data() + cursor, piece);
         cursor += piece;
@@ -240,6 +249,7 @@ double rms(const Sound &s, size_t start, size_t end) {
     return std::sqrt(sum / (2 * (end - start)));
 }
 
+#ifndef KP_PLAYER
 /// The first 73 frames must remain exactly silent. All events are off the grid.
 Score study() {
     using enum Kind;
@@ -514,6 +524,8 @@ void finalRelease(Clap &c, VstHost &v, Chunk initial) {
     v.reset();
 }
 
+#endif
+
 #ifdef __OBJC__
 /// Render the editor in an off-screen window owned by this test process.
 void capture(NSView *view, NSString *folder, NSString *stem) {
@@ -529,6 +541,7 @@ void settle() {
     [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.065]];
 }
 
+#ifndef KP_PLAYER
 /// Exercise the physical keybed, automation, host changes, and view lifetime.
 template<class Host>
 void editor(Host &x, NSString *folder, NSString *name, Chunk initial) {
@@ -692,8 +705,12 @@ void studyRender(Clap &c,VstHost &v,NSString *folder,Chunk initial) {
                     type ? "Upright" : "Concert Grand",length,rms(a,0,length));
     }
 }
+#endif
 #else
 #include "native_editor.hpp"
+#endif
+#ifdef KP_PLAYER
+#include "patch_player.hpp"
 #endif
 } // namespace
 
@@ -721,6 +738,10 @@ int main(int argc, char **argv) {
             Clap c(ch,argv[1]); VstHost v(vh,argv[2]);
             auto initial = c.save();
             REQUIRE(initial == v.save());
+#ifdef KP_PLAYER
+            playerChecks(c,v,initial,ch,vh,argv[1],argv[2]);
+#else
+            REQUIRE(initial.size() == 8 + 8 * kudelma::count);
             presets(c,initial); presets(v,initial);
             REQUIRE(c.rescans >= 3);
             std::puts("Parameter metadata, short streams, invalid state and recall passed.");
@@ -737,6 +758,7 @@ int main(int argc, char **argv) {
             fullKeyboard(c,v,initial);
             hiddenTails(c,v,initial);
             finalRelease(c,v,initial);
+#endif
             if (!headless) {
 #ifdef __OBJC__
                 editor(c,folder,@"clap",initial);
@@ -746,7 +768,7 @@ int main(int argc, char **argv) {
                 editor(v, argv[3], "vst3", initial);
 #endif
             }
-#ifdef __OBJC__
+#if defined(__OBJC__) && !defined(KP_PLAYER)
             studyRender(c,v,folder,initial);
 #endif
             if (measure) {

@@ -2,12 +2,10 @@
 use crate::controls as key;
 use crate::keyboard::{FIRST, Keyboard, VOICES};
 use crate::state::*;
-use std::sync::atomic::Ordering::{AcqRel, Acquire, Relaxed, Release};
+use std::sync::atomic::Ordering::{AcqRel, Relaxed, Release};
 
 const GUI: i16 = 16;
 const FREE: i16 = -1;
-pub(crate) const ON: i16 = 1;
-pub(crate) const OFF: i16 = 0;
 pub(crate) const CHOKE: i16 = 2;
 
 /// The owner of a set of strings. Keep the identity through the decay.
@@ -27,15 +25,7 @@ impl Owner {
     }
 }
 
-/// A host note. Release and choke can include wildcard address fields.
-#[derive(Clone, Copy)]
-pub(crate) struct Event {
-    pub(crate) kind: i16,
-    pub(crate) key: i16,
-    pub(crate) channel: i16,
-    pub(crate) id: i32,
-    pub(crate) velocity: f32,
-}
+pub(crate) use crate::api::{Event, OFF, ON};
 
 /// One player's transient MIDI controls. Neither pitch nor the external
 /// pedals should be written back into the saved instrument preset.
@@ -59,6 +49,11 @@ pub(crate) struct Engine {
 }
 
 impl Engine {
+    /// A piano needs no information from its preset to allocate the voices.
+    pub(crate) fn activate(_s: &Shared, rate: f32) -> Option<Self> {
+        Some(Self::new(rate))
+    }
+
     /// Allocate the entire keyboard outside processing.
     pub(crate) fn new(rate: f32) -> Self {
         let output = crate::rates::Output::new(rate);
@@ -143,28 +138,7 @@ impl Engine {
             self.reset(s);
         }
         self.sync(s);
-        if s.changed.swap(false, AcqRel) {
-            for (index, msg) in s.pending.iter().enumerate() {
-                let bits = msg.swap(0, Acquire);
-                if bits == 0 {
-                    continue;
-                }
-                let v = f32::from_bits(bits);
-                let tap = Event {
-                    kind: ON,
-                    key: (index + FIRST) as i16,
-                    channel: GUI,
-                    id: -1,
-                    velocity: v.abs(),
-                };
-                if tap.velocity > 0. {
-                    self.note(s, tap);
-                }
-                if v.is_sign_negative() {
-                    self.note(s, Event { kind: OFF, ..tap });
-                }
-            }
-        }
+        s.auditions(GUI, -1, |event| self.note(s, event));
     }
 
     /// Match note identity, including CLAP wildcards, before lifting any damper.
@@ -221,6 +195,11 @@ impl Engine {
     /// Keep processing hidden strings and room returns when a fader is down.
     pub(crate) fn motion(&self) -> bool {
         self.board.motion
+    }
+
+    /// The piano deliberately combines all MIDI channels on one keyboard.
+    pub(crate) fn channel_control(&mut self, s: &Shared, cc: u16, value: f32, _channel: u8) {
+        self.controller(s, cc, value);
     }
 
     /// The special number 128 carries the normalised VST3 pitch wheel.

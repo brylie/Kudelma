@@ -1,4 +1,5 @@
 use super::*;
+use crate::TimeSignature;
 
 /// A module's invalid tempo must not poison the clock when switching back to Internal.
 #[test]
@@ -188,4 +189,73 @@ fn scale_tables_swap_with_their_data() {
     engine.swap_data(Box::default(), Some(Box::new(tables)));
     assert_eq!(*engine.schedule.scale_tables, tables);
     assert_eq!(before - engine.garbage.slots(), 1, "one garbage item for the command");
+}
+
+/// Each host can seek independently. A rounded beat must not generate a
+/// second jump, and a missing host must restore the latest local controls.
+#[test]
+fn host_clock_follows_seeks_and_remembers_local_edits() {
+    let parts = crate::create_engine(Arc::new(crate::Registry::default()), EngineConfig::default());
+    let mut engine = parts.engine;
+    let host = HostTransport {
+        tempo: Some(90.),
+        playing: true,
+        position: Some(8.),
+        time_signature: Some(TimeSignature::new(5, 8)),
+    };
+    engine.set_host_transport(Some(host));
+    let now = engine.transport.info(0);
+    assert_eq!(now.tempo(), 90.);
+    assert_eq!(now.quarters_per_bar(), 2.5);
+    assert!(now.jumped());
+    engine.process(&mut [0.; 320], &mut [0.; 320]);
+    engine.set_host_transport(Some(HostTransport {
+        position: Some(8.01 + 1e-10),
+        ..host
+    }));
+    let now = engine.transport.info(320);
+    assert!(!now.jumped());
+    assert_eq!(now.position(), 8.01);
+    engine.apply_local_transport(TransportRequest {
+        tempo: Some(144.),
+        running: Some(true),
+        time_signature: Some(TimeSignature::new(3, 4)),
+        reset: true,
+        ..TransportRequest::default()
+    });
+    let now = engine.transport.info(320);
+    assert_eq!((now.position(), now.tempo(), now.quarters_per_bar()), (8.01, 90., 2.5));
+    engine.set_host_transport(Some(HostTransport {
+        playing: false,
+        position: Some(-1.),
+        ..host
+    }));
+    let now = engine.transport.info(320);
+    assert!(now.jumped() && !now.playing());
+    assert_eq!(now.position_at(48000), -1.);
+    engine.set_host_transport(None);
+    let now = engine.transport.info(320);
+    assert!(now.playing());
+    assert_eq!((now.position(), now.tempo(), now.quarters_per_bar()), (-1., 144., 3.));
+}
+
+/// Missing fields follow the patch. A malformed position cannot poison the anchor.
+#[test]
+fn host_clock_can_supply_only_the_play_state() {
+    let mut parts = crate::create_engine(Arc::new(crate::Registry::default()), EngineConfig::default());
+    parts.engine.set_host_transport(Some(HostTransport {
+        playing: false,
+        tempo: Some(f64::NAN),
+        position: Some(f64::INFINITY),
+        time_signature: Some(TimeSignature::new(0, 0)),
+    }));
+    parts.controller.set_tempo(96.).unwrap();
+    parts.controller.set_running(true).unwrap();
+    parts.controller.set_time_signature(TimeSignature::new(7, 8)).unwrap();
+    parts.engine.process(&mut [0.; 50], &mut [0.; 50]);
+    let now = parts.engine.transport.info(50);
+    assert_eq!((now.position(), now.tempo(), now.quarters_per_bar()), (0., 96., 3.5));
+    assert!(!now.playing());
+    parts.engine.set_host_transport(None);
+    assert!(parts.engine.transport.info(50).playing());
 }

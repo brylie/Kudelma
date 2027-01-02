@@ -150,11 +150,20 @@ jobs:
       # Verify the pinned MIT headers and run the test host before the
       # signing keychain exists. The Rust tests also fetch all dependencies
       # needed to build the native bundles offline.
-      - name: Build and play Kudelma Pianos in CLAP and VST3
+      # The release packages Pianos. A manual rehearsal also checks the
+      # Patch Player before anything has access to a signing identity.
+      - name: Build and play the native instruments in CLAP and VST3
         run: |
           "$PYTHON" crates/kudelma-plugins/tools/headers.py --fetch
           cargo test --locked -p kudelma-plugins --lib
-          "$PYTHON" crates/kudelma-plugins/tools/build.py --headless
+          "$PYTHON" crates/kudelma-plugins/tools/build.py --headless --only piano
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            if [ "$RUNNER_OS" = Linux ]; then
+              "$PYTHON" crates/kudelma-plugins/tools/build.py --headless --only player
+            else
+              "$PYTHON" crates/kudelma-plugins/tools/build.py --test --only player
+            fi
+          fi
 
       # Fills a temporary keychain with the Developer ID certificate and a
       # notarytool profile, and names them for scripts/sign-macos.sh, which
@@ -243,7 +252,7 @@ jobs:
 
       # Use a separate output directory. The archive above always contains
       # the normal plug-ins and never needs the sanitizer runtime.
-      - name: Check Linux piano adapters with ASan and UBSan
+      - name: Check Linux instrument adapters with ASan and UBSan
         if: github.event_name == 'workflow_dispatch' && matrix.os == 'linux'
         run: KUDELMA_TEST_X11_FOCUS=1 xvfb-run -a -s "-screen 0 1920x1080x24" "$PYTHON" crates/kudelma-plugins/tools/build.py --sanitize
 
@@ -304,7 +313,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && matrix.os != 'macos'
         uses: actions/upload-artifact@v7
         with:
-          name: piano-editors-${{ matrix.os }}
+          name: instrument-editors-${{ matrix.os }}
           path: crates/kudelma-plugins/target/*.ppm
           if-no-files-found: error
           retention-days: 7

@@ -154,6 +154,7 @@ Exit criteria:
 Work that was in this phase and is not built moved with its issue to M3.5, M4, or Later.
 
 Scope:
+- [Patch Player](../design/patch-player.md) for CLAP and VST3. Play and automate self-contained patches in a DAW and recall them with the project (FR-NATIVE-06).
 - **Ready for the stage** (moved from M2, 2026-11-27). The stage exit criteria below need it.
   - One panel editor for patches and sub-patches. A sub-patch's front panel is its tile, and panels can be embedded (FR-PANEL-01, 03, 05, 08 to 11, [#76](https://github.com/brylie/LoomDSP/issues/76)). A 6-knob front panel for the polysynth example ([#795](https://github.com/brylie/LoomDSP/issues/795)).
   - The rest of the widget set (curve, step grid, waveform, and label), on module data beyond parameters, for patterns and samples (FR-PANEL-02, FR-LIB-19, OQ-17, [#50](https://github.com/brylie/LoomDSP/issues/50), [#281](https://github.com/brylie/LoomDSP/issues/281), [#287](https://github.com/brylie/LoomDSP/issues/287), [#288](https://github.com/brylie/LoomDSP/issues/288)).
@@ -295,7 +296,7 @@ Scope:
 - Our own VST3 adapter on top of the MIT-licensed SDK bindings, as a separate crate (FR-NATIVE-02, FR-SDK-06).
 - Plugin GUI embedding: a `kudelma-ui` driver on the host's window (OQ-13).
 - Standalone app export (FR-NATIVE-08).
-- Kudelma host plugin (FR-NATIVE-06).
+- Editing the graph inside a host (the rest of FR-NATIVE-06).
 - Latency reporting, licence notices (FR-GRAPH-08, FR-NATIVE-09).
 - macOS code signing and notarisation guidance.
 

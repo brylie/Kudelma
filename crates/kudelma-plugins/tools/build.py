@@ -1,6 +1,7 @@
 """Build the two native instruments. Never install them."""
 
 import argparse
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -12,10 +13,33 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from artifact import BUILD, DIST, HOME, ROOT, keyboard
+from artifact import BUILD, DIST, HOME, ROOT, instrument
 import headers
 
-PRODUCT = "Kudelma Pianos"
+
+@dataclass(frozen=True)
+class Product:
+    """Stable identities for one instrument, shared by every platform."""
+
+    key: str
+    name: str
+    identifier: str
+    cid: str
+    category: str
+
+    @property
+    def patch(self):
+        return self.key == "player"
+
+    @property
+    def features(self):
+        return ["--no-default-features", "--features", "patch-player"] if self.patch else []
+
+
+PRODUCTS = [
+    Product("piano", "Kudelma Pianos", "org.kudelma.pianos", "50A66A9F4E894F07BCAE178D6F1E7F7A", "Piano"),
+    Product("player", "Kudelma Patch Player", "org.kudelma.patch-player", "81365D2C53A64DA590D7CA037A13204F", "Synth"),
+]
 MINIMUM = "13.0"
 MAC = sys.platform == "darwin"
 WINDOWS = sys.platform == "win32"
@@ -107,28 +131,29 @@ def compiler(sanitize, version):
     return flags
 
 
-def metadata(resources, version):
+def metadata(resources, version, product):
     """The VST3 class ID stays the same on every platform."""
     template = (HOME / "resources/moduleinfo.json.in").read_text()
-    (resources / "moduleinfo.json").write_text(template.replace("@VERSION@", version))
+    template = template.replace("@PRODUCT@", product.name).replace("@VERSION@", version)
+    (resources / "moduleinfo.json").write_text(template.replace("@CID@", product.cid).replace("@CATEGORY@", product.category))
 
 
-def make_bundle(fmt, stage, flags, library, version):
+def make_bundle(product, fmt, stage, flags, library, version):
     """Link one format, exporting only its host entry points."""
-    bundle = stage / f"{PRODUCT}.{fmt}"
+    bundle = stage / f"{product.name}.{fmt}"
     contents = bundle / "Contents"
     resources = contents / "Resources"
-    executable = contents / "MacOS" / PRODUCT
+    executable = contents / "MacOS" / product.name
     resources.mkdir(parents=True)
     executable.parent.mkdir()
     info = dict(
-        CFBundleExecutable=PRODUCT,
-        CFBundleName=PRODUCT,
-        CFBundleDisplayName=PRODUCT,
+        CFBundleExecutable=product.name,
+        CFBundleName=product.name,
+        CFBundleDisplayName=product.name,
         CFBundlePackageType="BNDL",
         CFBundleVersion=version,
         CFBundleShortVersionString=version,
-        CFBundleIdentifier="org.kudelma.pianos." + fmt,
+        CFBundleIdentifier=product.identifier + "." + fmt,
         CFBundleDevelopmentRegion="en",
         CFBundleInfoDictionaryVersion="6.0",
         LSMinimumSystemVersion=MINIMUM,
@@ -139,10 +164,13 @@ def make_bundle(fmt, stage, flags, library, version):
     shutil.copyfile(ROOT / "LICENSE", resources / "Kudelma.txt")
     notice = fmt.upper() + ".txt"
     shutil.copyfile(HOME / "licenses" / notice, resources / notice)
-    for name in ("grand.png", "upright.png"):
-        shutil.copyfile(HOME / "resources" / name, resources / name)
+    if product.patch:
+        shutil.copyfile(ROOT / "crates/kudelma-ui/fonts/inter/OFL.txt", resources / "Inter.txt")
+    else:
+        for name in ("grand.png", "upright.png"):
+            shutil.copyfile(HOME / "resources" / name, resources / name)
     if fmt == "vst3":
-        metadata(resources, version)
+        metadata(resources, version, product)
     symbols = ["clap_entry"] if fmt == "clap" else ["GetPluginFactory", "bundleEntry", "bundleExit"]
     exports = stage / (fmt + ".symbols")
     exports.write_text("".join("_" + name + "\n" for name in symbols))
@@ -151,7 +179,7 @@ def make_bundle(fmt, stage, flags, library, version):
         "-DKP_" + fmt.upper(),
         "-bundle",
         "bridge/" + fmt + ".cpp",
-        "bridge/editor.mm",
+        "bridge/player.mm" if product.patch else "bridge/editor.mm",
         library,
         "-Wl,-dead_strip",
         "-Xlinker",
@@ -196,19 +224,19 @@ def link_windows(flags, stage, source, executable, *inputs):
     )
 
 
-def make_native(fmt, stage, flags, library, version, editor):
+def make_native(product, fmt, stage, flags, library, version, editor):
     """A single CLAP file and an architecture-specific library inside the VST3 folder."""
-    bundle = stage / f"{PRODUCT}.{fmt}"
+    bundle = stage / f"{product.name}.{fmt}"
     executable = bundle
     if fmt == "vst3":
         contents = bundle / "Contents"
         resources = contents / "Resources"
         resources.mkdir(parents=True)
-        metadata(resources, version)
+        metadata(resources, version, product)
         if WINDOWS:
-            executable = contents / "x86_64-win" / f"{PRODUCT}.vst3"
+            executable = contents / "x86_64-win" / f"{product.name}.vst3"
         else:
-            executable = contents / "x86_64-linux" / f"{PRODUCT}.so"
+            executable = contents / "x86_64-linux" / f"{product.name}.so"
         executable.parent.mkdir()
     if WINDOWS:
         # The two adapters declare their own dllexport entry points. Keep
@@ -247,26 +275,40 @@ def verify_metadata(tool, vst3, version):
     run(tool, "-validate", "-path", vst3)
 
 
-def main():
-    """Stage fresh bundles and leave the last build in place if a check fails."""
+def selection(argv=None):
+    """Resolve the command before touching SDKs or build outputs."""
     options = argparse.ArgumentParser(description=__doc__)
+    options.add_argument("--only", choices=[p.key for p in PRODUCTS], help="Build just one instrument")
     options.add_argument("--module-info", type=Path, help="Official VST3 moduleinfotool executable")
     options.add_argument("--test", action="store_true", help="Run Rust and both native host tests")
     mode = options.add_mutually_exclusive_group()
     mode.add_argument("--headless", action="store_true", help="Run the native host without opening editors")
     mode.add_argument("--sanitize", action="store_true", help="Check C++ and Cocoa with ASan and UBSan")
     mode.add_argument("--timings", action="store_true", help="Measure the two host callbacks")
-    args = options.parse_args()
+    args = options.parse_args(argv)
+    if args.sanitize and args.module_info:
+        options.error("Use --module-info on a normal build. Run --sanitize separately.")
+    return args, [p for p in PRODUCTS if args.only is None or args.only == p.key]
+
+
+def configure_target(sanitize):
+    """Report unsupported builds before invoking any compiler."""
     machine = platform.machine().lower()
     if MAC and machine == "arm64":
         os.environ["MACOSX_DEPLOYMENT_TARGET"] = MINIMUM
     elif (WINDOWS or sys.platform == "linux") and machine in ("amd64", "x86_64"):
         if WINDOWS:
+            if sanitize:
+                raise SystemExit("The sanitizer build requires macOS or Linux.")
             os.environ["CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS"] = "-C target-feature=+crt-static"
-            if args.sanitize:
-                options.error("The sanitizer build requires macOS or Linux.")
     else:
-        options.error("Use Apple Silicon macOS, x86_64 Linux or x64 Windows with MSVC.")
+        raise SystemExit("Use Apple Silicon macOS, x86_64 Linux or x64 Windows with MSVC.")
+
+
+def main():
+    """Stage fresh bundles and leave the last build in place if a check fails."""
+    args, products = selection()
+    configure_target(args.sanitize)
     test = args.test or args.sanitize or args.timings
     build = BUILD / "sanitize" if args.sanitize else BUILD
     dist = build / "dist" if args.sanitize else DIST
@@ -274,22 +316,32 @@ def main():
     flags = compiler(args.sanitize, version)
     if test:
         run(sys.executable, "-m", "unittest", "discover", "-s", "tests")
-        run("cargo", "test", "--locked", "--offline", "-p", "kudelma-plugins", "--lib")
-    library = keyboard()
     dist.mkdir(parents=True, exist_ok=True)
+    for product in products:
+        selected = flags.copy()
+        if product.patch:
+            selected.append("/DKP_PLAYER" if WINDOWS else "-DKP_PLAYER")
+        if test or (args.headless and product.patch):
+            run("cargo", "test", "--locked", "--offline", "-p", "kudelma-plugins", "--lib", *product.features)
+        build_product(product, build, dist, selected, version, args, test)
+
+
+def build_product(product, build, dist, flags, version, args, test):
+    """Build and check each pair while its matching Rust static library is current."""
+    library = instrument(patch=product.patch)
     with TemporaryDirectory(dir=build) as temp:
         stage = Path(temp)
         if MAC:
-            clap = make_bundle("clap", stage, flags, library, version)
-            vst3 = make_bundle("vst3", stage, flags, library, version)
+            clap = make_bundle(product, "clap", stage, flags, library, version)
+            vst3 = make_bundle(product, "vst3", stage, flags, library, version)
         else:
             editor = native_editor(stage, flags)
-            clap = make_native("clap", stage, flags, library, version, editor)
-            vst3 = make_native("vst3", stage, flags, library, version, editor)
+            clap = make_native(product, "clap", stage, flags, library, version, editor)
+            vst3 = make_native(product, "vst3", stage, flags, library, version, editor)
         if args.module_info:
             verify_metadata(args.module_info.resolve(), vst3, version)
         if test or args.headless:
-            host = build / ("piano-host.exe" if WINDOWS else "piano-host")
+            host = build / (product.key + ("-host.exe" if WINDOWS else "-host"))
             if MAC:
                 run(*flags, "-x", "objective-c++", "tests/host.cpp", *FRAMEWORKS, "-o", host)
             elif WINDOWS:

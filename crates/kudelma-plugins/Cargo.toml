@@ -1,6 +1,6 @@
 [package]
 name = "kudelma-plugins"
-description = "Kudelma Pianos, a stereo instrument for CLAP, VST3 and an offline player"
+description = "Kudelma Pianos and Patch Player, stereo instruments for CLAP and VST3"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,10 +12,23 @@ keywords = ["audio", "synthesizer", "piano", "clap", "vst3"]
 categories = ["multimedia::audio"]
 publish = false
 
+# The native build links one product at a time. Pianos and the offline
+# keyboard do not need a patch parser, registry or modular engine.
+[features]
+default = ["pianos"]
+pianos = ["dep:kudelma-lab"]
+patch-player = ["dep:kudelma-core", "dep:kudelma-modules", "dep:kudelma-patch", "dep:kudelma-rt"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+kudelma-core = { workspace = true, optional = true }
+kudelma-modules = { workspace = true, optional = true }
+kudelma-patch = { workspace = true, optional = true }
+kudelma-rt = { workspace = true, optional = true }
+
 # Normal workspace checks only need Rust. The native and browser builds
 # request a static library and a WebAssembly cdylib respectively.
 [dependencies]
-kudelma-lab.workspace = true
+kudelma-lab = { workspace = true, optional = true }
 
 [dev-dependencies]
 assert_no_alloc.workspace = true

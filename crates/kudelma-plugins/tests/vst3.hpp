@@ -60,7 +60,10 @@ struct Handler : Service<IComponentHandler>, Gestures {
     tresult PLUGIN_API beginEdit(ParamID id) override { actions.emplace_back(id,0); return kResultOk; }
     tresult PLUGIN_API performEdit(ParamID id, ParamValue) override { actions.emplace_back(id,1); return kResultOk; }
     tresult PLUGIN_API endEdit(ParamID id) override { actions.emplace_back(id,2); return kResultOk; }
-    tresult PLUGIN_API restartComponent(int32) override { return kResultOk; }
+    tresult PLUGIN_API restartComponent(int32 flags) override {
+        if (flags & kParamValuesChanged) ++rescans;
+        return kResultOk;
+    }
 };
 
 /// The host retains the timer until removal and responds to scale requests.
@@ -122,6 +125,7 @@ struct Frame final : IPlugFrame
 
 /// Load the component and obtain all additional interfaces through FUnknown.
 struct VstHost : Handler {
+    ProcessContext *clock = nullptr;
     Frame frame;
     Resize &resize = frame.resize;
 #ifdef __linux__
@@ -167,14 +171,18 @@ struct VstHost : Handler {
         PClassInfo cls{};
         REQUIRE(factory && factory->countClasses() == 1 && factory->getClassInfo(0,&cls) == kResultOk);
         REQUIRE(Text(cls.name) == product);
+#ifdef KP_PLAYER
+        constexpr TUID expected = INLINE_UID(0x81365D2C,0x53A64DA5,0x90D7CA03,0x7A13204F);
+#else
         constexpr TUID expected = INLINE_UID(0x50A66A9F,0x4E894F07,0xBCAE178D,0x6F1E7F7A);
+#endif
         REQUIRE(!std::memcmp(cls.cid,expected,sizeof(TUID)));
         void *extended = nullptr;
         REQUIRE(factory->queryInterface(IPluginFactory2_iid,&extended) == kResultOk && extended);
         auto factory2 = static_cast<IPluginFactory2 *>(extended);
         PClassInfo2 details{};
         REQUIRE(factory2->getClassInfo2(0,&details) == kResultOk);
-        REQUIRE(Text(details.version) == piano::version);
+        REQUIRE(Text(details.version) == kudelma::version);
         factory2->release();
         void *instance = nullptr;
         REQUIRE(factory->createInstance(cls.cid,IComponent_iid,&instance) == kResultOk && instance);
@@ -184,7 +192,7 @@ struct VstHost : Handler {
         controller = query<IEditController>(IEditController_iid);
         midi = query<IMidiMapping>(IMidiMapping_iid);
         REQUIRE(controller->setComponentHandler(this) == kResultOk);
-        for (uint32_t i = 0; i < piano::count; ++i) {
+        for (uint32_t i = 0; i < kudelma::count; ++i) {
             ParameterInfo p{};
             REQUIRE(controller->getParameterInfo(i,p) == kResultOk && p.id == i);
             REQUIRE(getValue(i) == p.defaultNormalizedValue);
@@ -229,7 +237,7 @@ struct VstHost : Handler {
         REQUIRE(component->getState(&s) == kResultOk && s.cursor == s.chunk.size());
         return s.chunk;
     }
-    bool load(Chunk b, size_t limit = sizeof(Chunk)) {
+    bool load(Chunk b, size_t limit = SIZE_MAX) {
         Stream s;
         s.chunk = b; s.limit = limit;
         return component->setState(&s) == kResultOk;
@@ -245,7 +253,7 @@ struct VstHost : Handler {
                 ParamID id = p.data;
                 if (p.kind == Kind::cc) {
                     CtrlNumber number = p.data == 128 ? int(kPitchBend) : p.data;
-                    REQUIRE(midi->getMidiControllerAssignment(0,0,number,id) == kResultOk);
+                    REQUIRE(midi->getMidiControllerAssignment(0,p.channel,number,id) == kResultOk);
                     if (p.data == 128) {
                         float bend = (float(p.v) - 8192) / (p.v < 8192 ? 8192.f : 8191.f);
                         p.v = 0.5f + 0.5f * bend;
@@ -259,11 +267,11 @@ struct VstHost : Handler {
                 e.sampleOffset = offset;
                 if (p.kind == Kind::strike) {
                     e.type = Event::kNoteOnEvent;
-                    e.noteOn.pitch = p.data; e.noteOn.velocity = float(p.v); e.noteOn.noteId = p.id;
+                    e.noteOn.channel = p.channel; e.noteOn.pitch = p.data; e.noteOn.velocity = float(p.v); e.noteOn.noteId = p.id;
                 } else {
                     REQUIRE(p.kind == Kind::lift);
                     e.type = Event::kNoteOffEvent;
-                    e.noteOff.pitch = p.data; e.noteOff.noteId = p.id;
+                    e.noteOff.channel = p.channel; e.noteOff.pitch = p.data; e.noteOff.noteId = p.id;
                 }
                 REQUIRE(notes.addEvent(e) == kResultOk);
             }
@@ -273,6 +281,7 @@ struct VstHost : Handler {
         else stereo.channelBuffers64 = bus.channels;
         stereo.numChannels = 2;
         ProcessData block{};
+        block.processContext = clock;
         block.numOutputs = 1;
         block.numSamples = int32(frames);
         block.symbolicSampleSize = high ? kSample64 : kSample32;
@@ -283,6 +292,7 @@ struct VstHost : Handler {
         silent = (stereo.silenceFlags & 3) == 3;
         bus.collect(dest);
     }
+#ifndef KP_PLAYER
     /// Drive the focused Lid through the public host callbacks, including repeats.
     void keyboard() {
         REQUIRE(view->onKeyDown(0, KEY_UP, kCommandKey) == kResultFalse);
@@ -309,6 +319,7 @@ struct VstHost : Handler {
         REQUIRE(view->onKeyUp(0, KEY_UP, 0) == kResultFalse && actions.empty());
         REQUIRE(std::abs(getValue(lid) - 0.54) < 0.00001);
     }
+#endif
 
 #ifndef __OBJC__
     /// Ask for the scale interface through the binary's public virtual table.

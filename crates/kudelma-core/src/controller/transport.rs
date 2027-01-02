@@ -1,6 +1,7 @@
 //! Transport: one group of [`Controller`]'s methods.
 
 use super::*;
+use crate::TransportRequest;
 
 /// # Transport
 ///
@@ -46,7 +47,10 @@ impl Controller {
     /// not jump.
     pub fn set_tempo(&mut self, bpm: f64) -> Result<f64, KudelmaError> {
         let tempo = clamp_tempo(bpm);
-        self.send(Command::SetTempo(tempo))?;
+        self.send(Command::Transport(TransportRequest {
+            tempo: Some(tempo),
+            ..TransportRequest::default()
+        }))?;
         self.transport.tempo = tempo;
         Ok(tempo)
     }
@@ -58,7 +62,10 @@ impl Controller {
         if !time_signature.is_valid() {
             return Err(KudelmaError::InvalidTimeSignature(time_signature));
         }
-        self.send(Command::SetTimeSignature(time_signature))?;
+        self.send(Command::Transport(TransportRequest {
+            time_signature: Some(time_signature),
+            ..TransportRequest::default()
+        }))?;
         self.transport.time_signature = time_signature;
         Ok(())
     }
@@ -66,7 +73,10 @@ impl Controller {
     /// Starts or stops the transport at the next buffer. Stopping holds the
     /// position; starting continues from there.
     pub fn set_running(&mut self, running: bool) -> Result<(), KudelmaError> {
-        self.send(Command::SetRunning(running))?;
+        self.send(Command::Transport(TransportRequest {
+            running: Some(running),
+            ..TransportRequest::default()
+        }))?;
         self.transport.running = running;
         Ok(())
     }
@@ -74,6 +84,9 @@ impl Controller {
     /// Returns the transport to bar 1 at the next buffer, running or stopped.
     /// Modules see it as a jump ([`TransportInfo::jumped`](crate::TransportInfo::jumped)).
     pub fn reset_transport(&mut self) -> Result<(), KudelmaError> {
-        self.send(Command::ResetTransport)
+        self.send(Command::Transport(TransportRequest {
+            reset: true,
+            ..TransportRequest::default()
+        }))
     }
 }

@@ -98,6 +98,16 @@ cargo run --release -p kudelma-lab -- report --save /tmp/before.json   # tuning,
 
 An agent reads the printed summary first, then the `.png` for the whole shape, then the `.csv` for values over time. The `.json` is for scripts.
 
+## Patch Player
+
+Build [Patch Player](../../crates/kudelma-plugins/README.md#patch-player) with the local toolchain for your system. Once the official headers are available, `mise run plugins` builds and tests both instruments in both formats.
+
+```sh
+cargo test --locked -p kudelma-plugins --no-default-features --features patch-player
+mise run plugins-sdk
+mise run plugins -- --only player
+```
+
 ## Kudelma Pianos
 
 Run these commands from the workspace root. The [plug-in guide](../../crates/kudelma-plugins/README.md) covers local SDK checkouts, validators and the test host.
@@ -106,7 +116,7 @@ Run these commands from the workspace root. The [plug-in guide](../../crates/kud
 cargo test -p kudelma-plugins  # Rust host and keyboard tests on any development machine
 mise run piano-player          # self-contained browser player
 mise run plugins-sdk           # once per worktree, fetch and verify the official headers
-mise run plugins               # build and test CLAP and VST3 on macOS, Linux or Windows
+mise run plugins               # build and test both instruments in CLAP and VST3
 ```
 
 The player and bundles go in `crates/kudelma-plugins/target/dist/`. These commands leave installed instruments alone.

@@ -6,14 +6,14 @@ import json
 import re
 import shutil
 
-from artifact import BUILD, DIST, HOME, ROOT, keyboard
+from artifact import BUILD, DIST, HOME, ROOT, instrument
 import plate
 
 
 source = HOME / "player"
 DIST.mkdir(parents=True, exist_ok=True)
 wasm = BUILD / "kudelma_plugins.wasm"
-shutil.copyfile(keyboard(browser=True), wasm)
+shutil.copyfile(instrument(browser=True), wasm)
 studies = ["dawn2", "damper", "mid", "registers"]
 music = [json.loads((source / (name + ".json")).read_text()) for name in studies]
 

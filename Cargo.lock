@@ -2179,7 +2179,11 @@ name = "kudelma-plugins"
 version = "0.3.0"
 dependencies = [
  "assert_no_alloc",
+ "kudelma-core",
  "kudelma-lab",
+ "kudelma-modules",
+ "kudelma-patch",
+ "kudelma-rt",
  "png",
  "swash",
 ]

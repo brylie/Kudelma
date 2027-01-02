@@ -54,10 +54,6 @@ fn ownership_is_per_strike() {
 }
 
 #[cfg(debug_assertions)]
-#[global_allocator]
-static ALLOCATOR: assert_no_alloc::AllocDisabler = assert_no_alloc::AllocDisabler;
-
-#[cfg(debug_assertions)]
 /// A first strike, all 88 keys, repeated blows, the pedals, a model
 /// change and a reset must all leave the allocator alone.
 #[test]

@@ -389,7 +389,7 @@ One run gate and one reset, turned into start, stop, and reset triggers for many
 
 ## Rules
 
-**Status:** rules 1 to 6, 10, and 11 are Implemented; run state is saved as the Transport's `run` parameter ([#73](https://github.com/brylie/LoomDSP/issues/73)). Rule 8 holds for the jumps M1 has (a reset and a time signature change). Rule 7 is Agreed for MIDI clock ([MIDI clock](#midi-clock), 2026-11-01) and Draft for the plugin host. Rules 8 and 9 are Draft.
+**Status:** rules 1 to 6, 10, and 11 are Implemented; run state is saved as the Transport's `run` parameter ([#73](https://github.com/brylie/LoomDSP/issues/73)). Rule 7 is Agreed for [MIDI clock](#midi-clock) and the [Patch Player](patch-player.md#clock) host. Rule 8 applies to a reset, a meter change and a host seek or loop. Rule 9 is Draft.
 
 1. **One transport, owned by the engine.** Modules read it; only the transport source changes it, and Locate from the Automation dock's ruler, which asks the source through the `Controller` ([automation lanes](automation-lanes.md#locate); not built yet, M3.5). *Why:* every synced module must agree on where the bar starts.
 2. **Position is double precision.** Phases are converted to `f32` only at the end. *Why:* in `f32`, position loses sample accuracy after a few minutes. An hour-long set must stay in step.
@@ -397,7 +397,7 @@ One run gate and one reset, turned into start, stop, and reset triggers for many
 4. **The transport updates at block starts.** Inside a block, position advances by a fixed amount per sample. *Why:* blocks are at most `max_block` frames (2.7 ms at 48 kHz with 128), well under what anyone hears, and modules can compute phases in a tight loop.
 5. **Nothing depends on block size.** The derived signals at a given sample are the same, bit for bit, for any block size. *Why:* block-size invariance (AGENTS.md hard rule 2). To make this hold, position is computed from an anchor, not by adding a step per block (see Engine and API).
 6. **Run state is part of the patch.** A new patch starts running. Stopping holds the position, and synced modules hold their phase. Running again continues from there; Reset returns to bar 1. A Locate while stopped moves the held position, and running continues from there. *Why:* a patch opens the way it was saved. Holding when stopped matches hardware clocks in VCV Rack and Eurorack: no clock, no movement, so stopping really stops the music.
-7. **A host or MIDI clock source replaces the internal one completely.** Tempo, play state, and position come from it. *Why:* in a DAW, the patch must follow the song.
+7. **An external clock takes precedence.** The [MIDI clock](#midi-clock) follows the selected device. A DAW drives play state and supplies tempo, meter and musical position when available. Missing tempo or meter uses the patch setting. Without a position the clock continues from its current beat. With no host transport the patch resumes its own clock. *Why:* in a DAW, the patch must follow the song.
 8. **Position jumps fire no skipped triggers.** When the position jumps, bar and beat triggers do not fire for the bars that were skipped, and the jump trigger fires once. *Why:* a host looping four bars must not burst out dozens of triggers.
 9. **Sub-patches share the patch transport.** A sub-patch can take a different phase through an input. *Why:* one time base, but time can still be bent by patching.
 
@@ -626,7 +626,7 @@ The Transport module's parameters (tempo, time signature, run) are saved like an
 
 ### Out of scope for M1
 
-- Host transport (with plugin export, later; FR-LIB-25 covers it once export exists).
+- Host transport for individually exported patches. The [Patch Player](patch-player.md#clock) follows its host.
 - MIDI clock in and out. Now [MIDI clock](#midi-clock), M2.
 - Swing and shuffle.
 - Tempo changes over time, such as modulation curves over bars (FR-LIB-16, M3).

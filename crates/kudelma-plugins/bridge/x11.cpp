@@ -5,7 +5,7 @@
 #include <xcb/xcb.h>
 #include <cstdlib>
 
-namespace piano {
+namespace kudelma {
 namespace {
 // XEmbed 0.5, message types and focus details.
 constexpr uint32_t requestFocus = 3, focusIn = 4, focusOut = 5, focusNext = 6, focusPrev = 7;
@@ -122,8 +122,11 @@ struct Window {
         bool fine = event.state & XCB_MOD_MASK_SHIFT;
         switch (symbol) {
             case XK_Tab: dispatch(fine ? Key::previous : Key::next, fine, event.time); break;
-            case XK_Left: case XK_Down: panel.key(Key::less, fine); break;
-            case XK_Right: case XK_Up: panel.key(Key::more, fine); break;
+            case XK_Left: panel.key(Key::less, fine); break;
+            case XK_Down: panel.key(Key::down, fine); break;
+            case XK_Right: panel.key(Key::more, fine); break;
+            case XK_Up: panel.key(Key::up, fine); break;
+            case XK_Escape: panel.key(Key::cancel, fine); break;
             case XK_Home: panel.key(Key::minimum, fine); break;
             case XK_End: panel.key(Key::maximum, fine); break;
             case XK_space: case XK_Return: panel.key(Key::press, fine); break;
@@ -247,4 +250,4 @@ bool scaleView(void *view, uint32_t scale) {
 void pollView(void *view) { static_cast<Window *>(view)->poll(); }
 void showView(void *view, bool visible) { static_cast<Window *>(view)->show(visible); }
 void closeView(void *view) { delete static_cast<Window *>(view); }
-} // namespace piano
+} // namespace kudelma

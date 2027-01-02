@@ -5,9 +5,7 @@ use crate::room::Hall;
 use kudelma_lab::piano::{Kind, Piano};
 use kudelma_lab::{Instrument, Play};
 
-pub(crate) const N: usize = 1024;
-pub(crate) const VOICES: usize = 88;
-pub(crate) const FIRST: usize = 21;
+pub(crate) use crate::{FIRST, N, VOICES};
 
 /// One persistent set of strings per key. A lifted key can keep ringing.
 struct Key {

@@ -112,6 +112,18 @@ impl Hierarchy {
         self.binding(instance, exposed)?.parameter()
     }
 
+    /// Resolve a saved control to a live module and parameter index.
+    /// Hosts bind this pair once, before the audio callback starts.
+    pub fn exposed_parameter(
+        &self,
+        graph: &Graph,
+        instance: &ModulePath,
+        exposed: &Exposed,
+    ) -> Option<(ModuleId, usize)> {
+        let (id, name) = self.resolve_exposed(instance, exposed)?;
+        Some((id, graph.node(id)?.parameter_index(&name)?))
+    }
+
     /// The empty slot that prevents the surface widget from reaching a parameter.
     pub fn exposed_empty_slot(&self, instance: ModuleId, index: ItemIndex) -> Option<ModuleId> {
         let path = self.surface_path(instance)?;

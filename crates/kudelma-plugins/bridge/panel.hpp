@@ -1,8 +1,8 @@
 // The native child window owns one Rust controller on the host UI thread.
 #pragma once
-#include "piano.hpp"
+#include "instrument.hpp"
 
-namespace piano {
+namespace kudelma {
 struct Controller;
 enum class Focus : int32_t { first = 1, last = -1, current = 0 };
 
@@ -15,7 +15,7 @@ struct Edit {
 };
 struct Response {
     uint32_t length;
-    bool wake, handled;
+    bool wake, handled, replaced;
     Edit edits[count];
 };
 extern "C" {
@@ -42,6 +42,7 @@ class Panel {
             if (e.change) surface.edit(e.id, e.value);
             if (e.end) surface.endGesture(e.id);
         }
+        if (result.replaced) surface.replaced();
         if (result.wake) surface.wake();
         return result.handled;
     }
@@ -77,4 +78,4 @@ public:
         return frame != nullptr;
     }
 };
-} // namespace piano
+} // namespace kudelma

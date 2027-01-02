@@ -235,7 +235,7 @@ See ADR-0008.
 
 ## 14. Native export (`NATIVE`), deferred
 
-Not scheduled (phase "Later"). Kudelma first focuses on generative live performance and sharing patches, as VCV Rack does. Plugin and standalone export will be revisited after living systems (M3) are proven. The requirements below record the intent for when they are.
+Exporting a patch as its own plugin or app is deferred. [Patch Player](../design/patch-player.md) covers the playback part of FR-NATIVE-06. It uses one installed instrument for many patches.
 
 | ID | Requirement | Priority | Phase | Rationale |
 |---|---|---|---|---|
@@ -244,7 +244,7 @@ Not scheduled (phase "Later"). Kudelma first focuses on generative live performa
 | FR-NATIVE-03 | Exported plugins expose parameters, report latency, support state save/restore, and receive MIDI. | Must | Later | Basic plugin contract. |
 | FR-NATIVE-04 | Exported plugins show the patch front panel as their GUI. | Must | Later | The panel is the product. |
 | FR-NATIVE-05 | Export does not require a Rust toolchain on the user's machine. | Must | Later | Most users are not developers. See ADR-0004. |
-| FR-NATIVE-06 | A Kudelma host plugin can load any patch inside a DAW. | Should | Later | Lets users patch directly inside their DAW. |
+| FR-NATIVE-06 | A Kudelma host plugin can load a patch inside a DAW. | Should | M3 for playback, Later for editing | Play a self-contained patch over MIDI, automate its macros, follow the DAW clock and keep the patch in the project. |
 | FR-NATIVE-07 | AU (Audio Unit) export. | Won't (now) | | Possible later via a CLAP-to-AU wrapper. |
 | FR-NATIVE-08 | Export a patch as a standalone app that opens straight into its front panel. | Should | Later | Lets performers use an instrument without learning Kudelma. |
 | FR-NATIVE-09 | Exported plugins include the Apache-2.0 licence and NOTICE for the runtime. The patch author chooses the licence for their patch. | Must | Later | Meets Apache-2.0 attribution terms. Patch authors keep their rights. |

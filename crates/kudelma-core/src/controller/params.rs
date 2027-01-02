@@ -619,3 +619,45 @@ fn held_after(params: &[f32], changes: impl Iterator<Item = (usize, f32)>) -> Ve
     }
     held
 }
+
+/// A parameter of a fixed patch that a host can automate at a sample boundary.
+/// Its address expires as soon as the engine installs another schedule.
+pub struct HostControl {
+    pub(crate) owner: Arc<EngineStats>,
+    pub(crate) schedule: u64,
+    pub(crate) slot: usize,
+    pub(crate) index: usize,
+    pub(crate) spec: crate::ParamSpec,
+    pub(crate) edit: Option<crate::MidiControl>,
+    pub(crate) scene: Option<u32>,
+}
+
+impl EngineParts {
+    /// Resolve a continuous control before audio starts. Graph edits and
+    /// channel layout changes need the controller and cannot be automated.
+    pub fn host_control(&mut self, module: ModuleId, index: usize) -> Option<HostControl> {
+        let c = &self.controller;
+        if c.has_uncommitted_changes() {
+            return None;
+        }
+        let node = c.graph.node(module)?;
+        let spec = node.control_spec(index)?;
+        if spec.options.shapes_graph
+            || spec.options.integer
+            || spec.options.transient
+            || (0..node.descriptor.outputs.len()).any(|p| node.descriptor.opened_by(p) == Some(index))
+        {
+            return None;
+        }
+        self.engine.apply_pending();
+        Some(HostControl {
+            owner: c.stats.clone(),
+            schedule: c.stats.schedule_swaps.load(std::sync::atomic::Ordering::Relaxed),
+            slot: node.slot?,
+            index,
+            spec,
+            edit: c.graph.midi_mapping_of(module, index).map(|(_, m)| m.control),
+            scene: c.scenes.next_token(module, index).map(|(cell, _)| cell),
+        })
+    }
+}

@@ -108,7 +108,7 @@ A test that reads another crate's files by path, not through a dependency, would
 
 CI's first job, What changed, runs `python3 scripts/test_run.py --ci-jobs` on a pull request. It prints `rust=false` when every changed file is in `docs/`, `site/`, `.claude/`, or `.agents/`, is `LICENSE`, or is a Markdown file at the root, and none of them is in class 1 or 2. Then the jobs that build Rust are skipped, and CI success passes with Lint and policy alone. This list is shorter than class 4, because `scripts/` and `.github/` hold what those jobs run.
 
-The same command prints `pianos=true` for changes to `crates/kudelma-plugins/`, the Inter font, `scripts/package_pianos.py` or the CI and release workflows. The Build checks job then loads the real CLAP and VST3 instruments in a [Linux test host](../../crates/kudelma-plugins/README.md#check-a-change). If Git cannot list the changed files, the host runs too.
+The same command prints `plugins=true` for changes to the plug-in crate, the engine host controls, the bundled patches, the Inter font, `scripts/package_pianos.py` or the CI and release workflows. The Build checks job then loads the real CLAP and VST3 instruments in a [Linux test host](../../crates/kudelma-plugins/README.md#check-a-change). If Git cannot list the changed files, the host runs too.
 
 A push to `main`, the weekly run, and a run by hand always run every job. So the full test suite still runs on each docs change once it is merged.
 

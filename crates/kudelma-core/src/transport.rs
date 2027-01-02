@@ -513,7 +513,7 @@ impl Transport {
     }
 
     /// Moves the anchor to a specified position and clears its interpolation limit.
-    fn locate(&mut self, sample: u64, position: f64, jump: bool) {
+    pub(crate) fn locate(&mut self, sample: u64, position: f64, jump: bool) {
         self.anchor_position = position;
         self.anchor_sample = sample;
         self.jump_pending |= jump;

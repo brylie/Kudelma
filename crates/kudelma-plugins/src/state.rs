@@ -1,33 +1,29 @@
-//! The main thread and audio thread share only lock-free scalar values.
-//! The audio thread owns every mutable string, hammer and delay.
-use crate::keyboard::{FIRST, VOICES};
+//! The audio thread takes controls and editor notes from atomics. Each
+//! instrument supplies its own parameter list, engine and state envelope.
+use crate::{
+    FIRST, VOICES,
+    api::{Event, OFF, ON},
+};
 use std::sync::atomic::{
     AtomicBool, AtomicU32, AtomicU64,
     Ordering::{AcqRel, Acquire, Relaxed, Release},
 };
 
-pub(crate) const MODEL: usize = 0;
-pub(crate) const VOICING: usize = 1;
-pub(crate) const LID: usize = 2;
-pub(crate) const HAMMER: usize = 3;
-pub(crate) const RESONANCE: usize = 4;
-pub(crate) const ROOM: usize = 5;
-pub(crate) const ACTION: usize = 6;
-pub(crate) const DAMPER: usize = 7;
-pub(crate) const SOFT: usize = 8;
-pub(crate) const LEVEL: usize = 9;
-pub(crate) const BYPASS: usize = 10;
-pub(crate) const COUNT: usize = 11;
+#[cfg(not(feature = "patch-player"))]
+mod piano;
+#[cfg(feature = "patch-player")]
+pub(crate) use crate::player::preset::*;
+#[cfg(not(feature = "patch-player"))]
+pub(crate) use piano::*;
+
 pub(crate) type Params = [f64; COUNT];
-pub(crate) const DEFAULT: Params = [0., 0., 0.5, 0.5, 0.5, 0.5, 0.5, 0., 0., 0.6, 0.];
-const HEADER: [u8; 8] = *b"KDPI\x01\x00\x0b\x00";
-pub(crate) const BYTES: usize = HEADER.len() + 8 * COUNT;
-pub(crate) type Chunk = [u8; BYTES];
 
 /// Persistent sound controls, plus a separate channel for an attached view.
 pub(crate) struct Shared {
+    #[cfg(feature = "patch-player")]
+    pub(crate) session: crate::player::Session,
     values: [AtomicU64; COUNT],
-    revision: AtomicU64,
+    pub(crate) revision: AtomicU64,
     pub(crate) keys: [AtomicU32; VOICES],
     pub(crate) pedals: [AtomicU32; 3],
     pub(crate) pending: [AtomicU32; VOICES],
@@ -36,9 +32,11 @@ pub(crate) struct Shared {
 }
 
 impl Shared {
-    /// Start with the Warm concert grand, pedals up.
+    /// Start with the product defaults and no pending input.
     pub(crate) fn new() -> Self {
         Self {
+            #[cfg(feature = "patch-player")]
+            session: crate::player::Session::new(),
             values: DEFAULT.map(|v| AtomicU64::new(v.to_bits())),
             revision: AtomicU64::new(0),
             keys: std::array::from_fn(|_| AtomicU32::new(0)),
@@ -77,31 +75,9 @@ impl Shared {
         (before == self.revision.load(Acquire)).then_some(values)
     }
 
-    /// Save a fixed, endian-independent state. MIDI and ringing strings are transient.
-    pub(crate) fn save(&self, bytes: &mut Chunk) -> bool {
-        let Some(values) = self.snapshot() else {
-            return false;
-        };
-        bytes[..HEADER.len()].copy_from_slice(&HEADER);
-        for (dst, value) in bytes[HEADER.len()..].as_chunks_mut::<8>().0.iter_mut().zip(values) {
-            dst.copy_from_slice(&value.to_le_bytes());
-        }
-        true
-    }
-
-    /// Reject a malformed preset in full before publishing any parameter.
-    pub(crate) fn load(&self, bytes: &Chunk) -> bool {
-        if !bytes.starts_with(&HEADER) {
-            return false;
-        }
-        let mut values = DEFAULT;
-        for (id, src) in bytes[HEADER.len()..].as_chunks::<8>().0.iter().enumerate() {
-            let v = f64::from_le_bytes(*src);
-            if !(0.0..=1.0).contains(&v) || (stepped(id) && v != v.round()) {
-                return false;
-            }
-            values[id] = v;
-        }
+    /// Publish all controls and the associated graph at one revision.
+    /// No host or stream callback runs while the revision is odd.
+    pub(crate) fn replace(&self, values: Params, publish: impl FnOnce(u64)) -> bool {
         let rev = self.revision.load(Acquire);
         if rev & 1 != 0
             || self
@@ -114,6 +90,7 @@ impl Shared {
         for (dst, value) in self.values.iter().zip(values) {
             dst.store(value.to_bits(), Release);
         }
+        publish(rev.wrapping_add(2));
         self.revision.store(rev.wrapping_add(2), Release);
         true
     }
@@ -133,6 +110,63 @@ impl Shared {
             }
             self.changed.store(true, Release);
         }
+    }
+
+    /// Deliver both halves of a quick tap, even if the host only starts
+    /// processing after release. Each instrument chooses its own local ID.
+    pub(crate) fn auditions(&self, channel: i16, id: i32, mut note: impl FnMut(Event)) {
+        if !self.changed.swap(false, AcqRel) {
+            return;
+        }
+        for (index, msg) in self.pending.iter().enumerate() {
+            let bits = msg.swap(0, Acquire);
+            if bits == 0 {
+                continue;
+            }
+            let v = f32::from_bits(bits);
+            let tap = Event {
+                kind: ON,
+                key: (index + FIRST) as i16,
+                channel,
+                id,
+                velocity: v.abs(),
+            };
+            if tap.velocity > 0. {
+                note(tap);
+            }
+            if v.is_sign_negative() {
+                note(Event { kind: OFF, ..tap });
+            }
+        }
+    }
+
+    /// The fixed control section of both formats uses little-endian doubles.
+    pub(crate) fn write_controls(&self, bytes: &mut [u8]) -> bool {
+        let Some(values) = self.snapshot() else { return false };
+        if bytes.len() != COUNT * 8 {
+            return false;
+        }
+        for (dst, value) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(values) {
+            dst.copy_from_slice(&value.to_le_bytes());
+        }
+        true
+    }
+
+    /// Decode the whole set before publishing any changes. A stepped
+    /// parameter in a project must be exactly at a valid position.
+    pub(crate) fn read_controls(bytes: &[u8]) -> Option<Params> {
+        if bytes.len() != COUNT * 8 {
+            return None;
+        }
+        let mut values = DEFAULT;
+        for (id, src) in bytes.as_chunks::<8>().0.iter().enumerate() {
+            let v = f64::from_le_bytes(*src);
+            if !(0.0..=1.0).contains(&v) || (stepped(id) && v != v.round()) {
+                return None;
+            }
+            values[id] = v;
+        }
+        Some(values)
     }
 
     /// Cancel pending taps too, including a press during host suspension.
@@ -156,7 +190,7 @@ impl Shared {
     }
 }
 
-/// Model, voicing and bypass are the only switches in the saved state.
+/// A switch takes only the endpoints of its normalised range.
 pub(crate) fn stepped(id: usize) -> bool {
-    crate::parameter::choices(id).is_some()
+    choices(id).is_some()
 }
