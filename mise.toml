@@ -68,8 +68,9 @@ python = "3.13.11"
 "aqua:rhysd/actionlint" = "latest"
 # Hands the macOS signing names to the packaging script from the macOS
 # keychain, by the names in fnox.toml (docs/dev/releasing.md, ADR-0097).
-# A command-line tool only (MIT).
-fnox = "latest"
+# Only the maintainer's Mac needs this MIT tool. CI reads its signing
+# settings from the runner environment and never calls fnox.
+fnox = { version = "latest", os = ["macos"] }
 # Policies as code for the quality harness (docs/dev/quality-harness.md):
 # Conftest runs the Rego rules in policy/ over the JSON that the collectors
 # in scripts/collect/ write, and jq shapes that JSON. Command-line tools
