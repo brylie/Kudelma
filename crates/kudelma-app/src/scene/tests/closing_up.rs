@@ -2,7 +2,7 @@
 
 use super::*;
 use kudelma_core::{output, param_index};
-use kudelma_modules::{distort, env, math, midi, note, osc, test_modules};
+use kudelma_modules::{distort, env, math, osc, test_modules};
 
 #[test]
 fn every_built_in_panel_reaches_the_canvas() {
@@ -377,69 +377,6 @@ fn framed_displays_have_no_caption() {
             assert_eq!(view.label, "", "{:?}", widget.kind);
             assert!(!view.hover.description.is_empty(), "{:?}", widget.kind);
         }
-    }
-}
-
-/// Count changes rebuild the offered choices without renumbering stored mode values.
-#[test]
-fn note_mode_choices_follow_voice_count() {
-    let descriptor = &midi::NOTE_IN;
-    let mut values: Vec<_> = descriptor.params.iter().map(|p| p.default).collect();
-    let voices = param_index!(midi::NOTE_IN, "voices");
-    let choices = |values: &[f32]| {
-        let panel = panel_for(descriptor, values);
-        let options = panel.widgets.iter().find_map(|widget| match &widget.kind {
-            WidgetViewKind::Select { options, .. } => Some(options.clone()),
-            _ => None,
-        });
-        options.expect("mode is a select list")
-    };
-    assert_eq!(choices(&values), ["Legato", "Retrigger"]);
-    values[voices] = 8.0;
-    assert_eq!(choices(&values), ["Oldest", "Quietest"]);
-    let mode = param_index!(midi::NOTE_IN, "mode");
-    assert_eq!(
-        descriptor.params[mode].options.choices,
-        &["Oldest", "Quietest", "Legato", "Retrigger"]
-    );
-}
-
-/// A `mode` that Voices leaves with one choice hides, and shows its stored
-/// choice again at one voice. The Voices box that a player drags stays where
-/// it is, and so does the tile's size (panels.md, Voice-count choice
-/// filtering).
-#[test]
-fn a_mode_with_one_choice_hides_and_voices_stays() {
-    // The Keyboard has both in the inspector.
-    for descriptor in [
-        &note::CHORD_SEQUENCER,
-        &note::ARPEGGIATOR,
-        &note::HOLD,
-        &note::STRUM,
-        &note::REPEAT,
-    ] {
-        let [voices, mode] = ["voices", "mode"].map(|name| descriptor.param_index(name).expect("a source has it"));
-        let mut values: Vec<_> = descriptor.params.iter().map(|p| p.default).collect();
-        values[mode] = descriptor.params[mode].max;
-        let mut at = |count: f32| {
-            values[voices] = count;
-            let panel = panel_for(descriptor, &values);
-            let place = |name: &str| {
-                let widget = panel
-                    .widgets
-                    .iter()
-                    .find(|w| w.hover_title() == name)
-                    .expect("a widget");
-                (widget.x, widget.y, widget.size(), widget.hidden)
-            };
-            assert_eq!(place("Mode").3, count > 1.0, "{} at {count}", descriptor.id);
-            (place("Voices"), panel.width, panel.height)
-        };
-        let one = at(1.0);
-        for count in [2.0, 8.0, 16.0, 1.0] {
-            assert_eq!(at(count), one, "{} at {count}", descriptor.id);
-        }
-        assert_eq!(descriptor.effective_value(mode, &values), 2.0, "Retrigger again");
     }
 }
 

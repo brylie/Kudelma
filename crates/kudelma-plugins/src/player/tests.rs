@@ -33,8 +33,12 @@ fn first_sound_is_the_desktop_graph() {
         assert!((saved - default).abs() < 1e-6);
     }
     drop(graph);
-    let mut reference = kudelma_patch::Patch::from_ron(START)
-        .unwrap()
+    let patch = kudelma_patch::Patch::from_ron(START).unwrap();
+    assert_eq!(
+        patch.upgraded, None,
+        "Amber Glass must ship in the current patch format"
+    );
+    let mut reference = patch
         .prepare(kudelma_modules::registry(), kudelma_core::EngineConfig::default(), None)
         .unwrap()
         .parts;

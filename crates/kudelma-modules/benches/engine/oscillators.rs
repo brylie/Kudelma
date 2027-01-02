@@ -30,8 +30,6 @@ fn additive_alone(case: AdditiveCase) -> EngineParts {
     c.set(additive, param!(osc::ADDITIVE, "drift"), case.drift).unwrap();
     if case.voices > 1 {
         let note = c.add_module(&midi::NOTE_IN).unwrap();
-        c.set(note, param!(midi::NOTE_IN, "voices"), f32::from(case.voices))
-            .unwrap();
         let (from, to) = (output!(midi::NOTE_IN, "pitch"), input!(osc::ADDITIVE, "pitch"));
         c.connect_ports(note, from, additive, to).unwrap();
     }
@@ -108,7 +106,6 @@ fn unison_alone(shape: f32, copies: f32) -> (EngineParts, ModuleId) {
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
     let note = c.add_module(&midi::NOTE_IN).unwrap();
-    c.set(note, param!(midi::NOTE_IN, "voices"), 8.0).unwrap();
     let oscillator = c.add_module(&osc::OSCILLATOR).unwrap();
     c.set(oscillator, param!(osc::OSCILLATOR, "shape"), shape).unwrap();
     c.set(oscillator, param!(osc::OSCILLATOR, "unison"), copies).unwrap();

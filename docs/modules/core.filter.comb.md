@@ -65,9 +65,10 @@ A plucked string from noise: each note opens a short burst of noise through an A
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Noise String"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.osc.noise@1"),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.02}),
         PatchModule(id: 4, kind: "core.level.amplifier@1"),

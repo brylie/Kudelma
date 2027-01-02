@@ -212,9 +212,9 @@ enum ChordSelect {
 }
 
 /// A Chord Sequencer on a full lane of 64 four-note chords, read by Select
-/// (p2-modules.md, Chord Sequencer, Voice leading, the cost), with `voices`
-/// voices and Voice leading on or off.
-fn chord_lane(select: ChordSelect, voices: u8, leading: bool) -> EngineParts {
+/// (p2-modules.md, Chord Sequencer, Voice leading, the cost), in `mode` and
+/// with Voice leading on or off.
+fn chord_lane(select: ChordSelect, mode: &str, leading: bool) -> EngineParts {
     const ROOTS: [&str; 12] = ["C", "G", "D", "A", "E", "B", "F#", "C#", "Ab", "Eb", "Bb", "F"];
     let chords: String = (0..64)
         .map(|step| {
@@ -244,8 +244,8 @@ fn chord_lane(select: ChordSelect, voices: u8, leading: bool) -> EngineParts {
         ),
     };
     let ron = format!(
-        r#"Patch(version: 1, metadata: Metadata(name: "A chord lane"), modules: [{modules}
-    PatchModule(id: 3, kind: "core.seq.chords@1", params: {{"read": "Select", "steps": 64.0, "voices": {voices}.0, "voice_leading": "{lead}"}},
+        r#"Patch(version: 1, upgrades: 21, metadata: Metadata(name: "A chord lane"), modules: [{modules}
+    PatchModule(id: 3, kind: "core.seq.chords@1", params: {{"read": "Select", "steps": 64.0, "mode": "{mode}", "voice_leading": "{lead}"}},
         data: {{"chords": Pattern(lanes: [Chords(chords: {{{chords}}})])}}),
     PatchModule(id: 4, kind: "core.level.amplifier@1", params: {{"gain": 0.0}}),
     PatchModule(id: 5, kind: "core.io.audio-out@1"),
@@ -778,10 +778,10 @@ fn fixed_blocks() -> bool {
         ("noise", ChordSelect::Noise),
         ("end", ChordSelect::End),
     ] {
-        for voices in [1u8, 16] {
+        for (voices, mode) in [(1, "Legato"), (8, "Poly")] {
             for (label, leading) in [("leading", true), ("plain", false)] {
                 cases.push(Case::new(&format!("chords/{place}/{voices}/{label}"), move || {
-                    chord_lane(select, voices, leading)
+                    chord_lane(select, mode, leading)
                 }));
             }
         }
@@ -1279,7 +1279,7 @@ fn delay_widening() {
 }
 
 /// The notes [`gate_shaper_burst`] holds, one for each voice.
-const BURST_NOTES: [u8; 16] = [60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75];
+const BURST_NOTES: [u8; 8] = [60, 61, 62, 63, 64, 65, 66, 67];
 
 /// How many gates a second each voice of [`gate_shaper_burst`] gets: the
 /// fewest rising edges of any of the voices that a Voice Split shows.
@@ -1296,7 +1296,6 @@ fn gate_shaper_edges(rate: f32) -> f64 {
         );
         let c = &mut parts.controller;
         let note = c.add_module(&midi::NOTE_IN).unwrap();
-        c.set(note, param!(midi::NOTE_IN, "voices"), 16.0).unwrap();
         let edges = c.add_module(&phase::PHASE).unwrap();
         c.set(edges, param!(phase::PHASE, "octave"), 10.0).unwrap();
         c.connect_ports(
@@ -1332,13 +1331,13 @@ fn gate_shaper_edges(rate: f32) -> f64 {
     fewest
 }
 
-/// The worst load for a Gate Shaper: 16 voices, each with about 23,500 gates a
+/// The worst load for a Gate Shaper: 8 voices, each with about 23,500 gates a
 /// second (the fastest phase there is, read as a gate), in From input mode. With
 /// one delay for every gate, each goes after the rest. With a random delay, each
 /// goes among the 500 or so that wait. With a falling delay, each goes before a
 /// full queue. Every callback of one second.
 ///
-/// All 16 voices play a held note, because an idle voice has a low pitch, and
+/// All 8 voices play a held note, because an idle voice has a low pitch, and
 /// the octave takes every note past the fastest phase.
 fn gate_shaper_burst() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -1365,7 +1364,6 @@ fn gate_shaper_burst() {
         let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(RATE));
         let c = &mut parts.controller;
         let note = c.add_module(&midi::NOTE_IN).unwrap();
-        c.set(note, param!(midi::NOTE_IN, "voices"), 16.0).unwrap();
         let edges = c.add_module(&phase::PHASE).unwrap();
         c.set(edges, param!(phase::PHASE, "octave"), 10.0).unwrap();
         c.connect_ports(
@@ -1409,7 +1407,7 @@ fn gate_shaper_burst() {
         }
         times.sort_by(f64::total_cmp);
         println!(
-            "gate-shaper-burst, {name}: 16 voices, {} callbacks at {RATE} Hz, {BLOCK} frames: median {:.1} µs, max {:.1} µs of {:.1} µs",
+            "gate-shaper-burst, {name}: 8 voices, {} callbacks at {RATE} Hz, {BLOCK} frames: median {:.1} µs, max {:.1} µs of {:.1} µs",
             times.len(),
             times[times.len() / 2],
             times[times.len() - 1],

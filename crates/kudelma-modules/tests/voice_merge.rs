@@ -3,7 +3,8 @@ use kudelma_core::{input, output, param};
 use kudelma_modules::voice::MERGE;
 use kudelma_test::{Harness, Signal};
 
-/// An unpatched gate makes all voices active; sum and average ignore gates.
+/// An unpatched gate makes all voices active. Before the first note Average
+/// takes every voice, as Sum always does.
 #[test]
 fn merge_modes_and_single_voice() {
     for (mode, expected) in [(0, 9.0), (1, 3.0), (2, 2.0), (3, 2.0), (4, 4.0)] {
@@ -39,6 +40,34 @@ fn merge_modes_and_single_voice() {
             .bundle_input(input!(MERGE, "gate"), (0..8).map(|_| Signal::constant(0.0)).collect())
             .check_block_sizes();
         assert!(render.output(output!(MERGE, "out")).iter().all(|v| *v == expected));
+    }
+}
+
+/// Average is the mean of the held notes, whatever room the cable has for
+/// more, and it holds on the last of them when all stop.
+#[test]
+fn average_counts_the_held_notes() {
+    let held = |from: usize, to: usize| Signal::from_fn(move |f| f32::from(u8::from((from..to).contains(&f))));
+    for voices in [2, 8, 16] {
+        let mut values = vec![Signal::constant(0.2), Signal::constant(0.6)];
+        values.resize_with(voices, || Signal::constant(-0.5));
+        let mut gates = vec![held(100, 400), held(300, 500)];
+        gates.resize_with(voices, || Signal::constant(0.0));
+        let harness = Harness::new(&MERGE)
+            .frames(1024)
+            .param(param!(MERGE, "mode"), 1.0)
+            .bundle_input(input!(MERGE, "in"), values)
+            .bundle_input(input!(MERGE, "gate"), gates);
+        harness.check_copy_state(389);
+        let render = harness.check_block_sizes();
+        let out = render.output(output!(MERGE, "out"));
+        for (frame, mean) in [(100, 0.2), (299, 0.2), (300, 0.4), (400, 0.6), (900, 0.6)] {
+            assert!(
+                (out[frame] - mean).abs() < 1e-6,
+                "{voices} voices, frame {frame}: {}",
+                out[frame]
+            );
+        }
     }
 }
 

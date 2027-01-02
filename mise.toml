@@ -70,7 +70,9 @@ python = "3.13.11"
 # keychain, by the names in fnox.toml (docs/dev/releasing.md, ADR-0097).
 # Only the maintainer's Mac needs this MIT tool. CI reads its signing
 # settings from the runner environment and never calls fnox.
-fnox = { version = "latest", os = ["macos"] }
+# Pin the version because the signature on 1.60.0 names a branch instead of a
+# release tag, so mise refuses to install it.
+fnox = { version = "1.59.0", os = ["macos"] }
 # Policies as code for the quality harness (docs/dev/quality-harness.md):
 # Conftest runs the Rego rules in policy/ over the JSON that the collectors
 # in scripts/collect/ write, and jq shapes that JSON. Command-line tools

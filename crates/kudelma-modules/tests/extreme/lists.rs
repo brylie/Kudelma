@@ -60,8 +60,7 @@ const EXCEPTIONS_PARTS: &[&[(kudelma_core::InputKey, &str)]] = &[
 ];
 
 /// Note sources that only have to stay finite with every input huge at once,
-/// in the runs of the shared check each entry names (`None`: every run;
-/// `Some(busy)`: only runs on busy or on default inputs), and recover in a
+/// in the runs of the shared check each entry names ([`Held`]), and recover in a
 /// longer one ([`every_note_source_recovers_after_clean_notes`]). Each reads a note's values at its rise (note effects, rules
 /// for sources, rule 3), and a released voice holds them until its next note
 /// (polyphony spec, rule 24). With up to 8 voices taken in turn, the voice of
@@ -70,11 +69,11 @@ const EXCEPTIONS_PARTS: &[&[(kudelma_core::InputKey, &str)]] = &[
 /// it past the check on default inputs, whose gate stays high; Note Repeat's
 /// copies of the huge note go on for a second at the defaults. So neither
 /// recovery nor the next edge bounds them.
-pub(super) const NOTE_SOURCES_HOLD: &[(&str, Option<bool>)] =
+pub(super) const NOTE_SOURCES_HOLD: &[(&str, Held)] =
     &join::<_, { count(NOTE_SOURCES_HOLD_PARTS) }>(NOTE_SOURCES_HOLD_PARTS);
 
 /// The sets' parts of [`NOTE_SOURCES_HOLD`], one line each.
-const NOTE_SOURCES_HOLD_PARTS: &[&[(&str, Option<bool>)]] = &[
+const NOTE_SOURCES_HOLD_PARTS: &[&[(&str, Held)]] = &[
     // keep-sorted start
     note::NOTE_SOURCES_HOLD,
     // keep-sorted end

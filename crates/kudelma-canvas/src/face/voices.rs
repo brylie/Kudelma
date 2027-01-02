@@ -1,11 +1,10 @@
-//! The voice cells: a cell for each voice a module sees, with its number
-//! (module-faces.md, The voice cells). The empty cells are the still
-//! picture; which are held, the ring on a new note, the bars, and the words
+//! The voice cells: a cell for each note that is held, with its name or its
+//! voice's number (module-faces.md, The voice cells). The still picture is
+//! an empty well: the cells, the ring on a new note, the bars, and the words
 //! are live, drawn by the overlay and the paint list, so a note builds no
 //! tile again.
 
 use super::FaceLayout;
-use crate::controls::slot;
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -18,10 +17,11 @@ pub const MAX_VOICE_CELLS: usize = 16;
 const WIDE_ROW: usize = 4;
 const TIGHT_ROW: usize = 8;
 
-/// The still picture: how many voices there are.
+/// The still picture: how many voices there are, which says where each
+/// voice's cell stands.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct VoicesPicture {
-    /// The voices, each with a cell, at most [`MAX_VOICE_CELLS`].
+    /// The voices, each with a place, at most [`MAX_VOICE_CELLS`].
     pub count: usize,
 }
 
@@ -36,30 +36,13 @@ impl VoicesPicture {
             TIGHT_ROW
         }
     }
-
-    /// True where a cell has room for its number alone, in its middle.
-    fn tight(&self) -> bool {
-        self.row() == TIGHT_ROW
-    }
-}
-
-/// What one voice does now.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum VoiceState {
-    /// It has had no note yet.
-    #[default]
-    Unused,
-    /// Its note was let go, and may still ring.
-    Released,
-    /// Its note is held.
-    Held,
 }
 
 /// One voice's live marks.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct VoiceMark {
-    /// What it does.
-    pub state: VoiceState,
+    /// Whether it has a cell: its note is held, or has just started.
+    pub shown: bool,
     /// True for a moment after a note starts.
     pub new: bool,
     /// Whether it goes to the module's output.
@@ -71,18 +54,14 @@ pub struct VoiceMark {
 pub struct VoicesLive {
     /// Each voice's marks, first to last.
     pub voices: [VoiceMark; MAX_VOICE_CELLS],
-    /// Each voice's note name, for a module that names them; empty for one
-    /// that does not, and for a voice not used yet (module-faces.md,
-    /// Note names in the voice cells).
+    /// What each voice's cell says: its note's name, or its number for a
+    /// module that reads no pitch.
     pub names: Vec<String>,
     /// The words at the bottom right, such as "Out: voice 4".
     pub words: String,
-    /// The hover text's value line, or empty: the held voices with their
-    /// notes, where the cells have no room for the names.
-    pub hover: String,
 }
 
-/// Each voice's cell in `layout`'s plot, in reading order: a lone voice's
+/// Each voice's place in `layout`'s plot, in reading order: a lone voice's
 /// over the whole width, four across for up to eight voices, and eight
 /// across past that. Two rows fit at every
 /// count, so a wider cable never resizes the tile.
@@ -105,31 +84,17 @@ fn radius(style: &Style) -> f32 {
     style.canvas.controls.track_radius
 }
 
-/// The still picture: every voice's cell as a sunk, unused slot.
-pub(crate) fn build(layout: &FaceLayout, picture: &VoicesPicture, style: &Style, shapes: &mut Vec<Shape>) {
-    let r = radius(style);
-    shapes.extend(
-        cells(layout, picture, style)
-            .into_iter()
-            .map(|cell| slot(cell, r, style)),
-    );
-}
-
-/// The live marks: a held voice's cell filled, a released one's outlined on
-/// the well, the bar under each voice that goes to the output, and the ring
-/// round a new note, on top.
+/// The live marks: the filled cell of each voice that has one, the bar under
+/// each that goes to the output, and the ring round a new note, on top.
 pub(crate) fn marks(layout: &FaceLayout, picture: &VoicesPicture, live: &VoicesLive, style: &Style) -> Vec<Shape> {
     let look = &style.faces.voices;
     let r = radius(style);
     let gate = style.roles.gate;
     let mut shapes = Vec::new();
     let mut rings = Vec::new();
-    for (cell, voice) in cells(layout, picture, style).into_iter().zip(live.voices) {
-        match voice.state {
-            VoiceState::Unused => {}
-            VoiceState::Released => shapes.push(Shape::new(cell, r, style.surfaces.face_well, gate, look.edge)),
-            VoiceState::Held => shapes.push(Shape::new(cell, r, gate, Color::TRANSPARENT, 0.0)),
-        }
+    let places = cells(layout, picture, style).into_iter().zip(live.voices);
+    for (cell, voice) in places.filter(|(_, voice)| voice.shown) {
+        shapes.push(Shape::new(cell, r, gate, Color::TRANSPARENT, 0.0));
         if voice.carried {
             let bar = Rect::new(
                 Point::new(cell.x, cell.y + cell.height + look.bar_gap),
@@ -162,73 +127,17 @@ pub(crate) fn marks(layout: &FaceLayout, picture: &VoicesPicture, live: &VoicesL
     shapes
 }
 
-/// The colour of the text in a cell by what its voice does, so a held cell
-/// has a cue besides its colour.
-fn text_colour(state: VoiceState, style: &Style) -> Color {
-    match state {
-        VoiceState::Unused => style.surfaces.text_dim,
-        VoiceState::Released => style.surfaces.text,
-        VoiceState::Held => style.faces.voices.text,
-    }
-}
-
-/// Whether `number` and `name` both fit in a cell `width` wide.
-fn both_fit(number: &str, name: &str, width: f32, style: &Style) -> bool {
-    let look = &style.faces.voices;
-    let texts = [number, name].map(|text| crate::text_width(text, crate::tile_text::LABEL_SIZE));
-    texts[0] + texts[1] + look.name_gap + 2.0 * look.pad <= width
-}
-
-/// Each voice's number, with its place, whether it is centred there, and
-/// its colour. A cell whose note name needs the whole width, as "C#−1" does,
-/// has no number: its place says which voice it is.
-pub fn numbers(
+/// What each cell says, with its middle.
+pub fn names<'a>(
     layout: &FaceLayout,
     picture: &VoicesPicture,
-    live: Option<&VoicesLive>,
+    live: &'a VoicesLive,
     style: &Style,
-) -> Vec<(String, Point, bool, Color)> {
-    let centred = picture.tight();
-    cells(layout, picture, style)
-        .into_iter()
-        .enumerate()
-        .filter_map(|(voice, cell)| {
-            let number = (voice + 1).to_string();
-            let name = live.and_then(|live| live.names.get(voice)).filter(|_| !centred);
-            if name.is_some_and(|name| !both_fit(&number, name, cell.width, style)) {
-                return None;
-            }
-            let state = live.map_or(VoiceState::Unused, |live| live.voices[voice].state);
-            let at = if centred {
-                cell.center()
-            } else {
-                Point::new(cell.x + style.faces.voices.pad, cell.center_y())
-            };
-            Some((number, at, centred, text_colour(state, style)))
-        })
-        .collect()
-}
-
-/// Each voice's note name, with the place of its right end and its number's
-/// colour. None for a voice not used yet, and from 9 voices, where a cell has
-/// room for its number alone.
-pub fn names(
-    layout: &FaceLayout,
-    picture: &VoicesPicture,
-    live: Option<&VoicesLive>,
-    style: &Style,
-) -> Vec<(String, Point, Color)> {
-    let Some(live) = live.filter(|_| !picture.tight()) else {
-        return Vec::new();
-    };
+) -> Vec<(&'a str, Point)> {
     let cells = cells(layout, picture, style);
     (live.names.iter().zip(cells).zip(live.voices))
-        .filter(|((name, _), _)| !name.is_empty())
-        .map(|((name, cell), voice)| {
-            let right = cell.x + cell.width - style.faces.voices.pad;
-            let at = Point::new(right, cell.center_y());
-            (name.clone(), at, text_colour(voice.state, style))
-        })
+        .filter(|(_, voice)| voice.shown)
+        .map(|((name, cell), _)| (name.as_str(), cell.center()))
         .collect()
 }
 

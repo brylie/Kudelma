@@ -34,7 +34,7 @@ fn patch_level(tiles: &[Tile<'_>], cables: &[Cable<'_>]) -> String {
             )
         })
         .collect();
-    format!("modules: [{tiles}], cables: [{cables}],")
+    format!("upgrades: 21, modules: [{tiles}], cables: [{cables}],")
 }
 
 /// The app with a patch open, with `voice` as the inside of its sub-patch.
@@ -262,8 +262,7 @@ fn patching_pitch_by_hand_turns_it_on() {
 /// play it once for each voice.
 #[test]
 fn a_chord_keeps_its_voices() {
-    let four = ", params: { \"voices\": 4.0 }";
-    let note = (1, &midi::NOTE_IN, four);
+    let note = (1, &midi::NOTE_IN, "");
     let filter = ModuleId(FILTER);
     let voices = |tiles: &[Tile<'_>], cables: &[Cable<'_>]| {
         let mut ui = open(None, &patch_level(tiles, cables));
@@ -286,7 +285,7 @@ fn a_chord_keeps_its_voices() {
     ];
     assert_eq!(
         voices(&[note, SAW, envelope, amplifier, SVF], &gated),
-        4,
+        8,
         "ended by a gate"
     );
     let open_chain = [((1, "pitch"), (2, "pitch")), ((2, "out"), (FILTER, "in"))];
@@ -300,7 +299,7 @@ fn a_chord_keeps_its_voices() {
     ];
     finds_none(
         open(None, &patch_level(&[note, SAW, split, SVF], &cables)),
-        "one voice of four",
+        "one voice of several",
     );
 }
 
@@ -394,16 +393,15 @@ fn the_switch_says_what_it_follows() {
     assert_eq!(follows(&ui), ["follows MIDI Note: Pitch"]);
 }
 
-/// A saw that follows the newest note, mixed with four voices of noise that
+/// A saw that follows the newest note, mixed with several voices of noise that
 /// a Voice Merge keeps apart. The Mixer adds them and the filter runs once. The note's cable
-/// would stop the Mixer adding, and play the first saw four times.
+/// would stop the Mixer adding, and play the first saw once for each note.
 #[test]
 fn a_note_that_would_split_a_mix_is_no_note() {
-    let four = ", params: { \"voices\": 4.0 }";
     let tiles = [
-        (1, &midi::NOTE_IN, four),
+        (1, &midi::NOTE_IN, ""),
         SAW,
-        (3, &midi::NOTE_IN, four),
+        (3, &midi::NOTE_IN, ""),
         (4, &osc::NOISE, ""),
         (5, &level::AMP, ""),
         (6, &voice::MERGE, ""),
@@ -427,12 +425,11 @@ fn a_note_that_would_split_a_mix_is_no_note() {
 /// the cutoff would follow another voice than the one that sounds.
 #[test]
 fn another_source_s_newest_note_does_not_let_the_note_in() {
-    let four = ", params: { \"voices\": 4.0 }";
     let tiles = [
-        (1, &midi::NOTE_IN, four),
+        (1, &midi::NOTE_IN, ""),
         SAW,
         (3, &voice::SPLIT, ""),
-        (4, &midi::NOTE_IN, four),
+        (4, &midi::NOTE_IN, ""),
         (5, &level::AMP, ""),
         SVF,
     ];

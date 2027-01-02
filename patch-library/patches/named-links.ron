@@ -3,6 +3,7 @@
 // Play it with: kudelma play patch-library/patches/named-links.ron
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Named Links",
         description: "One note's pitch sent by name to two oscillators, with no cable between them.",

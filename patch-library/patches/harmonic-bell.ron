@@ -14,6 +14,7 @@
 // harmonic turns into many.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Harmonic Bell",
         description: "A sine and its third harmonic, from the Wave Shaper's Harmonic curve.",

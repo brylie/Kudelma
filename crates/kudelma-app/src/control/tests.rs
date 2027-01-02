@@ -822,11 +822,9 @@ fn an_inspector_row_shows_no_ghost() {
         .graph()
         .nodes()
         .find_map(|(id, node)| {
-            let index = node
-                .descriptor
-                .params
-                .iter()
-                .position(|spec| !spec.options.choices.is_empty() && !spec.is_transient())?;
+            let index = node.descriptor.params.iter().position(|spec| {
+                !spec.options.choices.is_empty() && !spec.is_transient() && !spec.options.shapes_graph
+            })?;
             (node.descriptor.params[index].normalize(node.params[index]) < 0.5).then_some((id, index))
         })
         .expect("a parameter with choice names, in its lower half");
@@ -3531,45 +3529,26 @@ fn the_control_watcher_hands_each_call_to_the_app() {
     );
 }
 
-/// Control-channel count edits and UI edits use the same mode change and undo step.
+/// Mode sets how many voices there are, and it is one undo step from the
+/// control channel too.
 #[test]
-fn voice_count_crossings_switch_mode_and_undo_together() {
+fn a_mode_change_is_one_undo_step() {
     let mut app = crate::tests::app();
     app.add_module(&midi::NOTE_IN, kudelma_ui_core::Point::new(100.0, 100.0));
     let module = *app.session.selection.iter().next().unwrap();
-    let values = |app: &App| {
-        let node = app.session.controller.graph().node(ModuleId(module)).unwrap();
-        (
-            node.params[param!(midi::NOTE_IN, "voices").index()],
-            node.params[param!(midi::NOTE_IN, "mode").index()],
-        )
+    let voices = |app: &App| {
+        let c = &app.session.controller;
+        let pitch = c.output(ModuleId(module), output!(midi::NOTE_IN, "pitch")).unwrap();
+        c.last_report().width(pitch).voices
     };
-    let set = |app: &mut App, param: &str, value: f32| {
-        run(
-            app,
-            &format!(r#"{{"cmd":"set","module":{module},"param":"{param}","value":{value}}}"#),
-        )
-        .unwrap();
-    };
-    assert_eq!(values(&app), (1.0, 2.0));
-    set(&mut app, "voices", 8.0);
-    assert_eq!(values(&app), (8.0, 0.0));
+    assert_eq!(voices(&app), 8);
+    let set = format!(r#"{{"cmd":"set","module":{module},"param":"mode","value":2.0}}"#);
+    run(&mut app, &set).unwrap();
+    assert_eq!(voices(&app), 1, "Legato");
     run(&mut app, r#"{"cmd":"undo"}"#).unwrap();
-    assert_eq!(values(&app), (1.0, 2.0));
+    assert_eq!(voices(&app), 8);
     run(&mut app, r#"{"cmd":"redo"}"#).unwrap();
-    assert_eq!(values(&app), (8.0, 0.0));
-    // Setting mode alone is allowed to store a combination that falls back at runtime.
-    set(&mut app, "mode", 3.0);
-    assert_eq!(values(&app), (8.0, 3.0));
-    let node = app.session.controller.graph().node(ModuleId(module)).unwrap();
-    let mode = param!(midi::NOTE_IN, "mode").index();
-    assert_eq!(
-        node.control_spec(mode).unwrap().options.choices,
-        &["Oldest", "Quietest"]
-    );
-    set(&mut app, "mode", 1.0);
-    set(&mut app, "voices", 1.0);
-    assert_eq!(values(&app), (1.0, 2.0));
+    assert_eq!(voices(&app), 1);
 }
 
 /// An empty folder of its own for a test's script files, on any platform.

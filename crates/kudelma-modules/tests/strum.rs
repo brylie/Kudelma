@@ -260,7 +260,7 @@ fn a_delayed_note_starts_with_its_keys_values_then() {
 /// frame, and it rises on the next (polyphony, rule 21).
 #[test]
 fn a_scheduled_note_steals_with_a_one_sample_low() {
-    let render = chord(0.0, 0.01).param(param!(STRUM, "voices"), 2.0).check_block_sizes();
+    let render = chord(0.0, 0.01).output_voices(2).check_block_sizes();
     let notes = played(&render, 2, NOTES);
     let c = notes.iter().find(|n| n.start == at(0, 0.01)).expect("C plays");
     assert_eq!(c.end, at(2, 0.01), "{notes:?}");
@@ -310,7 +310,6 @@ fn starts_due_together_keep_the_order_they_were_queued_in() {
         .frames(1_200)
         .param(param!(STRUM, "direction"), 0.0)
         .param(param!(STRUM, "time"), 0.01)
-        .param(param!(STRUM, "voices"), 1.0)
         .param(param!(STRUM, "mode"), 1.0)
         .bundle_input(
             input!(STRUM, "pitch"),

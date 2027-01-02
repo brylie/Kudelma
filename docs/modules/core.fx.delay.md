@@ -89,9 +89,10 @@ A plucked saw with a tape echo a dotted eighth behind it. Play a few notes and l
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Plucked Echo"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "decay": 0.2}),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.4}),

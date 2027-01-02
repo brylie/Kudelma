@@ -49,9 +49,10 @@ Adds an LFO vibrato to a keyboard pitch before the oscillator.
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Pitch Vibrato"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.mod.lfo@1", params: {"rate": 5}),
         PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.01}),
         PatchModule(id: 4, kind: "core.math.add@1"),

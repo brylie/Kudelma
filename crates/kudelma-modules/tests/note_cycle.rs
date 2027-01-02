@@ -37,12 +37,12 @@ fn clip(notes: &[(f32, f32, f32)]) -> SlotData {
     SlotData::Notes(Arc::new(clip))
 }
 
-/// Adds a Note Cycle of one voice, whose phrase of one bar is `notes`.
+/// Adds a Note Cycle in Legato, whose phrase of one bar is `notes`.
 fn cycle(c: &mut Controller, notes: &[(f32, f32, f32)]) -> ModuleId {
     let cycle = add(
         c,
         &NOTE_CYCLE,
-        &[(param!(NOTE_CYCLE, "length"), 1.0), (param!(NOTE_CYCLE, "voices"), 1.0)],
+        &[(param!(NOTE_CYCLE, "length"), 1.0), (param!(NOTE_CYCLE, "mode"), 1.0)],
     );
     c.set_data(cycle, data!(NOTE_CYCLE, "clip").index(), clip(notes))
         .unwrap();
@@ -98,62 +98,66 @@ pub(crate) fn delays_to_play(c: &Controller, cycle: ModuleId) -> usize {
 /// A1 A2, B1 B2 B1 B2, and again, two rounds of its loop for each. No cycle
 /// strikes a note after its last loop, no Play gate is 1 ms or shorter, and the
 /// one delay from an End to a Play is less than a new loop waits.
-#[test]
-fn cycles_take_turns_and_strike_no_note_twice() {
+fn cycles_take_turns(block: usize) {
     const BARS: usize = 18;
     let input = vec![0.0; BARS * BEAT];
-    for block in [77, 512] {
-        let build = |c: &mut Controller, _: ModuleId| {
-            let cycles = RefCell::new(Vec::new());
-            let plays = song_of(c, |c, (select, gate)| -> Port {
-                // The first note is on the beat, where a late Play would strike it.
-                let cycle = cycle(c, &[(0.0, 0.0, 0.25), (7.0, 0.5, 0.25)]);
-                c.connect_ports(select, gate, cycle, input!(NOTE_CYCLE, "play"))
-                    .unwrap();
-                cycles.borrow_mut().push(cycle);
-                (cycle, output!(NOTE_CYCLE, "end"))
-            });
-            short_bars(c);
-            let cycles = cycles.into_inner();
-            let gates = cycles.iter().map(|&c| (c, output!(NOTE_CYCLE, "gate")));
-            let mut outputs = plays;
-            outputs.extend(gates);
-            c.commit().unwrap();
-            assert_eq!(c.last_report().inserted_delays().count(), 0, "all delays are by hand");
-            for &cycle in &cycles {
-                assert_eq!(delays_to_play(c, cycle), 1);
-            }
-            outputs
-        };
-        let out = play_with(block, &input, build, &[], |_, _| {});
-        let (plays, gates) = out.split_at(4);
-        let turns: [&[usize]; 4] = [&[0, 4, 16], &[2, 6], &[8, 12], &[10, 14]];
-        for (number, starts) in turns.iter().enumerate() {
-            for (from, to) in spans(&plays[number]) {
-                assert!(to - from > TRIGGER, "loop {number}: Play is high from {from} to {to}");
-            }
-            // Four notes in the two rounds of a turn.
-            let near: Vec<usize> = rises(&gates[number])
-                .iter()
-                .map(|&frame| (frame + 20) * 2 / BEAT)
-                .collect();
-            let expected: Vec<usize> = starts.iter().flat_map(|bar| 2 * bar..2 * bar + 4).collect();
-            assert_eq!(
-                near,
-                expected,
-                "loop {number}, block {block}: {:?}",
-                rises(&gates[number])
-            );
+    let build = |c: &mut Controller, _: ModuleId| {
+        let cycles = RefCell::new(Vec::new());
+        let plays = song_of(c, |c, (select, gate)| -> Port {
+            // The first note is on the beat, where a late Play would strike it.
+            let cycle = cycle(c, &[(0.0, 0.0, 0.25), (7.0, 0.5, 0.25)]);
+            c.connect_ports(select, gate, cycle, input!(NOTE_CYCLE, "play"))
+                .unwrap();
+            cycles.borrow_mut().push(cycle);
+            (cycle, output!(NOTE_CYCLE, "end"))
+        });
+        short_bars(c);
+        let cycles = cycles.into_inner();
+        let gates = cycles.iter().map(|&c| (c, output!(NOTE_CYCLE, "gate")));
+        let mut outputs = plays;
+        outputs.extend(gates);
+        c.commit().unwrap();
+        assert_eq!(c.last_report().inserted_delays().count(), 0, "all delays are by hand");
+        for &cycle in &cycles {
+            assert_eq!(delays_to_play(c, cycle), 1);
         }
-        let high = |gate: &Vec<f32>, frame: usize| output_high(gate[frame]);
-        for frame in 0..input.len() {
-            assert!(
-                gates.iter().filter(|gate| high(gate, frame)).count() <= 1,
-                "frame {frame}"
-            );
+        outputs
+    };
+    let out = play_with(block, &input, build, &[], |_, _| {});
+    let (plays, gates) = out.split_at(4);
+    let turns: [&[usize]; 4] = [&[0, 4, 16], &[2, 6], &[8, 12], &[10, 14]];
+    for (number, starts) in turns.iter().enumerate() {
+        for (from, to) in spans(&plays[number]) {
+            assert!(to - from > TRIGGER, "loop {number}: Play is high from {from} to {to}");
         }
+        // Four notes in the two rounds of a turn.
+        let near: Vec<usize> = rises(&gates[number])
+            .iter()
+            .map(|&frame| (frame + 20) * 2 / BEAT)
+            .collect();
+        let expected: Vec<usize> = starts.iter().flat_map(|bar| 2 * bar..2 * bar + 4).collect();
+        assert_eq!(
+            near,
+            expected,
+            "loop {number}, block {block}: {:?}",
+            rises(&gates[number])
+        );
+    }
+    let high = |gate: &Vec<f32>, frame: usize| output_high(gate[frame]);
+    for frame in 0..input.len() {
+        assert!(
+            gates.iter().filter(|gate| high(gate, frame)).count() <= 1,
+            "frame {frame}"
+        );
     }
 }
+
+kudelma_test::in_cases!(
+    /// [`cycles_take_turns`] at two block sizes.
+    cycles_take_turns_and_strike_no_note_twice,
+    cycles_take_turns,
+    { blocks_of_77 = 77, blocks_of_512 = 512 }
+);
 
 /// The transport of the bench tests: 240 BPM, in bars of one beat.
 fn running() -> TransportSettings {
@@ -168,7 +172,7 @@ fn running() -> TransportSettings {
 /// one voice each.
 fn bench(notes: &[(f32, f32, f32)], frames: usize) -> Harness {
     Harness::new(&NOTE_CYCLE)
-        .param(param!(NOTE_CYCLE, "voices"), 4.0)
+        .output_voices(4)
         .frames(frames)
         .transport(running())
         .param(param!(NOTE_CYCLE, "length"), 1.0)
@@ -483,7 +487,7 @@ fn chance_is_the_same_after_a_reset() {
             .frames(8 * BEAT)
             .transport(running())
             .param(param!(NOTE_CYCLE, "length"), 4.0)
-            .param(param!(NOTE_CYCLE, "voices"), 1.0)
+            .param(param!(NOTE_CYCLE, "mode"), 1.0)
             .param(param!(NOTE_CYCLE, "seed"), seed)
             .data(data!(NOTE_CYCLE, "clip"), SlotData::Notes(Arc::new(clip.0.clone())))
             .transport_reset_at(1.0)
@@ -517,7 +521,7 @@ fn a_new_cycle_plays_a_synth() {
 #[test]
 fn a_new_cycle_holds_two_bars() {
     let render = Harness::new(&NOTE_CYCLE)
-        .param(param!(NOTE_CYCLE, "voices"), 4.0)
+        .output_voices(4)
         .seconds(8.0)
         .transport(TransportSettings {
             running: true,
@@ -622,7 +626,7 @@ fn a_read_out_lights_the_notes_under_its_place() {
     let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), config);
     let c = &mut parts.controller;
     let id = cycle(c, &[(0.0, 0.0, 1.0), (7.0, 0.25, 0.25), (4.0, 0.5, 0.25)]);
-    c.set(id, param!(NOTE_CYCLE, "voices"), 8.0).unwrap();
+    c.set(id, param!(NOTE_CYCLE, "mode"), 0.0).unwrap();
     let value = param!(CONSTANT, "value");
     let [phase, play] = [0.1, 1.0].map(|start| add(c, &CONSTANT, &[(value, start)]));
     for (source, input) in [(phase, input!(NOTE_CYCLE, "phase")), (play, input!(NOTE_CYCLE, "play"))] {
@@ -792,11 +796,7 @@ fn a_heard_note_leaves_the_phrase_alone() {
         let input = vec![0.0; 8 * BEAT];
         let id = std::cell::Cell::new(None);
         let build = |c: &mut Controller, _: ModuleId| {
-            let cycle = add(
-                c,
-                &NOTE_CYCLE,
-                &[(param!(NOTE_CYCLE, "length"), 1.0), (param!(NOTE_CYCLE, "voices"), 4.0)],
-            );
+            let cycle = add(c, &NOTE_CYCLE, &[(param!(NOTE_CYCLE, "length"), 1.0)]);
             let notes = (0..8_u8).map(|index| Note {
                 pitch: 0.0,
                 start: f32::from(index) / 8.0,

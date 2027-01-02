@@ -59,7 +59,7 @@ Short metal tubes. A mallet excites a high note and a brief spray of upper tones
 
 Start high on the keyboard, around C7. A short metal tube rings at the note you play. Strike the middle to quiet its second bending mode. Move **Position** towards the end to bring that mode back. Lower **Hardness** to soften the tap.
 
-With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. Set **Voices** on MIDI Note above one to let different notes ring together.
+With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. MIDI Note starts in **Poly** mode, so different notes ring together.
 
 ## Example patch
 

@@ -53,7 +53,7 @@ Use Glide between the module that plays the notes and the oscillator. Each new n
 
 Each choice keeps its own number, so you can go back and forth.
 
-The picture has a row for each voice. The line in the middle is that voice's new note, and the dot is where the voice is now: left is below the note, right is above it. Under the rows stands how long the last voice still needs. With no cable in, the picture shows what the choice does to three voices that go to one note.
+The picture has a row for each note that is sounding. The line in the middle is that voice's new note, and the dot is where the voice is now: left is below the note, right is above it. Under the rows stands how long the last voice still needs. With no cable in, the picture shows what the choice does to three notes that go to one.
 
 **What slides.** A move of more than 10 cents at once is a new note. A smaller one, as of a vibrato or a bend by hand, passes straight through, also during a slide. So a scale with steps of 10 cents or less does not slide from step to step. A controller with a wide bend range can send a bend in larger jumps, which then slide too. To keep such a bend at once, add it after Glide.
 
@@ -68,10 +68,11 @@ Four chords of four notes, one chord a bar, into a triangle wave. Every voice th
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Sliding chords"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
-        PatchModule(id: 2, kind: "core.seq.chords@1", params: {"steps": 4, "division": 1, "voices": 4, "voice_leading": "Off", "hold_shared": "On"}, data: {
+        PatchModule(id: 2, kind: "core.seq.chords@1", params: {"steps": 4, "division": 1, "voice_leading": "Off", "hold_shared": "On"}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Name("C"), shape: "maj7"),
                 1: Chord(root: Name("A"), shape: "min7"),

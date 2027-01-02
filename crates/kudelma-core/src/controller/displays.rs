@@ -1,6 +1,7 @@
 //! Display values and probes: one group of [`Controller`]'s methods.
 
 use super::*;
+use crate::DisplayFormat;
 use crate::display::voice_displays;
 
 /// # Display values and probes
@@ -101,8 +102,10 @@ impl Controller {
     /// Lists each watched module's slot and its live voice copies in voice
     /// order, first side only, in `schedule`, which was just compiled. A
     /// copy counts while the schedule runs it, so a narrower width lists
-    /// fewer voices. A module the schedule does not run is left out.
-    pub(super) fn fill_voice_watch(&self, schedule: &mut crate::compile::Schedule) {
+    /// fewer voices. A module the schedule does not run is left out. With a
+    /// value that names notes come the sources of those notes, found in
+    /// `wired`, the graph that was compiled.
+    pub(super) fn fill_voice_watch(&self, wired: &Graph, schedule: &mut crate::compile::Schedule) {
         for &id in &self.voice_watched {
             let Some(node) = self.graph.nodes.get(&id) else {
                 continue;
@@ -120,11 +123,22 @@ impl Controller {
                 }
                 schedule.voice_slots.push(copy as u32);
             }
+            let others = (start, schedule.voice_slots.len() as u32);
+            let names_notes = node.descriptor.displays[display].range.format == DisplayFormat::Note;
+            let notes = if names_notes {
+                crate::width::newest::note_sources(wired, id, 1 + (others.1 - others.0) as usize)
+            } else {
+                Default::default()
+            };
+            let slots = (notes.sources.iter()).filter_map(|source| self.graph.nodes.get(source)?.slot);
+            schedule.voice_slots.extend(slots.map(|slot| slot as u32));
             schedule.voice_watch.push(crate::compile::VoiceWatch {
                 slot: slot as u32,
                 display: display as u8,
                 second: second.map(|display| display as u8),
-                others: (start, schedule.voice_slots.len() as u32),
+                others,
+                sources: (others.1, schedule.voice_slots.len() as u32),
+                own_notes: notes.own,
             });
         }
     }

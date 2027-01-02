@@ -40,12 +40,11 @@ Plays the held notes one at a time, in a pattern, at a rate.
 | **Octaves** (`octaves`) | 1 to 4, whole numbers | 1 | How many octaves the pattern climbs before it turns. |
 | **Gate length** (`gate_length`) | 0.05 to 1 (shown as 5% to 100%) | 50% | How much of each step a note lasts. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the random notes. The same seed plays the same way each time. |
-| **Voices** (`voices`) | 1 to 16, whole numbers | 1 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Legato | How a single voice articulates notes. With more voices, the oldest note gives way. |
+| **Mode** (`mode`) | Poly, Legato, or Retrigger | Poly | How notes meet: they sound together, or one plays at a time. |
 
 ## Panel
 
-18 by 15 grid units.
+19 by 12 grid units.
 
 - Note picture face
 - Select: **Pattern** (`pattern`)
@@ -53,7 +52,6 @@ Plays the held notes one at a time, in a pattern, at a rate.
 - Select: **Mode** (`mode`)
 - Two-way box: **Source** (`read`)
 - Number: **Division** (`division`)
-- Number: **Voices** (`voices`)
 - Number: **Seed** (`seed`)
 - Knob: **Gate length** (`gate_length`)
 - Light: **Gate** (`gate`): Lit while a note plays.
@@ -62,12 +60,12 @@ Plays the held notes one at a time, in a pattern, at a rate.
 
 ## When to use it
 
-Put it between a note source and a synth to turn held chords into running patterns. It reads every voice of the bundle, keeps the keys that are down, and plays them one at a time on its own voice.
+Put it between a note source and a synth to turn held chords into running patterns. It reads every voice of the bundle, keeps the keys that are down, and plays them one after another. Each note can ring on while the next one starts.
 
 - **Pattern** is the order: Up, Down, Up and down (without repeating the top and bottom), As played (the order the keys went down), or Random. **Octaves** repeats the notes that many octaves higher before the pattern turns.
 - **Source** picks the step. Phase follows the bar with **Division** steps per bar, so 16 plays sixteenth notes in 4/4. Clock plays one note per clock pulse. A cable in Phase overrides both.
 - **For swing,** patch the Trigger of a [Clock](core.clock.clock.md) into **Clock**, which sets **Source** to Clock, with Note length at one step and Swing turned up. In Phase mode the steps follow the bar and stay even.
-- **Gate length** is how much of each step a note lasts. At 100 % each note lasts until the next starts: on one voice in Legato they tie into a slide, and in Retrigger the next note starts after a one-sample gap.
+- **Gate length** is how much of each step a note lasts. At 100 % each note lasts until the next starts. With **Mode** at Legato the notes then tie into one line, and at Retrigger each starts after a one-sample gap.
 - The arpeggiator plays only while the transport runs: stopping it ends the note, and no step plays until it runs again. This holds in Clock mode and with a cable in Phase too, so an outside clock or an LFO does not drive it while the transport is stopped.
 - Adding or lifting a key does not restart the pattern; it goes on from where it is. **Reset** goes back to the first note.
 - To keep a pattern going after the hands leave the keys, put a [Note Hold](core.note.hold.md) with Latch On before it.
@@ -79,6 +77,7 @@ A MIDI keyboard into Note Hold with Latch On, then the arpeggiator playing up an
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Latched arpeggio"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),

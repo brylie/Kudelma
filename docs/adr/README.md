@@ -173,4 +173,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0121](0121-an-example-patch-shows-an-arrangement.md) | An example patch shows an arrangement, and no built-in makes one | Accepted |
 | [0122](0122-direct-host-interfaces-for-the-piano.md) | The local piano uses the host interfaces directly | Accepted |
 | [0123](0123-release-the-fixed-piano-instrument.md) | Release the fixed piano instrument alongside the app | Accepted |
+| [0124](0124-the-engine-gives-notes-their-voices.md) | The engine gives notes their voices, and the player sets no count | Accepted |
 <!-- adr-index end -->

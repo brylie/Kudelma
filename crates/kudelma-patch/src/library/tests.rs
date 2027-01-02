@@ -70,6 +70,7 @@ const VOICE: &str = r#"Patch(
 /// the file does not have.
 const LINKED: &str = r#"Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Linked"),
     subpatches: {
         "voice": SubPatch(

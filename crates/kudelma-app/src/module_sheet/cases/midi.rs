@@ -40,53 +40,32 @@ pub(in crate::module_sheet) type Played = [&'static [Message]; 2];
 /// The sustain pedal's controller number.
 const PEDAL: u8 = 64;
 
-/// MIDI Note's cells: one voice, a chord with a note the pedal keeps and
-/// one let go, a black key and low notes, and all 16 voices with the names
-/// in the hover text.
+/// MIDI Note's cells: one note at a time, a chord with a note the pedal
+/// keeps and one let go, a black key and low notes, all eight notes, and
+/// none.
 pub(super) const MIDI_NOTE: &[Case] = &[
-    Case::of("One voice, C4 held", &[]).sent([&[On(60)], &[]]),
-    Case::of("One voice, D#4 just pressed over C4", &[]).sent([&[On(60)], &[On(63)]]),
+    Case::of("Legato, C4 held", &[("mode", Choice("Legato"))]).sent([&[On(60)], &[]]),
+    Case::of("Legato, D#4 just pressed over C4", &[("mode", Choice("Legato"))]).sent([&[On(60)], &[On(63)]]),
     Case::of(
-        "8 voices: E4's key is up and the pedal keeps it, A4 let go, C5 just pressed",
-        &[("voices", Number(8.0)), ("mode", Choice("Oldest"))],
+        "Poly: E4's key is up and the pedal keeps it, A4 let go, C5 just pressed",
+        &[],
     )
     .sent([
         &[On(69), On(60), On(64), On(67), Off(69), Control(PEDAL, 127), Off(64)],
         &[On(72)],
     ]),
-    Case::of(
-        "4 voices, C#−1, G9, F#4, and G#4: the longest names",
-        &[("voices", Number(4.0)), ("mode", Choice("Oldest"))],
-    )
-    .sent([&[On(1), On(127), On(66), On(68)], &[]]),
-    Case::of("16 voices, 5 held, with the hover text", SIXTEEN)
-        .sent([&[On(48), On(55), On(60), On(64), On(67), On(70), Off(55)], &[]])
-        .face_hovered(),
-    Case::of("16 voices, none held", SIXTEEN).sent([&[On(48), Off(48)], &[]]),
+    Case::of("Poly, C#−1, G9, F#4, and G#4: the longest names", &[]).sent([&[On(1), On(127), On(66), On(68)], &[]]),
+    Case::of("Poly, eight notes held", &[])
+        .sent([&[On(48), On(52), On(55), On(60), On(64), On(67), On(70), On(72)], &[]]),
+    Case::of("Poly, one note let go", &[]).sent([&[On(48), Off(48)], &[]]),
 ];
 
-/// All the voices there can be.
-const SIXTEEN: &[(&str, super::Set)] = &[("voices", Number(16.0)), ("mode", Choice("Oldest"))];
-
-/// Voice Assigner's cells: one note on four voices, a chord, and a chord on
-/// twelve voices.
+/// Voice Assigner's cells: one note on four voices, and a chord.
 pub(super) const VOICE_ASSIGNER: &[Case] = &[
-    Case::of(
-        "8 voices, 4 in unison",
-        &[
-            ("voices", Number(8.0)),
-            ("mode", Choice("Oldest")),
-            ("unison", Number(4.0)),
-        ],
-    )
-    .holding("gate", 1.0)
-    .played(),
-    Case::of(
-        "4 voices, a held chord",
-        &[("voices", Number(4.0)), ("mode", Choice("Oldest"))],
-    )
-    .chorded("Major")
-    .played(),
+    Case::of("Poly, 4 in unison", &[("unison", Number(4.0))])
+        .holding("gate", 1.0)
+        .played(),
+    Case::of("Poly, a held chord", &[]).chorded("Major").played(),
 ];
 
 /// MIDI Controller's track: before any message, at rest, on the way to a

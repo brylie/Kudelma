@@ -380,6 +380,13 @@ pub(crate) struct VoiceWatch {
     pub second: Option<u8>,
     /// The run of `Schedule::voice_slots` that holds its other voices.
     pub others: (u32, u32),
+    /// The run of `Schedule::voice_slots` that holds the note sources its
+    /// named notes come from. Empty when no source gives it notes: every
+    /// voice then has its value.
+    pub sources: (u32, u32),
+    /// Whether each of its voices is one of those sources' voices, and not
+    /// one voice for all their notes.
+    pub own_notes: bool,
 }
 
 /// A compiled, ready-to-run graph. Built on the control thread, then moved to

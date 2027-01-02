@@ -78,7 +78,7 @@ fn a_dot_and_the_time_are_the_voice_s() {
     let (value, live, line) = shown(0.0, true, &[(-5.0, 7.41)]);
     assert_eq!(value.picture, FacePicture::Slides(SlidesPicture::Rows(1)));
     assert_eq!((live.gaps[0], live.words.as_str()), (-5.0, "7.5 s to go"));
-    assert_eq!(line, "Glide slides. 1 voice, 1 sliding. 7.5 seconds to go.");
+    assert_eq!(line, "Glide slides. 1 sliding. 7.5 seconds to go.");
 }
 
 /// A voice that has arrived stands on its note, also when the last time that
@@ -88,7 +88,7 @@ fn an_arrived_voice_stands_on_its_note() {
     for last in [(0.0, 0.0), (-0.004, 0.01)] {
         let (_, live, line) = shown(0.0, true, &[last]);
         assert_eq!((live.gaps[0], live.words.as_str()), (0.0, "All there"));
-        assert_eq!(line, "Glide slides. 1 voice, there.");
+        assert_eq!(line, "Glide slides. All there.");
     }
 }
 
@@ -107,8 +107,7 @@ fn the_time_left_is_rounded_up() {
             words: "7.5 s to go".to_string(),
             ..SlidesLive::default()
         },
-        5,
         4,
     );
-    assert_eq!(words, "5 voices, 4 sliding. 7.5 seconds to go.");
+    assert_eq!(words, "4 sliding. 7.5 seconds to go.");
 }

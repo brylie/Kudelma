@@ -162,6 +162,15 @@ impl NoteReader {
     }
 }
 
+/// Which voices of `allocator` hold a note, for
+/// [`Module::held_notes`](kudelma_core::Module::held_notes).
+pub(crate) fn held_notes(allocator: &Allocator) -> kudelma_core::HeldNotes {
+    kudelma_core::HeldNotes {
+        voices: allocator.held(),
+        played: allocator.has_played(),
+    }
+}
+
 /// The output half of a note source: the shared allocator, and the note
 /// outputs written from its voices.
 #[derive(Clone, Debug, Default)]
@@ -207,6 +216,13 @@ impl NoteWriter {
     /// take, else 0.0, for a `gate` lamp of the Gate kind. Clears it.
     pub(crate) fn take_lit(&self) -> f32 {
         self.lit.take()
+    }
+
+    /// Which voices hold a note, for [`Module::held_notes`].
+    ///
+    /// [`Module::held_notes`]: kudelma_core::Module::held_notes
+    pub(crate) fn held_notes(&self) -> kudelma_core::HeldNotes {
+        held_notes(&self.allocator)
     }
 
     /// Writes the outputs of every voice for `frame`. A voice that never

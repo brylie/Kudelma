@@ -55,9 +55,10 @@ Adds pitch glide between incoming MIDI notes. At rise and fall 1.0, an octave gl
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Portamento"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.level.slew@1", params: {"rise": 1.0, "fall": 1.0}),
         PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Triangle"), params: {"shape": "Triangle"}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

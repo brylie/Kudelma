@@ -526,8 +526,8 @@ fn moving_voices_add_on_their_own_frame_at_every_block_size() {
     }
 }
 
-/// The built-in String model and Synth voice, played by four voices, keep
-/// every mixer inside them per voice: a chord is four strings and not one.
+/// The built-in String model and Synth voice, played in Poly, keep
+/// every mixer inside them per voice: a chord is several strings and not one.
 #[test]
 fn the_built_in_instruments_keep_their_voices_apart() {
     for name in ["string-model.ron", "synth-voice.ron"] {
@@ -535,7 +535,7 @@ fn the_built_in_instruments_keep_their_voices_apart() {
         let mut sources = 0;
         for module in &mut patch.modules {
             if module.kind.starts_with(midi::NOTE_IN.id) {
-                module.params.insert("voices".into(), 4.0.into());
+                module.params.remove("mode");
                 sources += 1;
             }
         }
@@ -551,7 +551,7 @@ fn the_built_in_instruments_keep_their_voices_apart() {
             .collect();
         assert!(!mixers.is_empty(), "{name} has a Mixer");
         for mixer in mixers {
-            assert_eq!(voices(&parts, mixer, MIX_OUT), 4, "{name}, module {}", mixer.0);
+            assert_eq!(voices(&parts, mixer, MIX_OUT), 8, "{name}, module {}", mixer.0);
         }
     }
 }

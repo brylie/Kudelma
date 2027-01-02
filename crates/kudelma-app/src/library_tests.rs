@@ -60,6 +60,7 @@ const ARP_FILE: &str = r#"Patch(
 /// A flat host patch: a note, the audio output, and the Transport.
 pub(crate) const HOST: &str = r#"Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Host"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),

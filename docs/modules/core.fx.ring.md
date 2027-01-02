@@ -86,9 +86,10 @@ A saw through the Ring Modulator with its own sine at 5 Hz and Mix at AM: a trem
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Ring Tremolo"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.fx.ring@1", params: {"mix": 0.5, "frequency": 5.0}),
         PatchModule(id: 4, kind: "core.mod.envelope@1"),

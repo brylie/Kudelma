@@ -71,9 +71,10 @@ A saw through the ladder, with an envelope opening the cutoff on every note. A D
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Ladder Sweep"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.005, "decay": 0.4, "sustain": 0.2, "curve": 0.5}),
         PatchModule(id: 4, kind: "core.filter.ladder@1", params: {"cutoff": 300, "resonance": 0.7}),

@@ -74,9 +74,10 @@ A saw bass, warmed by Saturate at +18 dB with a little Bias. Play low notes. [Sa
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Warm Bass"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw", "octave": -1.0}),
         PatchModule(id: 3, kind: "core.distort.wave-shaper@2", params: {"drive": 0.5, "bias": 0.15}),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"release": 0.15}),

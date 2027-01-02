@@ -6,7 +6,7 @@
 
 use crate::common;
 
-use common::{Note, SAMPLE_RATE, patch_path, render};
+use common::{Note, SAMPLE_RATE, render};
 use kudelma_core::{EngineConfig, OutputSafety, create_engine};
 use kudelma_patch::{Patch, PatchCable};
 
@@ -23,7 +23,7 @@ const SEMITONE: f32 = 1.0 / 120.0;
 /// output, so the render is the pitch offset itself. With `wheel` false
 /// the depth input is left unpatched, so it reads its normal of 1.
 fn vibrato_out(wheel: bool, amount: Option<f32>) -> Vec<f32> {
-    let mut patch = common::load_patch(&patch_path("vibrato.ron"));
+    let mut patch = common::load_to_measure("vibrato.ron");
     patch
         .cables
         .retain(|c| c.to.0 != 8 && (wheel || c.to != (3, "depth".to_string())));

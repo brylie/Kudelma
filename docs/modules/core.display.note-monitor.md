@@ -49,6 +49,7 @@ A saw played from the keyboard, with a monitor beside it. Play a few keys and tu
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Watch the Keyboard"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),

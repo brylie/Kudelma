@@ -575,6 +575,36 @@ pub fn load_patch(path: &std::path::Path) -> Patch {
     Patch::from_ron(&text).unwrap_or_else(|e| panic!("{} parses: {e}", path.display()))
 }
 
+/// The library patch `name` with Audio Out at 0 dB and one voice, for a test
+/// that measures what a module inside it makes of one note. A patch may turn
+/// its output down to leave room for a chord, which says nothing about the
+/// module, and seven resting voices only cost time.
+pub fn load_to_measure(name: &str) -> Patch {
+    let mut patch = load_one_voice(name);
+    for module in &mut patch.modules {
+        if module.kind == kudelma_modules::io::AUDIO_OUT.kind() {
+            module.params.remove("level");
+        }
+    }
+    patch
+}
+
+/// The library patch `name` with its MIDI Note in Legato, for a test that
+/// plays one note at a time and asks nothing about voices.
+pub fn load_one_voice(name: &str) -> Patch {
+    let mut patch = load_patch(&patch_path(name));
+    let keys = (patch.modules.iter_mut()).filter(|module| module.kind == kudelma_modules::midi::NOTE_IN.kind());
+    let mut found = 0;
+    for module in keys {
+        module
+            .params
+            .insert("mode".into(), kudelma_core::SavedValue::Choice("Legato".into()));
+        found += 1;
+    }
+    assert!(found > 0, "{name} has a MIDI Note");
+    patch
+}
+
 /// The values to try for parameters with named choices, one parameter at a time:
 /// `(parameter, value)` for each option not already set by `baseline`.
 pub fn choice_options(

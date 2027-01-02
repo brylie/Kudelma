@@ -100,12 +100,8 @@ impl VoiceRows {
         self.touch();
     }
 
-    /// Voice `voice` is let go. It keeps its pitch.
-    pub fn end(&mut self, voice: usize) {
-        self.set_held(voice, false);
-    }
-
-    /// Whether voice `voice` is held, with no new start.
+    /// Whether voice `voice` is held, with no new start. One let go keeps its
+    /// pitch.
     pub fn set_held(&mut self, voice: usize, held: bool) {
         if held != self.held[voice] {
             self.held[voice] = held;

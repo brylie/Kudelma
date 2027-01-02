@@ -443,7 +443,6 @@ impl Played {
         );
         let c = &mut parts.controller;
         let keys = c.add_module(&NOTE_IN).unwrap();
-        c.set(keys, param!(NOTE_IN, "voices"), 4.0).unwrap();
         let arpeggiator = c.add_module(&ARPEGGIATOR).unwrap();
         for &(key, value) in set {
             c.set(arpeggiator, key, value).unwrap();
@@ -571,7 +570,7 @@ fn the_arpeggiator_reports_what_it_plays() {
 /// drawn is the notes that the module then sends.
 #[test]
 fn as_played_draws_the_order_of_the_keys() {
-    let mut played = Played::new(set!(ARPEGGIATOR, "pattern" = 3.0));
+    let mut played = Played::new(set!(ARPEGGIATOR, "pattern" = 3.0, "mode" = 1.0));
     for key in [69, 62, 65] {
         played.press(&[key], true);
         played.half_step();

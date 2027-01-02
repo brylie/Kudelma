@@ -106,7 +106,7 @@ Every edit that changes the graph compiles a new schedule on the control thread.
      - a phase cable change in the same commit as an edit that adds a module on the phase path, such as a mode change that adds a mixer: the fade stops at the new module, which has nothing to hold, so what lies past it still steps;
      - a Unit Delay module on a phase path: its input is an audio port, so it fades, and the oscillator after it reads a ramped phase for 5 ms, heard as a short sweep through the wave (a known limit, accepted by the maintainer, 2026-11-15);
      - a module that picks another source in its own code when an input has no cable, such as a sidechain;
-     - the extra voices a module's bundle input stops reading when the bundle gets narrower, such as lowering a voice count while notes ring ([#764](https://github.com/brylie/LoomDSP/issues/764)); the audio output fades the voices it loses;
+     - the extra voices a module's bundle input stops reading when the bundle gets narrower, such as a source that goes from Poly to Legato while notes ring ([#764](https://github.com/brylie/LoomDSP/issues/764)); the audio output fades the voices it loses;
      - deleting the Audio Out module itself: the output stops at once;
      - Single to Select, or Select to Single, made within 10 ms of a Member change, or while a MIDI control is moving Member: a small step, because the Select may not be playing the member the editor expects. A modulated Member is not a step: the output fades;
      - two swaps before one block, for an input that was not already fading;

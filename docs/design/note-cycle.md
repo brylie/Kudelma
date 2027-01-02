@@ -21,12 +21,12 @@ A module that plays one phrase of notes, by itself, from a trigger, or along a p
 | Inputs | `phase` (default own phase), `play` (gate, default high), `reset` (trigger, default the Transport's reset) |
 | Outputs | `pitch`, `gate`, `velocity` (bundles), `end` (trigger) |
 | ID | `core.seq.note-cycle` |
-| Parameters | `length`: 1 to 64 whole bars, default 2. `loop`: on (default), off. `voices`: 1 to 16, default 8. In the inspector: `mode`, with Legato and Retrigger at 1 voice, and hidden with more, where the oldest note gives way ([polyphony](polyphony.md#allocation), rule 20), and `seed`, for the chances |
+| Parameters | `length`: 1 to 64 whole bars, default 2. `loop`: on (default), off. In the inspector: `mode`: Poly (default), Legato, or Retrigger ([polyphony](polyphony.md#allocation), rule 20), and `seed`, for the chances |
 | Data | One clip of [notes](module-data.md#notes) |
 
 ## The tile
 
-- **The face** is [the phrase picture](module-faces.md#the-phrase-picture). Under it stand Length (Number), Loop (switch), and Voices (Number).
+- **The face** is [the phrase picture](module-faces.md#the-phrase-picture). Under it stand Length (Number), Loop (switch), and Mode (Select).
 - **Opening the editor** from the face, by a double-click, by the keys, or by [the mark under it](note-editor.md#where-it-opens).
 - **Copy phrase and Paste phrase** in the menu of the face take the notes and the length, also to and from a phrase of a [Phrase Sequencer](phrase-sequencer.md#the-tile).
 - **A new Note Cycle holds a two-bar phrase,** so it plays as soon as it reaches a synth. It is a small tune over two long bass notes, nine notes in all. Beats count from 1 in each bar, and a length is in beats:

@@ -200,6 +200,7 @@ fn arpeggiator() {
         .seconds(0.1)
         .param(param!(note::ARPEGGIATOR, "read"), 1.0)
         .transport(TransportSettings::default())
+        .param(param!(note::ARPEGGIATOR, "mode"), 1.0)
         .param(param!(note::ARPEGGIATOR, "pattern"), 2.0)
         .param(param!(note::ARPEGGIATOR, "octaves"), 2.0)
         .param(param!(note::ARPEGGIATOR, "gate_length"), 0.6)

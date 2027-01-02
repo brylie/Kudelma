@@ -11,6 +11,7 @@ fn note_in() {
             output!(midi::NOTE_IN, "gate"),
             output!(midi::NOTE_IN, "velocity"),
         ])
+        .param(param!(midi::NOTE_IN, "mode"), 2.0)
         .seconds(0.1)
         .midi([
             MidiEvent::note_on(100, 0, 60, 100),

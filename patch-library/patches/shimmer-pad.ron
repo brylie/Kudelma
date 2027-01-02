@@ -1,4 +1,4 @@
-// Play slow chords on a MIDI keyboard, or click Hold note to hear one voice.
+// Play slow chords on a MIDI keyboard, or click Hold note to hear one note.
 // Hold each chord for a moment and let it go: the echoes climb an octave on
 // every pass and grow darker, so the chord rises into a soft shimmer above
 // itself and fades.
@@ -9,16 +9,17 @@
 // steps further, and Spread moves them from side to side.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Shimmer Pad",
-        description: "A soft four-voice pad whose echoes climb an octave on every pass.",
+        description: "A soft pad whose echoes climb an octave on every pass.",
         authors: ["Kudelma contributors"],
         tags: ["delay", "shimmer", "pad", "polyphony", "midi"],
         license: "CC0-1.0",
     ),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1", position: Some((-700.0, -40.0))),
-        PatchModule(id: 2, kind: "core.io.midi-note@1", params: {"mode": "Oldest", "voices": 4.0}, position: Some((-700.0, -540.0))),
+        PatchModule(id: 2, kind: "core.io.midi-note@1", position: Some((-700.0, -540.0))),
         PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}, position: Some((-280.0, -540.0))),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"attack": 0.15, "decay": 0.4, "release": 0.6, "sustain": 0.8, "curve": 0.0}, position: Some((-280.0, -140.0))),
         PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"cutoff": 900.0, "resonance": 0.0226376}, position: Some((200.0, -540.0))),

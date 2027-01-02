@@ -72,8 +72,6 @@ fn voice_assign() {
             output!(voice::ASSIGN, "velocity"),
         ])
         .seconds(0.1)
-        .param(param!(voice::ASSIGN, "voices"), 8.0)
-        .param(param!(voice::ASSIGN, "mode"), 0.0)
         .input(
             input!(voice::ASSIGN, "pitch"),
             Signal::from_fn(|frame| (frame / 800) as f32 * 0.02),

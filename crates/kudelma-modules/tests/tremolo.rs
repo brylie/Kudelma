@@ -6,7 +6,7 @@
 
 use crate::common;
 
-use common::{SAMPLE_RATE, patch_path, render};
+use common::{SAMPLE_RATE, render};
 use kudelma_core::{EngineConfig, OutputSafety, create_engine};
 use kudelma_modules::{level, math, osc};
 use kudelma_patch::{Patch, PatchCable, PatchModule};
@@ -49,7 +49,7 @@ enum Source {
 /// The built-in in `file`, fed `source`, with `params` set on its tile.
 /// Returns both sides of the audio output.
 fn run(file: &str, source: Source, params: &[(&str, f32)]) -> (Vec<f32>, Vec<f32>) {
-    let mut patch = common::load_patch(&patch_path(file));
+    let mut patch = common::load_to_measure(file);
     patch.modules.retain(|m| [TILE, OUT, TRANSPORT].contains(&m.id));
     let tile = patch.modules.iter_mut().find(|m| m.id == TILE).expect("the tile");
     for &(name, value) in params {

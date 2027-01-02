@@ -148,6 +148,7 @@ fn clock_gate_length_follows_the_clock() {
 #[test]
 fn phase_steps_follow_the_bar() {
     let render = Harness::new(&ARPEGGIATOR)
+        .param(param!(ARPEGGIATOR, "mode"), LEGATO)
         .frames(13_000)
         .transport(TransportSettings::default())
         .bundle_input(input!(ARPEGGIATOR, "pitch"), vec![pitch(0), pitch(4)])
@@ -163,6 +164,7 @@ fn phase_steps_follow_the_bar() {
 #[test]
 fn a_chord_on_a_step_frame_plays_on_that_step() {
     let render = Harness::new(&ARPEGGIATOR)
+        .param(param!(ARPEGGIATOR, "mode"), LEGATO)
         .frames(1_000)
         .param(param!(ARPEGGIATOR, "read"), 1.0)
         .transport(TransportSettings::default())
@@ -319,6 +321,7 @@ fn a_phase_note_ends_when_read_turns_to_clock() {
     // 3,000 at the default gate length.
     let notes = |cabled: bool| -> Vec<(usize, usize)> {
         let mut harness = Harness::new(&ARPEGGIATOR)
+            .param(param!(ARPEGGIATOR, "mode"), LEGATO)
             .frames(8_000)
             .transport(TransportSettings::default())
             .param_at(
@@ -430,6 +433,7 @@ fn a_reset_inside_a_full_length_note_plays_a_new_one() {
 #[test]
 fn the_first_clock_note_ties_under_legato() {
     let render = Harness::new(&ARPEGGIATOR)
+        .param(param!(ARPEGGIATOR, "mode"), LEGATO)
         .frames(1_300)
         .param(param!(ARPEGGIATOR, "read"), 1.0)
         .transport(TransportSettings::default())
@@ -552,7 +556,7 @@ fn sequencer(chords: &[(&str, &str)], hold_shared: f32) -> [Vec<Signal>; 2] {
         .frames(chords.len() * 200)
         .data(data!(CHORD_SEQUENCER, "chords"), lane)
         .param(param!(CHORD_SEQUENCER, "read"), 1.0)
-        .param(param!(CHORD_SEQUENCER, "voices"), 4.0)
+        .output_voices(4)
         .param(param!(CHORD_SEQUENCER, "voice_leading"), 0.0)
         .param(param!(CHORD_SEQUENCER, "hold_shared"), hold_shared)
         .input(input!(CHORD_SEQUENCER, "clock"), clock_every(200))
@@ -601,6 +605,7 @@ fn a_step_waits_for_a_chord_that_changes_on_its_frame() {
 fn steps_on_every_frame_do_not_wait_for_ever() {
     let every = |first: usize| Signal::from_fn(move |f| if f % 2 == first { 1.0 } else { 0.0 });
     let render = Harness::new(&ARPEGGIATOR)
+        .param(param!(ARPEGGIATOR, "mode"), LEGATO)
         .transport(kudelma_core::TransportSettings::default())
         .frames(400)
         .param(param!(ARPEGGIATOR, "division"), 64.0)

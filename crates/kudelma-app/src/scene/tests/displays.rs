@@ -720,7 +720,7 @@ fn every_face_handle_has_a_title_of_its_own() {
 }
 
 /// Voice Split's names stand left of its lamps, whole, so a lit 3 on the
-/// first output cannot read as "Out 3", and its two lines of words are whole
+/// first output cannot read as "Out 3", and its line of words is whole
 /// for every First and every number of voices (module-faces.md, Voice
 /// numbers in the lamps).
 #[test]
@@ -765,7 +765,7 @@ fn voice_splits_names_and_words_are_whole() {
     });
     let want: Vec<String> = (1..=8).map(|output| format!("Out {output}")).collect();
     assert_eq!(said, want);
-    assert_eq!(lines, 2);
+    assert_eq!(lines, 1);
 }
 
 /// A rise that starts under the plot, through the whole app: the axis goes

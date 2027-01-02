@@ -102,6 +102,9 @@ pub struct Harness {
     params: Vec<(usize, f32)>,
     /// One value per data slot of the module.
     data: Vec<kudelma_core::SlotData>,
+    /// How many voices the `Voices` outputs have, from
+    /// [`Harness::output_voices`].
+    output_voices: Option<usize>,
     midi: Vec<MidiEvent>,
     transport: TransportSettings,
     /// Parameter changes during the render: `(seconds, index, value)`.
@@ -160,6 +163,7 @@ impl Harness {
             non_finite_start: BAD_START,
             voice: 1,
             voice_count: 1,
+            output_voices: None,
             channel: 0,
             scale_tables: kudelma_core::ScaleTables::DEFAULT,
         }
@@ -222,6 +226,21 @@ impl Harness {
         );
         self.voice = voice;
         self.voice_count = count;
+        self
+    }
+
+    /// Gives the module's `Voices` outputs `count` voices, whatever its
+    /// settings say. A source takes its room from the width of its output, so
+    /// a test can fill a small room with few notes. Panics unless `count` is
+    /// from 1 to 16.
+    #[track_caller]
+    pub fn output_voices(mut self, count: usize) -> Self {
+        assert!(
+            (1..=16).contains(&count),
+            "{}: {count} output voices is not between 1 and 16",
+            self.descriptor.id
+        );
+        self.output_voices = Some(count);
         self
     }
 
@@ -320,26 +339,24 @@ impl Harness {
     /// Output layout at a frame, or maximum capacity across a scripted render.
     fn output_layout(&self, frame: Option<usize>) -> testing::BundleLayout {
         let mut voices = 1;
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "edge: the copy count, on any module that has one (ADR-0080)"
-        )]
-        let count_param = self.descriptor.param_index(kudelma_core::shared_names::VOICES);
-        if let Some(index) = count_param {
-            let mut count = self.descriptor.params[index].default;
+        if let Some((index, count)) = self.descriptor.voice_count() {
+            let spec = &self.descriptor.params[index];
+            let counted = |value: f32| count.voices(spec, value);
+            let mut held = spec.default;
             for &(param, value) in &self.params {
                 if param == index {
-                    count = value;
+                    held = value;
                 }
             }
-            voices = count.round().clamp(1.0, 16.0) as usize;
+            voices = counted(held);
             for (at, param, value) in self.scheduled_params() {
                 if param == index && frame.is_none_or(|frame| at <= frame) {
-                    let next = value.round().clamp(1.0, 16.0) as usize;
+                    let next = counted(value);
                     voices = if frame.is_none() { voices.max(next) } else { next };
                 }
             }
         }
+        let voices = self.output_voices.unwrap_or(voices);
         let bundle_aware = self.bundled();
         let sides = self
             .descriptor

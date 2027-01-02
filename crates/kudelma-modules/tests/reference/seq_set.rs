@@ -140,7 +140,7 @@ fn seq_note_cycle_own_phase() {
         .transport(short_bars())
         .data(data!(seq::NOTE_CYCLE, "clip"), phrase())
         .param(param!(seq::NOTE_CYCLE, "length"), 1.0)
-        .param(param!(seq::NOTE_CYCLE, "voices"), 3.0)
+        .output_voices(3)
         .input(
             input!(seq::NOTE_CYCLE, "play"),
             Signal::from_fn(|frame| trigger((100..15_000).contains(&frame) || frame == 17_000)),
@@ -163,7 +163,6 @@ fn seq_note_cycle_swept() {
         .transport(short_bars())
         .data(data!(seq::NOTE_CYCLE, "clip"), phrase())
         .param(param!(seq::NOTE_CYCLE, "length"), 1.0)
-        .param(param!(seq::NOTE_CYCLE, "voices"), 1.0)
         .param(param!(seq::NOTE_CYCLE, "mode"), 2.0)
         .input(
             input!(seq::NOTE_CYCLE, "phase"),
@@ -195,7 +194,7 @@ fn seq_phrases() {
         .param(param!(seq::PHRASE_SEQUENCER, "keep_place"), 1.0)
         .param(param!(seq::PHRASE_SEQUENCER, "stop_after"), 2.0)
         .param(param!(seq::PHRASE_SEQUENCER, "stop_count"), 6.0)
-        .param(param!(seq::PHRASE_SEQUENCER, "voices"), 3.0)
+        .output_voices(3)
         .input(
             input!(seq::PHRASE_SEQUENCER, "next"),
             Signal::from_fn(|frame| trigger(frame == 800)),

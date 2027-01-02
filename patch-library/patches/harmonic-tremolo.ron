@@ -4,6 +4,7 @@
 // (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Harmonic tremolo",
         description: "A saw voice through the built-in Harmonic tremolo.",
@@ -72,7 +73,8 @@ Patch(
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.01, "release": 0.3, "curve": 0.0}, position: Some((100.0, 420.0))),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((400.0, 0.0))),
         PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("harmonic tremolo"), position: Some((700.0, 0.0))),
-        PatchModule(id: 7, kind: "core.io.audio-out@1", position: Some((1180.0, 0.0))),
+        // Turned down, so that three keys at once stay under the ceiling
+        PatchModule(id: 7, kind: "core.io.audio-out@1", params: {"level": 0.6}, position: Some((1180.0, 0.0))),
         PatchModule(id: 8, kind: "core.clock.transport@1", position: Some((-320.0, 420.0))),
     ],
     cables: [

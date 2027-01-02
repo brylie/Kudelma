@@ -73,9 +73,10 @@ An envelope shapes the volume of a sine, played from a keyboard.
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Envelope"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.02, "decay": 0.3, "sustain": 0.5, "release": 0.4, "curve": 0.5}),
         PatchModule(id: 4, kind: "core.level.amplifier@1"),

@@ -103,7 +103,6 @@ fn a_key_past_a_narrowed_cable_does_not_keep_the_latch() {
         max_block: 64,
     });
     hold.set_param(param_index!(HOLD, "latch"), 1.0);
-    hold.set_param(param_index!(HOLD, "voices"), VOICES as f32);
     // Two voices: voice 0 rises and falls, voice 1 stays down.
     let first = call(
         &mut hold,

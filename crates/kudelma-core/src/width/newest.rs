@@ -152,3 +152,71 @@ pub(super) fn newest(graph: &Graph) -> BTreeSet<ModuleId> {
         }
     }
 }
+
+/// Where the notes that a module names come from ([`note_sources`]).
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct NoteSources {
+    /// The modules that give those notes their voices. None for a module
+    /// that plays no source's notes.
+    pub sources: BTreeSet<ModuleId>,
+    /// Whether each voice of the module is the same voice of a source.
+    pub own: bool,
+}
+
+/// The sources of the notes that `module` names, which runs `voices` voices.
+///
+/// A source with as many voices, and no module on the way that makes voices
+/// of its own, gives each voice its note. Otherwise the sources before the
+/// module's pitch inputs count, and any note of theirs is a note for every
+/// voice, as for a chord made from one key.
+pub(crate) fn note_sources(graph: &Graph, module: ModuleId, voices: usize) -> NoteSources {
+    let Some(node) = graph.node(module) else {
+        return NoteSources::default();
+    };
+    let before = |to: ModuleId| {
+        let count = graph.node(to).map_or(0, |node| node.input_count());
+        let cables = (0..count).filter_map(move |port| graph.source_of(InputRef { module: to, port }));
+        let moved = graph.assignments().filter(move |(_, a)| a.target == to);
+        cables.chain(moved.map(|(_, a)| a.source)).map(|from| from.module)
+    };
+    // Every source before `first`, without passing a module that `stops`.
+    let sources = |first: Vec<ModuleId>, stops: &dyn Fn(&ModuleDescriptor) -> bool| {
+        let (mut seen, mut next, mut found) = (BTreeSet::new(), first, BTreeSet::new());
+        while let Some(id) = next.pop() {
+            let Some(node) = graph.node(id).filter(|_| seen.insert(id)) else {
+                continue;
+            };
+            if is_source(node.descriptor) {
+                found.insert(id);
+            } else if !stops(node.descriptor) {
+                next.extend(before(id));
+            }
+        }
+        found
+    };
+    if voices > 1 {
+        let mut own = sources(before(module).collect(), &bundles);
+        own.retain(|&id| {
+            graph.node(id).is_some_and(|node| {
+                let count = node.descriptor.voice_count();
+                count.is_some_and(|(index, count)| {
+                    count.voices(&node.descriptor.params[index], node.params[index]) == voices
+                })
+            })
+        });
+        if !own.is_empty() {
+            return NoteSources {
+                sources: own,
+                own: true,
+            };
+        }
+    }
+    let pitches = (node.descriptor.inputs.iter().enumerate())
+        .filter(|(_, port)| port.signal == SignalType::Pitch)
+        .filter_map(|(port, _)| graph.source_of(InputRef { module, port }))
+        .map(|from| from.module);
+    NoteSources {
+        sources: sources(pitches.collect(), &|_| false),
+        own: false,
+    }
+}

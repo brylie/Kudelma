@@ -112,12 +112,8 @@ fn amount_reads_as_its_control_in_every_range() {
             node.params[index] = share * range.max;
             let control = crate::param::format(&node.control_spec(index).unwrap(), node.params[index]);
             let (value, picture) = shown(&node, 4);
-            assert_eq!(picture.readout, format!("4 voices, {control}"));
-            assert!(
-                value.line.contains(&format!("4 voices, amount {control}.")),
-                "{}",
-                value.line
-            );
+            assert_eq!(picture.readout, control);
+            assert!(value.line.contains(&format!("Amount {control}.")), "{}", value.line);
         }
     }
 }
@@ -132,9 +128,9 @@ fn an_amount_past_the_range_stands_at_the_end() {
     assert_eq!((picture.amount, picture.past), (0.0, Some(End::Low)));
 }
 
-/// What the face says, by mode and by the number of voices.
+/// What the face says, by mode. It names no number of voices.
 #[test]
-fn the_words_say_the_voices_and_the_amount() {
+fn the_words_say_the_mode_and_the_amount() {
     let said = |params: &[(&str, f32)], voices: usize| {
         let (value, picture) = shown(&node(params), voices);
         (value.line, picture.readout)
@@ -142,15 +138,15 @@ fn the_words_say_the_voices_and_the_amount() {
     assert_eq!(
         said(&[("mode", EVEN)], 4),
         (
-            "Voice Spread voice fan, Even mode. 4 voices, amount +0.0003.".to_string(),
-            "4 voices, +0.0003".to_string()
+            "Voice Spread voice fan, Even mode. Amount +0.0003.".to_string(),
+            "+0.0003".to_string()
         )
     );
     assert_eq!(
         said(&[("mode", RANDOM), ("seed", 3.0), ("drift", 0.3)], 4),
         (
-            "Voice Spread voice fan, Random mode. 4 voices, amount +0.0003. Seed 3. Each wanders by 30%.".to_string(),
-            "4 voices, +0.0003".to_string()
+            "Voice Spread voice fan, Random mode. Amount +0.0003. Seed 3. Each wanders by 30%.".to_string(),
+            "+0.0003".to_string()
         )
     );
     assert_eq!(

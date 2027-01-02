@@ -6,6 +6,7 @@
 // The knob stops at 0.1. Widen its range in the inspector, up to 10, to reach noise.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "FM feedback",
         description: "A sine that modulates its own pitch. Turn up the feedback and the tone turns to noise.",

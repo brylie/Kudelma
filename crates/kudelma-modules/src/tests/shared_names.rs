@@ -3,28 +3,7 @@
 
 use crate::test_modules;
 use kudelma_core::FaceDraw;
-use kudelma_core::shared_names::{SEED, VOICES, taps};
-
-/// A `voices` parameter is a whole number that changes the graph's shape,
-/// because the width pass reads it as the copy count (polyphony.md).
-#[test]
-fn every_voices_parameter_is_a_whole_number_that_shapes_the_graph() {
-    let modules = crate::ALL.iter().chain(test_modules::ALL);
-    for descriptor in modules {
-        for param in descriptor.params.iter().filter(|p| p.name == VOICES) {
-            assert!(
-                param.options.integer && param.options.shapes_graph,
-                "{}: `{VOICES}` must be a whole number that shapes the graph",
-                descriptor.id
-            );
-            assert!(
-                param.min >= 1.0,
-                "{}: `{VOICES}` must start at 1 copy or more",
-                descriptor.id
-            );
-        }
-    }
-}
+use kudelma_core::shared_names::{SEED, taps};
 
 /// A `seed` parameter is a whole number, as the random streams read it.
 #[test]

@@ -472,6 +472,8 @@ fn the_step_it_stopped_in_stays_silent_and_the_next_one_plays() {
     };
     let arpeggiator = || {
         Harness::new(&ARPEGGIATOR)
+            // Each step on voice 1, which the test reads.
+            .param(param!(ARPEGGIATOR, "mode"), 2.0)
             .param(param!(ARPEGGIATOR, "division"), 4.0)
             .input(input!(ARPEGGIATOR, "gate"), Signal::constant(1.0))
     };
@@ -508,7 +510,7 @@ fn note_cycle_joins_the_note_under_the_place() {
             .data(key, clip)
             .param(param!(NOTE_CYCLE, "length"), 1.0)
             // So the note comes back on the voice that is looked at.
-            .param(param!(NOTE_CYCLE, "voices"), 1.0),
+            .param(param!(NOTE_CYCLE, "mode"), 1.0),
         output!(NOTE_CYCLE, "gate"),
         Some(input!(NOTE_CYCLE, "phase")),
         false,

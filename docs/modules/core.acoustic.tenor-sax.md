@@ -70,9 +70,10 @@ Play G3 on the on-screen keyboard. Move **Growl** by hand or with the MIDI modul
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Hum into the note"),
     modules: [
-        PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"octave": -1}),
+        PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"mode": "Legato", "octave": -1}),
         PatchModule(id: 2, kind: "core.io.midi-controller@1", params: {"controller": 1}),
         PatchModule(id: 3, kind: "core.acoustic.tenor-sax@1"),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

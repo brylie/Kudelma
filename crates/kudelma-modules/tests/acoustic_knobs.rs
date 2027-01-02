@@ -78,54 +78,80 @@ fn turned(descriptor: &'static ModuleDescriptor, index: usize, from: f32, to: f3
     bend(&render(&mut parts, AFTER))
 }
 
-/// A modulated knob that is turned as far as it goes makes no click, on each module
-/// that has a tone to hear it in. The shaker and the snare's wires are noise.
-#[test]
-fn a_modulated_knob_makes_no_click() {
-    let seen = check_turns(&[
-        &acoustic::BARS,
-        &acoustic::BELLS,
-        &acoustic::MARIMBA,
-        &acoustic::XYLOPHONE,
-        &acoustic::VIBRAPHONE,
-        &acoustic::GLOCKENSPIEL,
-        &acoustic::TUBULAR_BELLS,
-        &acoustic::HAND_CHIMES,
-        &acoustic::TUBULAR_GLOCKENSPIEL,
-        &acoustic::BALAFON,
-        &acoustic::PLUCKED_STRING,
-        &acoustic::NYLON_GUITAR,
-        &acoustic::STEEL_GUITAR,
-        &acoustic::HARP,
-        &acoustic::LUTE,
-        &acoustic::KOTO,
-        &acoustic::KORA,
-        &acoustic::KICK,
-        &acoustic::SNARE,
-        &acoustic::TOM,
-        &acoustic::RIM,
-        &acoustic::BASS_DRUM,
-        &acoustic::TIMPANI,
-        &acoustic::FRAME_DRUM,
-        &acoustic::HAND_DRUM,
-        &acoustic::DJEMBE,
-        &acoustic::BONGO,
-        &acoustic::TABLA,
-        &acoustic::CLAP,
-        &acoustic::HAT,
-        &acoustic::CRASH,
-        &acoustic::RIDE,
-        &acoustic::BOWED_STRING,
-        &acoustic::VIOLIN,
-        &acoustic::VIOLA,
-        &acoustic::CELLO,
-        &acoustic::DOUBLE_BASS,
-        &acoustic::VIOLA_DA_GAMBA,
-        &acoustic::ERHU,
-        &acoustic::STRING_SECTION,
-    ]);
-    assert!(seen > 15, "only {seen} knobs glide");
-}
+/// Modules with a tone to hear a click in, as one list for each family.
+type Family = &'static [&'static ModuleDescriptor];
+
+/// Struck bars and bells.
+const BARS_AND_BELLS: Family = &[
+    &acoustic::BARS,
+    &acoustic::BELLS,
+    &acoustic::MARIMBA,
+    &acoustic::XYLOPHONE,
+    &acoustic::VIBRAPHONE,
+    &acoustic::GLOCKENSPIEL,
+    &acoustic::TUBULAR_BELLS,
+    &acoustic::HAND_CHIMES,
+    &acoustic::TUBULAR_GLOCKENSPIEL,
+    &acoustic::BALAFON,
+];
+
+/// Plucked strings.
+const PLUCKED: Family = &[
+    &acoustic::PLUCKED_STRING,
+    &acoustic::NYLON_GUITAR,
+    &acoustic::STEEL_GUITAR,
+    &acoustic::HARP,
+    &acoustic::LUTE,
+    &acoustic::KOTO,
+    &acoustic::KORA,
+];
+
+/// Drums with a tone.
+const DRUMS: Family = &[
+    &acoustic::KICK,
+    &acoustic::SNARE,
+    &acoustic::TOM,
+    &acoustic::RIM,
+    &acoustic::BASS_DRUM,
+    &acoustic::TIMPANI,
+    &acoustic::FRAME_DRUM,
+    &acoustic::HAND_DRUM,
+    &acoustic::DJEMBE,
+    &acoustic::BONGO,
+    &acoustic::TABLA,
+];
+
+/// The clap, the hat, and the cymbals.
+const CLAP_AND_CYMBALS: Family = &[&acoustic::CLAP, &acoustic::HAT, &acoustic::CRASH, &acoustic::RIDE];
+
+/// Bowed strings.
+const BOWED: Family = &[
+    &acoustic::BOWED_STRING,
+    &acoustic::VIOLIN,
+    &acoustic::VIOLA,
+    &acoustic::CELLO,
+    &acoustic::DOUBLE_BASS,
+    &acoustic::VIOLA_DA_GAMBA,
+    &acoustic::ERHU,
+    &acoustic::STRING_SECTION,
+];
+
+kudelma_test::in_cases!(
+    /// A modulated knob that is turned as far as it goes makes no click, on each module
+    /// that has a tone to hear it in. The shaker and the snare's wires are noise.
+    a_modulated_knob_makes_no_click,
+    |family: Family| {
+        let seen = check_turns(family);
+        assert!(seen > 10, "only {seen} knobs glide");
+    },
+    {
+        bars_and_bells = BARS_AND_BELLS,
+        plucked = PLUCKED,
+        drums = DRUMS,
+        clap_and_cymbals = CLAP_AND_CYMBALS,
+        bowed = BOWED,
+    }
+);
 
 /// Exercise every continuous wind control. This includes the slide and
 /// the pressure that can close a reed, but not the next attack's vent.

@@ -8,7 +8,7 @@ What a voice is, why a polysynth has to steal, why Kudelma infers a bundle inste
 
 ## A voice is a chain, not a note
 
-A monophonic synth is one chain: oscillator, filter, envelope. Play one key and the chain plays it. Play a second key while the first is held, and the chain has to choose, because it has one pitch input and one gate. That is last-note priority, and it is what `core.io.midi-note` does at one voice in Legato mode.
+A monophonic synth is one chain: oscillator, filter, envelope. Play one key and the chain plays it. Play a second key while the first is held, and the chain has to choose, because it has one pitch input and one gate. That is last-note priority, and it is what `core.io.midi-note` does in Legato mode.
 
 To play two notes at once you need two chains. A **voice** is one such chain, with its own pitch, its own gate, its own envelope state, and its own filter state. An 8-voice polysynth is eight chains that happen to share one set of knobs.
 
@@ -20,15 +20,15 @@ The obvious design is a switch on the patch: "this patch is polyphonic, 8 voices
 
 First, cost. An LFO that sweeps the filter is the same for every voice, and a mixer after the voices is one signal again. Running them eight times is waste, and most of a patch is control signals that are the same for every voice. FR-SIG-07 made the same point about stereo: do not pay twice for a signal that is mono.
 
-Second, where the count lives. A patch with a keyboard and a chord sequencer has two things handing out voices, and they may want different counts. A sub-patch used twice may be polyphonic in one place and mono in the other.
+Second, where the notes come from. A patch with a keyboard and a chord sequencer has two things handing out voices, and one may play chords while the other plays a bass line. A sub-patch used twice may be polyphonic in one place and mono in the other.
 
-So the count lives on the thing that hands out voices, the **source**: such as MIDI Note, Voice Assigner, Note Cycle, or Chord Sequencer. The compiler follows the cables from each source and makes every module after it as wide as what reaches it, until a module that reads every voice (Voice merge, Audio Out) turns it back into one. Nothing is marked, and a cable is as wide as it needs to be, exactly as stereo cables are.
+So the voices come from the thing that hands them out, the **source**: such as MIDI Note, Voice Assigner, Note Cycle, or Chord Sequencer. Its Mode says how notes meet: together in Poly, or one at a time in Legato and Retrigger. The player sets no number. A source has room for eight notes at once, made before the first one, because the audio thread may not ask for memory while it plays. The compiler follows the cables from each source and makes every module after it as wide as what reaches it, until a module that reads every voice (Voice merge, Audio Out) turns it back into one. Nothing is marked, and a cable is as wide as it needs to be, exactly as stereo cables are.
 
 Here is a chain, with the width of each cable:
 
 | Cable | Width | Why |
 |---|---|---|
-| Note input `pitch` → Saw `pitch` | 8 voices | Note input has `voices` set to 8. |
+| Note input `pitch` → Saw `pitch` | 8 voices | Note input starts in Poly, which has room for eight notes. |
 | LFO `out` → Multimode Filter `cutoff` modulation | 1 voice | The LFO is not after a source. |
 | Saw `out` → Multimode Filter `in` | 8 voices | The saw runs as 8 copies, so its output is 8 wide. |
 | Multimode Filter `out` → Envelope `in` | 8 voices | The same. |
@@ -74,7 +74,7 @@ read their defaults, separately from whether the patch has a cable.
 
 Eight voices, nine keys. Something has to give. There is no right answer, only conventions, which is why stealing is a mode:
 
-- **Oldest.** Take the voice whose note started first. It is probably the one the player has stopped thinking about. The default.
+- **The oldest.** Take the voice whose note started first. It is probably the one the player has stopped thinking about. The default.
 - **Quietest.** Take the voice whose envelope has decayed furthest. Best for sounds with long releases, where the oldest note might be the loudest. The engine cannot know which signal is "loud", so the player patches the envelope into the source's `level` input, and the source compares those.
 
 Hardware polysynths of the 1980s settled both of these, and every software synth since has copied them; Kudelma names them in its own words.
@@ -152,9 +152,9 @@ Note input only reads `level` to choose a voice to steal, so one sample of delay
 
 ## The polysynth example
 
-`patch-library/patches/polysynth.ron` puts the ideas on this page in one patch. MIDI Note hands out 8 voices in Oldest mode. Voice Spread detunes each voice by its own amount, up to about 3.6 cents sharp or flat, in Random mode. A Phase Generator drives a Saw, then a Multimode Filter, an Envelope, and an Amplifier, all as 8 copies. One mono LFO sweeps every voice's filter through a Depth and Offset, because a mono cable into a copied module is free. Voice Merge sums the voices into one cable for Audio Out.
+`patch-library/patches/polysynth.ron` puts the ideas on this page in one patch. MIDI Note is in Poly, so it gives each note a voice of its own, up to eight at once. Voice Spread detunes each voice by its own amount, up to about 3.6 cents sharp or flat, in Random mode. A Phase Generator drives a Saw, then a Multimode Filter, an Envelope, and an Amplifier, all as 8 copies. One mono LFO sweeps every voice's filter through a Depth and Offset, because a mono cable into a copied module is free. Voice Merge sums the voices into one cable for Audio Out.
 
-Hover over an output in the voice chain and it says `8 voices`; after Voice Merge the cable is one voice. To play a chord, use a MIDI keyboard, or, on macOS and Linux, run `kudelma midi-port "Kudelma Pad"` and type `on 60`, `on 64`, and `on 67`.
+Hover over an output in the voice chain and it says `Polyphonic`; after Voice Merge the cable is one voice. To play a chord, use a MIDI keyboard, or, on macOS and Linux, run `kudelma midi-port "Kudelma Pad"` and type `on 60`, `on 64`, and `on 67`.
 
 The Amplifier's gain is low on purpose. Eight voices at their loudest add up, so the gain leaves room for all of them under -1 dBFS, and one note alone plays quietly. The patch's comment shows the arithmetic.
 

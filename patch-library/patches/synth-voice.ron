@@ -3,6 +3,7 @@
 // a test checks (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Synth voice",
         description: "The built-in Synth voice played from MIDI Note: two oscillators, a filter, and an envelope.",

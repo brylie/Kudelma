@@ -7,17 +7,18 @@
 // the new notes start their envelopes. The step from G7 back to C starts
 // the row again from C.
 //
-// Turn Voice leading off to hear the chords as written, or set Voices to 2
-// to hear the oldest notes stolen.
+// Turn Voice leading off to hear the chords as written, or set Mode
+// to Legato to hear the lowest note of each chord alone.
 //
 // The synth plays 3 or 4 notes at a time, so the Amplifier's gain is 0.2,
-// twice the polysynth's: 4 voices x Multimode Filter peak gain 1.04 x 0.2 = 0.83, under
+// twice the polysynth's: 4 notes x Multimode Filter peak gain 1.04 x 0.2 = 0.83, under
 // -1 dBFS (0.891).
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Chord sequencer",
-        description: "A Chord Sequencer plays C, A minor, F, and G7, one chord a bar, voice-led, into an eight-voice saw synth.",
+        description: "A Chord Sequencer plays C, A minor, F, and G7, one chord a bar, voice-led, into a saw synth.",
         authors: ["Kudelma contributors"],
         tags: ["chords", "sequencer", "polyphonic", "voice-leading"],
         license: "CC0-1.0",

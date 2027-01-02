@@ -52,6 +52,7 @@ fn xy_pad() {
 #[test]
 fn keyboard() {
     let render = Harness::new(&ui::KEYBOARD)
+        .param(param!(ui::KEYBOARD, "mode"), 1.0)
         .seconds(0.02)
         .param(param!(ui::KEYBOARD, "key5"), 1.0)
         .param(param!(ui::KEYBOARD, "octave"), 1.0)

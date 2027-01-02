@@ -211,7 +211,6 @@ fn module_reset_returns_to_the_start() {
 #[test]
 fn a_copy_steals_with_a_one_sample_low() {
     let render = one_key(0.0, 2_000)
-        .param(param!(REPEAT, "voices"), 1.0)
         .param(param!(REPEAT, "mode"), 2.0)
         .param(param!(REPEAT, "repeats"), 1.0)
         .check_block_sizes();

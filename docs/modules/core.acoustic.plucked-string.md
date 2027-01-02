@@ -77,7 +77,7 @@ The face shows the string from the bridge, on the left, to the nut. The dot is t
 - **A snap:** Technique **Snap** lets the string go at its fastest.
 - **A muted hand:** turn **Damp** up, or assign an envelope to it. It takes the high partials first.
 - **Short notes:** turn **Let ring** off, and a note stops when its gate ends.
-- **Chords:** one voice is one string, so a new note on the same voice stops the last one. Strings that ring together need more voices.
+- **Chords:** one voice is one string, so a new note on the same voice stops the last one. With **Poly** on the module that plays the notes, each note has its own string.
 
 **Instrument**, **Technique**, **Hardness**, **Position**, and **Body** act at the next pluck. **Pitch**, **Ring**, **Damp**, and **Let ring** act on a note that already rings.
 

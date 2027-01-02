@@ -462,19 +462,23 @@ fn a_surface_item_exposed_further_out_has_the_mark() {
 
 /// A structural voice count exposed on an otherwise ordinary sub-patch surface.
 fn voices_app() -> App {
-    voices_app_kind(test_modules::VOICES.id)
+    exposing(&test_modules::VOICES.kind(), "Voices", "voices")
 }
 
-/// A structural count exposed from a selected source module kind.
-fn voices_app_kind(kind: &str) -> App {
-    app_of(
-        &r#"Patch(version: 1,
-        subpatches: {"v": SubPatch(
-            modules: [(id: 1, kind: "test.voices@1")],
-            exposed: [(name: "Voices", module: 1, param: "voices")])},
+/// The same with the Mode of a Note input.
+fn mode_app() -> App {
+    exposing(&midi::NOTE_IN.kind(), "Mode", "mode")
+}
+
+/// A sub-patch of one `kind`, which exposes `param` as `name`.
+fn exposing(kind: &str, name: &str, param: &str) -> App {
+    app_of(&format!(
+        r#"Patch(version: 1, upgrades: 21,
+        subpatches: {{"v": SubPatch(
+            modules: [(id: 1, kind: "{kind}")],
+            exposed: [(name: "{name}", module: 1, param: "{param}")])}},
         modules: [(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("v"), position: Some((200.0, 0.0)))])"#
-            .replace(test_modules::VOICES.id, kind),
-    )
+    ))
 }
 
 /// The app with a patch open.
@@ -583,23 +587,22 @@ fn an_exposed_voice_count_cannot_take_modulation() {
     assert!(!app.session.scene.is_live_control(1, 0));
 }
 
-/// A surface control for Note input's voice count takes no dropped output,
+/// A surface control for Note input's Mode takes no dropped output,
 /// though its kind takes one elsewhere: the surface asks the inner
 /// parameter by the one rule, as the module's own tile does (#431).
 #[test]
-fn an_exposed_note_voice_count_takes_no_drop() {
-    let app = voices_app_kind(midi::NOTE_IN.id);
+fn an_exposed_mode_takes_no_drop() {
+    let app = mode_app();
     let tile = app.session.scene.module(1).unwrap();
     let widget = &tile.panel.widgets[0];
-    assert_eq!(widget.label, "Voices");
-    let note = &midi::NOTE_IN;
-    let inside = note.panel.widgets.iter().find(|w| w.binds("voices")).unwrap();
-    assert!(inside.kind.takes_modulation(), "the kind alone would take one");
+    assert_eq!(widget.label, "Mode");
+    assert!(matches!(widget.kind, kudelma_canvas::WidgetViewKind::Select { .. }));
     assert!(!widget.takes_modulation);
     assert!(!widget.accepts_modulation());
 }
 
-/// Sub-patch output hovers retain their description and expose the compiled stereo bundle width.
+/// Sub-patch output hovers retain their description and say that the compiled
+/// bundle is polyphonic and stereo.
 #[test]
 fn sub_patch_outputs_show_the_underlying_bundle_width() {
     let patch = Patch::from_ron(
@@ -623,7 +626,7 @@ fn sub_patch_outputs_show_the_underlying_bundle_width() {
     let hierarchy = Hierarchy::from_patch(&patch, controller.graph(), ids, controller.registry()).unwrap();
     let top = scene_of(&controller, &hierarchy, &BTreeMap::new(), &ModulePath::root());
     let hover = &top.module(1).unwrap().outputs[0].hover.description;
-    assert_eq!(hover, "An output of the sub-patch. 8 voices, stereo.");
+    assert_eq!(hover, "An output of the sub-patch. Polyphonic, stereo.");
     let level = ModulePath::top(1);
     let inner = scene_of(&controller, &hierarchy, &BTreeMap::new(), &level);
     let output = hierarchy.id_at(&level, 3).unwrap();
@@ -631,36 +634,31 @@ fn sub_patch_outputs_show_the_underlying_bundle_width() {
         inner.module(output.0).unwrap().inputs[0]
             .hover
             .description
-            .ends_with("8 voices, stereo.")
+            .ends_with("Polyphonic, stereo.")
     );
 }
 
-/// An exposed Note count applies the mode crossing as part of its single undo step.
+/// An exposed Mode changes how many voices there are, in one undo step.
 #[test]
-fn an_exposed_note_count_switches_mode_and_undo_together() {
-    let mut app = voices_app_kind(midi::NOTE_IN.id);
+fn an_exposed_mode_is_one_undo_step() {
+    let mut app = mode_app();
     let target = app
         .control_target(1, crate::surface::WidgetIndex(0), ControlPart::Main)
         .unwrap();
-    app.edit(|app| {
-        let _ = app.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::TypedValue {
-            module: 1,
-            widget: 0,
-            text: "8".into(),
-        }));
-    });
-    let values = |app: &App| {
-        let node = app.session.controller.graph().node(target.module).unwrap();
-        (
-            node.params[target.index],
-            node.params[param!(midi::NOTE_IN, "mode").index()],
-        )
+    let voices = |app: &App| {
+        let c = &app.session.controller;
+        let pitch = c
+            .output(target.module, kudelma_core::output!(midi::NOTE_IN, "pitch"))
+            .unwrap();
+        c.last_report().width(pitch).voices
     };
-    assert_eq!(values(&app), (8.0, 0.0));
+    assert_eq!(voices(&app), 8);
+    app.edit(|app| app.set_param(target.module.0, target.index, 2.0));
+    assert_eq!(voices(&app), 1, "Legato");
     let _ = app.send(crate::Message::Undo);
-    assert_eq!(values(&app), (1.0, 2.0));
+    assert_eq!(voices(&app), 8);
     let _ = app.send(crate::Message::Redo);
-    assert_eq!(values(&app), (8.0, 0.0));
+    assert_eq!(voices(&app), 1);
 }
 
 /// The resolver leads from each widget to its item and back, an item has the

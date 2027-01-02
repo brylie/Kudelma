@@ -58,9 +58,10 @@ A four-stage phaser: a saw through four first-order stages, all swept by one slo
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Four-Stage Phaser"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.filter.all-pass-stage@1", params: {"frequency": 400}),
         PatchModule(id: 4, kind: "core.filter.all-pass-stage@1", params: {"frequency": 400}),

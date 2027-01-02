@@ -78,7 +78,7 @@ A Scene sets the same values that a hand on the knobs sets. So the knobs move, t
 
 ## Choosing the controls
 
-1. **What can be picked is what MIDI learn can map.** That leaves out held buttons, and controls that change the patch's structure, such as a voice count. The controls of a Scene cannot be picked. *Why:* two scenes that start each other have no clear end. Those of the Transport cannot be picked either: see [Out of scope](#out-of-scope). Such a control shows no "Add to Scene".
+1. **What can be picked is what MIDI learn can map.** That leaves out held buttons, and controls that change the patch's structure, such as a source's Mode. The controls of a Scene cannot be picked. *Why:* two scenes that start each other have no clear end. Those of the Transport cannot be picked either: see [Out of scope](#out-of-scope). Such a control shows no "Add to Scene".
 2. **Only controls on the same level can be picked.** To reach inside a sub-patch, expose the control, as for modulation.
 3. **A newly picked control has its present value in every scene.** *Why:* picking must not change the sound of any scene.
 4. **From the menu of a control on the canvas:** "Add to Scene", or "Remove from Scene" if it is in one. An XY pad and a range add both of their values. With several Scenes on the level, the menu names each.

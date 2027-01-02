@@ -2,15 +2,11 @@
 //! works on any module can find a port or parameter by its role.
 //!
 //! Code names one module's port or parameter with a typed key (ADR-0080).
-//! Generic code cannot: it reads, for example, the copy count of whatever
-//! module it is given. Such a name is an edge (ADR-0080). Each one lives
+//! Generic code cannot: it reads, for example, the seed of whatever module
+//! it is given. Such a name is an edge (ADR-0080). Each one lives
 //! here, once, so a typo fails in one place. A registry test in
 //! `kudelma-modules` checks that every module that uses one of these names
 //! gives it the kind the generic code expects.
-
-/// The parameter that sets how many voice copies a module makes: a whole
-/// number that changes the graph's shape (polyphony.md).
-pub const VOICES: &str = "voices";
 
 /// The parameter that seeds a module's random streams: a whole number, so
 /// the same seed always gives the same streams (rand.rs).

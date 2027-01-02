@@ -62,6 +62,33 @@ pub struct CountChoices {
     pub split: usize,
 }
 
+/// How a graph-shaping parameter of a source gives its `Voices` outputs their
+/// voices (polyphony spec, rule 12). Set with [`ParamSpec::counts_voices`] or
+/// [`ParamSpec::voices_per_choice`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VoiceCount {
+    /// Its value is the number of voices. Only test modules have one: a player
+    /// never sets a voice count.
+    Value,
+    /// The number of voices for each of its choices, in order, such as Mode's
+    /// one voice for Legato.
+    PerChoice(&'static [u8]),
+}
+
+impl VoiceCount {
+    /// The voices for `value` of the parameter `spec`, from 1 to 16.
+    pub fn voices(self, spec: &ParamSpec, value: f32) -> usize {
+        let value = spec.clamp(value);
+        let count = match self {
+            Self::Value => value as usize,
+            Self::PerChoice(counts) => counts
+                .get((value - spec.min) as usize)
+                .map_or(1, |&count| usize::from(count)),
+        };
+        count.clamp(1, kudelma_dsp::voice::MAX_VOICES)
+    }
+}
+
 /// Optional settings of a [`ParamSpec`].
 ///
 /// It is a separate struct with a [`ParamOptions::DEFAULT`] constant, so a
@@ -77,6 +104,9 @@ pub struct ParamOptions {
     /// Changes schedule structure. Only integer parameters qualify; modulation
     /// and MIDI mappings cannot target them. Edits compile on the control thread.
     pub shapes_graph: bool,
+    /// How many voices the module's `Voices` outputs carry, when this
+    /// parameter says it.
+    pub voices: Option<VoiceCount>,
     /// How the value maps to its control's position.
     pub mapping: ParamMapping,
     /// Seconds the engine spends smoothing this parameter's base while it
@@ -353,6 +383,7 @@ impl ParamOptions {
     pub const DEFAULT: Self = Self {
         integer: false,
         shapes_graph: false,
+        voices: None,
         patch_scale: false,
         mapping: ParamMapping::Linear,
         smooth_seconds: 0.0,
@@ -1399,6 +1430,20 @@ impl ParamSpec {
             return None;
         }
         self.options.choices.get(index as usize).copied()
+    }
+
+    /// A whole number that is the module's voice count, and shapes the graph.
+    /// For test modules: a player never sets a voice count.
+    pub const fn counts_voices(mut self) -> Self {
+        self.options.voices = Some(VoiceCount::Value);
+        self.integer().shapes_graph()
+    }
+
+    /// Choices that each give the module's `Voices` outputs so many voices, in
+    /// the order of the choices. It shapes the graph.
+    pub const fn voices_per_choice(mut self, voices: &'static [u8]) -> Self {
+        self.options.voices = Some(VoiceCount::PerChoice(voices));
+        self.integer().shapes_graph()
     }
 
     /// Offers earlier choices above one voice and later choices at one voice.

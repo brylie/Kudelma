@@ -48,8 +48,8 @@ With roots C, F, A, G and qualities minor, minor, major:
 | ID | `core.seq.chord-cycle` |
 | Inputs | `trigger` (trigger, default: the song's own time, [Stepping](#stepping)), `reset` (trigger, default **transport reset**), `gate` (gate, default **play gate**). All `Downmix`. |
 | Outputs | `pitch`, `gate` (`Channels::Voices`) |
-| Parameters on the tile | `roots` and `qualities`: how many cells each row has, 1 to 8, defaults 4 and 3. `root_1` to `root_8`: C to B. `quality_1` to `quality_8`: the twelve shapes of the [Chord](p2-modules.md#chord-mt-note-02) module. `every`: a note length, 4 bars to 1/32, default **1 bar**. `octave`: whole number −4 to 4, default 0. `voices`: 1 to 16, default **8**. `voice_leading`: Off or On, default **On**. `voicing`: Close (default), Open, Drop 2, Drop 3, or Drop 2 and 4 |
-| Parameters in the inspector | `mode`, shown at 1 voice: Legato (default) or Retrigger ([polyphony](polyphony.md#allocation), rule 20). `guide`: a scale or None, default **None**. `guide_root`: C to B, default C, shown when `guide` is a scale |
+| Parameters on the tile | `roots` and `qualities`: how many cells each row has, 1 to 8, defaults 4 and 3. `root_1` to `root_8`: C to B. `quality_1` to `quality_8`: the twelve shapes of the [Chord](p2-modules.md#chord-mt-note-02) module. `every`: a note length, 4 bars to 1/32, default **1 bar**. `octave`: whole number −4 to 4, default 0. `voice_leading`: Off or On, default **On**. `voicing`: Close (default), Open, Drop 2, Drop 3, or Drop 2 and 4 |
+| Parameters in the inspector | `mode`: Poly (default), Legato, or Retrigger ([polyphony](polyphony.md#allocation), rule 20). `guide`: a scale or None, default **None**. `guide_root`: C to B, default C, shown when `guide` is a scale |
 
 - **A new module plays at once:** roots C, F, A, G and qualities minor, minor, major. Cells 5 to 8 of the roots start as C, and cells 4 to 8 of the qualities as major.
 - **Every cell is a parameter,** not module data. *Why:* a Scene, a MIDI mapping, and a front panel then reach each cell like any other control, so one Scene can hold the qualities of a verse and another those of a chorus. *The cost:* 16 cells in the descriptor.
@@ -79,7 +79,7 @@ With roots C, F, A, G and qualities minor, minor, major:
 
 8. **Every chord strikes all its notes,** also when it is the same chord as the one before. The gates are low on the frame of the step, and the whole chord rises on the next. A pitch that both chords have keeps its voice. *Why:* a player who hears a new chord expects all of it, and a voice that starts again needs one low sample ([polyphony](polyphony.md#rules), rule 21).
 9. **Gate decides when chords sound.** Its rise strikes the whole chord that is due, and its fall releases it. With no cable, chords sound while the transport plays.
-10. **With fewer voices than notes,** the lowest notes sound.
+10. **In Legato and Retrigger,** which play one voice, the lowest note sounds.
 
 ### Voice leading
 
@@ -137,7 +137,7 @@ The example, close, in a 12-note tuning. "One by one" is the Chord Sequencer's w
 - **The loop** is a box under the rows with every chord the two rows make. A line is one pass of the roots, so each chord stands under its root. No loop needs more than eight lines, and the box keeps its size.
 - **Now:** a green ring goes round the root, the quality, and their chord in the loop. The ring is a shape, so it does not depend on hue. No ring shows before the first chord.
 - **Above the loop,** in the same box, are the full name of the chord that plays, such as "F minor", and "Repeats after 12 chords". With one chord, it is "Repeats after 1 chord".
-- **Below the box:** Every, Octave, Voices, and the Gate light, then Voice leading and Voicing.
+- **Below the box:** Every, Octave, and the Gate light, then Voice leading and Voicing.
 - **Zoomed out,** the names in the cells and the loop go when they are too small to read. The rings and the name of the chord stay.
 
 ### Folding the loop away

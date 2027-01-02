@@ -13,6 +13,7 @@
 // Try Mute on the violas, or Tremolo as their Technique.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Pizzicato and bow",
         description: "Violas hold long chords, cellos pluck below them, one violin sings with vibrato, and soft high harmonics come and go on top.",
@@ -27,7 +28,7 @@ Patch(
         PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"root1": 2.0}, data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 3, 5, 7, 8, 10])]),
         }, position: Some((0.0, 560.0))),
-        PatchModule(id: 4, kind: "core.seq.chords@1", label: Some("Viola chords"), params: {"hold_shared": "On", "voice_leading": "Off", "octave": -1.0, "voices": 3.0}, data: {
+        PatchModule(id: 4, kind: "core.seq.chords@1", label: Some("Viola chords"), params: {"hold_shared": "On", "voice_leading": "Off", "octave": -1.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale3"),
                 1: Chord(root: Degree(6), shape: "scale3", inversion: 1),

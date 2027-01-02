@@ -1,7 +1,7 @@
 // Lorenz pad: an M3 showcase patch. It plays on its own; if the transport
 // is stopped, turn on Run.
 //
-// A four-voice saw pad plays I, vi, IV, and V, one chord a bar. An
+// A saw pad plays I, vi, IV, and V, one chord a bar. An
 // Attractor (MT-MOD-06) runs Lorenz's system slowly: its X moves the
 // filter's cutoff and its Y moves the pad between left and right, so the
 // colour and the place change smoothly and never on a loop. They go
@@ -11,6 +11,7 @@
 // sound, and a shimmer reverb lifts the tail by octaves.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Lorenz pad",
         description: "A saw pad whose colour and place follow Lorenz's attractor through a rotating Matrix, with a harmonic tremolo, a phaser, and a shimmer reverb.",
@@ -84,7 +85,7 @@ Patch(
         // One chord a bar, for four bars: I, vi, IV, and V, each as a 7th.
         // The gate is high for nearly the whole bar, so each chord strikes anew.
         PatchModule(id: 3, kind: "core.gate.euclidean@1", label: Some("Chord gate"), params: {"steps": 1.0, "hits": 1.0, "length": 0.97}, position: Some((0.0, 0.0))),
-        PatchModule(id: 4, kind: "core.seq.chords@1", params: {"hold_shared": "On", "voice_leading": "Off", "steps": 4.0, "voices": 4.0, "octave": -1.0}, data: {
+        PatchModule(id: 4, kind: "core.seq.chords@1", params: {"hold_shared": "On", "voice_leading": "Off", "steps": 4.0, "octave": -1.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale7"),
                 1: Chord(root: Degree(6), shape: "scale7"),

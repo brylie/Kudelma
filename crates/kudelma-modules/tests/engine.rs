@@ -23,22 +23,23 @@ fn sine_patch_plays_a_note_and_is_silent_without_one() {
     assert!(rms(&left[40_000..]) < 1e-3, "note should have released");
 }
 
-#[test]
-fn renders_are_bit_identical_across_runs() {
-    // NFR-SND-02
-    for patch in [
-        "sine.ron",
-        "subtractive.ron",
-        "fm-feedback.ron",
-        "plucked-string.ron",
-        "modulation.ron",
-        "polysynth.ron",
-    ] {
+kudelma_test::in_cases!(
+    /// Two renders of one patch are the same, bit for bit (NFR-SND-02).
+    renders_are_bit_identical_across_runs,
+    |patch: &str| {
         let a = render(&mut load(patch), 48_000, 256, &one_note());
         let b = render(&mut load(patch), 48_000, 256, &one_note());
         assert_eq!(a, b, "{patch}");
+    },
+    {
+        sine = "sine.ron",
+        subtractive = "subtractive.ron",
+        fm_feedback = "fm-feedback.ron",
+        plucked_string = "plucked-string.ron",
+        modulation = "modulation.ron",
+        polysynth = "polysynth.ron",
     }
-}
+);
 
 /// Probes never change the sound (telemetry.md, rules 6 and 7): a patch
 /// renders bit-identical with no probe and with a meter and scope probe on
@@ -70,26 +71,27 @@ fn probes_leave_the_output_bit_identical() {
     }
 }
 
-#[test]
-fn output_does_not_depend_on_host_buffer_size() {
-    // FR-GRAPH-04 and the M1 exit criterion: feedback sounds the same at
-    // buffer sizes 32 and 1024.
-    for patch in [
-        "subtractive.ron",
-        "fm-feedback.ron",
-        "fm-feedback-delay1.ron",
-        "plucked-string.ron",
-        "modulation.ron",
-        "polysynth.ron",
-    ] {
+kudelma_test::in_cases!(
+    /// FR-GRAPH-04 and the M1 exit criterion: feedback sounds the same at
+    /// buffer sizes 32 and 1024, and at 77, which divides neither.
+    output_does_not_depend_on_host_buffer_size,
+    |patch: &str| {
         let small = render(&mut load(patch), 48_000, 32, &one_note());
         let large = render(&mut load(patch), 48_000, 1024, &one_note());
         let odd = render(&mut load(patch), 48_000, 77, &one_note());
         assert_eq!(small, large, "{patch}: 32 vs 1024");
         assert_eq!(small, odd, "{patch}: 32 vs 77");
         assert!(rms(&small.0) > 0.01, "{patch} should make sound");
+    },
+    {
+        subtractive = "subtractive.ron",
+        fm_feedback = "fm-feedback.ron",
+        fm_feedback_delay = "fm-feedback-delay1.ron",
+        plucked_string = "plucked-string.ron",
+        modulation = "modulation.ron",
+        polysynth = "polysynth.ron",
     }
-}
+);
 
 #[test]
 fn feedback_fm_recovers_after_extreme_settings() {
@@ -657,7 +659,7 @@ fn modulation_patch_differs_from_the_same_patch_without_assignments() {
         output_safety: kudelma_core::OutputSafety::Off,
         ..EngineConfig::with_sample_rate(SAMPLE_RATE)
     };
-    let patch = common::load_patch(&patch_path("modulation.ron"));
+    let patch = common::load_one_voice("modulation.ron");
     assert_eq!(patch.modulation.len(), 2, "an LFO and an envelope on the cutoff");
     let play = |patch: &kudelma_patch::Patch| {
         let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), config());
@@ -949,11 +951,17 @@ fn highs(signal: &[f32]) -> Vec<usize> {
         .collect()
 }
 
-/// docs/design/clock.md, acceptance: Clock at 1/4 in 4/4 fires four
-/// triggers per bar, in line with the bar phase wrap, at block sizes 1, 32,
-/// and 1024.
-#[test]
-fn clock_quarter_notes_fire_four_per_bar_on_the_bar_line() {
+kudelma_test::in_cases!(
+    /// docs/design/clock.md, acceptance: Clock at 1/4 in 4/4 fires four
+    /// triggers per bar, in line with the bar phase wrap, at block sizes 1,
+    /// 32, and 1024.
+    clock_quarter_notes_fire_four_per_bar_on_the_bar_line,
+    quarter_notes_fire_on_the_bar_line,
+    { blocks_of_1 = 1, blocks_of_32 = 32 }
+);
+
+/// A Clock at 1/4 over two bars in blocks of 1,024 frames and of `block`.
+fn quarter_notes_fire_on_the_bar_line(block: usize) {
     // Two bars at 120 BPM and 48 kHz, and one frame of the third.
     const BAR: usize = 96_000;
     let frames = 2 * BAR + 1;
@@ -967,10 +975,8 @@ fn clock_quarter_notes_fire_four_per_bar_on_the_bar_line() {
     let bar_lines = highs(bar);
     assert_eq!(bar_lines, [BAR, 2 * BAR]);
     assert!(bar_lines.iter().all(|frame| clock[*frame] == 1.0));
-    for block in [1, 32] {
-        let other = render(&mut clock_against_bar(block), frames, block, &[]);
-        assert_eq!(other, reference, "block size {block}");
-    }
+    let other = render(&mut clock_against_bar(block), frames, block, &[]);
+    assert_eq!(other, reference, "block size {block}");
 }
 
 /// The Clock gives the same output at block sizes 1, 32, and 1024 through

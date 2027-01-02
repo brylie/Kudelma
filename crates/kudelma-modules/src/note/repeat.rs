@@ -16,7 +16,7 @@ mod tests;
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::pitch::{own_scale, own_scale_slot, scale_param, step_pitch};
-use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
+use crate::voice::{NOTE_INPUTS, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three};
 use kudelma_core::scale::Scale;
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
@@ -143,8 +143,7 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
         }
         .percent(),
         scale_param("Patch: scale steps follow the patch's scale. Own: this module's own scale, over the patch tuning."),
-        voices_param(8.0),
-        mode_param_of_three(OLDEST),
+        mode_param_of_three(),
     ],
     role: ModuleRole::Notes(|config| Box::new(Repeat::new(config))),
     panel: Panel::new(18, 15, &[
@@ -152,9 +151,8 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
             Widget::select(0, 6, "pattern"),
             Widget::two_way(6, 6, "time_mode"),
             Widget::select(12, 6, "mode"),
-            Widget::number(0, 9, "repeats").wide(6),
-            Widget::number(6, 9, "scale_steps").wide(6),
-            Widget::number(12, 9, "voices").wide(6),
+            Widget::number(0, 9, "repeats").wide(9),
+            Widget::number(9, 9, "scale_steps").wide(9),
 
             // At most one of the two shows, by the mode (ADR-0030).
             Widget::knob(0, 12, "time"),
@@ -173,7 +171,7 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// How many parameters Note repeat has.
-const PARAMS: usize = 12;
+const PARAMS: usize = 11;
 const _: () = assert!(REPEAT.params.len() == PARAMS);
 
 /// The `pattern` choices.
@@ -449,6 +447,11 @@ impl Repeat {
 }
 
 impl Module for Repeat {
+    /// The voices that hold a note, for the faces after it.
+    fn held_notes(&self) -> Option<kudelma_core::HeldNotes> {
+        Some(self.writer.held_notes())
+    }
+
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let capacity = io.output_width(Self::PITCH_OUT).voices.clamp(1, MAX_VOICES);
         let tuning = *ctx.tuning();
@@ -459,7 +462,7 @@ impl Module for Repeat {
         let inputs = self.reader.inputs();
         for frame in 0..io.frames() {
             let now = self.now;
-            let mode = Self::value(io, &self.params, Self::MODE, frame) as usize;
+            let mode = self.params[Self::MODE] as usize;
             self.writer
                 .begin_frame(io, None, capacity, allocator_mode_of_three(mode), 1, frame);
             let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);

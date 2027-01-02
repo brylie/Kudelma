@@ -1,4 +1,4 @@
-// Play slow chords on a MIDI keyboard, or click Hold note to hear one voice.
+// Play slow chords on a MIDI keyboard, or click Hold note to hear one note.
 // Hold each chord and let it go: the hall's tail is moved up an octave and
 // fed back into the hall, so the chord rings on above itself, climbs in
 // octaves, and fades.
@@ -9,6 +9,7 @@
 // for a longer glow, and raise Damping for a darker one.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Shimmer Hall",
         description: "Held chords in a hall whose tail climbs in octaves.",
@@ -18,7 +19,7 @@ Patch(
     ),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1", position: Some((-700.0, -40.0))),
-        PatchModule(id: 2, kind: "core.io.midi-note@1", params: {"mode": "Oldest", "voices": 4.0}, position: Some((-700.0, -540.0))),
+        PatchModule(id: 2, kind: "core.io.midi-note@1", position: Some((-700.0, -540.0))),
         PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}, position: Some((-280.0, -540.0))),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"attack": 0.15, "decay": 0.4, "release": 0.8, "sustain": 0.8, "curve": 0.0}, position: Some((-280.0, -140.0))),
         PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"cutoff": 1200.0, "resonance": 0.0226376}, position: Some((200.0, -540.0))),
