@@ -2,7 +2,7 @@
 //! controls, panel and instrument. The keyboard, the cycle of air and the
 //! voice handover work alike. See docs/design/wind-instruments.md.
 
-use super::{GLIDE, Knobs, LONGEST, OCTAVE, bounded, shifted, strength};
+use super::{GLIDE, Knobs, LONGEST, OCTAVE, Rest, bounded, shifted, strength};
 use crate::osc::stream_channel;
 use crate::own_phase::PhaseCable;
 use crate::rand::{Streams, seed_from, seed_param};
@@ -194,6 +194,7 @@ struct Source<V, const P: usize, const K: usize> {
     targets: [f32; P],
     knobs: Knobs<K>,
     reading: Reading,
+    rest: Rest,
 }
 
 impl<V: Instrument<K>, const P: usize, const K: usize> Source<V, P, K> {
@@ -207,6 +208,7 @@ impl<V: Instrument<K>, const P: usize, const K: usize> Source<V, P, K> {
             targets: core::array::from_fn(|i| params[i].default),
             knobs: Knobs::new(params, V::GLIDING, config.sample_rate),
             reading: Reading::default(),
+            rest: Rest::new(config.sample_rate),
         })
     }
 
@@ -236,6 +238,7 @@ impl<V: Instrument<K>, const P: usize, const K: usize> Module for Source<V, P, K
         self.targets = other.targets;
         self.knobs = other.knobs;
         self.reading = other.reading;
+        self.rest = other.rest;
         true
     }
 
@@ -243,6 +246,7 @@ impl<V: Instrument<K>, const P: usize, const K: usize> Module for Source<V, P, K
         let spec = &V::DESCRIPTOR.params[index];
         let value = spec.clamp(bounded(spec, value));
         self.targets[index] = value;
+        self.rest.wake();
         self.knobs.set(index, value);
     }
 
@@ -260,6 +264,16 @@ impl<V: Instrument<K>, const P: usize, const K: usize> Module for Source<V, P, K
         let ([pitch, gate, velocity, lungs], [out, breath, turn]) = io.split::<{ INPUTS.len() }, { OUTPUTS.len() }>();
         let leader = PhaseCable::new(own, lungs);
         for i in 0..out.len() {
+            if self.rest.is_on() {
+                // A cable in Lungs moves Breath also with no note, so the player follows it.
+                if own && self.key.gate.stays_low(&[gate[i]]) {
+                    out[i] = 0.0;
+                    breath[i] = self.instrument.breath().used();
+                    turn[i] = trigger(false);
+                    continue;
+                }
+                self.rest.wake();
+            }
             let p = if settled {
                 self.targets
             } else {
@@ -289,7 +303,8 @@ impl<V: Instrument<K>, const P: usize, const K: usize> Module for Source<V, P, K
             let air = self.instrument.breath();
             breath[i] = air.used();
             turn[i] = trigger(air.turn);
-            if i + 1 == out.len() {
+            self.rest.hear(out[i], play.gate);
+            if i + 1 == out.len() || self.rest.is_on() {
                 self.reading = Reading::at(air, &play, self.instrument.action(&p));
             }
         }
@@ -304,6 +319,7 @@ impl<V: Instrument<K>, const P: usize, const K: usize> Module for Source<V, P, K
         self.key = Keyboard::new(self.instrument.breath().rate());
         self.knobs.settle();
         self.reading = Reading::default();
+        self.rest.wake();
     }
 }
 

@@ -40,6 +40,7 @@ struct Solo<const N: usize> {
     gate: EdgeDetector,
     knobs: Knobs<N>,
     solid: Solid,
+    rest: Rest,
 }
 
 impl<const N: usize> Solo<N> {
@@ -54,6 +55,7 @@ impl<const N: usize> Solo<N> {
             gate: EdgeDetector::new(),
             knobs: Knobs::new(d.params, core::array::from_fn(|i| i), rate),
             solid: Solid::solo(rate),
+            rest: Rest::new(rate),
         }
     }
 
@@ -84,6 +86,7 @@ impl<const N: usize> Module for Solo<N> {
     fn set_param(&mut self, index: usize, value: f32) {
         if let Some(spec) = self.descriptor.params.get(index) {
             self.knobs.set(index, bounded(spec, value));
+            self.rest.wake();
         }
     }
 
@@ -96,6 +99,7 @@ impl<const N: usize> Module for Solo<N> {
         self.gate.reset();
         self.knobs.settle();
         self.solid.reset();
+        self.rest.wake();
         self.settings = Settings::usual(self.settings.instrument, self.knobs.knobs[TUNE].value());
     }
 
@@ -114,7 +118,17 @@ impl<const N: usize> Module for Solo<N> {
         let gate = io.stereo_input(input_index!(MARIMBA, "gate"))[0];
         let velocity = io.stereo_input(input_index!(MARIMBA, "velocity"))[0];
         let [left, right] = io.stereo_output(output_index!(MARIMBA, "out"));
+        // The motor turns on with no note, and the next one meets it where it is.
+        let turns = self.settings.instrument == Instrument::Vibraphone;
         for i in 0..left.len() {
+            if self.rest.is_on() {
+                if !turns && self.gate.stays_low(&[gate[i]]) {
+                    left[i] = 0.0;
+                    right[i] = 0.0;
+                    continue;
+                }
+                self.rest.wake();
+            }
             let mut p = self.knobs.tick();
             for (j, v) in p.iter_mut().enumerate() {
                 *v = params[j].map_or(i, *v, |x| bounded(&d.params[j], x));
@@ -144,7 +158,9 @@ impl<const N: usize> Module for Solo<N> {
                 _ => {}
             }
             let free = p[self.controls.let_ring] >= 0.5 || self.gate.is_high();
-            let y = self.solid.tick(&self.settings, strike, free) * p[self.controls.level];
+            let sound = self.solid.tick(&self.settings, strike, free);
+            self.rest.hear(sound, self.gate.is_high());
+            let y = sound * p[self.controls.level];
             let (l, r) = blend::pan(p[self.controls.pan]);
             left[i] = l.max(0.0) * y;
             right[i] = r * y;

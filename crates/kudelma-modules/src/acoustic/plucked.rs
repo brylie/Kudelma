@@ -10,7 +10,7 @@ use kudelma_core::{
 };
 use kudelma_dsp::plucks::{Instrument, Plucked, Settings, Technique};
 
-use super::{GLIDE, Knobs, LONGEST, OCTAVE, STILL, StringLayout, bounded, note, octave_at, shifted, strength};
+use super::{GLIDE, Knobs, LONGEST, OCTAVE, Rest, STILL, StringLayout, bounded, note, octave_at, shifted, strength};
 
 /// The choice of Instrument in `value`.
 #[inline]
@@ -364,6 +364,7 @@ struct Strings {
     /// How long that note rings, in seconds, for the face: worked out once a
     /// block.
     rings: f32,
+    rest: Rest,
 }
 
 impl Strings {
@@ -405,6 +406,7 @@ impl Strings {
             pitch: 0.0,
             hz: pitch::to_hz(0.0),
             rings: 0.0,
+            rest: Rest::new(config.sample_rate),
         }
     }
 }
@@ -435,6 +437,7 @@ impl Module for Strings {
         self.pitch = other.pitch;
         self.hz = other.hz;
         self.rings = other.rings;
+        self.rest = other.rest;
         true
     }
 
@@ -454,6 +457,13 @@ impl Module for Strings {
         let ([pitch_in, gate, velocity], [out]) = io.split::<3, 1>();
         let mut last = None;
         for i in 0..out.len() {
+            if self.rest.is_on() {
+                if self.gate.stays_low(&[gate[i]]) {
+                    out[i] = 0.0;
+                    continue;
+                }
+                self.rest.wake();
+            }
             let [own_ring, own_damp] = self.knobs.tick();
             let own = [
                 self.instrument,
@@ -487,6 +497,7 @@ impl Module for Strings {
             };
             let free = let_ring >= 0.5 || self.gate.is_high();
             out[i] = self.string.tick(&settings, pluck, free);
+            self.rest.hear(out[i], self.gate.is_high());
             last = Some(settings);
         }
         // At rest the face tells of the instrument that the next pluck plays.
@@ -503,6 +514,7 @@ impl Module for Strings {
     fn set_param(&mut self, index: usize, value: f32) {
         let index = self.layout.player(index);
         let value = bounded(&PLUCKED_STRING.params[index], value);
+        self.rest.wake();
         match index {
             Self::INSTRUMENT => self.instrument = value,
             Self::TECHNIQUE => self.technique = value,
@@ -538,6 +550,7 @@ impl Module for Strings {
         self.hz = pitch::to_hz(0.0);
         self.rings = 0.0;
         self.knobs.settle();
+        self.rest.wake();
     }
 }
 

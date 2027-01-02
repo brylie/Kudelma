@@ -12,7 +12,7 @@ use kudelma_core::{
 };
 use kudelma_dsp::solids::{Instrument, Settings, Solid};
 
-use super::{GLIDE, Knobs, LONGEST, OCTAVE, STILL, bounded, note, octave_at, shifted, strength};
+use super::{GLIDE, Knobs, LONGEST, OCTAVE, Rest, STILL, bounded, note, octave_at, shifted, strength};
 
 mod solo;
 pub use solo::*;
@@ -562,6 +562,7 @@ struct Struck<const BELL: bool> {
     /// How long that note rings, in seconds, for the face: worked out once a
     /// block.
     rings: f32,
+    rest: Rest,
 }
 
 /// The Position a bell is played with, which it never hears: the usual one.
@@ -638,6 +639,7 @@ impl<const BELL: bool> Struck<BELL> {
             knobs: Knobs::new(params, Self::GLIDING, config.sample_rate),
             hz: pitch::to_hz(0.0),
             rings: 0.0,
+            rest: Rest::new(config.sample_rate),
         }
     }
 }
@@ -662,6 +664,13 @@ impl<const BELL: bool> Module for Struck<BELL> {
         let ([pitch_in, gate, velocity], [out]) = io.split::<3, 1>();
         let mut last = None;
         for i in 0..out.len() {
+            if self.rest.is_on() {
+                if self.gate.stays_low(&[gate[i]]) {
+                    out[i] = 0.0;
+                    continue;
+                }
+                self.rest.wake();
+            }
             let own_gliding = self.knobs.tick();
             let read =
                 |index: usize, value: &kudelma_core::Param<'_>, own: f32| bounded(&params[index], value.at_or(i, own));
@@ -691,6 +700,7 @@ impl<const BELL: bool> Module for Struck<BELL> {
             };
             let free = let_ring >= 0.5 || self.gate.is_high();
             out[i] = self.solid.tick(&settings, strike, free);
+            self.rest.hear(out[i], self.gate.is_high());
             last = Some(settings);
         }
         // At rest the face tells of the instrument that the next strike plays.
@@ -709,6 +719,7 @@ impl<const BELL: bool> Module for Struck<BELL> {
             return;
         };
         let value = bounded(spec, value);
+        self.rest.wake();
         match index {
             _ if index == Self::INSTRUMENT => self.instrument = value,
             _ if index == Self::HARDNESS => self.hardness = value,
@@ -741,6 +752,7 @@ impl<const BELL: bool> Module for Struck<BELL> {
         self.hz = pitch::to_hz(0.0);
         self.rings = 0.0;
         self.knobs.settle();
+        self.rest.wake();
     }
 }
 

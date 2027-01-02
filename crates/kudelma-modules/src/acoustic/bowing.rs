@@ -383,6 +383,13 @@ impl Player {
         (settings, play)
     }
 
+    /// Whether a silent instrument has nothing to do for a frame with this `gate` and
+    /// this place of the `arm`: no key goes down, and the arm holds still.
+    #[inline]
+    pub(super) fn rests(&self, gate: f32, arm: f32) -> bool {
+        self.gate.stays_low(&[gate]) && (!arm.is_finite() || arm.clamp(-1.0, 1.0) == self.arm)
+    }
+
     /// Takes `value` for control `index`.
     pub(super) fn set(&mut self, index: usize, value: f32) {
         if self.knobs.set(index, value) {
