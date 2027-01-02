@@ -13,7 +13,7 @@ mod tests;
 
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
-use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
+use crate::voice::{NOTE_INPUTS, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three};
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
@@ -111,8 +111,7 @@ pub static HOLD: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["Off", "On"]),
-        voices_param(8.0),
-        mode_param_of_three(OLDEST),
+        mode_param_of_three(),
     ],
     role: ModuleRole::Notes(|config| Box::new(Hold::new(config))),
     panel: Panel::new(16, 10, &[
@@ -124,7 +123,6 @@ pub static HOLD: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(0, 7, "length"),
             Widget::select(0, 7, "note").wide(8).captioned("Length"),
             Widget::knob(0, 7, "factor"),
-            Widget::number(8, 7, "voices").wide(4),
             Widget::toggle(13, 7, "latch"),
         ]),
     displays: &[],
@@ -372,24 +370,27 @@ impl Hold {
 }
 
 impl Module for Hold {
+    /// The voices that hold a note, for the faces after it.
+    fn held_notes(&self) -> Option<kudelma_core::HeldNotes> {
+        Some(self.writer.held_notes())
+    }
+
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let capacity = io.output_width(Self::PITCH_OUT).voices.clamp(1, MAX_VOICES);
         self.reader.begin(io, Self::NOTE_INPUTS);
         let inputs = self.reader.inputs();
-        let (length_mode, length, note, factor, latch, mode) = (
+        let (length_mode, length, note, factor, latch) = (
             io.param(Self::LENGTH_MODE),
             io.param(Self::LENGTH),
             io.param(Self::NOTE),
             io.param(Self::FACTOR),
             io.param(Self::LATCH),
-            io.param(Self::MODE),
         );
         let transport = ctx.transport();
         for frame in 0..io.frames() {
             let now = self.now;
-            let mode = mode.map_or(frame, self.mode, Self::mode_from);
             self.writer
-                .begin_frame(io, None, capacity, allocator_mode_of_three(mode), 1, frame);
+                .begin_frame(io, None, capacity, allocator_mode_of_three(self.mode), 1, frame);
             let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
             // Whether a key on the cable was down before this frame's edges.
             // It is read after `read`, so a voice past a narrowed cable, which

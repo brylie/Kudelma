@@ -61,7 +61,7 @@ Wooden keys over gourds. Choose a mallet to change the attack and the short buzz
 
 Play C♯4, then C5. The lower key has a strong upper tone before the gourd answers. Switch **Mallet** between Soft, Rubber and Hard. Use **Hardness** to fine-tune the contact. Assign a sequence to **Mallet** to choose a different beater on each stroke.
 
-With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. Set **Voices** on MIDI Note above one to let different notes ring together.
+With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. MIDI Note starts in **Poly** mode, so different notes ring together.
 
 ## Example patch
 

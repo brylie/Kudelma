@@ -77,9 +77,10 @@ A saw pad, swept once every two bars. Start the transport to hear the sweep move
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Phased Saw"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1"),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}),

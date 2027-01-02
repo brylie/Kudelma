@@ -22,7 +22,7 @@ A **step** changes the modules of one kind from their old form to the present on
 ```ron
 Patch(
     version: 1,
-    upgrades: 11,
+    upgrades: 21,
     ...
 )
 ```
@@ -64,10 +64,12 @@ A sub-patch can be used more than once, and its copies share the data of the mod
 | 9, Wandering Particle | Glide is called Momentum, with its value, its range, and all that moves it or shows it. A name that a player gave it on a sub-patch stays. | Nothing: it plays as before |
 | 10, Escape-Time Fractal | It gets X 0 and Y 0, unless the file has a value for them. A new module starts at the set's edge ([living systems](living-systems.md)). | Nothing: it plays as before |
 | 11, Drum | The saved Instrument becomes a named [drum](drum.md), Tom if omitted. Pitch drop becomes Sweep. An omitted Tom Sweep gets 1 and Frame Drum keeps 177 Hz. Level gets +3 dB for centre pan. Only Snare keeps the wire controls as Noise and Tension. | Stereo, a fresh random stream and a one-shot envelope can change the sound. Instrument changes need separate voices. Copies with different choices use the same saved selection. |
+| 12 to 21: MIDI Note, Keyboard, Arpeggiator, Voice Assigner, Chord Sequencer, Note Cycle, Phrase Sequencer, Note Hold, Note Repeat, Strum | Each loses Voices. Mode gets the choice that played: with more than one voice Quietest stays and any other is Poly; with one, Retrigger stays and any other is Legato. A file with no count had one voice on the first four and eight on the rest. | More than eight voices, something that moved Mode, and copies with different counts |
 
 - **A Velocity was in use** when it came from a cable and went somewhere, or when its steady 1 went to an input that is no `velocity`, or to an assignment.
 - **Pressure and Timbre sent 0,** so they are named only where an input does not read 0 on its own, or an assignment read them as Bipolar.
-- **Something that moves Mode** may pick another choice at one voice, as the list has one less. The player is told.
+- **Something that moves Mode** may pick another choice after steps 2 to 7, as the list has one less. The player is told.
+- **Fewer or more voices than eight** is no loss of a setting but can be heard: a note rings longer, or gives way sooner. Only the second is told, since the first takes nothing away. Voice Spread sets its values over eight voices, and a Voice Split after a source finds its notes on other voices; [Chord Parts](polyphony.md) gives the notes of a chord by pitch.
 
 ### What the player is told
 

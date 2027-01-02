@@ -779,7 +779,10 @@ impl Engine {
             }
             let second = watch.second.map(usize::from).filter(|&second| second < count);
             let latest = |index| self.displays.latest(slot, index);
-            let pair = [latest(display), second.map_or(0.0, latest)];
+            let noted = self.noted_voices(watch);
+            // A voice with no note has no value: a face then shows nothing.
+            let of = |voice: usize, value: f32| if noted & (1 << voice) == 0 { f32::NAN } else { value };
+            let pair = [of(0, latest(display)), second.map_or(0.0, latest)];
             self.displays.write_voice(slot, 0, pair);
             let (start, end) = (watch.others.0 as usize, watch.others.1 as usize);
             for (n, &copy) in self.schedule.voice_slots[start..end].iter().enumerate() {
@@ -792,11 +795,36 @@ impl Engine {
                 if let Some(module) = self.slots[copy as usize].as_ref() {
                     module.displays(&mut values[..count]);
                 }
-                let pair = [values[display], second.map_or(0.0, |second| values[second])];
+                let pair = [of(voice, values[display]), second.map_or(0.0, |second| values[second])];
                 self.displays.write_voice(slot, voice, pair);
             }
             self.displays.set_voice_count(slot, 1 + end - start);
         }
+    }
+
+    /// The voices of `watch` whose value counts, one bit each. Where each
+    /// voice plays a note of its own, the ones that hold one. Where one voice
+    /// plays every note, all of them from the first note on, since it goes on
+    /// at the last one. With no note source, all of them.
+    fn noted_voices(&self, watch: &crate::compile::VoiceWatch) -> u32 {
+        let (start, end) = (watch.sources.0 as usize, watch.sources.1 as usize);
+        if start == end {
+            return u32::MAX;
+        }
+        let mut counted = 0;
+        for &source in &self.schedule.voice_slots[start..end] {
+            let Some(module) = self.slots[source as usize].as_ref() else {
+                continue;
+            };
+            let notes = module.held_notes();
+            debug_assert!(notes.is_some(), "a note source says which voices hold a note");
+            counted |= match notes {
+                Some(notes) if watch.own_notes => u32::from(notes.voices),
+                Some(notes) if !notes.played => 0,
+                _ => u32::MAX,
+            };
+        }
+        counted
     }
 
     /// Stores the last frame of each modulated parameter with a live cell,

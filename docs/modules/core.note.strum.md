@@ -39,8 +39,7 @@ Spreads the notes of a chord in time, from low to high or high to low.
 | **Time** (`time`) | 0, or 1 ms to 0.25 s, logarithmic | 0.03 s | Time between two notes of a strum. |
 | **Direction** (`direction`) | Up, Down, Alternate, or Random | Up | Up: from the lowest note. Down: from the highest. Alternate: up, then down. Random: a new order for each chord. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the random orders. The same seed plays the same way each time. |
-| **Voices** (`voices`) | 1 to 16, whole numbers | 8 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Oldest | How a single voice articulates notes. With more voices, the oldest note gives way. |
+| **Mode** (`mode`) | Poly, Legato, or Retrigger | Poly | How notes meet: they sound together, or one plays at a time. |
 
 ## Panel
 
@@ -51,7 +50,6 @@ Spreads the notes of a chord in time, from low to high or high to low.
 - Select: **Mode** (`mode`)
 - Knob: **Time** (`time`)
 - Number: **Seed** (`seed`)
-- Number: **Voices** (`voices`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -63,7 +61,7 @@ Put it between a chord source and a synth to play each chord like a hand across 
 - **Time** is the gap between two notes of a strum. A few tens of milliseconds sound like a guitar; a tenth of a second or more is a slow arpeggio.
 - **Direction** picks low to high, high to low, the two in turn, or a new random order for each chord. **Seed** picks the random orders, and **Reset** starts them again.
 - Each note still ends when its key does. A key let go before its turn never plays.
-- With more notes than **Voices**, the oldest note gives way. A [Voice Assigner](core.voice.assign.md) after the module can take the quietest voice instead.
+- Eight notes can sound at once. A ninth takes the place of the one that started first. A [Voice Assigner](core.voice.assign.md) after the module can take the quietest voice instead.
 
 ## Example patch
 
@@ -72,6 +70,7 @@ Four chords from a Chord Sequencer, strummed down and up in turn, on a plucked s
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Strummed chords"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),

@@ -27,8 +27,7 @@ None.
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Voices** (`voices`) | 1 to 16, whole numbers | 1 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Legato | How a single voice articulates notes. With more voices, the oldest note gives way. |
+| **Mode** (`mode`) | Poly, Legato, or Retrigger | Poly | How notes meet: they sound together, or one plays at a time. |
 | **Octave** (`octave`) | -4 to 4, whole numbers | 0 | Moves the keys up or down by octaves: 0 plays C4 to B4. |
 | **Velocity** (`velocity`) | 0.01 to 1 (shown as 1% to 100%) | 80% | How hard every key plays, from 1% to 100%. |
 | **Key 1** (`key1`) | 0 to 1, whole numbers, not saved | 0 | Held while the C key is pressed. Never saved. |
@@ -68,14 +67,15 @@ With the keyboard of your computer:
 
 ## Example patch
 
-A saw synth with four voices. Press the keys, or hold a chord with Shift-click.
+A saw synth. Press a key, or hold a chord with Shift-click.
 
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Keys to Saw"),
     modules: [
-        PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"voices": 4, "mode": "Oldest"}),
+        PatchModule(id: 1, kind: "core.control.keyboard@1"),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1"),
         PatchModule(id: 4, kind: "core.level.amplifier@1"),
@@ -93,7 +93,7 @@ Patch(
 
 ## Why it works this way
 
-- **It plays one note at a time until you ask for more.** Turn **Voices** up in the inspector to play chords. With more keys than voices, the oldest note gives way. A [Voice Assigner](core.voice.assign.md) after the Keyboard can take the quietest voice instead.
+- **It plays chords.** Each key gets its own voice. Eight can sound at once, and a ninth takes the place of the one that started first. For one note at a time, set **Mode** in the inspector to Legato or Retrigger. A [Voice Assigner](core.voice.assign.md) after the Keyboard can take the quietest voice instead.
 - **Every key plays equally hard.** A mouse cannot tell how hard you press, so the Velocity knob sets it for all keys.
 - **Held keys are not saved.** A patch opens in silence, and does not start with a chord that someone left on.
 - **Panic lets every key go,** also the ones you held with Shift-click.

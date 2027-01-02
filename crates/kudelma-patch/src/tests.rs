@@ -6,6 +6,7 @@ const SIMPLE: &str = r#"
 // Comments are allowed.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Simple sine"),
     modules: [
         (id: 3, kind: "core.osc.oscillator@1"),

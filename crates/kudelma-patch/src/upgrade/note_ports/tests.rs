@@ -105,7 +105,7 @@ fn the_arpeggiator_keeps_its_velocity() {
          cables: [(from: (1, \"velocity\"), to: (3, \"velocity\"))])"
     );
     let patch = Patch::from_ron(&text).unwrap();
-    assert_eq!((patch.cables.len(), patch.upgraded), (1, None));
+    assert_eq!((patch.cables.len(), patch.upgraded), (1, Some(Vec::new())));
 }
 
 /// Pressure sent 0, and an input that reads something else on its own then
@@ -120,16 +120,16 @@ fn a_pressure_that_held_an_input_down_is_told() {
     assert_eq!(cabled(ARPEGGIATOR, "", &with_another), NO_NOTES, "0 adds nothing");
 }
 
-/// Quietest becomes Oldest. It is told only where it played: with a Level
+/// Quietest becomes Oldest, which a later step calls Poly. It is told only where it played: with a Level
 /// cable, and more than one voice.
 #[test]
-fn quietest_becomes_oldest() {
+fn quietest_goes() {
     let quietest = "\"mode\": \"Quietest\"";
     let patch = Patch::from_ron(&format!(
         "Patch(version: 1, modules: [(id: 1, kind: \"{CHORDS}\", params: {{{quietest}}})])"
     ))
     .unwrap();
-    assert_eq!(patch.modules[0].params["mode"], "Oldest".into());
+    assert_eq!(patch.modules[0].params["mode"], "Poly".into());
 
     let level = ["2.out>1.level"];
     let told = cabled(CHORDS, quietest, &level);
@@ -177,15 +177,15 @@ fn the_other_sources_lose_level_and_quietest() {
     );
 }
 
-/// The other choices stay, by name.
+/// The other choices play as they did with the one voice that it had.
 #[test]
-fn the_other_modes_stay() {
-    for mode in ["Oldest", "Legato", "Retrigger"] {
+fn the_other_modes_play_as_they_did() {
+    for (mode, now) in [("Oldest", "Legato"), ("Legato", "Legato"), ("Retrigger", "Retrigger")] {
         let text =
             format!("Patch(version: 1, modules: [(id: 1, kind: \"{ARPEGGIATOR}\", params: {{\"mode\": \"{mode}\"}})])");
         let patch = Patch::from_ron(&text).unwrap();
-        assert_eq!(patch.modules[0].params["mode"], mode.into());
-        assert_eq!(patch.upgraded, None, "{mode}");
+        assert_eq!(patch.modules[0].params["mode"], now.into());
+        assert_eq!(patch.upgraded.is_some(), mode != now, "{mode}");
     }
 }
 
@@ -268,9 +268,16 @@ fn a_moved_mode_is_told_at_one_voice() {
     };
     assert_eq!(
         moved(ARPEGGIATOR),
-        ["Arpeggiator has one choice less in Mode now, so what moves Mode may pick another one."]
+        [
+            "Arpeggiator has one choice less in Mode now, so what moves Mode may pick another one.",
+            "Arpeggiator has a Mode that nothing can move now, so what moved it was left out."
+        ]
     );
-    assert_eq!(moved(CHORDS), NO_NOTES, "it starts at 8 voices");
+    assert_eq!(
+        moved(CHORDS),
+        ["Chord Sequencer has a Mode that nothing can move now, so what moved it was left out."],
+        "it starts at 8 voices"
+    );
 }
 
 /// What the player hears of a patch with `fields` that is only read: a slot
@@ -330,7 +337,7 @@ fn a_held_part_has_no_cables_to_lose() {
     .expect("it reads");
     let held = &patch.modules[0].slot.as_ref().unwrap().held;
     let part = &held[&crate::PartKey::Module(CHORDS.to_string())];
-    assert_eq!(part.params["mode"], "Oldest".into());
+    assert_eq!(part.params["mode"], "Poly".into());
     assert_eq!(patch.cables.len(), 1, "a cable of the slot stays");
     assert_eq!(patch.upgraded, Some(Vec::new()));
 }

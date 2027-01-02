@@ -5,23 +5,22 @@ use super::*;
 
 /// The modules of [`NOTE_SOURCES_HOLD`], each with the inputs its entry
 /// excuses.
-fn held_note_sources() -> impl Iterator<Item = (&'static ModuleDescriptor, Option<bool>)> {
-    NOTE_SOURCES_HOLD.iter().map(|(id, busy)| {
+fn held_note_sources() -> impl Iterator<Item = (&'static ModuleDescriptor, Held)> {
+    NOTE_SOURCES_HOLD.iter().map(|(id, held)| {
         let descriptor = ALL
             .iter()
             .find(|descriptor| descriptor.id == *id)
             .unwrap_or_else(|| panic!("{id} is not a module"));
-        (*descriptor, *busy)
+        (*descriptor, *held)
     })
 }
 
 /// Every run an entry of [`NOTE_SOURCES_HOLD`] excuses.
 fn held_runs() -> impl Iterator<Item = Run> {
-    held_note_sources().flat_map(|(descriptor, busy)| {
+    held_note_sources().flat_map(|(descriptor, held)| {
         RUNS.into_iter()
-            .filter(move |(_, run_busy)| busy.is_none_or(|busy| busy == *run_busy))
-            .flat_map(move |(running, run_busy)| Run::each(descriptor, running, run_busy))
-            .filter(|run| !run.is_silent())
+            .flat_map(move |(running, busy)| Run::each(descriptor, running, busy))
+            .filter(move |run| !run.is_silent() && held.covers(run))
     })
 }
 
@@ -139,11 +138,6 @@ fn note_source_render(run: &Run, huge: &[InputKey], (value, flipped): (f32, f32)
         f if (EXTREME_FLIP..EXTREME_START + EXTREME_FRAMES).contains(&f) => Some(flipped),
         _ => None,
     };
-    let voices = run
-        .descriptor
-        .param_keys()
-        .find(|key| key.name() == "voices")
-        .expect("a note source has a voice count");
     let harness = run
         .descriptor
         .input_keys()
@@ -160,10 +154,8 @@ fn note_source_render(run: &Run, huge: &[InputKey], (value, flipped): (f32, f32)
             running: run.running,
             ..TransportSettings::default()
         })
-        .param(voices, 1.0);
+        .output_voices(1);
     match run.option {
-        // A run of the voice count is the same run at one voice.
-        Some((key, _)) if key == voices => harness,
         None => harness,
         Some((key, value)) => harness.param(key, value),
     }
@@ -259,14 +251,20 @@ fn the_parts_hold_every_note_source_case() {
             format!("{}, {huge:?}", name(&run))
         })
     });
-    for (id, busy) in NOTE_SOURCES_HOLD {
+    for (id, held) in NOTE_SOURCES_HOLD {
         let of = |run: &Run| run.descriptor.id == *id;
         let descriptor = held_note_sources().find(|(d, _)| d.id == *id).unwrap().0;
         let choices = settings(descriptor, |spec| spec.default).count();
-        // Stopped and playing, on the inputs the entry names.
+        // Stopped and playing.
         let transports = if PLAYS_WITH_THE_SONG.contains(id) { 1 } else { 2 };
-        let kinds = if busy.is_some() { transports } else { 2 * transports };
-        assert_eq!(held_runs().filter(of).count(), kinds * choices, "{id}");
+        // On port defaults every choice, and on busy inputs all, none, or
+        // those with several voices: all but Legato and Retrigger.
+        let on_busy = match held {
+            Held::Always => choices,
+            Held::OnDefaults => 0,
+            Held::UntilTaken => choices - 2,
+        };
+        assert_eq!(held_runs().filter(of).count(), transports * (choices + on_busy), "{id}");
         // Stopped and playing, with every input huge and each listed one.
         let huge = 1 + listed_inputs(descriptor).count();
         let cases = recovery_cases().filter(|(run, _)| of(run)).count();
@@ -291,12 +289,11 @@ fn the_parts_hold_every_note_source_case() {
 #[test]
 fn a_note_source_reusing_a_voice_drops_its_huge_note() {
     let clean = 0.1;
-    use kudelma_core::{input, output, param};
+    use kudelma_core::{input, output};
     use kudelma_modules::note::{HOLD, STRUM};
     let sources = [
         (
             &STRUM,
-            param!(STRUM, "voices"),
             input!(STRUM, "pitch"),
             input!(STRUM, "gate"),
             output!(STRUM, "pitch"),
@@ -304,19 +301,18 @@ fn a_note_source_reusing_a_voice_drops_its_huge_note() {
         ),
         (
             &HOLD,
-            param!(HOLD, "voices"),
             input!(HOLD, "pitch"),
             input!(HOLD, "gate"),
             output!(HOLD, "pitch"),
             output!(HOLD, "gate"),
         ),
     ];
-    for (descriptor, voices, pitch_in, gate_in, pitch_out, gate_out) in sources {
+    for (descriptor, pitch_in, gate_in, pitch_out, gate_out) in sources {
         let id = descriptor.id;
         for huge in [f32::MAX, -f32::MAX] {
             let render = Harness::new(descriptor)
                 .frames(800)
-                .param(voices, 2.0)
+                .output_voices(2)
                 .input(
                     pitch_in,
                     Signal::from_fn(move |f| if (200..300).contains(&f) { huge } else { clean }),

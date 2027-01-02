@@ -20,19 +20,23 @@ fn layout() -> FaceLayout {
     FaceLayout::new(Rect::new(Point::new(10.0, 40.0), Size::new(240.0, 100.0)), &view)
 }
 
-/// At every count each voice has a cell a number fits in, no two overlap,
-/// and the bars under the last row keep clear of the words.
+/// At every count each voice has a place its note's name or its number fits
+/// in, no two overlap, and the bars under the last row keep clear of the
+/// words. A source of notes has eight places at most, and the lowest notes
+/// have the longest names.
 #[test]
 fn every_count_fits_in_two_rows() {
     let layout = layout();
     assert!(layout.fits);
     let words = layout.readouts.expect("a row for the words");
+    let wide = |text: &str| crate::text_width(text, crate::tile_text::LABEL_SIZE);
     for count in 0..=MAX_VOICE_CELLS {
         let cells = cells(&layout, &VoicesPicture { count }, &DARK);
         assert_eq!(cells.len(), count);
         for (i, cell) in cells.iter().enumerate() {
-            let number = crate::text_width(&(i + 1).to_string(), crate::tile_text::LABEL_SIZE);
-            assert!(cell.width >= number + 4.0, "{count} voices: {} px", cell.width);
+            let number = (i + 1).to_string();
+            let longest = if count <= 8 { "C#\u{2212}1" } else { &number };
+            assert!(cell.width >= wide(longest) + 4.0, "{count} voices: {} px", cell.width);
             assert!(cell.x >= layout.plot.x - 0.01);
             assert!(cell.x + cell.width <= layout.plot.x + layout.plot.width + 0.01);
             let bar = cell.y + cell.height + DARK.faces.voices.bar_gap + DARK.faces.voices.bar;
@@ -65,74 +69,44 @@ fn a_lone_voice_has_the_whole_row() {
     assert_eq!(widths(2)[..], widths(4)[..2]);
 }
 
-/// Held, let go, and unused differ by fill and outline, the bar stands
-/// under a carried voice only, and the ring lies wholly outside its cell.
+/// A voice with no note draws nothing, and has no name. A held one is a
+/// filled cell, with a bar when it goes to the output and a ring when it is
+/// new.
 #[test]
-fn each_state_has_its_own_marks() {
+fn only_a_note_draws() {
     let picture = VoicesPicture { count: 4 };
     let layout = layout();
-    let mark = |state, new, carried| VoiceMark { state, new, carried };
-    let marks_of = |voice: VoiceMark| {
-        let mut live = VoicesLive::default();
-        live.voices[1] = voice;
-        marks(&layout, &picture, &live, &DARK)
+    let mark = |new, carried| VoiceMark {
+        shown: true,
+        new,
+        carried,
     };
-    assert!(marks_of(mark(VoiceState::Unused, false, false)).is_empty());
-    let held = marks_of(mark(VoiceState::Held, false, false));
-    let released = marks_of(mark(VoiceState::Released, false, false));
-    assert_eq!((held.len(), released.len()), (1, 1));
-    assert_ne!(format!("{held:?}"), format!("{released:?}"));
-    assert_eq!(marks_of(mark(VoiceState::Unused, false, true)).len(), 1, "the bar");
-    assert_eq!(marks_of(mark(VoiceState::Held, true, true)).len(), 3);
+    let live = |voice: VoiceMark| {
+        let mut live = VoicesLive {
+            names: ["C4", "D4", "E4", "G4"].map(String::from).to_vec(),
+            ..VoicesLive::default()
+        };
+        live.voices[1] = voice;
+        live
+    };
+    let none = live(VoiceMark::default());
+    assert!(marks(&layout, &picture, &none, &DARK).is_empty());
+    assert!(names(&layout, &picture, &none, &DARK).is_empty());
+    for (voice, drawn) in [(mark(false, false), 1), (mark(false, true), 2), (mark(true, true), 3)] {
+        let live = live(voice);
+        assert_eq!(marks(&layout, &picture, &live, &DARK).len(), drawn, "{voice:?}");
+        let middle = cells(&layout, &picture, &DARK)[1].center();
+        assert_eq!(names(&layout, &picture, &live, &DARK), [("D4", middle)]);
+    }
 }
 
-/// Each number passes 4.5:1 on its cell, and a held cell differs from an
-/// unused one, and an outline from the well, by 3:1 at least.
+/// A name passes 4.5:1 on its cell, and a cell and its bar differ from the
+/// well by 3:1 at least.
 #[test]
-fn numbers_and_states_have_contrast() {
+fn names_and_cells_have_contrast() {
     let (gate, surfaces) = (DARK.roles.gate, DARK.surfaces);
     let ratio = kudelma_style::measure::contrast_ratio;
     assert!(ratio(DARK.faces.voices.text, gate) >= 4.5);
-    assert!(ratio(surfaces.text, surfaces.face_well) >= 4.5);
-    assert!(ratio(surfaces.text_dim, surfaces.slot) >= 4.5);
-    assert!(ratio(gate, surfaces.slot) >= 3.0);
     assert!(ratio(gate, surfaces.face_well) >= 3.0);
     assert!(ratio(surfaces.text, surfaces.face_well) >= 3.0, "the bar");
-}
-
-/// Up to 8 voices each cell has its number at the left and its note's name
-/// at the right, with room between them. A name too long for both, below
-/// 16 Hz, has the cell alone. From 9 voices a cell has its number alone.
-#[test]
-fn a_name_fits_beside_its_number_up_to_8_voices() {
-    let layout = layout();
-    let look = &DARK.faces.voices;
-    let wide = |text: &str| crate::text_width(text, crate::tile_text::LABEL_SIZE);
-    for count in 1..=MAX_VOICE_CELLS {
-        for (name, beside) in [("C#4", true), ("G#9", true), ("C#\u{2212}1", count == 1)] {
-            let picture = VoicesPicture { count };
-            let live = VoicesLive {
-                names: vec![name.to_string(); count],
-                ..VoicesLive::default()
-            };
-            let names = names(&layout, &picture, Some(&live), &DARK);
-            let numbers = numbers(&layout, &picture, Some(&live), &DARK);
-            if count > 8 {
-                assert_eq!((names.len(), numbers.len()), (0, count));
-                continue;
-            }
-            assert_eq!(names.len(), count);
-            assert_eq!(numbers.len(), if beside { count } else { 0 }, "{count} voices, {name}");
-            for (cell, (_, right, _)) in cells(&layout, &picture, &DARK).iter().zip(&names) {
-                assert!(right.x - wide(name) >= cell.x + 2.0, "{name} stays in its cell");
-            }
-            for ((_, right, _), (number, left, ..)) in names.iter().zip(&numbers) {
-                let gap = (right.x - wide(name)) - (left.x + wide(number));
-                assert!(gap >= look.name_gap - 0.01, "{count} voices: {gap} px before {name}");
-            }
-        }
-    }
-    let unnamed = VoicesLive::default();
-    let picture = VoicesPicture { count: 4 };
-    assert!(names(&layout, &picture, Some(&unnamed), &DARK).is_empty());
 }

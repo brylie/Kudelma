@@ -1,6 +1,7 @@
 // A longer burst of noise and less feedback bring out the pluck at the start of each note.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Noise String"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),

@@ -489,9 +489,8 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// The voice cells' words: each voice's number in its cell, and what
-    /// goes to the output at the bottom right (module-faces.md, The voice
-    /// cells).
+    /// The voice cells' words: what each cell says, and what goes to the
+    /// output at the bottom right (module-faces.md, The voice cells).
     pub(super) fn paint_voice_words(
         &self,
         picture: &crate::face::voices::VoicesPicture,
@@ -502,16 +501,16 @@ impl CanvasModel<'_> {
         painter: &mut dyn TextPainter,
     ) {
         let room = layout.plot.width * zoom;
-        for (number, at, centred, colour) in crate::face::voices::numbers(layout, picture, live, self.style) {
-            let align = if centred { Align::Center } else { Align::Left };
-            painter.text(&one_line(&number, label_px, room, align, to_screen(at), colour, clip));
-        }
-        for (name, at, colour) in crate::face::voices::names(layout, picture, live, self.style) {
+        let colour = self.style.faces.voices.text;
+        for (name, at) in live
+            .into_iter()
+            .flat_map(|live| crate::face::voices::names(layout, picture, live, self.style))
+        {
             painter.text(&one_line(
-                &name,
+                name,
                 label_px,
                 room,
-                Align::Right,
+                Align::Center,
                 to_screen(at),
                 colour,
                 clip,

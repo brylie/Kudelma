@@ -448,18 +448,16 @@ fn note_words(live: &LampsLive) -> String {
     }
 }
 
-/// How many voices come in, and which outputs carry which: "4 voices in.
-/// Outputs 1 and 2 carry voices 3 and 4.", "1 voice in. Output 1 carries voice
-/// 1.", or "4 voices in. No output carries a voice." Empty before the first
-/// reading.
+/// Which outputs carry which voices: "Outputs 1 and 2 carry voices 3 and 4.",
+/// "Output 1 carries voice 1.", or "No output carries a voice." Empty before
+/// the first reading.
 fn voice_words(live: &LampsLive) -> String {
     if live.voices == 0 {
         return String::new();
     }
-    let voices = if live.voices == 1 { "voice" } else { "voices" };
     let carried = live.numbers.iter().filter(|number| **number > 0).count();
     let first = usize::from(live.numbers[0]);
-    let said = match carried {
+    match carried {
         0 => "No output carries a voice.".to_string(),
         1 => format!("Output 1 carries voice {first}."),
         _ => format!(
@@ -467,8 +465,7 @@ fn voice_words(live: &LampsLive) -> String {
             kudelma_modules::voice::run_words(1, carried),
             kudelma_modules::voice::run_words(first, carried)
         ),
-    };
-    format!("{} {voices} in. {said}", live.voices)
+    }
 }
 
 /// The lit cells as a code and a list: "Code 5: bits 1 and 3 high.",

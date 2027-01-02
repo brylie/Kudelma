@@ -15,23 +15,27 @@ const C_MAJOR: &str = r#"Patch(version: 1, metadata: Metadata(name: "C major"), 
 /// Sources of many voices for [`super::cases::Case::voices`]: one slow square
 /// wave for each voice, spread over its cycle, so a voice may be held, let
 /// go, or not started yet when the run ends. An input for a level takes
-/// evenly more on each voice, from 0 on the first to 0.9 on the last. Its first module, MIDI Note,
-/// sets the count.
+/// evenly more on each voice, from 0 on the first to 0.9 on the last. Its first
+/// module sets the count, and the two after it make each voice the same.
 const VOICES: &str = r#"Patch(version: 1, metadata: Metadata(name: "Voices"), modules: [
-    PatchModule(id: 200, kind: "core.io.midi-note@1"),
+    PatchModule(id: 200, kind: "test.voices@1"),
+    PatchModule(id: 206, kind: "core.level.depth-offset@1", params: {"depth": 0.0, "offset": -0.5}),
+    PatchModule(id: 207, kind: "core.level.depth-offset@1", params: {"depth": 0.0}),
     PatchModule(id: 201, kind: "core.voice.spread@1", params: {"mode": "Series", "amount": 0.9}, ranges: {"amount": (-1.0, 1.0)}),
     PatchModule(id: 202, kind: "core.mod.lfo@1", params: {"rate": 0.245}),
     PatchModule(id: 203, kind: "core.phase.shift@1"),
     PatchModule(id: 204, kind: "core.mod.lfo@1"),
     PatchModule(id: 205, kind: "core.voice.spread@1", params: {"mode": "Series", "amount": 0.9}, ranges: {"amount": (-1.0, 1.0)}),
 ], cables: [
-    PatchCable(from: (200, "pitch"), to: (201, "in")),
+    PatchCable(from: (200, "out"), to: (206, "in")),
+    PatchCable(from: (200, "out"), to: (207, "in")),
+    PatchCable(from: (206, "out"), to: (201, "in")),
     PatchCable(from: (201, "out"), to: (203, "offset")),
     PatchCable(from: (202, "phase"), to: (203, "phase")),
     PatchCable(from: (203, "phase"), to: (204, "phase")),
     PatchCable(from: (204, "out"), to: (1, "gate")),
     PatchCable(from: (201, "out"), to: (1, "in")),
-    PatchCable(from: (200, "gate"), to: (205, "in")),
+    PatchCable(from: (207, "out"), to: (205, "in")),
     PatchCable(from: (205, "out"), to: (1, "level")),
 ])"#;
 
@@ -75,16 +79,16 @@ pub(super) fn chord(patch: &mut Patch, module: &ModuleDescriptor, shape: &str) {
 
 /// Voices that each get a new note after 1 second, into the pictured module's
 /// pitch: Glide's chord. The voices stand evenly from 4 semitones under middle C
-/// to 8 over it, and a square wave turns them over. A voice with no note yet
-/// stands 5 octaves down, which the offset takes back.
+/// to 8 over it, and a square wave turns them over. The first module sets how
+/// many there are, and the offset makes each the same.
 const NEW_NOTES: &str = r#"Patch(version: 1, metadata: Metadata(name: "New notes"), modules: [
-    PatchModule(id: 220, kind: "core.io.midi-note@1"),
+    PatchModule(id: 220, kind: "test.voices@1"),
     PatchModule(id: 221, kind: "core.voice.spread@1", params: {"mode": "Even", "amount": 0.05}, ranges: {"amount": (-0.1, 0.1)}),
     PatchModule(id: 222, kind: "core.mod.lfo@1", params: {"shape": "Square", "rate": 0.5}),
     PatchModule(id: 223, kind: "core.math.multiply@1"),
-    PatchModule(id: 224, kind: "core.level.depth-offset@1", params: {"offset": 0.52}),
+    PatchModule(id: 224, kind: "core.level.depth-offset@1", params: {"depth": 0.0, "offset": 0.02}),
 ], cables: [
-    PatchCable(from: (220, "pitch"), to: (224, "in")),
+    PatchCable(from: (220, "out"), to: (224, "in")),
     PatchCable(from: (224, "out"), to: (221, "in")),
     PatchCable(from: (221, "out"), to: (223, "a")),
     PatchCable(from: (222, "out"), to: (223, "b")),

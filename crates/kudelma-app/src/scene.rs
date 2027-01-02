@@ -217,8 +217,8 @@ fn append_width(hover: &mut HoverText, width: kudelma_core::Width) {
 /// A non-mono width as the port hover and inspector name it.
 pub(crate) fn width_label(width: kudelma_core::Width) -> Option<String> {
     match (width.voices > 1, width.sides == 2) {
-        (true, true) => Some(format!("{} voices, stereo", width.voices)),
-        (true, false) => Some(format!("{} voices", width.voices)),
+        (true, true) => Some("Polyphonic, stereo".to_string()),
+        (true, false) => Some("Polyphonic".to_string()),
         (false, true) => Some("Stereo".to_string()),
         (false, false) => None,
     }

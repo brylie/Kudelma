@@ -231,6 +231,14 @@ fn a_level_meter_on_the_filter_output_shows_the_drone() {
     // This is correct, and it is why issue #92's check moved after the VCA.
     for block in BLOCKS {
         let mut parts = load("subtractive.ron");
+        // One voice: what is asked is whether the meter stays up.
+        let keys = parts
+            .controller
+            .graph()
+            .nodes()
+            .find(|(_, node)| node.descriptor.id == midi::NOTE_IN.id);
+        let keys = keys.expect("the patch has a MIDI Note").0;
+        parts.controller.set(keys, param!(midi::NOTE_IN, "mode"), 2.0).unwrap();
         let probe = add_level_meter(&mut parts, FILTER, output!(filter::SVF, "low_pass"));
         let readings = meter_readings(&mut parts, FRAMES, block, &note());
         let level = |from, to| level_between(&readings, probe, from, to);

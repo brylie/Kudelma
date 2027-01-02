@@ -50,7 +50,7 @@ Two choices keep this steady. Every chord stays within half an octave of the fir
 
 ## Voices and stolen notes
 
-A synth has a fixed number of voices. A seventh chord into three voices has one note too many, so one voice is taken from a note that is already sounding: the note is stolen. In Oldest mode, the note that started first goes. Chord sends its note-ons from the highest pitch to the lowest, so with fewer voices than notes the top note is often the one stolen, often the 7th.
+A synth has room for a number of notes at once, eight here. Two chords of four notes fill it. When the next chord strikes while the first still rings, its notes take the voices whose notes started first, and those notes are stolen. Chord Sequencer sends its note-ons from the highest pitch to the lowest, so the top note of the oldest chord goes first. In Legato and Retrigger one note plays at a time, and it is the lowest, usually the bass.
 
 With Hold shared notes On, a stolen note sounds again at the next gate, or when it leaves the chord and comes back. It does not come back on its own when a voice is free. If it did, a note the player never struck again would start in the middle of a step, and it would sound like a mistake.
 

@@ -7,7 +7,7 @@
 
 use super::voices::{Playing, Shown, Voices};
 use crate::rand::{Streams, seed_from, seed_param};
-use crate::voice::{OLDEST, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
+use crate::voice::{VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
     BlockFlag, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, FaceDraw,
@@ -122,8 +122,7 @@ pub static NOTE_CYCLE: ModuleDescriptor = ModuleDescriptor {
         .choices(&["Off", "On"])
         .unplugged("phase", &[OWN_PHASE, OWN_PHASE], &["reset"])
         .cable_does("moves through the phrase"),
-        voices_param(8.0),
-        mode_param_of_three(OLDEST),
+        mode_param_of_three(),
         seed_param("Picks which notes with a chance below 100% play. The same seed plays the same way each time."),
     ],
     role: ModuleRole::Notes(|config| Box::new(NoteCycle::new(config))),
@@ -134,7 +133,7 @@ pub static NOTE_CYCLE: ModuleDescriptor = ModuleDescriptor {
             Widget::face(0, 0, 18, 6, &FACE),
             Widget::number(0, 6, "length").wide(6),
             Widget::toggle(7, 6, "loop"),
-            Widget::number(12, 6, "voices").wide(6),
+            Widget::select(12, 6, "mode"),
             Widget::light(0, 0, "gate").beside("gate"),
             Widget::light(0, 0, "ended").beside("end"),
         ],
@@ -265,6 +264,11 @@ impl NoteCycle {
 }
 
 impl Module for NoteCycle {
+    /// The voices that hold a note, for the faces after it.
+    fn held_notes(&self) -> Option<kudelma_core::HeldNotes> {
+        Some(self.voices.held_notes())
+    }
+
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let capacity = io.output_width(Self::PITCH_OUT).voices.clamp(1, MAX_VOICES);
         let transport = *ctx.transport();
@@ -277,7 +281,7 @@ impl Module for NoteCycle {
             self.swept = Swept::default();
             self.own.resume();
         }
-        let [length, loops, mode, seed] = [Self::LENGTH, Self::LOOP, Self::MODE, Self::SEED].map(|at| io.param(at));
+        let [length, loops, seed] = [Self::LENGTH, Self::LOOP, Self::SEED].map(|at| io.param(at));
         for frame in 0..io.frames() {
             let seed = seed.map_or(frame, self.seed, seed_from);
             if seed != self.active {
@@ -310,13 +314,13 @@ impl Module for NoteCycle {
             } else {
                 self.own.frame(&transport, frame, settings, gate, reset)
             };
-            let mode = allocator_mode_of_three(mode.map_or(frame, self.mode, Self::mode));
             let playing = Playing {
                 clip,
                 length: settings.length,
                 play: step.play,
             };
-            self.voices.frame(capacity, mode, self.rate, playing);
+            self.voices
+                .frame(capacity, allocator_mode_of_three(self.mode), self.rate, playing);
             self.place = (f64::from(step.phase) * settings.length) as f32;
             self.ended.record(step.ended);
             io.output(Self::END_OUT)[frame] = trigger(step.ended);

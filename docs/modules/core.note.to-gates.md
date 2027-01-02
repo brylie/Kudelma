@@ -60,14 +60,15 @@ Use Notes to Gates to let the chord you hold switch things on and off.
 
 ## Example patch
 
-A sine synth with four voices, and a layer of noise that plays while any C is held.
+A sine synth for chords, and a layer of noise that plays while any C is held.
 
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Note values"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"voices": 4.0}),
+        PatchModule(id: 1, kind: "core.io.midi-note@1"),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.01, "release": 0.3}),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.25}),

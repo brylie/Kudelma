@@ -4,6 +4,7 @@
 // Each player has a separate breath and a different seed.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Saxophone quartet",
         description: "One key plays four saxophones. Hold middle C, then mute and solo the players on the mixer. Lift the modulation wheel to give each player more air.",
@@ -12,7 +13,7 @@ Patch(
         license: "CC0-1.0",
     ),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}, position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.pitch.chord@1", params: {"shape": "Major"}, position: Some((0.0, 420.0))),
         PatchModule(id: 3, kind: "core.voice.split@1", label: Some("Root, third, fifth"), position: Some((0.0, 800.0))),
         PatchModule(id: 4, kind: "core.io.midi-controller@1", label: Some("Breath swell"), params: {"controller": 1}, position: Some((520.0, 1020.0))),

@@ -990,7 +990,8 @@ fn build_moved(
         FacePicture::LevelCurve(drawn) => {
             level_curve::build(layout, value, drawn, style, picture);
         }
-        FacePicture::Voices(picture) => voices::build(layout, picture, style, shapes),
+        // The cells are live: with no note held there is nothing to draw.
+        FacePicture::Voices(_) => {}
         FacePicture::ValueBars(drawn) => {
             value_bars::build(layout, drawn, full, style, picture);
         }

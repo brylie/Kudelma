@@ -19,49 +19,37 @@ fn unison_becomes_a_count_from_one_to_four() {
 }
 
 /// `mode` becomes a stored choice from 0 to 3, and NaN gives the default,
-/// Legato.
+/// Poly.
 #[test]
 fn mode_becomes_a_choice_with_nan_at_the_default() {
-    assert_eq!(Assign::mode_from(f32::NAN), 2);
+    assert_eq!(Assign::mode_from(f32::NAN), 0);
     assert_eq!(Assign::mode_from(f32::NEG_INFINITY), 0);
     assert_eq!(Assign::mode_from(f32::INFINITY), 3);
     assert_eq!(Assign::mode_from(1.4), 1);
 }
 
-/// Note input and Voice assigner build `voices` and `mode` from one shared
-/// definition, so the two note sources cannot drift. Called here at run
-/// time, the shared builders are also measured by coverage: in a `static`
-/// they only run at compile time.
+/// Note input and Voice assigner build `mode` from one shared definition, so
+/// the two note sources cannot drift. Called here at run time, the shared
+/// builder is also measured by coverage: in a `static` it only runs at
+/// compile time.
 #[test]
-fn note_input_and_voice_assigner_share_voices_and_mode() {
+fn note_input_and_voice_assigner_share_their_mode() {
     use crate::midi::NOTE_IN;
-    for (spec, note, assign) in [
-        (
-            super::voices_param(1.0),
-            param!(NOTE_IN, "voices"),
-            param!(super::ASSIGN, "voices"),
-        ),
-        (
-            super::mode_param(super::LEGATO),
-            param!(NOTE_IN, "mode"),
-            param!(super::ASSIGN, "mode"),
-        ),
-    ] {
-        let (name, note, assign) = (spec.name, *note.spec(), *assign.spec());
-        for other in [note, assign] {
-            assert_eq!(other.name, spec.name);
-            assert_eq!(
-                (other.min, other.max, other.default),
-                (spec.min, spec.max, spec.default)
-            );
-            assert_eq!(other.options.choices, spec.options.choices, "{name}");
-            assert_eq!(other.options.shapes_graph, spec.options.shapes_graph, "{name}");
-            assert_eq!(
-                other.options.count_choices.is_some(),
-                spec.options.count_choices.is_some(),
-                "{name}"
-            );
-        }
+    let (spec, note, assign) = (
+        super::mode_param(),
+        param!(NOTE_IN, "mode"),
+        param!(super::ASSIGN, "mode"),
+    );
+    let (name, note, assign) = (spec.name, *note.spec(), *assign.spec());
+    for other in [note, assign] {
+        assert_eq!(other.name, spec.name);
+        assert_eq!(
+            (other.min, other.max, other.default),
+            (spec.min, spec.max, spec.default)
+        );
+        assert_eq!(other.options.choices, spec.options.choices, "{name}");
+        assert_eq!(other.options.shapes_graph, spec.options.shapes_graph, "{name}");
+        assert_eq!(other.options.voices, spec.options.voices, "{name}");
     }
 }
 
@@ -257,24 +245,23 @@ fn the_sources_without_a_level_share_a_mode_of_three() {
     use crate::note::{ARPEGGIATOR, CHORD_SEQUENCER, HOLD, REPEAT, STRUM};
     use crate::{seq::NOTE_CYCLE, ui::KEYBOARD};
     use kudelma_dsp::voice::Mode;
-    let of_one_voice = super::mode_param_of_three(super::LEGATO_OF_THREE);
-    let of_many = super::mode_param_of_three(super::OLDEST);
-    for (mode, spec) in [
-        (param!(ARPEGGIATOR, "mode"), of_one_voice),
-        (param!(KEYBOARD, "mode"), of_one_voice),
-        (param!(CHORD_SEQUENCER, "mode"), of_many),
-        (param!(HOLD, "mode"), of_many),
-        (param!(NOTE_CYCLE, "mode"), of_many),
-        (param!(REPEAT, "mode"), of_many),
-        (param!(STRUM, "mode"), of_many),
+    let spec = super::mode_param_of_three();
+    for mode in [
+        param!(ARPEGGIATOR, "mode"),
+        param!(KEYBOARD, "mode"),
+        param!(CHORD_SEQUENCER, "mode"),
+        param!(HOLD, "mode"),
+        param!(NOTE_CYCLE, "mode"),
+        param!(REPEAT, "mode"),
+        param!(STRUM, "mode"),
     ] {
         let (id, mode) = (mode.descriptor().id, *mode.spec());
         assert_eq!(mode.options.choices, spec.options.choices, "{id}");
         assert_eq!((mode.max, mode.default), (spec.max, spec.default), "{id}");
         assert_eq!(mode.description, spec.description, "{id}");
     }
-    let named = |mode: usize| (of_many.options.choices[mode], super::allocator_mode_of_three(mode));
-    assert_eq!(named(0), ("Oldest", Mode::Oldest));
+    let named = |mode: usize| (spec.options.choices[mode], super::allocator_mode_of_three(mode));
+    assert_eq!(named(0), ("Poly", Mode::Oldest));
     assert_eq!(named(1), ("Legato", Mode::Legato));
     assert_eq!(named(2), ("Retrigger", Mode::Retrigger));
 }

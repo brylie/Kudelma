@@ -13,10 +13,14 @@ mod examples;
 mod key_track;
 #[path = "polyphony/mixers.rs"]
 mod mixers;
+#[path = "polyphony/named_notes.rs"]
+mod named_notes;
 #[path = "polyphony/narrow_cables.rs"]
 mod narrow_cables;
 #[path = "polyphony/newest.rs"]
 mod newest;
+#[path = "polyphony/notes.rs"]
+mod notes;
 #[path = "polyphony/staged.rs"]
 mod staged;
 #[path = "polyphony/structural.rs"]
@@ -32,8 +36,8 @@ use kudelma_core::{
     input, output, output_index, param, param_index,
 };
 use kudelma_modules::{
-    dynamics, env, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc, phase, rand, register_all, route,
-    seq, test_modules, voice,
+    dynamics, env, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc, phase, pitch, rand, register_all,
+    route, seq, test_modules, voice,
 };
 use std::sync::Arc;
 
@@ -648,7 +652,6 @@ fn voice_level_feedback_delay_follows_the_declared_id_tie_break() {
             };
             let (note_gate, note_level) = (output!(midi::NOTE_IN, "gate"), input!(midi::NOTE_IN, "level"));
             let (envelope_gate, envelope_out) = (input!(env::ENVELOPE, "gate"), output!(env::ENVELOPE, "out"));
-            c.set(note, param!(midi::NOTE_IN, "voices"), 8.0).unwrap();
             c.set(note, param!(midi::NOTE_IN, "mode"), 1.0).unwrap();
             c.connect_ports(note, note_gate, envelope, envelope_gate).unwrap();
             c.connect_ports(envelope, envelope_out, note, note_level).unwrap();

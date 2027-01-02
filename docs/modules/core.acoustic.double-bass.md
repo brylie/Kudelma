@@ -75,9 +75,10 @@ Play the on-screen keyboard. The modulation wheel raises **Hair**. You can also 
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Double Bass with a wheel"),
     modules: [
-        PatchModule(id: 1, kind: "core.control.keyboard@1"),
+        PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.io.midi-controller@1", params: {"controller": 1}),
         PatchModule(id: 3, kind: "core.acoustic.double-bass@1", params: {"octave": -2.0}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

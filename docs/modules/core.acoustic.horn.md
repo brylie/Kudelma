@@ -69,9 +69,10 @@ Play F3 on the on-screen keyboard. Move **Hand** by hand or with the MIDI modula
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "A hand in the bell"),
     modules: [
-        PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"octave": -1}),
+        PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"mode": "Legato", "octave": -1}),
         PatchModule(id: 2, kind: "core.io.midi-controller@1", params: {"controller": 1}),
         PatchModule(id: 3, kind: "core.acoustic.horn@1"),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

@@ -848,8 +848,6 @@ crate::group! {
         /// The width of the ring in the well's colour round a dot, so dots
         /// that meet stay apart.
         edge: Size,
-        /// The least room between the middles of two numbers.
-        apart: Size,
     }
 }
 
@@ -951,10 +949,6 @@ crate::group! {
         pad: Spacing,
         /// The most height of a row.
         row: Size,
-        /// The least height of a row that has its voice's number.
-        named: Size,
-        /// The width of the column of the numbers.
-        names: Size,
         /// The width of a dot.
         dot: Size,
         /// The width of the well's edge round a dot.
@@ -969,9 +963,8 @@ crate::group! {
 }
 
 crate::group! {
-    /// The voice cells (module-faces.md, The voice cells). A held voice is
-    /// `roles.gate`, one let go its outline, and one not used yet
-    /// `surfaces.slot`; the ring on a new note is `faces.now`.
+    /// The voice cells (module-faces.md, The voice cells). A held note is
+    /// `roles.gate`; the ring on a new note is `faces.now`.
     pub struct FaceVoices {
         /// A cell's height.
         cell: Size,
@@ -979,20 +972,13 @@ crate::group! {
         gap: Size,
         /// The room between two rows, which holds the bars.
         row_gap: Size,
-        /// The width of a released voice's outline.
-        edge: Size,
         /// The height of the bar under a voice that goes to the output.
         bar: Size,
         /// The room between a cell and its bar.
         bar_gap: Size,
         /// The width of the ring round a new note's cell, all outside it.
         ring: Size,
-        /// The room before a number at the left of its cell, and after a
-        /// note's name at the right.
-        pad: Size,
-        /// The least room between a number and its note's name.
-        name_gap: Size,
-        /// A held voice's number, dark on the gate colour.
+        /// What a cell says, dark on the gate colour.
         text: Colour,
     }
 }

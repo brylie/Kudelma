@@ -69,7 +69,9 @@ python = "3.13.11"
 # Hands the macOS signing names to the packaging script from the macOS
 # keychain, by the names in fnox.toml (docs/dev/releasing.md, ADR-0097).
 # A command-line tool only (MIT).
-fnox = "latest"
+# An exact version: the signature on 1.60.0 names a branch instead of a
+# release tag, so mise refuses to install it.
+fnox = "1.59.0"
 # Policies as code for the quality harness (docs/dev/quality-harness.md):
 # Conftest runs the Rego rules in policy/ over the JSON that the collectors
 # in scripts/collect/ write, and jq shapes that JSON. Command-line tools

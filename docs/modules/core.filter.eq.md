@@ -78,9 +78,10 @@ A saw with its rumble cut, a dip in the middle, and a little more air.
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "EQ on a Saw"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.filter.eq@1", params: {"low_slope": "24", "low_cut": 80, "mid_freq": 500, "mid_gain": -6, "high_gain": 4}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

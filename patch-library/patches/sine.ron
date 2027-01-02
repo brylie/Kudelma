@@ -2,6 +2,7 @@
 // Play it with: kudelma play patch-library/patches/sine.ron
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Sine",
         description: "The smallest playable instrument: a sine wave with an envelope.",

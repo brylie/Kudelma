@@ -1379,17 +1379,13 @@ A sub-patch's surface is made of the same widgets as its inside. *Why:* a user w
 A choice parameter may list choices shown only while another integer parameter
 is one, or above one. Choice IDs remain stable. The panel is rebuilt when that
 integer changes. The choice's effective value may apply the source's documented
-mode fallback without rewriting its stored value (polyphony.md, Note input).
-A list that the count leaves with one choice is hidden, as it sets nothing, and
-the inspector says "Used only while Voices is 1". Every note source but
-MIDI Note and Voice Assigner has such a `mode`
-([ADR-0115](../adr/0115-a-number-may-hide-a-control.md)).
-Note input and Voice assigner use this for `mode`. A control hidden by
-`shown_when` on such a choice follows the effective choice, the one the control
-shows, not the stored value. So Voice assigner's `unison`, shown only in Oldest
-and Quietest, shows at 8 voices with a stored Legato, because the module plays
-Oldest there. *Why:* a control must not hide while it still changes the sound.
-The inspector's "Not used in" names the effective choice too.
+fallback without rewriting its stored value. A list that the count leaves with
+one choice is hidden, as it sets nothing, and the inspector says which count
+shows it, such as "Used only while Layers is 1" ([ADR-0115](../adr/0115-a-number-may-hide-a-control.md)).
+A control hidden by `shown_when` on such a choice follows the effective choice,
+the one the control shows, not the stored value. *Why:* a control must not hide
+while it still changes the sound. The inspector's "Not used in" names the
+effective choice too. No built-in module has such a choice.
 
 ## Open points
 

@@ -8,6 +8,7 @@
 // Built-in abstractions).
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Envelope filter",
         description: "A saw voice through the built-in Envelope filter. Each note opens the filter as it starts and closes it as it fades.",

@@ -7,7 +7,7 @@
 //! through the shared output half of a note source.
 
 use crate::note::stream::{NotePorts, NoteWriter};
-use crate::voice::{LEGATO_OF_THREE, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
+use crate::voice::{POLY, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three};
 use kudelma_core::signal::pitch;
 use kudelma_core::{
     Module, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget,
@@ -46,8 +46,7 @@ pub static KEYBOARD: ModuleDescriptor = ModuleDescriptor {
     inputs: &[],
     outputs: &[VOICE_OUTPUTS[0], VOICE_OUTPUTS[1], VOICE_OUTPUTS[2]],
     params: &[
-        voices_param(1.0),
-        mode_param_of_three(LEGATO_OF_THREE),
+        mode_param_of_three(),
         ParamSpec {
             name: "octave",
             label: "Octave",
@@ -181,7 +180,7 @@ impl Default for Keyboard {
             tap_frames: 1,
             octave: 0.0,
             velocity: 0.8,
-            mode: LEGATO_OF_THREE as usize,
+            mode: POLY as usize,
         }
     }
 }
@@ -263,7 +262,7 @@ impl Keyboard {
     /// `mode` as a whole number, NaN as the default.
     fn mode_from(value: f32) -> usize {
         if value.is_nan() {
-            LEGATO_OF_THREE as usize
+            POLY as usize
         } else {
             value.round().clamp(0.0, KEYBOARD.params[Self::MODE].max) as usize
         }
@@ -276,6 +275,11 @@ const _: () = {
 };
 
 impl Module for Keyboard {
+    /// The voices that hold a note, for the faces after it.
+    fn held_notes(&self) -> Option<kudelma_core::HeldNotes> {
+        Some(self.writer.held_notes())
+    }
+
     /// Takes the running state of another instance (ADR-0022).
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
         kudelma_core::copy_state(self, other)
@@ -283,13 +287,11 @@ impl Module for Keyboard {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let capacity = io.output_width(Self::NOTE_OUTPUTS.pitch).voices.clamp(1, MAX_VOICES);
-        let mode = io.param(Self::MODE);
         let octave = io.param(Self::OCTAVE);
         let velocity = io.param(Self::VELOCITY);
         for frame in 0..io.frames() {
-            let mode = mode.map_or(frame, self.mode, Self::mode_from);
             self.writer
-                .begin_frame(io, None, capacity, allocator_mode_of_three(mode), 1, frame);
+                .begin_frame(io, None, capacity, allocator_mode_of_three(self.mode), 1, frame);
             // A tap ends `tap_frames` after it started, which may be in a
             // later buffer.
             self.count_taps();

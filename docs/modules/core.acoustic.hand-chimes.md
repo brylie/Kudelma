@@ -57,7 +57,7 @@ A clapper strikes a fork. A tube carries the clear tone after the tap.
 
 The clapper always hits the same place. Play a low note and let the tube fill with sound. Then play an octave higher and listen for a quicker rise. Turn **Let ring** off to stop each note when you release its key.
 
-With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. Set **Voices** on MIDI Note above one to let different notes ring together.
+With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. MIDI Note starts in **Poly** mode, so different notes ring together.
 
 ## Example patch
 

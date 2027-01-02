@@ -48,6 +48,11 @@ impl Voices {
         self.heard.ask(note);
     }
 
+    /// Which voices hold a note, for the faces after the module.
+    pub fn held_notes(&self) -> kudelma_core::HeldNotes {
+        crate::note::stream::held_notes(&self.allocator)
+    }
+
     /// Forgets every note, in place: a new player allocates.
     pub fn reset(&mut self) {
         let Self {

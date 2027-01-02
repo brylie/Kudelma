@@ -1,6 +1,6 @@
-//! The slide rows: a row for each voice on its way to a new note
+//! The slide rows: a dot for each voice on its way to a new note
 //! (module-faces.md, The slide rows). The upright line in the middle is each
-//! voice's own note, and the dot is where the voice is. The rows are the
+//! voice's own note, and the dot is where the voice is. The line is the
 //! still picture; the dots and the time are live, drawn by the overlay and
 //! the paint list, so a slide builds no tile again. With no cable in, an
 //! example stands there instead: three voices that go to one note, with time
@@ -81,12 +81,6 @@ fn rows(layout: &FaceLayout, count: usize) -> impl Iterator<Item = f32> {
     (0..count).map(move |voice| top + (voice as f32 + 0.5) * row)
 }
 
-/// The rows' left end, past the column of numbers, and their width.
-fn track(layout: &FaceLayout) -> (f32, f32) {
-    let names = DARK.faces.slides.names;
-    (layout.plot.x + names, (layout.plot.width - names).max(0.0))
-}
-
 /// The width of a dot in a row `row` high: it never touches the next one.
 fn dot(row: f32, style: &Style) -> f32 {
     style.faces.slides.dot.min(row)
@@ -106,21 +100,13 @@ fn round(at: Point, across: f32, colour: Color, style: &Style) -> Shape {
     Shape::new(rect, half, colour, style.surfaces.face_well, style.faces.slides.edge)
 }
 
-/// The still picture: the rows under the line of the new notes, or the
-/// example.
+/// The still picture: the line of the new notes, or the example.
 pub(crate) fn build(layout: &FaceLayout, picture: &SlidesPicture, style: &Style, out: &mut Picture<'_>) {
     let look = &style.faces.slides;
     let (plot, dim) = (layout.plot, style.surfaces.text_dim);
     match picture {
-        SlidesPicture::Rows(count) => {
-            let (left, width) = track(layout);
-            let middle = left + width * 0.5;
-            let axis = &style.faces.line;
-            for y in rows(layout, (*count).min(MAX_SLIDE_ROWS)) {
-                let row = bar(Point::new(middle, y), [width, axis.axis_width], axis.axis);
-                out.shapes.push(row);
-            }
-            let goal = Point::new(middle, plot.center_y());
+        SlidesPicture::Rows(_) => {
+            let goal = Point::new(plot.center_x(), plot.center_y());
             out.shapes.push(bar(goal, [look.goal, plot.height], dim));
         }
         SlidesPicture::Example { slides, .. } => {
@@ -148,8 +134,8 @@ pub(crate) fn build(layout: &FaceLayout, picture: &SlidesPicture, style: &Style,
     }
 }
 
-/// Where each voice is now: its dot, and a bar from there to its note. The
-/// example has none.
+/// Where each voice that slides is now: its dot, and a bar from there to its
+/// note. One that has arrived has none, and neither has the example.
 pub(crate) fn marks(layout: &FaceLayout, picture: &SlidesPicture, live: &SlidesLive, style: &Style) -> Vec<Shape> {
     let &SlidesPicture::Rows(count) = picture else {
         return Vec::new();
@@ -157,16 +143,14 @@ pub(crate) fn marks(layout: &FaceLayout, picture: &SlidesPicture, live: &SlidesL
     let count = count.min(MAX_SLIDE_ROWS);
     let look = &style.faces.slides;
     let across = dot(row(layout, count), style);
-    let (left, width) = track(layout);
-    let (middle, reach) = (left + width * 0.5, (width - across) * 0.5);
+    let (middle, reach) = (layout.plot.center_x(), (layout.plot.width - across) * 0.5);
     let mut shapes = Vec::new();
-    for (y, &gap) in rows(layout, count).zip(&live.gaps) {
+    let sliding = rows(layout, count).zip(&live.gaps).filter(|&(_, &gap)| gap != 0.0);
+    for (y, &gap) in sliding {
         let far = place(gap) * reach;
-        if far != 0.0 {
-            let between = Point::new(middle + far * 0.5, y);
-            let size = [far.abs(), look.bar.min(across)];
-            shapes.push(bar(between, size, style.roles.pitch));
-        }
+        let between = Point::new(middle + far * 0.5, y);
+        let size = [far.abs(), look.bar.min(across)];
+        shapes.push(bar(between, size, style.roles.pitch));
         shapes.push(round(Point::new(middle + far, y), across, style.faces.now, style));
     }
     shapes
@@ -185,8 +169,7 @@ pub struct SlideWord {
     pub value: bool,
 }
 
-/// The rows' numbers, while there is room for them, and the words under the
-/// picture.
+/// The words under the picture.
 pub(crate) fn labels(layout: &FaceLayout, picture: &SlidesPicture, live: Option<&SlidesLive>) -> Vec<SlideWord> {
     let word = |text: &str, at: Point, side: Side, value: bool| SlideWord {
         text: text.to_string(),
@@ -195,13 +178,6 @@ pub(crate) fn labels(layout: &FaceLayout, picture: &SlidesPicture, live: Option<
         value,
     };
     let mut words = Vec::new();
-    if let &SlidesPicture::Rows(count) = picture
-        && row(layout, count) >= DARK.faces.slides.named
-    {
-        let x = layout.plot.x + DARK.faces.slides.names * 0.5;
-        let numbers = rows(layout, count).enumerate();
-        words.extend(numbers.map(|(voice, y)| word(&(voice + 1).to_string(), Point::new(x, y), Side::Centre, false)));
-    }
     let Some(under) = layout.readouts else {
         return words;
     };
@@ -212,8 +188,7 @@ pub(crate) fn labels(layout: &FaceLayout, picture: &SlidesPicture, live: Option<
             words.push(word("low", ends[0], Side::Start, false));
             words.push(word("high", ends[1], Side::End, false));
             if let Some(live) = live {
-                let (left, width) = track(layout);
-                let middle = Point::new(left + width * 0.5, y);
+                let middle = Point::new(layout.plot.center_x(), y);
                 words.push(word(&live.words, middle, Side::Centre, true));
             }
         }

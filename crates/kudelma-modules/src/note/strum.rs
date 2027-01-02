@@ -9,7 +9,7 @@
 
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::rand::{Streams, seed_from, seed_param};
-use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
+use crate::voice::{NOTE_INPUTS, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three};
 use kudelma_core::signal::EdgeDetector;
 use kudelma_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
@@ -72,17 +72,15 @@ pub static STRUM: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["Up", "Down", "Alternate", "Random"]),
         seed_param("Picks the random orders. The same seed plays the same way each time.").shown_when("direction", &[3]),
-        voices_param(8.0),
-        mode_param_of_three(OLDEST),
+        mode_param_of_three(),
     ],
     role: ModuleRole::Notes(|config| Box::new(Strum::new(config))),
     panel: Panel::new(12, 12, &[
             Widget::face(0, 0, 12, 6, &picture::STRUM_FACE),
             Widget::select(0, 6, "direction"),
             Widget::select(6, 6, "mode"),
-            Widget::knob(0, 9, "time"),
-            Widget::number(3, 9, "seed"),
-            Widget::number(9, 9, "voices").wide(3),
+            Widget::knob(1, 9, "time"),
+            Widget::number(5, 9, "seed"),
         ]),
     displays: &[],
     data: &[],
@@ -291,24 +289,23 @@ impl Strum {
 }
 
 impl Module for Strum {
+    /// The voices that hold a note, for the faces after it.
+    fn held_notes(&self) -> Option<kudelma_core::HeldNotes> {
+        Some(self.writer.held_notes())
+    }
+
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let capacity = io.output_width(Self::PITCH_OUT).voices.clamp(1, MAX_VOICES);
         self.reader.begin(io, Self::NOTE_INPUTS);
         let inputs = self.reader.inputs();
-        let (time, direction, seed, mode) = (
-            io.param(Self::TIME),
-            io.param(Self::DIRECTION),
-            io.param(Self::SEED),
-            io.param(Self::MODE),
-        );
+        let (time, direction, seed) = (io.param(Self::TIME), io.param(Self::DIRECTION), io.param(Self::SEED));
         for frame in 0..io.frames() {
             let next = seed.map_or(frame, self.seed, seed_from);
             if self.reset_in.rising(io.input(Self::RESET_IN)[frame]) || next != self.active {
                 self.restart(next);
             }
-            let mode = mode.map_or(frame, self.mode, Self::mode_from);
             self.writer
-                .begin_frame(io, None, capacity, allocator_mode_of_three(mode), 1, frame);
+                .begin_frame(io, None, capacity, allocator_mode_of_three(self.mode), 1, frame);
             let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
             // Note-offs first. A key released before its note starts never
             // plays.

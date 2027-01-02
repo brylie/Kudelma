@@ -330,48 +330,36 @@ fn a_list_is_worked_by_plain_keys_alone() {
     assert!(!is_open(&mut ui, &id));
 }
 
-/// MIDI Note's Mode offers the two choices its voice count uses. Picking one
-/// in the open list, and stepping the closed list, store that choice's own
-/// number, at one voice and at eight.
+/// MIDI Note's Mode offers its four choices, Poly first. Picking one in the
+/// open list, and stepping the closed list, store that choice's own number.
 #[test]
-fn a_list_with_choices_by_count_stores_the_choice_it_shows() {
+fn midi_notes_mode_offers_poly_first() {
     let (mut ui, note) = with_module(&midi::NOTE_IN);
     let id = control(note, "mode");
-    for (voices, names, stored) in [
-        (1.0, ["Legato", "Retrigger"], [2.0, 3.0]),
-        (8.0, ["Oldest", "Quietest"], [0.0, 1.0]),
-    ] {
-        ui.a11y_set_value(&control(note, "voices"), voices);
-        ui.a11y_action(&id, Action::Expand);
-        let tree = ui.a11y_tree();
-        let shown: Vec<_> = tree
-            .node_by_id(&list_id(&id))
-            .children()
-            .iter()
-            .filter_map(|option| option.name().map(str::to_string))
-            .collect();
-        assert_eq!(shown, names, "{voices} voices");
-        ui.a11y_action(&list_id(&id).with(1_u64), Action::Click);
-        assert_eq!(
-            value(&ui, note, param!(midi::NOTE_IN, "mode")),
-            stored[1],
-            "{voices} voices"
-        );
-        assert_eq!(ui.a11y_tree().node_by_id(&id).value(), Some(names[1]));
-        ui.a11y_action(&id, Action::Focus);
-        ui.tap(Key::Up, Modifiers::NONE);
-        assert_eq!(
-            value(&ui, note, param!(midi::NOTE_IN, "mode")),
-            stored[0],
-            "{voices} voices"
-        );
-        ui.tap(Key::Down, Modifiers::NONE);
-        assert_eq!(
-            value(&ui, note, param!(midi::NOTE_IN, "mode")),
-            stored[1],
-            "{voices} voices"
-        );
-    }
+    ui.a11y_action(&id, Action::Expand);
+    let tree = ui.a11y_tree();
+    let shown: Vec<_> = tree
+        .node_by_id(&list_id(&id))
+        .children()
+        .iter()
+        .filter_map(|option| option.name().map(str::to_string))
+        .collect();
+    let names = ["Poly", "Quietest", "Legato", "Retrigger"];
+    assert!(
+        shown.iter().zip(names).all(|(shown, name)| shown.starts_with(name)),
+        "{shown:?}"
+    );
+    assert_eq!(shown.len(), 4);
+    let mode = param!(midi::NOTE_IN, "mode");
+    assert_eq!(value(&ui, note, mode), 0.0);
+    ui.a11y_action(&list_id(&id).with(2_u64), Action::Click);
+    assert_eq!(value(&ui, note, mode), 2.0);
+    assert_eq!(ui.a11y_tree().node_by_id(&id).value(), Some("Legato"));
+    ui.a11y_action(&id, Action::Focus);
+    ui.tap(Key::Down, Modifiers::NONE);
+    assert_eq!(value(&ui, note, mode), 3.0);
+    ui.tap(Key::Up, Modifiers::NONE);
+    assert_eq!(value(&ui, note, mode), 2.0);
 }
 
 /// An inert list, bound to an empty slot, offers nothing to open and says

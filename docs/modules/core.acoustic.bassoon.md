@@ -71,9 +71,10 @@ Play A3 on the on-screen keyboard. Move **Lip cushion** by hand or with the MIDI
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Cushioning the bassoon reed"),
     modules: [
-        PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"octave": -1}),
+        PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"mode": "Legato", "octave": -1}),
         PatchModule(id: 2, kind: "core.io.midi-controller@1", params: {"controller": 1}),
         PatchModule(id: 3, kind: "core.acoustic.bassoon@1"),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

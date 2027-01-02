@@ -334,7 +334,7 @@ fn a_new_assigner_mode_leaves_held_notes_alone() {
     let held = |change: bool| {
         let harness = Harness::new(&ASSIGN)
             .frames(9_600)
-            .param(param!(ASSIGN, "voices"), VOICES as f32)
+            .output_voices(VOICES)
             .bundle_input(
                 input!(ASSIGN, "pitch"),
                 (0..VOICES).map(|v| Signal::constant(v as f32 * 0.02)).collect(),

@@ -36,7 +36,7 @@ Curves drawn over the whole length of a piece, many of them seen together in a d
 
 1. **It sets the control's base value,** the one that a hand on the control sets. Assignments and inputs still add on top ([modulation](modulation.md#rules), rule 2). *Why:* the knob then shows what is heard, and the curve has the knob's own units.
 2. **A control has at most one lane.**
-3. **What may have a lane** is what [MIDI learn](midi-learn.md) can map, and the Transport's tempo. A held button and a control that changes how the patch is built, such as a voice count, may not. *Why:* a value set in the engine cannot change the graph.
+3. **What may have a lane** is what [MIDI learn](midi-learn.md) can map, and the Transport's tempo. A held button and a control that changes how the patch is built, such as a source's Mode, may not. *Why:* a value set in the engine cannot change the graph.
 4. **The curve's height is the control's own travel,** so the line is as high as the control's handle would be. On the Mixer's level, 0 dB is at three quarters. *Why:* a straight line is then what a steady hand on the control does. For a cutoff it is even in octaves.
 5. **A switch or a list of choices has steps only,** one row for each choice, and no bends. Each point sets its value from its place on. A whole number has a curve, and rounds.
 6. **A lane with no points sets nothing.** Its line is level at the control's value, and a turn of the control moves the line. *Why:* making a lane never changes the sound.

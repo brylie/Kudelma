@@ -142,6 +142,9 @@ pub fn generate(controller: &mut Controller, Generate { modules: n, moving }: Ge
     let c = controller;
     let out = c.add_module(&io::AUDIO_OUT)?;
     let note = c.add_module(&midi::NOTE_IN)?;
+    // One voice, so the engine runs one copy of each module and a patch of
+    // `n` tiles measures `n` modules.
+    c.set(note, param!(midi::NOTE_IN, "mode"), 2.0)?; // Legato
     let mut made = 2;
     let mut voice = 0;
     let mut filters = Vec::new();

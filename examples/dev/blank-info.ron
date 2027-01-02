@@ -4,6 +4,7 @@
 // are the same as patch-library/patches/subtractive.ron.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Subtractive",
         license: "CC0-1.0",

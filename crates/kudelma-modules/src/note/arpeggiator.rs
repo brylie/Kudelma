@@ -13,9 +13,7 @@
 use crate::note::stream::{NoteEdges, NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::rand::{Streams, seed_from, seed_param};
 use crate::steps::{Enter, Input, LaneEntry, Position, Source, StepReader};
-use crate::voice::{
-    LEGATO_OF_THREE, NOTE_INPUTS, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param,
-};
+use crate::voice::{NOTE_INPUTS, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three};
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, InputChoices, Module, ModuleConfig,
     ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec,
@@ -161,23 +159,21 @@ pub static ARPEGGIATOR: ModuleDescriptor = ModuleDescriptor {
         }
         .percent(),
         seed_param("Picks the random notes. The same seed plays the same way each time.").shown_when("pattern", &[4]),
-        voices_param(1.0),
-        mode_param_of_three(LEGATO_OF_THREE),
+        mode_param_of_three(),
     ],
     role: ModuleRole::Notes(|config| Box::new(Arpeggiator::new(config))),
     panel: Panel::new(
-        18,
-        15,
+        19,
+        12,
         &[
-            Widget::face(0, 0, 18, 6, &picture::ARPEGGIATOR_FACE),
+            Widget::face(0, 0, 19, 6, &picture::ARPEGGIATOR_FACE),
             Widget::select(0, 6, "pattern").wide(7),
             Widget::number(7, 6, "octaves").wide(4),
-            Widget::select(12, 6, "mode"),
+            Widget::select(11, 6, "mode").wide(8),
             Widget::two_way(0, 9, "read").wide(7),
             Widget::number(7, 9, "division").wide(4),
-            Widget::number(12, 9, "voices").wide(6),
-            Widget::number(3, 12, "seed"),
-            Widget::knob(11, 12, "gate_length"),
+            Widget::number(11, 9, "seed").wide(5),
+            Widget::knob(16, 9, "gate_length"),
             Widget::light(0, 0, "gate").beside("gate"),
         ],
     ),
@@ -619,6 +615,11 @@ impl Arpeggiator {
 }
 
 impl Module for Arpeggiator {
+    /// The voices that hold a note, for the faces after it.
+    fn held_notes(&self) -> Option<kudelma_core::HeldNotes> {
+        Some(self.writer.held_notes())
+    }
+
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let capacity = io.output_width(Self::PITCH_OUT).voices.clamp(1, MAX_VOICES);
         let period = (ctx.tuning().period_cents() / CENTS_PER_PITCH) as f32;
@@ -629,14 +630,13 @@ impl Module for Arpeggiator {
         self.was_playing = transport.playing();
         self.reader.begin(io, Self::NOTE_INPUTS);
         let inputs = self.reader.inputs();
-        let [read, division, pattern, octaves, gate_length, seed, mode] = [
+        let [read, division, pattern, octaves, gate_length, seed] = [
             Self::READ,
             Self::DIVISION,
             Self::PATTERN,
             Self::OCTAVES,
             Self::GATE_LENGTH,
             Self::SEED,
-            Self::MODE,
         ]
         .map(|index| io.param(index));
         for frame in 0..io.frames() {
@@ -645,9 +645,8 @@ impl Module for Arpeggiator {
             if next != self.active {
                 self.restart(next);
             }
-            let mode = mode.map_or(frame, self.mode, |value| Self::whole_of(Self::MODE, value) as usize);
             self.writer
-                .begin_frame(io, None, capacity, allocator_mode_of_three(mode), 1, frame);
+                .begin_frame(io, None, capacity, allocator_mode_of_three(self.mode), 1, frame);
             let step_frame = self.steps.frame(Input {
                 source: read.map_or(frame, self.read, Self::read_from).with_clock(has_clock),
                 cabled,

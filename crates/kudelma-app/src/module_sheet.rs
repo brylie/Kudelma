@@ -1109,7 +1109,6 @@ impl Sheet {
                 widget: focus.map(|(widget, _)| widget).or(control),
                 handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
                 hover_handle: hover,
-                hover: self.face().filter(|_| case.face_hover),
                 open: case.open,
                 more_contrast: case.more_contrast,
                 ..Pose::default()

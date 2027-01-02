@@ -84,11 +84,11 @@ A rising gate on Reset starts the wave again on that frame, from Start in Hertz 
 To give each voice its own place in the cycle, run a second LFO from this one's phase:
 
 - Step 1: Cable its Phase output to Phase Shift's Phase input.
-- Step 2: Cable MIDI Note's gate to Voice Spread's input, and set Voice Spread to Series, with an amount of (N - 1)/N for N voices: 0.875 for 8.
+- Step 2: Cable MIDI Note's gate to Voice Spread's input, and set Voice Spread to Series, with an amount of 0.875.
 - Step 3: Cable Voice Spread's output to Phase Shift's Offset.
 - Step 4: Cable Phase Shift's output to the second LFO's Phase input.
 
-Voice Spread needs a cable of 8 voices to know there are 8, and the gate is one. It adds its offset to what is on its input. A gate is 0 or 1, and 1 is a whole cycle, which Phase Shift wraps away. So pressing or releasing a key never moves a voice's wave. The example patch `lfo-phase-spread.ron` is built this way, with 8 voices an eighth of a cycle apart.
+A cable from MIDI Note in Poly has room for eight notes, and 0.875 puts them an eighth of a cycle apart. Voice Spread needs such a cable, and the gate is one. It adds its offset to what is on its input. A gate is 0 or 1, and 1 is a whole cycle, which Phase Shift wraps away. So pressing or releasing a key never moves a voice's wave. The example patch `lfo-phase-spread.ron` is built this way.
 
 ## Example patch
 

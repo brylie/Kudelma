@@ -82,10 +82,11 @@ signal per voice, or `.stereo_bundle_input(key, Vec<[Signal; 2]>)`. The vector
 contains 1 to 16 voices. `.input` remains the one-voice shorthand. A later call
 for the same input replaces its earlier signal or bundle.
 
-A source's `voices` parameter determines its output capacity. A scheduled change
-in that count ends the current block at the change's frame. The next call gets
+A source's `mode` determines its output capacity. `Harness::output_voices(n)`
+sets another one, from 1 to 16, so a test can fill a small room with few notes.
+A scheduled change of `mode` ends the current block at the change's frame. The next call gets
 the new capacity, as a new schedule does in the engine. Render storage uses the
-largest count in the script; removed voices are silent after the change.
+largest capacity in the script; removed voices are silent after the change.
 A `Channels::FixedVoices(n)` output always renders `n` voices.
 `Render::voice_output(output!(D, "name"), voice, side)` reads one zero-based voice and side.
 `Render::output` still reads voice 1's left side. The reset, state-copy, and

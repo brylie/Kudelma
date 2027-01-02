@@ -47,6 +47,7 @@ fn module<'a>(flat: &'a Flat, path: &[u32]) -> &'a FlatModule {
 /// instance of it, between a note input and the audio output.
 const VOICE: &str = r#"Patch(
     version: 1,
+    upgrades: 21,
     subpatches: {
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),

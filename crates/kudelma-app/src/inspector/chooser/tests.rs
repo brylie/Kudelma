@@ -628,7 +628,7 @@ fn tab_moves_from_cancel_to_the_parameter_list() {
     assert_eq!(ui.runtime().focused(), Some(&param_list_id(4)));
 }
 
-/// A parameter that shapes the graph, such as MIDI Note's voice count, has
+/// A parameter that shapes the graph, such as MIDI Note's Mode, has
 /// a row but is not in the chooser's list, since no assignment can reach
 /// it (criterion 974).
 #[test]
@@ -639,16 +639,16 @@ fn a_graph_shaping_parameter_is_not_listed() {
     let Inspector::Module(rows) = ui.app().inspector_model() else {
         panic!("MIDI Note's inspector");
     };
-    let voices = rows
+    let mode = rows
         .params
         .iter()
-        .find(|row| row.spec.name == "voices")
-        .expect("a Voices row");
-    assert!(voices.spec.options.shapes_graph);
+        .find(|row| row.spec.name == "mode")
+        .expect("a Mode row");
+    assert!(mode.spec.options.shapes_graph);
     let listed = rows.add.map(|add| add.params).unwrap_or_default();
     assert!(
-        listed.iter().all(|p| p.index != voices.index),
-        "Voices is not offered: {listed:?}"
+        listed.iter().all(|p| p.index != mode.index),
+        "Mode is not offered: {listed:?}"
     );
 }
 

@@ -20,7 +20,7 @@ fn what_is_written_is_read_back() {
             rows.start(voice, voice as f32 / 12.0);
         }
         if voice % 2 == 1 {
-            rows.end(voice);
+            rows.set_held(voice, false);
         }
     }
     for followed in [
@@ -54,7 +54,7 @@ fn a_short_note_is_not_missed() {
     rows.set_count(1);
     let (before, version) = (read(&words(&rows)), rows.version());
     rows.start(0, f32::NAN);
-    rows.end(0);
+    rows.set_held(0, false);
     let after = read(&words(&rows));
     assert_ne!(rows.version(), version);
     assert!(!after.cells[0].held);

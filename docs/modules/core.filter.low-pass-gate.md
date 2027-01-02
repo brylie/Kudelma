@@ -67,9 +67,10 @@ A struck pluck: a saw, played by notes, through a gate that each note strikes.
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Struck Pluck"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.filter.low-pass-gate@1", params: {"decay": 0.6, "resonance": 0.3}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

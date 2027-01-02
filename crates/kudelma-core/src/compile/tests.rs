@@ -797,8 +797,7 @@ fn mono_voice_stereo_downmixes_are_shared() {
             unit: "",
             options: crate::ParamOptions::DEFAULT,
         }
-        .integer()
-        .shapes_graph()],
+        .counts_voices()],
         ..FOLLOWER
     };
     static STEREO: crate::ModuleDescriptor = crate::ModuleDescriptor {

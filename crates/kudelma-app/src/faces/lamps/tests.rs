@@ -443,11 +443,11 @@ fn voice_splits_lamps_say_which_output_carries_what() {
     use kudelma_modules::voice::SPLIT;
     let (app, id, widget) = with_face(&SPLIT);
     for (first, voices, want) in [
-        (3.0, 6.0, "6 voices in. Outputs 1 to 4 carry voices 3 to 6."),
-        (3.0, 4.0, "4 voices in. Outputs 1 and 2 carry voices 3 and 4."),
-        (4.0, 4.0, "4 voices in. Output 1 carries voice 4."),
-        (5.0, 4.0, "4 voices in. No output carries a voice."),
-        (1.0, 1.0, "1 voice in. Output 1 carries voice 1."),
+        (3.0, 6.0, "Outputs 1 to 4 carry voices 3 to 6."),
+        (3.0, 4.0, "Outputs 1 and 2 carry voices 3 and 4."),
+        (4.0, 4.0, "Output 1 carries voice 4."),
+        (5.0, 4.0, "No output carries a voice."),
+        (1.0, 1.0, "Output 1 carries voice 1."),
     ] {
         assert_eq!(live_and_words(&app, id, widget, &[first, voices]).1, want);
     }
@@ -462,13 +462,13 @@ fn voice_splits_lamps_say_which_output_carries_what() {
 fn voice_splits_lamps_follow_the_cable_and_first() {
     use kudelma_core::{input, output};
     use kudelma_modules::math::CONSTANT;
-    use kudelma_modules::voice::{ASSIGN, SPLIT};
+    use kudelma_modules::{test_modules::VOICES, voice::SPLIT};
     let (mut app, id, widget) = with_face(&SPLIT);
-    let source = app.session.controller.add_module(&ASSIGN).unwrap();
+    let source = app.session.controller.add_module(&VOICES).unwrap();
     let controller = &mut app.session.controller;
-    controller.set(source, param!(ASSIGN, "voices"), 4.0).unwrap();
+    controller.set(source, param!(VOICES, "voices"), 4.0).unwrap();
     controller
-        .connect_ports(source, output!(ASSIGN, "gate"), id, input!(SPLIT, "in"))
+        .connect_ports(source, output!(VOICES, "out"), id, input!(SPLIT, "in"))
         .unwrap();
     controller.set(id, param!(SPLIT, "first"), 3.0).unwrap();
     app.commit();
@@ -486,20 +486,14 @@ fn voice_splits_lamps_follow_the_cable_and_first() {
             .to_string()
     };
     let words = said(&mut app);
-    assert!(
-        words.contains("4 voices in. Outputs 1 and 2 carry voices 3 and 4."),
-        "{words}"
-    );
+    assert!(words.contains("Outputs 1 and 2 carry voices 3 and 4."), "{words}");
     app.session
         .controller
-        .set(source, param!(ASSIGN, "voices"), 8.0)
+        .set(source, param!(VOICES, "voices"), 8.0)
         .unwrap();
     app.commit();
     let words = said(&mut app);
-    assert!(
-        words.contains("8 voices in. Outputs 1 to 6 carry voices 3 to 8."),
-        "{words}"
-    );
+    assert!(words.contains("Outputs 1 to 6 carry voices 3 to 8."), "{words}");
     // An assignment that adds 2 of First's 15 steps.
     let controller = &mut app.session.controller;
     let level = controller.add_module(&CONSTANT).unwrap();
@@ -509,10 +503,7 @@ fn voice_splits_lamps_follow_the_cable_and_first() {
         .unwrap();
     app.commit();
     let words = said(&mut app);
-    assert!(
-        words.contains("8 voices in. Outputs 1 to 4 carry voices 5 to 8."),
-        "{words}"
-    );
+    assert!(words.contains("Outputs 1 to 4 carry voices 5 to 8."), "{words}");
 }
 
 /// The ports past the set count are not in use, and the words name the count

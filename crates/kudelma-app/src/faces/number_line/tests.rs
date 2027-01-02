@@ -823,10 +823,6 @@ fn a_polyphonic_number_line_says_voice_1() {
     let note = app.session.controller.add_module(&midi::NOTE_IN).unwrap();
     app.session
         .controller
-        .set(note, param!(midi::NOTE_IN, "voices"), 3.0)
-        .unwrap();
-    app.session
-        .controller
         .connect_ports(note, output!(midi::NOTE_IN, "pitch"), add_id, input!(math::ADD, "a"))
         .unwrap();
     app.commit();

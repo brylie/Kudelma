@@ -1,6 +1,7 @@
 // A sine wave plays the notes sent to the display.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Note Readout"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),

@@ -79,15 +79,15 @@ fn tile_control<'a>(tree: &'a A11yTree, module: u32, label: &str) -> A11yNode<'a
 }
 
 /// `polysynth.ron` opens in the app. An output in its voice chain says
-/// `8 voices` in its hover text, and Voice Merge's output, one voice, does
-/// not.
+/// `Polyphonic` in its hover text, with no number, and Voice Merge's output,
+/// one voice, does not.
 #[test]
-fn the_polysynth_shows_its_voice_count() {
+fn the_polysynth_says_what_is_polyphonic() {
     let ui = Ui::open("polysynth.ron");
     let saw = output_hover(&ui, SAW);
-    assert!(saw.ends_with(" 8 voices."), "{saw}");
+    assert!(saw.ends_with(" Polyphonic."), "{saw}");
     let merged = output_hover(&ui, MERGE);
-    assert!(!merged.contains("voices"), "{merged}");
+    assert!(!merged.contains("Polyphonic"), "{merged}");
 }
 
 /// A screen reader finds Voice Spread's `amount` on the tile as a slider
@@ -192,20 +192,6 @@ fn add_assigner(ui: &mut Ui) -> u32 {
     id.0
 }
 
-/// Sets the assigner's stored `voices` and `mode` directly, as a loaded patch
-/// would, without the count edit's mode switch.
-fn store(ui: &mut Ui, module: u32, voices: f32, mode: f32) {
-    let controller = &mut ui.app_mut().session.controller;
-    controller
-        .set(ModuleId(module), param!(voice::ASSIGN, "voices"), voices)
-        .unwrap();
-    controller
-        .set(ModuleId(module), param!(voice::ASSIGN, "mode"), mode)
-        .unwrap();
-    ui.app_mut().commit();
-    ui.redraw();
-}
-
 /// The names of every node under `node`, at any depth.
 fn names_under(node: A11yNode<'_>) -> Vec<String> {
     let mut names = Vec::new();
@@ -231,66 +217,38 @@ fn unison_on_tile(ui: &mut Ui, module: u32) -> bool {
     in_tree
 }
 
-/// A screen reader finds Voice assigner's controls by name. At its default
-/// of one voice, Mode is a select list of Legato and Retrigger, Voices a
-/// slider from 1 to 16, and the Gate light is on the tile. Unison is hidden,
-/// so the tile has no Unison control, while the inspector row is still read,
-/// named "Unison, Not used in Legato" (panels.md, rule 5). After Voices is set
-/// to 8, Mode offers Oldest and Quietest, and Unison is a slider from 1 to 4.
+/// A screen reader finds Voice assigner's controls by name. Mode is a select
+/// list of its four choices, Poly first, Unison is a slider from 1 to 4, and the
+/// Gate light is on the tile. In Legato one voice plays, so Unison hides, and
+/// its inspector row is still read, named "Unison, Not used in Legato"
+/// (panels.md, rule 5).
 #[test]
 fn a_screen_reader_finds_voice_assigners_controls() {
     let mut ui = Ui::open("polysynth.ron");
     let assign = add_assigner(&mut ui);
     let tree = ui.a11y_tree();
-    assert_eq!(options(&mut ui, assign, "Mode"), ["Legato", "Retrigger"]);
-    assert_eq!(chosen(tile_control(&tree, assign, "Mode")), "Legato");
-    let voices = tile_control(&tree, assign, "Voices");
-    assert_eq!(voices.role(), Role::SpinButton);
-    assert_eq!(voices.range(), Some((1.0, 16.0)));
+    assert_eq!(options(&mut ui, assign, "Mode").len(), 4);
+    assert_eq!(chosen(tile_control(&tree, assign, "Mode")), "Poly");
+    let control = tile_control(&tree, assign, "Unison");
+    assert_eq!(control.role(), Role::SpinButton);
+    assert_eq!(control.range(), Some((1.0, 4.0)));
+    assert!(unison_on_tile(&mut ui, assign));
     assert_eq!(
         tree.node_by_id(&tile_id(assign).with("display").with("light").with("gate"))
             .name(),
         Some("Gate")
     );
-    assert!(!unison_on_tile(&mut ui, assign));
 
     ui.a11y_action(&tile_id(assign), Action::Click);
     let unison = row(assign, Kind::Param, "unison");
+    assert_eq!(ui.a11y_tree().node_by_id(&unison).name(), Some("Unison"));
+    let mode = tile_id(assign).with("param").with("mode");
+    ui.a11y_action(&mode, Action::Expand);
+    ui.a11y_action(&list_id(&mode).with(2_u64), Action::Click);
+    assert_eq!(chosen(tile_control(&ui.a11y_tree(), assign, "Mode")), "Legato");
+    assert!(!unison_on_tile(&mut ui, assign));
     assert_eq!(
         ui.a11y_tree().node_by_id(&unison).name(),
-        Some("Unison, Not used in Legato")
-    );
-
-    ui.a11y_set_value(&tile_id(assign).with("param").with("voices"), 8.0);
-    let tree = ui.a11y_tree();
-    assert_eq!(options(&mut ui, assign, "Mode"), ["Oldest", "Quietest"]);
-    assert_eq!(chosen(tile_control(&tree, assign, "Mode")), "Oldest");
-    let control = tile_control(&tree, assign, "Unison");
-    assert_eq!(control.role(), Role::SpinButton);
-    assert_eq!(control.range(), Some((1.0, 4.0)));
-    assert_eq!(ui.a11y_tree().node_by_id(&unison).name(), Some("Unison"));
-}
-
-/// Unison hides by the mode the assigner plays, which the Mode control
-/// shows, not by the stored value: at 8 voices a stored Legato plays Oldest,
-/// so Unison shows; at 1 voice a stored Oldest plays Legato, so it hides,
-/// and its inspector row names Legato.
-#[test]
-fn voice_assigners_unison_follows_the_mode_that_plays() {
-    let mut ui = Ui::open("polysynth.ron");
-    let assign = add_assigner(&mut ui);
-    store(&mut ui, assign, 8.0, 2.0);
-    assert!(unison_on_tile(&mut ui, assign));
-    // A stored Legato plays Oldest, and Mode says so.
-    let tree = ui.a11y_tree();
-    assert_eq!(chosen(tile_control(&tree, assign, "Mode")), "Oldest");
-    store(&mut ui, assign, 8.0, 0.0);
-    assert!(unison_on_tile(&mut ui, assign));
-    store(&mut ui, assign, 1.0, 0.0);
-    assert!(!unison_on_tile(&mut ui, assign));
-    ui.a11y_action(&tile_id(assign), Action::Click);
-    assert_eq!(
-        ui.a11y_tree().node_by_id(&row(assign, Kind::Param, "unison")).name(),
         Some("Unison, Not used in Legato")
     );
 }
@@ -302,28 +260,25 @@ const LARGE_SAW: u32 = 6;
 const LARGE_MERGE: u32 = 69;
 
 /// `polysynth-large.ron` opens in the app with all 97 modules. An
-/// output in its voice chain says `8 voices` in its hover text, and Voice
+/// output in its voice chain says `Polyphonic` in its hover text, and Voice
 /// Merge's output, one voice, does not (polyphony.md, The large reference
 /// patch).
 #[test]
-fn the_large_reference_patch_opens_and_shows_its_voice_count() {
+fn the_large_reference_patch_opens_and_says_what_is_polyphonic() {
     let ui = Ui::open("polysynth-large.ron");
     let graph = ui.app().session.controller.graph();
     assert_eq!(graph.nodes().count(), 97);
     let saw = output_hover(&ui, LARGE_SAW);
-    assert!(saw.ends_with(" 8 voices."), "{saw}");
+    assert!(saw.ends_with(" Polyphonic."), "{saw}");
     let merged = output_hover(&ui, LARGE_MERGE);
-    assert!(!merged.contains("voices"), "{merged}");
+    assert!(!merged.contains("Polyphonic"), "{merged}");
 }
 
-/// MIDI Note's Mode says the choice it plays, through the same
-/// tile code as Voice assigner: Oldest at the polysynth's 8 voices, and
-/// Legato on a new MIDI Note at its default of one voice.
+/// MIDI Note starts in Poly, as the polysynth plays it.
 #[test]
-fn midi_notes_mode_says_the_choice_it_plays() {
+fn a_new_midi_note_starts_in_poly() {
     let mut ui = Ui::open("polysynth.ron");
-    let tree = ui.a11y_tree();
-    assert_eq!(chosen(tile_control(&tree, 1, "Mode")), "Oldest");
+    assert_eq!(chosen(tile_control(&ui.a11y_tree(), 1, "Mode")), "Poly");
     let note = ui
         .app_mut()
         .session
@@ -332,8 +287,7 @@ fn midi_notes_mode_says_the_choice_it_plays() {
         .expect("a built-in module");
     ui.app_mut().commit();
     ui.redraw();
-    let tree = ui.a11y_tree();
-    assert_eq!(chosen(tile_control(&tree, note.0, "Mode")), "Legato");
+    assert_eq!(chosen(tile_control(&ui.a11y_tree(), note.0, "Mode")), "Poly");
 }
 
 /// The front panel's knobs, in order: the name, the module and parameter it

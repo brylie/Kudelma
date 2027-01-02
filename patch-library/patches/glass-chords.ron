@@ -1,23 +1,24 @@
-// Play four notes on a MIDI keyboard, or click Hold note to hear one voice.
+// Play four notes on a MIDI keyboard, or click Hold note to hear one note.
 // Try C3, G3, E-flat4, and B-flat4 together. Use Cutoff to soften the saw.
 // MIDI CC 74 on channel 1 moves Cutoff. Map another control with MIDI learn.
 //
 // Follow the thicker pitch and gate cables out of MIDI Note. One cable
-// carries four voices through the oscillator, filter, envelope, and amp.
+// carries every note of the chord through the oscillator, filter, envelope, and amp.
 // Voice Merge sums them before the Scope, so the trace shows the chord.
-// Amplifier Gain leaves room for all four voices to sound together.
+// Amplifier Gain leaves room for four notes to sound together.
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(
         name: "Glass Chords",
-        description: "A four-voice subtractive synth with a scope and MIDI control of Cutoff.",
+        description: "A subtractive synth for chords, with a scope and MIDI control of Cutoff.",
         authors: ["Kudelma contributors"],
         tags: ["polyphony", "midi", "synth"],
         license: "CC0-1.0",
     ),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1", position: Some((-700.0, 240.0))),
-        PatchModule(id: 2, kind: "core.io.midi-note@1", params: {"mode": "Oldest", "voices": 4.0}, position: Some((-700.0, -540.0))),
+        PatchModule(id: 2, kind: "core.io.midi-note@1", position: Some((-700.0, -540.0))),
         PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}, position: Some((-360.0, -540.0))),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"attack": 0.06, "decay": 0.24, "release": 0.52, "sustain": 0.67, "curve": 0.0}, position: Some((-360.0, -140.0))),
         PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"cutoff": 1400.0, "resonance": 0.0704909}, position: Some((120.0, -540.0))),

@@ -643,6 +643,8 @@ fn mpe_pitch_engine() -> (EngineParts, kudelma_core::ModuleId) {
     let c = &mut parts.controller;
     c.open_midi_input(kudelma_core::MidiInputId(1)).unwrap();
     let note = c.add_module(&midi::NOTE_IN).unwrap();
+    // One voice: Audio Out adds the pitches of several.
+    c.set(note, param!(midi::NOTE_IN, "mode"), 2.0).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.connect_ports(note, output!(midi::NOTE_IN, "pitch"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
@@ -687,6 +689,7 @@ fn mpe_zone_survives_engine_replacement_and_new_modules() {
     let expected = 24.0 * kudelma_core::signal::pitch::PER_SEMITONE;
     assert_eq!(mpe_pitch(&mut next.engine), expected);
     let later = next.controller.add_module(&midi::NOTE_IN).unwrap();
+    next.controller.set(later, param!(midi::NOTE_IN, "mode"), 2.0).unwrap();
     next.controller
         .connect_ports(later, output!(midi::NOTE_IN, "pitch"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
@@ -757,6 +760,7 @@ fn mpe_snapshot_survives_tracking_after_the_first_audio_callback() {
         next.controller
             .set(note, param!(midi::NOTE_IN, "channel"), listen)
             .unwrap();
+        next.controller.set(note, param!(midi::NOTE_IN, "mode"), 2.0).unwrap();
         let out = next.controller.add_module(&io::AUDIO_OUT).unwrap();
         next.controller
             .connect_ports(note, output!(midi::NOTE_IN, "pitch"), out, input!(io::AUDIO_OUT, "in"))

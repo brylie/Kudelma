@@ -71,9 +71,10 @@ Press **Toggle** on the Button module to start the dam, a steady A3. Play D4 on 
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "A line and its dam"),
     modules: [
-        PatchModule(id: 1, kind: "core.control.keyboard@1"),
+        PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.io.midi-controller@1", params: {"controller": 1}),
         PatchModule(id: 3, kind: "core.acoustic.duduk@1"),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

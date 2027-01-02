@@ -174,8 +174,6 @@ fn voice_assigner_unison_survives_non_finite_values() {
     for (value, voices) in [(f32::NAN, 1), (f32::NEG_INFINITY, 1), (f32::INFINITY, 4)] {
         let render = Harness::new(&voice::ASSIGN)
             .frames(1024)
-            .param(param!(voice::ASSIGN, "voices"), 8.0)
-            .param(param!(voice::ASSIGN, "mode"), 0.0)
             .param_clamped(param!(voice::ASSIGN, "unison"), value)
             .input(
                 input!(voice::ASSIGN, "gate"),

@@ -156,7 +156,7 @@ fn the_whole_chord_rises_on_one_frame() {
         for voices in [8, 4, 3] {
             let render = clocked(&four_chords(), &STEPS)
                 .param(param!(CHORD_SEQUENCER, "voice_leading"), leading)
-                .param(param!(CHORD_SEQUENCER, "voices"), voices as f32)
+                .output_voices(voices)
                 .check_block_sizes();
             let starts = starts(&render, &CHORD_SEQUENCER, voices);
             assert_eq!(frames(&starts), [0, 201, 401, 601], "{voices} voices");
@@ -175,7 +175,7 @@ fn the_whole_chord_rises_on_one_frame() {
 fn a_shared_pitch_keeps_its_voice() {
     for voices in [8, 4, 3] {
         let render = clocked(&four_chords(), &STEPS)
-            .param(param!(CHORD_SEQUENCER, "voices"), voices as f32)
+            .output_voices(voices)
             .check_block_sizes();
         let starts = starts(&render, &CHORD_SEQUENCER, voices);
         let voice = |frame: usize, note: i32| starts.iter().find(|s| (s.0, s.2) == (frame, note)).map(|s| s.1);
@@ -255,7 +255,7 @@ fn a_jump_to_another_chords_empty_step_strikes_it() {
     assert_eq!(struck(&starts, 601), [0, 4, 7]);
 }
 
-/// At one voice the lowest note of each chord plays. Legato moves the pitch
+/// One note at a time, the lowest of each chord plays. Legato moves the pitch
 /// under a high gate, also between chords that share no note, and Retrigger
 /// strikes each chord.
 #[test]
@@ -267,7 +267,6 @@ fn one_voice_plays_the_lowest_note() {
     ];
     let run = |mode: f32| {
         clocked(&chords, &STEPS[..3])
-            .param(param!(CHORD_SEQUENCER, "voices"), 1.0)
             .param(param!(CHORD_SEQUENCER, "voice_leading"), 0.0)
             .param(param!(CHORD_SEQUENCER, "mode"), mode)
             .check_block_sizes()
@@ -325,7 +324,9 @@ fn the_modules_after_it_hear_one_chord() {
         assert_eq!(held, LED[step], "only the chord of step {step}");
     }
 
-    let echoes = after(&REPEAT, &[("time", 0.06), ("repeats", 1.0), ("voices", 16.0)]).check_block_sizes();
+    let echoes = after(&REPEAT, &[("time", 0.06), ("repeats", 1.0)])
+        .output_voices(16)
+        .check_block_sizes();
     let echoes = starts(&echoes, &REPEAT, 16);
     for (step, frame) in [60, 261, 461, 661].into_iter().enumerate() {
         assert_eq!(struck(&echoes, frame), LED[step], "the echo of step {step}");

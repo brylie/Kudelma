@@ -88,7 +88,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, voices: 
     // The text of a percent parameter is its knob's: whole points.
     let share = format!("{}%", (fan.wander * 100.0).round());
     let readout = if voices > 1 {
-        format!("{voices} voices, {said}")
+        said.clone()
     } else {
         "One voice: no offset".to_string()
     };
@@ -113,7 +113,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, voices: 
     };
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
     if voices > 1 {
-        parts.push(format!("{voices} voices, {} {said}.", spec.label.to_lowercase()));
+        parts.push(format!("{} {said}.", spec.label));
     } else {
         parts.push("One voice, no offset.".to_string());
     }

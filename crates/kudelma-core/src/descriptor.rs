@@ -67,7 +67,7 @@ pub use panel::{
 };
 pub use param::{
     BoundsPerChoice, Centred, CountChoices, DbSpan, InputChoices, InputLabels, MixWords, NotANumber, ParamMapper,
-    ParamMapping, ParamOptions, ParamRange, ParamSpec, ShownWhen, TIME_FLOOR, Unplugged,
+    ParamMapping, ParamOptions, ParamRange, ParamSpec, ShownWhen, TIME_FLOOR, Unplugged, VoiceCount,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 pub use reference::{ExampleError, ParamRef, PortRef, Reference, example_in};
@@ -527,6 +527,15 @@ impl ModuleDescriptor {
             },
             None => range,
         })
+    }
+
+    /// The parameter that says how many voices the `Voices` outputs carry, and
+    /// how it says it. `None` for a module that hands out no voices.
+    pub fn voice_count(&self) -> Option<(usize, VoiceCount)> {
+        self.params
+            .iter()
+            .enumerate()
+            .find_map(|(index, spec)| Some((index, spec.options.voices?)))
     }
 
     /// Choice controls filtered by a one-versus-many integer parameter, from

@@ -4,11 +4,20 @@ use kudelma_modules::midi::NOTE_IN;
 use kudelma_modules::{env, filter, io, level, midi, osc, voice};
 use kudelma_test::{Harness, Signal};
 
+/// Two places in MIDI Note's Mode list.
+const POLY: f32 = 0.0;
+const LEGATO: f32 = 2.0;
+
 /// A source with distinct, input-tagged events at all supported block sizes.
 fn source(voices: usize, events: impl IntoIterator<Item = MidiEvent>) -> Harness {
+    Harness::new(&NOTE_IN).frames(1024).output_voices(voices).midi(events)
+}
+
+/// A source with the voices that `mode` gives it.
+fn in_mode(mode: f32, events: impl IntoIterator<Item = MidiEvent>) -> Harness {
     Harness::new(&NOTE_IN)
         .frames(1024)
-        .param(param!(NOTE_IN, "voices"), voices as f32)
+        .param(param!(NOTE_IN, "mode"), mode)
         .midi(events)
 }
 
@@ -212,8 +221,8 @@ fn mpe_configuration_is_sample_accurate_and_manager_notes_bend_once() {
     );
 }
 
-/// Builds the acceptance synth. The source precedes its envelope to delay level.
-fn synth(voices: usize, channel: u8) -> kudelma_core::EngineParts {
+/// Builds the acceptance synth, in Poly or in Legato. The source precedes its envelope to delay level.
+fn synth(mode: f32, channel: u8) -> kudelma_core::EngineParts {
     let mut parts = kudelma_core::create_engine(
         kudelma_modules::registry(),
         kudelma_core::EngineConfig {
@@ -223,7 +232,7 @@ fn synth(voices: usize, channel: u8) -> kudelma_core::EngineParts {
     );
     let c = &mut parts.controller;
     let note = c.add_module(&midi::NOTE_IN).unwrap();
-    c.set(note, param!(midi::NOTE_IN, "voices"), voices as f32).unwrap();
+    c.set(note, param!(midi::NOTE_IN, "mode"), mode).unwrap();
     c.set(note, param!(midi::NOTE_IN, "channel"), f32::from(channel))
         .unwrap();
     let saw = c.add_module(&osc::OSCILLATOR).unwrap();
@@ -318,14 +327,14 @@ fn play_synth(parts: &mut kudelma_core::EngineParts, block: usize) -> Vec<f32> {
 fn acceptance_synth_matches_eight_mono_chains() {
     let mut expected = vec![0.0f32; 4800];
     for channel in 1..=8 {
-        let mono = play_synth(&mut synth(1, channel), 77);
+        let mono = play_synth(&mut synth(LEGATO, channel), 77);
         for (sum, sample) in expected.iter_mut().zip(mono) {
             *sum += sample;
         }
     }
     assert!(expected.iter().any(|sample| sample.abs() > 0.01), "the synth must play");
     for block in [1, 77, 512] {
-        let actual = play_synth(&mut synth(8, 0), block);
+        let actual = play_synth(&mut synth(POLY, 0), block);
         assert_eq!(
             actual.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
             expected.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
@@ -354,12 +363,13 @@ fn ninth_note_and_repeated_identity_preserve_other_gates() {
     }
 }
 
-/// A schedule width decrease forgets removed voices and a later increase starts silent.
+/// Legato forgets the voices past the first, and they start silent when Poly
+/// comes back.
 #[test]
-fn output_capacity_controls_allocation_across_live_edits() {
-    let render = source(4, (0..4).map(|voice| MidiEvent::note_on(10, 0, 60 + voice, 100)))
-        .param_at(100.0 / 48000.0, param!(NOTE_IN, "voices"), 1.0)
-        .param_at(200.0 / 48000.0, param!(NOTE_IN, "voices"), 4.0)
+fn a_change_of_mode_forgets_the_voices_that_go() {
+    let render = in_mode(POLY, (0..4).map(|voice| MidiEvent::note_on(10, 0, 60 + voice, 100)))
+        .param_at(100.0 / 48000.0, param!(NOTE_IN, "mode"), LEGATO)
+        .param_at(200.0 / 48000.0, param!(NOTE_IN, "mode"), POLY)
         .check_block_sizes();
     assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), 0, 0)[300], 1.0);
     for voice in 1..4 {
@@ -450,27 +460,27 @@ fn quietest_compares_both_sides_of_a_stereo_level_voice() {
 
 /// The retained voice keeps its audible velocity across either mono/poly crossing.
 #[test]
-fn count_crossings_preserve_the_surviving_velocity() {
-    let poly = source(
-        2,
+fn mode_changes_preserve_the_surviving_velocity() {
+    let poly = in_mode(
+        POLY,
         [MidiEvent::note_on(10, 0, 60, 100), MidiEvent::note_on(20, 0, 64, 40)],
     )
-    .param_at(100.0 / 48000.0, param!(NOTE_IN, "voices"), 1.0)
+    .param_at(100.0 / 48000.0, param!(NOTE_IN, "mode"), LEGATO)
     .check_block_sizes();
     assert_eq!(poly.voice_output(output!(NOTE_IN, "velocity"), 0, 0)[99], 100.0 / 127.0);
     assert_eq!(
         poly.voice_output(output!(NOTE_IN, "velocity"), 0, 0)[100],
         100.0 / 127.0
     );
-    let mono = source(
-        1,
+    let mono = in_mode(
+        LEGATO,
         [
             MidiEvent::note_on(10, 0, 60, 100),
             MidiEvent::note_on(20, 0, 64, 40),
             MidiEvent::note_off(30, 0, 64),
         ],
     )
-    .param_at(100.0 / 48000.0, param!(NOTE_IN, "voices"), 2.0)
+    .param_at(100.0 / 48000.0, param!(NOTE_IN, "mode"), POLY)
     .check_block_sizes();
     assert_eq!(mono.voice_output(output!(NOTE_IN, "velocity"), 0, 0)[99], 40.0 / 127.0);
     assert_eq!(mono.voice_output(output!(NOTE_IN, "velocity"), 0, 0)[100], 40.0 / 127.0);

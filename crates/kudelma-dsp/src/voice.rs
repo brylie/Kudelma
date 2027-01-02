@@ -200,6 +200,19 @@ impl Allocator {
         best
     }
 
+    /// The voices that hold a note, one bit each, the first voice's lowest.
+    #[inline]
+    pub fn held(&self) -> u16 {
+        const { assert!(MAX_VOICES <= 16, "a bit for each voice") };
+        (self.voices().iter().enumerate()).fold(0, |held, (i, voice)| held | u16::from(voice.held) << i)
+    }
+
+    /// Whether any voice has had a note.
+    #[inline]
+    pub fn has_played(&self) -> bool {
+        self.voices().iter().any(|voice| voice.note.is_some())
+    }
+
     /// Zero-based indices of every held voice belonging to `id`.
     #[inline]
     pub fn voices_for(&self, id: NoteId) -> impl Iterator<Item = usize> + '_ {

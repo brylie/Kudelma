@@ -106,6 +106,16 @@ fn every_step_keeps_its_number() {
         "Wandering Particle",
         "Escape-Time Fractal",
         "Drum",
+        "MIDI Note",
+        "Keyboard",
+        "Arpeggiator",
+        "Voice Assigner",
+        "Chord Sequencer",
+        "Note Cycle",
+        "Phrase Sequencer",
+        "Note Hold",
+        "Note Repeat",
+        "Strum",
     ];
     assert_eq!(titles, merged);
 }

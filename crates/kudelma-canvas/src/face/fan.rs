@@ -8,7 +8,7 @@ use kudelma_style::{DARK, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
-/// The axis's height in the plot, from its bottom. Layout: the numbers stand
+/// The axis's height in the plot, from its bottom. Layout: the words stand
 /// under it.
 const LEVEL: f32 = DARK.faces.fan.level;
 
@@ -35,7 +35,7 @@ pub struct FanPicture {
     /// assignment moves it: its place, then -1 or 1 where it is past that end
     /// of the axis, or 0. Empty draws none.
     pub live: Vec<[f32; 2]>,
-    /// The words under the picture: "4 voices, +0.0003".
+    /// The words under the picture: "+0.0003".
     pub readout: String,
     /// The words at the right of that row: how far the axis goes to each
     /// side, "±0.0005".
@@ -146,36 +146,10 @@ fn past(layout: &FaceLayout, amount: f32, end: End, style: &Style) -> Vec<Shape>
     shapes
 }
 
-/// Which voices' numbers show, each from 0 with its place across: every one
-/// with room beside the numbers already placed, so of two dots that stand
-/// close the lower voice keeps its number.
-fn numbers(layout: &FaceLayout, picture: &FanPicture) -> Vec<(usize, f32)> {
-    let size = crate::tile_text::LABEL_SIZE;
-    let half = |voice: usize| crate::scene::text_width(&(voice + 1).to_string(), size) * 0.5;
-    let mut placed: Vec<(usize, f32)> = Vec::new();
-    for (voice, &dot) in picture.dots.iter().enumerate() {
-        let x = layout.at(dot, LEVEL).x;
-        let clear = |&(other, at): &(usize, f32)| {
-            let apart = (half(voice) + half(other) + DARK.faces.fan.line).max(DARK.faces.fan.apart);
-            (at - x).abs() >= apart
-        };
-        if placed.iter().all(clear) {
-            placed.push((voice, x));
-        }
-    }
-    placed
-}
-
-/// The picture's words, each with its anchor and its side: the numbers under
-/// the dots, and the readout in its own row.
+/// The picture's words, each with its anchor and its side: the readout in its
+/// own row.
 pub(crate) fn labels(layout: &FaceLayout, picture: &FanPicture) -> Vec<(String, Point, Side)> {
-    let size = crate::tile_text::LABEL_SIZE;
-    let fan = &DARK.faces.fan;
-    let row = layout.at(0.0, LEVEL).y + fan.tick * 0.5 + size * 0.6;
-    let mut words: Vec<(String, Point, Side)> = numbers(layout, picture)
-        .into_iter()
-        .map(|(voice, x)| ((voice + 1).to_string(), Point::new(x, row), Side::Centre))
-        .collect();
+    let mut words: Vec<(String, Point, Side)> = Vec::new();
     if let Some(readout) = layout.readouts {
         let y = readout.center_y();
         words.push((picture.readout.clone(), Point::new(readout.x, y), Side::Start));

@@ -1,9 +1,9 @@
-//! Unit tests for Chord: whole-number parameters and the voice count it
-//! starts at. The entry a step plays is `Pattern::chord_entry_at`'s, tested
+//! Unit tests for Chord: whole-number parameters and the mode every
+//! source starts in. The entry a step plays is `Pattern::chord_entry_at`'s, tested
 //! in kudelma-core.
 
 use super::{CHORD_SEQUENCER, ChordPlayer};
-use crate::{note, voice};
+use crate::voice;
 use kudelma_core::param_index;
 
 /// A whole-number parameter is rounded into its range, and NaN reads its
@@ -19,36 +19,26 @@ fn whole_numbers_are_rounded_into_their_range() {
     assert_eq!(ChordPlayer::whole(octave, f32::INFINITY), 4);
 }
 
-/// Every note source starts at one voice in Legato, except Chord, the
-/// note effects that play several notes at once, and Note Cycle, which start at 8 voices in
-/// Oldest (polyphony, rule 12; note effects, Rules for sources, rule 5).
+/// Every source of notes starts in Poly, with no setting for how many voices
+/// there are: Mode alone says it (polyphony, rule 12).
 #[test]
 #[expect(
     clippy::disallowed_methods,
-    reason = "edge: reads every module's voice count and mode by their shared names (ADR-0080)"
+    reason = "edge: reads every module's mode by its shared name (ADR-0080)"
 )]
-fn every_source_starts_at_its_rule_12_voice_count() {
-    const EIGHT: [&str; 6] = [
-        note::CHORD_SEQUENCER.id,
-        note::STRUM.id,
-        note::HOLD.id,
-        note::REPEAT.id,
-        crate::seq::NOTE_CYCLE.id,
-        crate::seq::PHRASE_SEQUENCER.id,
-    ];
+fn every_source_starts_in_poly_and_no_module_counts_voices() {
+    let mut sources = 0;
     for descriptor in crate::ALL {
-        let Some(voices) = descriptor.param_index(kudelma_core::shared_names::VOICES) else {
+        assert!(descriptor.param_index("voices").is_none(), "{}", descriptor.id);
+        let Some((index, count)) = descriptor.voice_count() else {
             continue;
         };
-        let mode = descriptor.param_index("mode").map(|m| descriptor.params[m].default);
-        let voices = descriptor.params[voices].default;
-        if EIGHT.contains(&descriptor.id) {
-            assert_eq!((voices, mode), (8.0, Some(voice::OLDEST)), "{}", descriptor.id);
-        } else {
-            assert_eq!(voices, 1.0, "{}", descriptor.id);
-        }
+        let spec = &descriptor.params[index];
+        assert_eq!((spec.name, spec.default), ("mode", voice::POLY), "{}", descriptor.id);
+        assert_eq!(count.voices(spec, spec.default), 8, "{}", descriptor.id);
+        sources += 1;
     }
-    assert_eq!(CHORD_SEQUENCER.id, EIGHT[0]);
+    assert_eq!(sources, 10);
 }
 
 /// The descriptor's helpers, run here as well as when the descriptor is

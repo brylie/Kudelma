@@ -6,7 +6,7 @@
 
 use crate::common;
 
-use common::{Note, SAMPLE_RATE, patch_path, render};
+use common::{Note, SAMPLE_RATE, render};
 use kudelma_core::{EngineConfig, OutputSafety, create_engine};
 use kudelma_modules::math;
 use kudelma_patch::{Patch, PatchCable, PatchModule};
@@ -21,7 +21,7 @@ const NOTE: Note = Note {
 /// The example with its velocity cable replaced: by nothing, or by a
 /// constant of `value`.
 fn voice(velocity: Option<f32>) -> Patch {
-    let mut patch = common::load_patch(&patch_path("synth-voice.ron"));
+    let mut patch = common::load_one_voice("synth-voice.ron");
     patch.cables.retain(|c| c.to.1 != "velocity");
     if let Some(value) = velocity {
         let mut constant = PatchModule::new(9, math::CONSTANT.kind());

@@ -227,7 +227,10 @@ impl CanvasModel<'_> {
             let has_choices = self
                 .select_options(module, widget)
                 .is_some_and(|names| !names.is_empty());
-            if !has_choices || !self.scene.is_live_control(module, widget) {
+            // A list that shapes the graph opens as any other, but neither
+            // MIDI learn nor Pick mode takes it.
+            let refused = self.touch_is_safe() && !self.scene.is_live_control(module, widget);
+            if !has_choices || refused {
                 return;
             }
             if self.touch_is_safe() && self.learn_takes(module, widget) {

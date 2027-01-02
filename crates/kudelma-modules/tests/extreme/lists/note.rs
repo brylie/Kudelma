@@ -17,11 +17,11 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
 ];
 
 /// The note set's part of [`super::NOTE_SOURCES_HOLD`].
-pub(super) const NOTE_SOURCES_HOLD: &[(&str, Option<bool>)] = &[
-    (note::ARPEGGIATOR.id, Some(false)),
-    (note::HOLD.id, None),
-    (note::REPEAT.id, None),
-    (note::STRUM.id, None),
+pub(super) const NOTE_SOURCES_HOLD: &[(&str, Held)] = &[
+    (note::ARPEGGIATOR.id, Held::OnDefaults),
+    (note::HOLD.id, Held::UntilTaken),
+    (note::REPEAT.id, Held::Always),
+    (note::STRUM.id, Held::UntilTaken),
 ];
 
 /// The note set's part of [`super::ALL_INPUT_EXCEPTIONS`].

@@ -58,14 +58,15 @@ A stereo voice keeps both of its sides: each output is stereo when the bundle is
 
 ## Example patch
 
-Two voices from MIDI Note, each pitch on its own meter. Play two notes to see which voice took which note.
+The first two voices of MIDI Note, each pitch on its own meter. Play two notes to see which voice took which note. For the lowest or the highest note of a chord, use [Chord Parts](core.voice.parts.md).
 
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Two voices on meters"),
     modules: [
-        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"voices": 2}),
+        PatchModule(id: 1, kind: "core.io.midi-note@1"),
         PatchModule(id: 2, kind: "core.voice.split@1"),
         PatchModule(id: 3, kind: "core.display.meter@1"),
         PatchModule(id: 4, kind: "core.display.meter@1"),

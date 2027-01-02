@@ -71,9 +71,10 @@ Play A4 on the on-screen keyboard. Move **Jet angle** by hand or with the MIDI m
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Across the edge"),
     modules: [
-        PatchModule(id: 1, kind: "core.control.keyboard@1"),
+        PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"mode": "Legato"}),
         PatchModule(id: 2, kind: "core.io.midi-controller@1", params: {"controller": 1}),
         PatchModule(id: 3, kind: "core.acoustic.flute@1"),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

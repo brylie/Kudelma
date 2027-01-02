@@ -24,6 +24,15 @@ impl<T: Any> AsAny for T {
     }
 }
 
+/// Which voices of a note source hold a note ([`Module::held_notes`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct HeldNotes {
+    /// One bit for each voice that holds a note, the first voice's lowest.
+    pub voices: u16,
+    /// Whether any voice has had a note.
+    pub played: bool,
+}
+
 /// A DSP module instance.
 ///
 /// Rules for `process` (NFR-RT-01): no allocation, no locks, no system calls,
@@ -121,6 +130,15 @@ pub trait Module: Send + AsAny {
     /// points only: it never changes what the module plays.
     fn state_points(&mut self, sink: &mut crate::StateSink<'_>) {
         let _ = sink;
+    }
+
+    /// Which of its voices hold a note now, for a module that gives notes
+    /// their voices ([`ModuleRole::Notes`](crate::ModuleRole::Notes)). A
+    /// face after it that names notes leaves out a voice with none
+    /// (telemetry.md, Voice values). Every such module answers, and a debug
+    /// build checks it. `None` for any other. The rules for `process` apply.
+    fn held_notes(&self) -> Option<HeldNotes> {
+        None
     }
 
     /// A number that changes whenever [`Module::readout`] would write

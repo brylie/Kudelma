@@ -9,7 +9,7 @@ use crate::common;
 use common::transport_readers::plays_differently;
 use common::{assert_parts_hold_each_case_once, dsp_modules, failure, in_part, in_parts, settings};
 use kudelma_core::{InputKey, ModuleDescriptor, ParamKey, TransportSettings, input, output, param, param_index};
-use kudelma_modules::{ALL, acoustic, distort, fx, gate, level, math, mix, note, osc, phase, seq, time};
+use kudelma_modules::{ALL, acoustic, distort, fx, gate, level, math, mix, note, osc, phase, seq, time, voice};
 use kudelma_test::{EXTREME_FLIP, EXTREME_FRAMES, EXTREME_RENDER, EXTREME_START, Harness, Signal};
 
 mod lists;
@@ -57,6 +57,12 @@ const NOTE_HOLDS: &str = "A huge gate is a real rising edge, so a note really pl
 /// check's window. [`every_note_source_recovers_after_clean_notes`] sees them
 /// recover.
 const NOTE_SOURCES_BOUNDED_ON_BUSY: &[&str] = &[note::ARPEGGIATOR.id];
+
+/// Note sources the sweeps run with one voice. Of eight voices, the one that
+/// had the huge note rightly holds its values until it is taken again
+/// (polyphony spec, rule 24), which is long after the check's window. With
+/// one, the next note must drop them.
+const ONE_VOICE: [&str; 2] = [note::ARPEGGIATOR.id, voice::ASSIGN.id];
 
 /// Modules in the lists that start no note while the transport is stopped,
 /// whatever leads them (`docs/design/clock.md`, rule 12), so their entries
@@ -139,6 +145,29 @@ enum Inputs {
     Playing,
 }
 
+/// The runs in which a note source of [`NOTE_SOURCES_HOLD`] keeps a huge note.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Held {
+    /// Every run.
+    Always,
+    /// Runs on port defaults, where no later note comes.
+    OnDefaults,
+    /// As `OnDefaults`, and each run in a mode with several voices, where a
+    /// later note takes another voice.
+    UntilTaken,
+}
+
+impl Held {
+    /// True when the huge note stays in `run`.
+    fn covers(self, run: &Run) -> bool {
+        match self {
+            Held::Always => true,
+            Held::OnDefaults => !run.busy,
+            Held::UntilTaken => !run.busy || !run.has_one_voice(),
+        }
+    }
+}
+
 /// One run of [`check_all_at_once`]: a module, its inputs, and the one choice
 /// parameter moved off its default, if any.
 #[derive(Clone, Copy)]
@@ -179,13 +208,21 @@ impl Run {
         }
     }
 
+    /// True when this run's Mode gives the module one voice.
+    fn has_one_voice(&self) -> bool {
+        (self.descriptor.param_keys()).any(|key| {
+            let (spec, value) = (key.spec(), self.value_of(key));
+            (spec.options.voices).is_some_and(|count| count.voices(spec, value) == 1)
+        })
+    }
+
     /// True when this run only has to stay finite ([`NOTE_SOURCES_HOLD`],
     /// [`HOLDS_UNTIL_NEXT_TRIGGER`]).
     fn holds(&self) -> bool {
         !self.is_silent()
             && NOTE_SOURCES_HOLD
                 .iter()
-                .any(|(id, busy)| *id == self.descriptor.id && busy.is_none_or(|busy| busy == self.busy))
+                .any(|(id, held)| *id == self.descriptor.id && held.covers(self))
             || !self.busy && HOLDS_UNTIL_NEXT_TRIGGER.iter().any(|entry| self.held_by(entry))
     }
 
@@ -274,6 +311,8 @@ fn harness(descriptor: &'static ModuleDescriptor, running: bool, busy: bool) -> 
         });
     let harness = if descriptor.id == phase::COUPLED.id {
         harness.param(param!(phase::COUPLED, "rate"), COUPLED_RATE)
+    } else if ONE_VOICE.contains(&descriptor.id) {
+        harness.output_voices(1)
     } else {
         harness
     };

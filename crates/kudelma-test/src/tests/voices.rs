@@ -42,7 +42,7 @@ static BUNDLE_PHASE: ModuleDescriptor = ModuleDescriptor {
         port("phase", SignalType::Phase).with_channels(Channels::Voices),
     ],
     params: &[
-        param("voices", 1.0, 16.0, 2.0, "").integer().shapes_graph(),
+        param("voices", 1.0, 16.0, 2.0, "").counts_voices(),
         param("poison", 0.0, 1.0, 0.0, "").integer(),
     ],
     role: ModuleRole::Dsp(|_| {

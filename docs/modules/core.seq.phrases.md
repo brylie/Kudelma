@@ -50,8 +50,7 @@ Plays up to eight phrases of stored notes that take turns.
 | **Keep place** (`keep_place`) | Off or On | Off | On, the next phrase goes on at the place where it would be by now. Off, it starts from its beginning. |
 | **Stop after** (`stop_after`) | Never, Rounds, or Bars | Never | What ends the tile by itself: nothing, a number of rounds that come back to A, or a number of bars. |
 | **Stop count** (`stop_count`) | 1 to 256, whole numbers | 4 | After how many rounds or bars it ends. |
-| **Voices** (`voices`) | 1 to 16, whole numbers | 8 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Oldest | With one voice, whether a note that overlaps the last one is struck again. With more, the oldest note gives way. |
+| **Mode** (`mode`) | Poly, Legato, or Retrigger | Poly | How notes meet: they sound together, or one plays at a time. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks what Random marks, and which notes with a chance below 100% play. The same seed plays the same way each time. |
 | **By hand** (`by_hand`) | 0 to 18, whole numbers, not saved | 0 | A press on the tile: 1 to 8 for A to H, 9 for previous, 10 for next, and 11 to 18 for A to H taken out. Not saved. |
 
@@ -73,7 +72,6 @@ Plays up to eight phrases of stored notes that take turns.
 - Toggle: **Keep place** (`keep_place`)
 - Select: **Stop after** (`stop_after`)
 - Number: **Stop count** (`stop_count`)
-- Number: **Voices** (`voices`)
 - Light: **Gate** (`gate`): Lit while a note plays.
 - Light: **Started** (`started`): Flashes when the phrase passes its beginning.
 - Light: **Finished** (`finished`): Flashes when the tile ends by itself.
@@ -100,6 +98,7 @@ Two phrases that take turns: **Start** goes into **Next**, so each loop marks th
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Two Phrases"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),

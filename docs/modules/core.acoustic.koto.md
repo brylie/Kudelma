@@ -66,6 +66,7 @@ Play the on-screen keyboard. The modulation wheel raises **Hardness**. You can a
 ```ron example
 Patch(
     version: 1,
+    upgrades: 21,
     metadata: Metadata(name: "Koto with a wheel"),
     modules: [
         PatchModule(id: 1, kind: "core.control.keyboard@1"),

@@ -5061,7 +5061,9 @@ fn canvas_ports_and_tiles_report_the_outline_connections() {
     let lowpass = ui.node_of(&tile_id(4).with("output").with("low_pass"));
     let amplifier = ui.node_of(&tile_id(8).with("input").with("in"));
     let scope = ui.node_of(&tile_id(11).with("input").with("in"));
+    // The tile also says that it is polyphonic, as its badge does.
     let words = node(&tree_update, filter).description().unwrap();
+    let words = words.strip_prefix("Polyphonic. ").unwrap();
     assert!(
         ui.app()
             .outline_rows()
@@ -6244,10 +6246,10 @@ fn a_tiles_nodes_follow_its_anatomy() {
     );
 }
 
-/// A tile that runs as more than one voice says how many, as its POLY
+/// A tile that runs as more than one voice says so, as its POLY
 /// badge shows (visual-system.md, Module anatomy).
 #[test]
-fn a_poly_tile_says_its_voices() {
+fn a_poly_tile_says_that_it_is() {
     let mut ui = crate::ui_test::Ui::open("polysynth.ron");
     let poly = ui
         .app()
@@ -6256,11 +6258,11 @@ fn a_poly_tile_says_its_voices() {
         .modules()
         .iter()
         .find(|m| m.is_poly())
-        .map(|m| (m.id, m.voices))
+        .map(|m| m.id)
         .expect("a tile that runs as more than one voice");
     let tree = ui.a11y_tree();
-    let description = tree.node_by_id(&tile_id(poly.0)).description().unwrap_or_default();
-    assert!(description.starts_with(&format!("{} voices.", poly.1)), "{description}");
+    let description = tree.node_by_id(&tile_id(poly)).description().unwrap_or_default();
+    assert!(description.starts_with("Polyphonic."), "{description}");
 }
 
 /// A step grid of more than one lane draws no caption, so a screen reader
