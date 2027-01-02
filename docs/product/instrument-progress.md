@@ -59,6 +59,21 @@ modules still need a listening decision. See the comparisons for the
 | Singing bowl | Built | None | | | VCSL and Iowa have none |
 | Kalimba | Compared | VCSL, one take, C#5 | −0.06, −0.02 | | The recorded attack takes 45 ms to rise, ours 0.1 ms. The octave is sure: the take measures 561 Hz, 21 cents sharp, though its file is named C#4. Its other tines ring along. |
 
+## Wood and metal percussion (MT-ACOUS-01)
+
+See the [kit controls](../design/drum.md#wood-and-metal-percussion)
+and the [measurements](../research/2027-01-02-wood-and-metal.md).
+After hearing the fourth comparison on 2027-01-02, Brylie called
+the four voices "sufficient for the current round". The individual
+comments below are from earlier comparisons.
+
+| Instrument | State | Compared with | Distance, attack and body | Heard | Open |
+|---|---|---|---|---|---|
+| Agogô | Accepted | VCSL, five strokes across two bells | | 2027-01-02, Low "pretty good about the same envelope" | Check the emerging 3280 Hz tone on soft and medium hits. |
+| Cowbell | Accepted | VCSL, two open and two stopped hits | | 2027-01-02 muted "sounding better", open "too simplistic" | Check the delayed ring in open hits. |
+| Claves | Accepted | VCSL, two pairs at three strengths | | 2027-01-02 "more metallic than wood" | Check the shorter, darker attack. |
+| Woodblock | Accepted | VCSL, seven hits at four strengths | | 2027-01-02 "a little bit more like glass or metal than wood", then "a lot better" | The forte takes still fade faster. |
+
 ## Plucked strings (MT-ACOUS-02)
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |

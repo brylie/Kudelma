@@ -26,6 +26,7 @@ type Row = (&'static ModuleDescriptor, &'static [&'static str]);
 #[rustfmt::skip] // One row a line, so the table reads as one.
 pub(crate) static WORDS: &[Row] = &[
     // keep-sorted start
+    (&crate::acoustic::AGOGO, &["percussion", "agogo", "bells", "metal", "physical model"]),
     (&crate::acoustic::ALTO_SAX, &["woodwind", "single reed", "subtone", "wind instrument", "physical model"]),
     (&crate::acoustic::BALAFON, &["wood", "gourd", "mallet", "percussion", "physical model"]),
     (&crate::acoustic::BARITONE_SAX, &["woodwind", "single reed", "bari sax", "wind instrument", "physical model"]),
@@ -39,6 +40,8 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::acoustic::CELLO, &["strings", "bowed string", "physical model"]),
     (&crate::acoustic::CLAP, &["percussion", "drum", "handclap", "physical model"]),
     (&crate::acoustic::CLARINET, &["woodwind", "single reed", "chalumeau", "wind instrument", "physical model"]),
+    (&crate::acoustic::CLAVES, &["percussion", "wood", "sticks", "physical model"]),
+    (&crate::acoustic::COWBELL, &["percussion", "metal", "muffle", "physical model"]),
     (&crate::acoustic::CRASH, &["percussion", "drum", "cymbal", "physical model"]),
     (&crate::acoustic::CYMBAL, &["hihat", "percussion", "physical model"]),
     (&crate::acoustic::DJEMBE, &["percussion", "drum", "djembé", "physical model"]),
@@ -85,6 +88,7 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::acoustic::VIOLA, &["strings", "bowed string", "physical model"]),
     (&crate::acoustic::VIOLA_DA_GAMBA, &["strings", "bowed string", "physical model"]),
     (&crate::acoustic::VIOLIN, &["strings", "bowed string", "physical model", "fiddle"]),
+    (&crate::acoustic::WOODBLOCK, &["percussion", "wood block", "slit", "physical model"]),
     (&crate::acoustic::XYLOPHONE, &["wood", "mallet", "percussion", "physical model"]),
     (&crate::chaos::ATTRACTOR, &["lorenz", "chaotic", "random"]),
     (&crate::chaos::CHAOTIC_SOURCE, &["vco", "noise oscillator"]),

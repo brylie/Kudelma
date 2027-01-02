@@ -41,6 +41,7 @@ pub mod modal;
 pub mod monotone;
 pub mod noise;
 pub mod oscillator;
+pub mod percussion;
 pub mod phase;
 pub mod pitch_shift;
 pub mod plucks;

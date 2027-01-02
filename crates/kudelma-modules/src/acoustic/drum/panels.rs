@@ -2,6 +2,7 @@
 
 use super::*;
 use cymbals::Instrument as Metal;
+use percussion::Voice;
 use skins::Instrument as Skin;
 
 /// A linear control, before adding its unit and taper.
@@ -261,13 +262,15 @@ const TOUCH: ParamSpec = share(
     0.5,
 );
 
-/// Only the voice-specific knobs change. The two rows keep the envelope,
-/// level, pan, variation and seed in the same positions throughout the kit.
+/// Only the voice-specific controls change. Centre the same row of
+/// three knobs and a five-unit Seed box below them throughout the kit.
 macro_rules! piece {
     ($id:ident, $streams:ident, $slug:literal, $name:literal, $description:literal, $ports:expr, $tune:expr,
-     $decay:literal, [$($extra:expr),*], [$($widget:expr),*], |$rate:ident| [$($body:expr),+]) => {
+     $decay:literal, [$($extra:expr),*], [$($widget:expr),*], |$rate:ident| [$($body:expr),+] $(, extra_width $more:literal)?) => {
         #[doc = $description]
         pub static $id: ModuleDescriptor = {
+            const WIDTH: u8 = 15 $(+ $more)?;
+            const INSET: u8 = (WIDTH - 14) / 2;
             const PARAMS: &[ParamSpec] = &[
                 $tune, RISE, decay($decay), VOLUME,
                 crate::mix::PAN.params[param_index!(crate::mix::PAN, "pan")],
@@ -289,16 +292,16 @@ macro_rules! piece {
                     let ports = [kudelma_core::input_index!($id, "gate"), kudelma_core::input_index!($id, "velocity")];
                     Box::new(Player::<_, { PARAMS.len() }, _>::new(config, &$streams, ports, [$($body),+]))
                 }),
-                panel: Panel::new(15, 12, &[
-                    Widget::face(0, 0, 15, 6, &FACE),
+                panel: Panel::new(WIDTH, 12, &[
+                    Widget::face(0, 0, WIDTH, 6, &FACE),
                     Widget::knob(0, 6, "tune"),
                     Widget::knob(3, 6, "attack"),
                     Widget::knob(6, 6, "decay"),
                     $($widget,)*
-                    Widget::knob(0, 9, "level"),
-                    Widget::knob(3, 9, "pan"),
-                    Widget::knob(6, 9, "variation"),
-                    Widget::number(9, 9, "seed"),
+                    Widget::knob(INSET, 9, "level"),
+                    Widget::knob(INSET + 3, 9, "pan"),
+                    Widget::knob(INSET + 6, 9, "variation"),
+                    Widget::number(INSET + 9, 9, "seed"),
                 ]),
                 displays: DISPLAYS,
                 data: &[],
@@ -618,4 +621,92 @@ plate!(
     5.0,
     &[GATE, VELOCITY],
     share("bell", "Bell", "How strongly the stick brings out the bell.", 0.5)
+);
+
+/// A two-octave transposition of the measured set of modes.
+const fn tuning(voice: Voice, description: &'static str) -> ParamSpec {
+    let hz = voice.tune();
+    control("tune", "Tune", description, 0.5 * hz, 2.0 * hz, hz, "Hz").logarithmic()
+}
+
+piece!(
+    AGOGO,
+    AGOGO_STREAMS,
+    "agogo",
+    "Agogô",
+    "Two joined metal bells. Strike either one while the other rings.",
+    &[GATE, VELOCITY],
+    tuning(Voice::Low, "The low bell's pitch. The high bell follows at the same interval."),
+    0.8,
+    [
+        HARD,
+        control("bell", "Bell", "Which bell the stick strikes next.", 0.0, 1.0, 0.0, "").integer().choices(&["Low", "High"])
+    ],
+    [Widget::knob(9, 6, "hardness"), Widget::two_way(12, 6, "bell").wide(6)],
+    |rate| [Struck::new(rate, Voice::Low), Struck::new(rate, Voice::High)],
+    extra_width 3
+);
+
+piece!(
+    COWBELL,
+    COWBELL_STREAMS,
+    "cowbell",
+    "Cowbell",
+    "A stick strikes a metal bell. Press a hand against the bell to stop it.",
+    &[GATE, VELOCITY],
+    tuning(Voice::Cowbell, "The low tone of the next strike."),
+    0.5,
+    [
+        HARD,
+        share(
+            "mute",
+            "Mute",
+            "Hand pressure on the bell. Turn it up to stop a ringing hit.",
+            0.0
+        )
+        .smooth(GLIDE)
+    ],
+    [Widget::knob(9, 6, "hardness"), Widget::knob(12, 6, "mute")],
+    |rate| [Struck::new(rate, Voice::Cowbell)]
+);
+
+piece!(
+    CLAVES,
+    CLAVES_STREAMS,
+    "claves",
+    "Claves",
+    "Two wooden sticks. Choose a pair with two close tones or a higher, clearer note.",
+    &[GATE, VELOCITY],
+    tuning(Voice::Claves, "The main tone of the first pair. The second pair follows higher."),
+    0.35,
+    [
+        HARD,
+        control("pair", "Pair", "Which pair of sticks plays next.", 0.0, 1.0, 0.0, "").integer().choices(&["I", "II"])
+    ],
+    [Widget::knob(9, 6, "hardness"), Widget::two_way(12, 6, "pair").wide(6)],
+    |rate| [Struck::new(rate, Voice::Claves)],
+    extra_width 3
+);
+
+piece!(
+    WOODBLOCK,
+    WOODBLOCK_STREAMS,
+    "woodblock",
+    "Woodblock",
+    "A hollow wooden block. Strike nearer the edge to bring out the click.",
+    &[GATE, VELOCITY],
+    tuning(Voice::Woodblock, "The hollow tone of the next hit."),
+    0.35,
+    [
+        HARD,
+        share(
+            "position",
+            "Position",
+            "Where the stick lands, from the edge to the centre.",
+            0.5
+        )
+    ],
+    [Widget::knob(9, 6, "hardness"), Widget::knob(13, 6, "position")],
+    |rate| [Struck::new(rate, Voice::Woodblock)],
+    extra_width 1
 );

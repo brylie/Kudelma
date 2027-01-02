@@ -72,6 +72,10 @@ impl Head {
 }
 
 impl Body for Head {
+    fn second(&self, p: &[f32]) -> bool {
+        p[param_index!(BONGO, "stroke")].round() >= 2.0
+    }
+
     fn control(&self) -> Option<usize> {
         Some(kudelma_core::input_index!(KICK, "pitch"))
     }
@@ -210,5 +214,67 @@ impl Body for clap::Clap {
             });
         }
         self.tick()
+    }
+}
+
+/// A bell, block or pair of sticks. The kit supplies the seeded hand.
+#[derive(Clone, Copy)]
+pub(super) struct Struck {
+    body: percussion::Body,
+    voice: percussion::Voice,
+}
+
+impl Struck {
+    /// One sounding body with its own one-shot envelope.
+    pub(super) fn new(rate: f32, voice: percussion::Voice) -> Self {
+        Self {
+            body: percussion::Body::new(rate),
+            voice,
+        }
+    }
+}
+
+impl Body for Struck {
+    fn second(&self, p: &[f32]) -> bool {
+        p[param_index!(AGOGO, "bell")] >= 0.5
+    }
+    fn reseed(&mut self, seed: u32) {
+        self.body.reseed(seed);
+    }
+    fn attenuate(&mut self, gain: f32) {
+        self.body.attenuate(gain);
+    }
+    fn silence(&mut self) {
+        self.body.reset();
+    }
+    fn play(&mut self, p: &[f32], _: Option<f32>, hit: Option<Stroke>) -> f32 {
+        use percussion::Voice;
+        let mute = if self.voice == Voice::Cowbell {
+            p[param_index!(COWBELL, "mute")]
+        } else {
+            0.0
+        };
+        if let Some(h) = hit {
+            let voice = match self.voice {
+                Voice::Claves if p[param_index!(CLAVES, "pair")] >= 0.5 => Voice::ClavesII,
+                other => other,
+            };
+            let position = if voice == Voice::Woodblock {
+                (p[param_index!(WOODBLOCK, "position")] + h.place - 0.5).clamp(0.0, 1.0)
+            } else {
+                0.5
+            };
+            self.body.strike(
+                percussion::Strike {
+                    voice,
+                    hz: p[TUNE],
+                    velocity: h.velocity,
+                    hardness: (p[param_index!(AGOGO, "hardness")] + h.hardness - 0.5).clamp(0.0, 1.0),
+                    position,
+                },
+                mute,
+            );
+        }
+        self.body.tick(mute)
     }
 }

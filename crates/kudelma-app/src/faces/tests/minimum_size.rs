@@ -109,6 +109,19 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         );
         faces[kind] += 1;
     }
+    check_face_counts(&faces);
+    // The Simple Delay's face is 5 rows, so its readouts fit under its plot.
+    // The Diffuser, the one signed face, has half the plot in each half, so
+    // its face is a row taller, and a column wider for both its readouts. Each panel has its Quality list under the face (delay.md,
+    // rule 11).
+    for (id, size) in [(time::DELAY.id, (13, 11)), (time::ALLPASS.id, (12, 12))] {
+        let d = kudelma_modules::registry().get(id).expect(id);
+        assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
+    }
+}
+
+/// A missing face must fail the test even if every remaining one fits.
+fn check_face_counts(faces: &[usize; 34]) {
     assert_eq!(
         faces[0], 15,
         "Multimode Filter, Gentle Filter, Ladder, Biquad, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, Resonant Body, Phaser, and Low-Pass Gate"
@@ -126,7 +139,10 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[5], 45,
         "Bars, Bells, Bowed String, Cymbal, Plucked String, Shaker, String Section plus eight mallets, twelve solo strings and eighteen wind players"
     );
-    assert_eq!(faces[6], 17, "Envelope, Function Generator and fifteen drums");
+    assert_eq!(
+        faces[6], 21,
+        "Envelope, Function Generator and nineteen percussion voices"
+    );
     assert_eq!(faces[7], 4, "the Transport, the Counter, Clock Divide, and Phase Span");
     assert_eq!(
         faces[8], 7,
@@ -169,12 +185,4 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[22], 1, "Chance");
     assert_eq!(faces[23], 1, "Chord Parts");
     assert_eq!(faces[27], 1, "the Amplifier");
-    // The Simple Delay's face is 5 rows, so its readouts fit under its plot.
-    // The Diffuser, the one signed face, has half the plot in each half, so
-    // its face is a row taller, and a column wider for both its readouts. Each panel has its Quality list under the face (delay.md,
-    // rule 11).
-    for (id, size) in [(time::DELAY.id, (13, 11)), (time::ALLPASS.id, (12, 12))] {
-        let d = kudelma_modules::registry().get(id).expect(id);
-        assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
-    }
 }

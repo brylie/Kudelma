@@ -4,7 +4,7 @@ A kit of separate voices. Each one shapes a complete stroke with one envelope.
 
 - **Kind:** living specification.
 - **Status:** Implemented. Agreed by Brylie, 2027-01-01.
-- **Catalogue entry:** MT-ACOUS-07 and MT-ACOUS-13. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
+- **Catalogue entry:** MT-ACOUS-01, MT-ACOUS-07 and MT-ACOUS-13. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
 - **Evidence:** [Drums](../research/2026-12-15-drums.md), [Kit drums](../research/2026-12-21-kit-drums.md).
 - **Advice taken:** the module designer's, 2026-12-15.
 - **Background:** [How struck things ring](../learn/how-struck-things-ring.md).
@@ -78,6 +78,43 @@ in a module.
 - Short Decay stops every component even with Gate high. A second edge plays again.
 - Closing Hat during a stroke reduces its tail. Pan at either end silences the other side.
 - Old Drum patches open with the saved skin. Changes of instrument need separate voices.
+
+## Wood and metal percussion
+
+**Agreed.** Four Acoustic modules use the kit's Gate, Velocity, one-shot
+Attack and Decay, stereo Out, Level, Pan, Variation, Seed and envelope
+face. Each samples Tune in Hz and Hardness at the strike. Each Tune
+covers an octave either side of its starting value. Hardness runs from
+0 to 100%, starting at 50%. Harder contact excites higher modes.
+
+| Module | Short name | Tune (Hz) | Decay (s) | Playing control |
+|---|---|---:|---:|---|
+| Agogô | agogo | 1047 | 0.8 | Bell chooses Low or High. Low starts selected. Tune sets the low bell. The high bell follows at 1486/1047 times that pitch. |
+| Cowbell | cowbell | 460 | 0.5 | Mute runs from open at 0% to a stopped hit at 100%. It starts open. |
+| Claves | claves | 2000 | 0.35 | Pair selects I or II. I starts selected. Tune sets the main tone of I. II sounds higher at 2352/2000 times that pitch. |
+| Woodblock | woodblock | 1390 | 0.35 | Position moves from edge to centre. It starts halfway. |
+
+A cable can change Bell, Pair or Position between strokes. Each agogô
+bell has its own ringing modes and envelope. Striking one leaves the
+other free to ring. Claves plays one pair at a time. On Cowbell,
+Mute changes the balance of the next hit and can stop a ringing note.
+Opening Mute again cannot bring back the energy lost. On Woodblock
+a centre hit brings out the hollow low tone.
+
+A short mallet pulse drives eight main modes per body. High and
+Cowbell add two pairs of modes whose responses start in opposition.
+As the faster one dies away, its partner becomes audible. A strong
+hit excites less of this late ring on High. Mute reduces it on Cowbell. The modes
+follow OpenStax, University Physics I, §15.5 (2016). A harder strike
+shortens the pulse. Each body has its own frequencies and decay times
+fitted to VCSL strikes (2027). On wood, the high agogô and a stopped
+cowbell, seeded noise also drives two broad resonances, one in the
+body and one at the contact. On the sticks and bells, a brief tap
+sits over a quieter, longer texture. This follows the tonal and noise model of Serra and Smith
+(1990). The one-shot shapes the complete hit.
+
+The [comparison with recordings](../research/2027-01-02-wood-and-metal.md)
+gives the mode frequencies and explains the limits of these fits.
 
 ## Skins
 

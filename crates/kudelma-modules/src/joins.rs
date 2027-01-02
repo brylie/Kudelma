@@ -28,6 +28,7 @@ macro_rules! marks {
 /// Every module with marks, in name order. A new module adds its own line.
 pub static JOINS: &[JoinMarks] = &[
     // keep-sorted start
+    marks!(acoustic::AGOGO, in: ["gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::ALTO_SAX, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::BALAFON, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::BARITONE_SAX, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
@@ -41,6 +42,8 @@ pub static JOINS: &[JoinMarks] = &[
     marks!(acoustic::CELLO, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::CLAP, in: ["gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::CLARINET, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
+    marks!(acoustic::CLAVES, in: ["gate" => NoteGate, "velocity" => NoteVelocity], out: []),
+    marks!(acoustic::COWBELL, in: ["gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::CRASH, in: ["gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::CYMBAL, in: ["gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::DJEMBE, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
@@ -87,6 +90,7 @@ pub static JOINS: &[JoinMarks] = &[
     marks!(acoustic::VIOLA, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::VIOLA_DA_GAMBA, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::VIOLIN, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
+    marks!(acoustic::WOODBLOCK, in: ["gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::XYLOPHONE, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(chaos::CHAOTIC_SOURCE, in: ["pitch" => NotePitch], out: ["out" => MainSound]),
     marks!(dynamics::DYNAMICS, in: ["in" => MainSound], out: []),

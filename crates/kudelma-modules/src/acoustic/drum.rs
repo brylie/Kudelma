@@ -1,4 +1,4 @@
-//! Separate drum voices (MT-ACOUS-07 and MT-ACOUS-13). Each ringing
+//! Separate drum voices (MT-ACOUS-01, MT-ACOUS-07 and MT-ACOUS-13). Each ringing
 //! body has its own one-shot, including the two heads of a pair.
 
 use super::hand::{Hand, Stroke};
@@ -11,12 +11,12 @@ use kudelma_core::{
     FaceDraw, FaceKind, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
     PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, output_index, param_index,
 };
-use kudelma_dsp::{blend, clap, cymbals, envelope, skins};
+use kudelma_dsp::{blend, clap, cymbals, envelope, percussion, skins};
 
 mod panels;
 pub use panels::*;
 mod bodies;
-use bodies::{Head, Plate};
+use bodies::{Head, Plate, Struck};
 
 /// Shared prefix of the controls in every panel.
 const TUNE: usize = param_index!(KICK, "tune");
@@ -33,6 +33,10 @@ trait Body: Copy + Send + 'static {
     /// An optional switched input in addition to Gate and Velocity.
     fn control(&self) -> Option<usize> {
         None
+    }
+    /// Which of two independent bodies the next stroke reaches.
+    fn second(&self, _p: &[f32]) -> bool {
+        false
     }
     /// Start a fresh noise stream while ringing.
     fn reseed(&mut self, seed: u32);
@@ -226,11 +230,7 @@ impl<B: Body, const N: usize, const H: usize> Module for Player<B, N, H> {
             }
             let trigger = self.gate.rising(gate[i]) && strength(velocity[i]) > 0.0;
             let hit = trigger.then(|| {
-                self.last = if H == 2 && p[param_index!(BONGO, "stroke")].round() >= 2.0 {
-                    1
-                } else {
-                    0
-                };
+                self.last = usize::from(H == 2 && self.bodies[0].second(&p));
                 self.hand.stroke(
                     p[VARIATION],
                     Stroke {

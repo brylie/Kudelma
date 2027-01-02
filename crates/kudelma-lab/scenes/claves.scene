@@ -1,0 +1,27 @@
+# Same key and velocity ladder, both touches. Then modulate the strike.
+instrument = claves
+seconds = 8
+pair = I
+note = 0.0 0.15 2000 0.35
+note = 0.3125 0.15 2000 0.67
+note = 0.625 0.15 2000 1
+note = 0.9375 0.15 2000 0.6
+note = 1.25 0.15 2000 1
+note = 1.5625 0.15 2000 0.4
+instrument = claves
+pair = II
+note = 2.5 0.15 2000 0.35
+note = 2.8125 0.15 2000 0.67
+note = 3.125 0.15 2000 1
+note = 3.4375 0.15 2000 0.6
+note = 3.75 0.15 2000 1
+note = 4.0625 0.15 2000 0.4
+instrument = claves
+lfo = pair 1.4 1
+random = hardness 6 0.45
+note = 5.0 0.15 2000 0.35
+note = 5.3125 0.15 2000 0.67
+note = 5.625 0.15 2000 1
+note = 5.9375 0.15 2000 0.6
+note = 6.25 0.15 2000 1
+note = 6.5625 0.15 2000 0.4

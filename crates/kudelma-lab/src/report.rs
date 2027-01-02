@@ -196,15 +196,16 @@ fn pitch_of(entry: &Entry, sound: &[f32], rate: f64, hz: f32, span: f64) -> Opti
     let from = if entry.struck { 0.05 } else { 1.2 };
     let part = |seconds: f64| ((seconds * rate) as usize).min(sound.len());
     let wanted = f64::from(hz);
+    let partial = |ratio: f64| {
+        let window = &sound[part(from)..part(from + PARTIAL_SECONDS)];
+        tone::partial_near(window, rate, wanted * ratio, 100.0).map(|found| found / ratio)
+    };
     match entry.tuned {
         Tuned::Repeats => {
             tone::pitch(&sound[part(from)..part(from + 0.2)], rate, wanted / span, wanted * span).map(|found| found.hz)
         }
-        Tuned::Partial(ratio) => {
-            let ratio = f64::from(ratio);
-            let window = &sound[part(from)..part(from + PARTIAL_SECONDS)];
-            tone::partial_near(window, rate, wanted * ratio, 100.0).map(|found| found / ratio)
-        }
+        Tuned::Partial(ratio) => partial(f64::from(ratio)),
+        Tuned::Pair(..) => partial(1.0),
         Tuned::Falls(after) | Tuned::Muted(after, _) => {
             let from = f64::from(after);
             let window = &sound[part(from)..part(from + PARTIAL_SECONDS)];
@@ -335,6 +336,12 @@ pub fn sweep(index: usize, control: usize, hz: f32, steps: usize, rate: f32) -> 
         let mut scene = Scene::of_one_note(index, hz, seconds, seconds);
         scene.controls[control] = value;
         let samples = Player::of_scene(scene, rate).play(seconds);
+        // The player still receives the low tuning. Measure the bell or
+        // stick pair selected for this row.
+        let hz = match entry.tuned {
+            Tuned::Pair(id, ratio) if control_.id == id && value == 1.0 => hz * ratio,
+            _ => hz,
+        };
         let (rate, wanted) = (f64::from(rate), f64::from(hz));
         let from = if entry.struck { 0.05 } else { 1.2 };
         let from = (from * rate) as usize;

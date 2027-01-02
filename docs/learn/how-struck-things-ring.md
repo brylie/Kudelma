@@ -50,6 +50,18 @@ Strike a bass drum and wait. Its low note can carry on for several seconds. The 
 
 Try **Ring** at 3 for a long tail. While the drum rings, turn up **Damp**. A hand takes energy out of the skin. Lifting it again lets what is left ring on. Leave Damp halfway up for the next stroke. The lowest mode can barely move, so a shorter thump near twice its frequency stands out.
 
+## A rising tone in a fading note
+
+Play the high bell on [Agogô](../modules/core.acoustic.agogo.md) at a third of full **Velocity**. Listen for a high ringing tone that comes forward as the lower note fades. Two motions at the same frequency start by working against each other. One fades faster, so for a moment you hear more as the two cancel less. Play at full strength and compare.
+
+## Where the stick lands
+
+Try [Woodblock](../modules/core.acoustic.woodblock.md) with **Variation** at zero. The two strongest vibrations start in opposite directions. As one moves a little faster, they start to add together. Listen for a hollow swell just after contact. Move **Position** towards the edge. The stick now puts more energy into the high, short tones.
+
+On [Claves](../modules/core.acoustic.claves.md) the contact itself makes a short noise. Listen for it around the clear note. The stick and the wood underneath pick out broad bands of that noise. They fade while the narrower ringing tones are still sounding. Try both pairs with the same rhythm.
+
+On [Cowbell](../modules/core.acoustic.cowbell.md), hold **Mute** up before a hit. The low tones hardly start and you hear the bright tap of the stick. Raise Mute after a hit instead. The hand takes energy out of the ringing bell. Lifting the hand again leaves only the energy still in the bell.
+
 ## Many small hits
 
 A maraca holds hundreds of seeds. Nobody needs to follow each one. Together they hold some energy, which the hand puts in and which dies away. Each hit comes at a random moment, and is as strong as the energy that is left. Each hit wakes the shell's few short modes. Many of them in a second make the rush that we hear.

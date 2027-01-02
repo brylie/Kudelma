@@ -9,6 +9,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Additive](core.osc.additive.md) | `core.osc.additive` | A tone made of up to 64 sine partials. Draw how loud each one is, and shape them all with Slope, Balance, Stretch, and Drift. |
+| [Agogô](core.acoustic.agogo.md) | `core.acoustic.agogo` | Two joined metal bells. Strike either one while the other rings. |
 | [Alto Saxophone](core.acoustic.alto-sax.md) | `core.acoustic.alto-sax` | An E flat alto saxophone. Cushion the reed to let air through as the upper harmonics soften. |
 | [Balafon](core.acoustic.balafon.md) | `core.acoustic.balafon` | Wooden keys over gourds. Choose a mallet to change the attack and the short buzz behind it. |
 | [Baritone Saxophone](core.acoustic.baritone-sax.md) | `core.acoustic.baritone-sax` | An E flat baritone saxophone with a low A key. Open the reed for a broader low note and bring in vibrato with the jaw. |
@@ -22,7 +23,9 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Chaotic Source](core.osc.chaotic.md) | `core.osc.chaotic` | A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wandering wave. Chaos takes it from steady, through lower octaves, into noise. |
 | [Clap](core.acoustic.clap.md) | `core.acoustic.clap` | A palm impact or a group of hands landing a little apart. |
 | [Clarinet](core.acoustic.clarinet.md) | `core.acoustic.clarinet` | A B flat clarinet, from a clear low register to a bright upper one. A firm attack lifts the odd harmonics and too much pressure shuts the reed. |
+| [Claves](core.acoustic.claves.md) | `core.acoustic.claves` | Two wooden sticks. Choose a pair with two close tones or a higher, clearer note. |
 | [Concert Bass Drum](core.acoustic.bass-drum.md) | `core.acoustic.bass-drum` | A wide concert drum with a deep, lingering rumble. |
+| [Cowbell](core.acoustic.cowbell.md) | `core.acoustic.cowbell` | A stick strikes a metal bell. Press a hand against the bell to stop it. |
 | [Crash](core.acoustic.crash.md) | `core.acoustic.crash` | A light cymbal with a broad, noisy edge stroke. |
 | [Cymbal](core.acoustic.cymbal.md) | `core.acoustic.cymbal` | Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal opens and closes. |
 | [Djembe](core.acoustic.djembe.md) | `core.acoustic.djembe` | A goblet drum with a deep centre bass, a ringing tone and a bright slap. |
@@ -74,6 +77,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Viola da Gamba](core.acoustic.viola-da-gamba.md) | `core.acoustic.viola-da-gamba` | A bass viol with gut strings. Play a bowed line or pluck each note. |
 | [Violin](core.acoustic.violin.md) | `core.acoustic.violin` | A high solo string. Draw the bow near the bridge for a bright edge. |
 | [Wavetable](core.osc.wavetable.md) | `core.osc.wavetable` | Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase Generator in front of it restarts it. |
+| [Woodblock](core.acoustic.woodblock.md) | `core.acoustic.woodblock` | A hollow wooden block. Strike nearer the edge to bring out the click. |
 | [Xylophone](core.acoustic.xylophone.md) | `core.acoustic.xylophone` | Short wooden bars with a bright attack and a quick decay. |
 
 ## Filters and effects

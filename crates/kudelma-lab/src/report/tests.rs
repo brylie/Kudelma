@@ -229,3 +229,34 @@ fn rates_are_compared() {
     let other = at_rate(modal, 96_000.0);
     assert!(other.band.abs() < 1.0 && other.cents.unwrap().abs() < 1.0, "{other:?}");
 }
+
+/// Swapping bodies transposes the pitch target as well as the sound.
+#[test]
+fn the_sweep_follows_both_members_of_a_pair() {
+    for (id, selector, low, high) in [("agogo", "bell", 1047.0, 1486.0), ("claves", "pair", 2000.0, 2352.0)] {
+        let index = find(id).unwrap();
+        let control = catalogue()[index]
+            .controls
+            .iter()
+            .position(|c| c.id == selector)
+            .unwrap();
+        let text = sweep(index, control, low, 2, RATE);
+        for (row, target) in text.lines().skip(2).zip([low, high]) {
+            let mut cells = row.split_whitespace().skip(1);
+            let pitch = cells.next().unwrap().parse::<f32>().unwrap();
+            let cents = cells.next().unwrap().parse::<f32>().unwrap();
+            assert!((pitch - target).abs() < 1.0 && cents.abs() < 1.0, "{row}");
+        }
+    }
+}
+
+/// Lab notes can fall well below the panel tuning range. A low
+/// transposition must leave headroom for the short stick noise.
+#[test]
+fn percussion_keeps_headroom_down_to_bass_notes() {
+    for id in ["agogo", "cowbell", "claves", "woodblock"] {
+        let run = random(find(id).unwrap(), RANDOM_SECONDS);
+        assert_eq!(run.not_finite, 0, "{id}");
+        assert_eq!(run.limited, 0, "{id}");
+    }
+}

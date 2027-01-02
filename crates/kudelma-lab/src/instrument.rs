@@ -1,6 +1,6 @@
 //! What the lab can play: one small interface, and the list of instruments.
 
-use crate::{bowed, cymbals, modal, piano, shaken, skins, solids, wind};
+use crate::{bowed, cymbals, modal, percussion, piano, shaken, skins, solids, wind};
 
 /// How a control's value moves along its slider.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -155,6 +155,9 @@ pub enum Tuned {
     /// drum's other partials are not its harmonics, so the sound as a whole
     /// repeats at no pitch.
     Partial(f32),
+    /// The named selector chooses a second body. Its pitch is this many
+    /// times the first body's pitch. Each has a single pitch partial.
+    Pair(&'static str, f32),
     /// One partial carries the pitch, as with [`Partial`](Self::Partial) at 1,
     /// and a hard blow makes it start sharp. The pitch is read this many
     /// seconds after the blow, when it has come down.
@@ -224,7 +227,7 @@ impl Entry {
 /// Every instrument, in the order of the page's list.
 #[must_use]
 pub fn catalogue() -> &'static [Entry] {
-    const ALL: [Entry; 60] = [
+    const ALL: [Entry; 64] = [
         bowed::VIOLIN_ENTRY,
         bowed::VIOLA_ENTRY,
         bowed::CELLO_ENTRY,
@@ -270,6 +273,10 @@ pub fn catalogue() -> &'static [Entry] {
         solids::HAND_CHIMES_ENTRY,
         solids::TUBULAR_GLOCKENSPIEL_ENTRY,
         solids::BALAFON_ENTRY,
+        percussion::AGOGO,
+        percussion::COWBELL,
+        percussion::CLAVES,
+        percussion::WOODBLOCK,
         piano::GRAND,
         piano::UPRIGHT,
         skins::TIMPANI_ENTRY,

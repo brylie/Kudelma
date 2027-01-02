@@ -32,6 +32,11 @@ const STROKE_RINGS: &str = "A huge gate is a real rising edge, so it really stri
 const CONTACT_RINGS: &str = "A huge velocity makes a full stroke. The head and the lower band of the hand or \
                               mallet contact still sound at the end of the settling time.";
 
+/// Both agogô bells last beyond the settling time. Compare every
+/// sample with a full hit in `an_extreme_agogo_stroke_is_a_normal_full_hit`.
+const BELL_RINGS: &str = "A large gate triggers a stroke and a large velocity gives full force. The selected \
+                          bell still rings a quarter second later.";
+
 /// Why a huge gate, velocity, or pedal leaves a cymbal ringing.
 const PLATES_RING: &str = "A huge gate is a real rising edge and a huge velocity a full stroke, so the stick really \
                            strikes, and a huge pedal is held to closed, so the plates really clap. The plates ring \
@@ -137,6 +142,8 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(acoustic::BONGO, "gate"), STROKE_RINGS),
     (input!(acoustic::DJEMBE, "gate"), STROKE_RINGS),
     (input!(acoustic::TABLA, "gate"), STROKE_RINGS),
+    (input!(acoustic::AGOGO, "gate"), BELL_RINGS),
+    (input!(acoustic::AGOGO, "velocity"), BELL_RINGS),
     (input!(acoustic::HAT, "gate"), PLATES_RING),
     (input!(acoustic::HAT, "velocity"), PLATES_RING),
     (input!(acoustic::CRASH, "gate"), PLATES_RING),
@@ -284,6 +291,7 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     strike_run!(TABLA, Default, STROKE_RINGS, "stroke", 0.0),
     strike_run!(TABLA, Default, STROKE_RINGS, "stroke", 1.0),
     strike_run!(TABLA, Default, STROKE_RINGS, "stroke", 2.0),
+    strike_run!(AGOGO, Any, BELL_RINGS),
     strike_run!(HAT, Busy, PLATES_RING),
     strike_run!(CRASH, Any, PLATES_RING),
     strike_run!(RIDE, Any, PLATES_RING),

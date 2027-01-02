@@ -378,10 +378,18 @@ fn strokes(
     out
 }
 
+/// Every panel with the shared one-shot and level controls.
+fn kit() -> impl Iterator<Item = &'static ModuleDescriptor> {
+    HEADS
+        .iter()
+        .copied()
+        .chain([&CLAP, &HAT, &CRASH, &RIDE, &AGOGO, &COWBELL, &CLAVES, &WOODBLOCK])
+}
+
 /// The same three knobs work on every hit, including delayed hand contacts.
 #[test]
 fn the_one_shot_cuts_the_whole_stroke() {
-    for &d in HEADS.iter().chain([&CLAP, &HAT, &CRASH, &RIDE].iter()) {
+    for d in kit() {
         let full = render(d, &[], None);
         let short = render(d, &[(DECAY, 0.03)], None);
         let slow = render(d, &[(ATTACK, 0.05)], None);
@@ -400,7 +408,7 @@ fn the_one_shot_cuts_the_whole_stroke() {
 #[test]
 fn a_soft_retrigger_keeps_the_old_hit_faded() {
     let peak = |x: &[f32]| x.iter().map(|v| v.abs()).fold(0.0_f32, f32::max);
-    for &d in HEADS.iter().chain([&CLAP, &HAT, &CRASH, &RIDE].iter()) {
+    for d in kit() {
         for attack in [0.0, 0.01] {
             let params = [(ATTACK, attack), (DECAY, 0.3), (VARIATION, 0.0)];
             // The noise stream continues between hits. Measure several
@@ -443,7 +451,7 @@ fn a_soft_retrigger_keeps_the_old_hit_faded() {
 #[test]
 fn level_has_six_decibels_above_unity() {
     use kudelma_dsp::decibels::db_to_gain;
-    for &d in HEADS.iter().chain([&CLAP, &HAT, &CRASH, &RIDE].iter()) {
+    for d in kit() {
         let level = d.params[LEVEL];
         assert_eq!(level.default, 1.0);
         assert_eq!(level.max, db_to_gain(6.0));
@@ -537,5 +545,115 @@ fn open_bongos_keep_their_body() {
         );
         let lost = 20.0 * (size(&sound[..480]) / size(&sound[7200..])).log10();
         assert!((16.0..32.0).contains(&lost), "{stroke}: {lost} dB");
+    }
+}
+
+/// Play two strokes 50 ms apart. Change the assigned control while the
+/// first note rings to check which part of the sound can move.
+fn assigned(d: &ModuleDescriptor, index: usize, first: f32, next: f32, strengths: [f32; 2]) -> Vec<f32> {
+    let mut voice = playing::make(d, &[(VARIATION, 0.0)]);
+    let mut out = vec![0.0; 12000];
+    let mut gate = held(1, out.len());
+    gate[2400] = 1.0;
+    let mut velocity = vec![strengths[0]; out.len()];
+    velocity[2400..].fill(strengths[1]);
+    let mut cable = vec![first; out.len()];
+    cable[800..].fill(next);
+    kudelma_core::testing::run_assigned(
+        &mut *voice,
+        playing::RATE,
+        &[&gate, &velocity],
+        &[true; 2],
+        &mut [&mut out],
+        &[(index, &cable)],
+    );
+    out
+}
+
+/// The low bell carries on through a high stroke, with its own decay.
+#[test]
+fn the_two_bells_add_up_in_either_order() {
+    let bell = param_index!(AGOGO, "bell");
+    for (a, b) in [(0.0, 1.0), (1.0, 0.0)] {
+        let one = assigned(&AGOGO, bell, a, b, [1.0, 0.0]);
+        let two = assigned(&AGOGO, bell, a, b, [0.0, 0.8]);
+        let both = assigned(&AGOGO, bell, a, b, [1.0, 0.8]);
+        assert!(size(&one[2400..]) > 0.001 && size(&two[2400..]) > 0.001);
+        assert!(
+            one.iter()
+                .zip(two)
+                .zip(both)
+                .all(|((&x, y), z)| (x + y - z).abs() < 1e-6)
+        );
+    }
+}
+
+/// A moving hand can stop the cowbell. Changing the beater, pair or
+/// strike point only affects the next stroke.
+#[test]
+fn pressure_is_live_but_the_next_hit_waits_for_a_gate() {
+    for (d, index) in [
+        (&CLAVES, param_index!(CLAVES, "pair")),
+        (&WOODBLOCK, param_index!(WOODBLOCK, "position")),
+        (&COWBELL, param_index!(COWBELL, "hardness")),
+        (&AGOGO, param_index!(AGOGO, "bell")),
+    ] {
+        let fixed = assigned(d, index, 0.0, 0.0, [1.0; 2]);
+        let moved = assigned(d, index, 0.0, 1.0, [1.0; 2]);
+        assert_eq!(&fixed[..2400], &moved[..2400]);
+        assert_ne!(fixed, moved);
+    }
+    let mute = param_index!(COWBELL, "mute");
+    let open = assigned(&COWBELL, mute, 0.0, 0.0, [1.0, 0.0]);
+    let stopped = assigned(&COWBELL, mute, 0.0, 1.0, [1.0, 0.0]);
+    let closed = assigned(&COWBELL, mute, 1.0, 1.0, [1.0, 0.0]);
+    assert!(size(&stopped[7200..]) < 0.3 * size(&open[7200..]));
+    assert!(brightness(&closed) > 2.0 * brightness(&open));
+}
+
+/// A schedule swap mid-contact preserves the hand, resonators and
+/// envelope. A new copy with the same number of knobs is not enough.
+#[test]
+fn percussion_survives_a_swap_and_block_size_change() {
+    let mut gate = held(12, 4096);
+    gate[2000] = 1.0;
+    let velocity = vec![0.9; gate.len()];
+    let inputs = [&gate[..], &velocity[..]];
+    for d in [&AGOGO, &COWBELL, &CLAVES, &WOODBLOCK] {
+        let mut a = playing::make(d, &[]);
+        let whole = play(&mut *a, 127, &inputs, 1);
+        a.reset();
+        let mut first = play(&mut *a, 1, &inputs.map(|x| &x[..3]), 1);
+        let mut b = playing::make(d, &[]);
+        assert!(b.copy_state_from(&*a));
+        first.extend(play(&mut *b, 64, &inputs.map(|x| &x[3..]), 1));
+        assert_eq!(whole, first);
+    }
+    assert!(!playing::make(&CLAVES, &[]).copy_state_from(&*playing::make(&WOODBLOCK, &[])));
+}
+
+/// Both bells ring past the recovery check. Even then the entire waveform
+/// must equal an ordinary stroke at the input limits, including a retrigger.
+#[test]
+fn an_extreme_agogo_stroke_is_a_normal_full_hit() {
+    use kudelma_test::{EXTREME_FRAMES, EXTREME_RENDER, EXTREME_SETTLE, EXTREME_START};
+
+    let end = EXTREME_START + EXTREME_FRAMES;
+    for bell in [0.0, 1.0] {
+        let strike = |gate: f32, velocity: f32| {
+            let mut voice = playing::make(&AGOGO, &[(param_index!(AGOGO, "bell"), bell)]);
+            let mut gates = vec![0.0; EXTREME_RENDER];
+            gates[EXTREME_START..end].fill(gate);
+            gates[EXTREME_RENDER / 2] = 1.0;
+            let mut strengths = vec![0.6; EXTREME_RENDER];
+            strengths[EXTREME_START..end].fill(velocity);
+            play(&mut *voice, 127, &[&gates, &strengths], 1)
+        };
+        let full = strike(1.0, 1.0);
+        assert!(size(&full[end + EXTREME_SETTLE..EXTREME_RENDER / 2]) > 0.0);
+        assert_eq!(strike(f32::MAX, f32::MAX), full);
+        assert_eq!(strike(1.0, f32::MAX), full);
+        assert_eq!(strike(f32::MAX, 1.0), full);
+        assert_eq!(strike(f32::MAX, f32::MIN), strike(1.0, 0.0));
     }
 }

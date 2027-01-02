@@ -28,6 +28,10 @@ pub(super) static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &acoustic::BONGO,
     &acoustic::TABLA,
     &acoustic::CLAP,
+    &acoustic::AGOGO,
+    &acoustic::COWBELL,
+    &acoustic::CLAVES,
+    &acoustic::WOODBLOCK,
     &acoustic::HAT,
     &acoustic::CRASH,
     &acoustic::RIDE,
@@ -263,6 +267,10 @@ stroke!(kit_djembe, DJEMBE, "kit_djembe");
 stroke!(kit_bongo, BONGO, "kit_bongo");
 stroke!(kit_tabla, TABLA, "kit_tabla");
 stroke!(kit_clap, CLAP, "kit_clap");
+stroke!(kit_agogo, AGOGO, "kit_agogo");
+stroke!(kit_cowbell, COWBELL, "kit_cowbell");
+stroke!(kit_claves, CLAVES, "kit_claves");
+stroke!(kit_woodblock, WOODBLOCK, "kit_woodblock");
 stroke!(kit_hat, HAT, "kit_hat");
 stroke!(kit_crash, CRASH, "kit_crash");
 stroke!(kit_ride, RIDE, "kit_ride");

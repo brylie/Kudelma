@@ -15,6 +15,7 @@ pub mod instrument;
 pub mod modal;
 #[cfg(feature = "tools")]
 pub mod page;
+pub mod percussion;
 pub mod piano;
 #[cfg(feature = "tools")]
 pub mod picture;
