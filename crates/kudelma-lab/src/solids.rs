@@ -1,5 +1,4 @@
-//! The struck and plucked solids of `kudelma-dsp`, in the lab: marimba, xylophone,
-//! vibraphone, glockenspiel, tubular bells, singing bowl, kalimba, and celesta.
+//! The struck and plucked solids of `kudelma-dsp` in the lab.
 
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use kudelma_dsp::solids::{self, Instrument as Solid, Settings};
@@ -151,6 +150,49 @@ pub const CELESTA_ENTRY: Entry = entry!(
     "Modal synthesis (J. M. Adrien, 1991) with the partials of a measured steel bar: C. Gough, Springer Handbook of Acoustics, 2007, ch. 15"
 );
 
+const HAND_CHIMES_CONTROLS: [Control; 3] = controls();
+const BALAFON_CONTROLS: [Control; 5] = {
+    let [a, b, c] = controls();
+    let mallet = Control {
+        default: 1.0,
+        ..Control::choice("mallet", "Mallet", &["Soft", "Rubber", "Hard"])
+    };
+    [a, b, c, PLACE, mallet]
+};
+
+/// A clapper excites a fork with a tube behind it.
+pub const HAND_CHIMES_ENTRY: Entry = entry!(
+    "hand-chimes",
+    "Hand Chimes",
+    [261.63, 440.0, 523.25, 1046.5, 2093.0],
+    HAND_CHIMES_CONTROLS,
+    Solid::HandChimes,
+    1.0,
+    "Fork and air resonance (JASA 93, 2382, 1993). Modal fit to VCSL Hand Chimes."
+);
+
+/// The pitched tubes span G6 through A7 in the recordings.
+pub const TUBULAR_GLOCKENSPIEL_ENTRY: Entry = entry!(
+    "tubular-glockenspiel",
+    "Tubular Glockenspiel",
+    [1567.98, 2093.0, 2637.02, 3135.96, 3520.0],
+    GLOCKENSPIEL_CONTROLS,
+    Solid::TubularGlockenspiel,
+    1.0,
+    "Transverse modes of a tube free at both ends (P. M. Morse, 1948). Modal fit to VCSL Tubular Glockenspiel."
+);
+
+/// The six keys in the recording set and three types of beater.
+pub const BALAFON_ENTRY: Entry = entry!(
+    "balafon",
+    "Balafon",
+    [277.18, 349.23, 523.25, 698.46, 1046.5, 1396.91],
+    BALAFON_CONTROLS,
+    Solid::Balafon,
+    1.0,
+    "Wooden bar and resonator (I. Bork, Applied Acoustics 46, 1995). Modal fit to VCSL Balafon."
+);
+
 /// One solid, played by the lab.
 struct Played {
     solid: solids::Solid,
@@ -183,6 +225,10 @@ impl Instrument for Played {
         // What comes after the first three, as each has it.
         let rest = play.controls.get(3..).unwrap_or(&[]);
         match rest {
+            [place, mallet] if instrument == Solid::Balafon => {
+                self.settings.place = place / 50.0;
+                self.settings.hardness = solids::balafon_hardness(*mallet, self.settings.hardness);
+            }
             [beats] if instrument.beats() => self.settings.beats = *beats,
             [place, tube @ ..] => {
                 self.settings.place = place / 50.0;

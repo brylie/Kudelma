@@ -10,6 +10,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 |---|---|---|
 | [Additive](core.osc.additive.md) | `core.osc.additive` | A tone made of up to 64 sine partials. Draw how loud each one is, and shape them all with Slope, Balance, Stretch, and Drift. |
 | [Alto Saxophone](core.acoustic.alto-sax.md) | `core.acoustic.alto-sax` | An E flat alto saxophone. Cushion the reed to let air through as the upper harmonics soften. |
+| [Balafon](core.acoustic.balafon.md) | `core.acoustic.balafon` | Wooden keys over gourds. Choose a mallet to change the attack and the short buzz behind it. |
 | [Baritone Saxophone](core.acoustic.baritone-sax.md) | `core.acoustic.baritone-sax` | An E flat baritone saxophone with a low A key. Open the reed for a broader low note and bring in vibrato with the jaw. |
 | [Bars](core.acoustic.bars.md) | `core.acoustic.bars` | Struck bars and plucked tines, calculated as you play: marimba, xylophone, vibraphone, glockenspiel, celesta, and kalimba. |
 | [Bass Clarinet](core.acoustic.bass-clarinet.md) | `core.acoustic.bass-clarinet` | A bass clarinet with a long tube that takes time to fill. Low notes settle from slightly sharp and the third harmonic can lead. |
@@ -31,6 +32,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Flute](core.acoustic.flute.md) | `core.acoustic.flute` | A transverse flute. Aim a jet across the lip plate to change the balance of harmonics, then pulse the breath or rise an octave. |
 | [Frame Drum](core.acoustic.frame-drum.md) | `core.acoustic.frame-drum` | A single skin on an open frame, from a round centre hit to a bright edge. |
 | [Glockenspiel](core.acoustic.glockenspiel.md) | `core.acoustic.glockenspiel` | High steel bars with a short mallet click above the ringing note. |
+| [Hand Chimes](core.acoustic.hand-chimes.md) | `core.acoustic.hand-chimes` | A clapper strikes a fork. A tube carries the clear tone after the tap. |
 | [Hand Drum](core.acoustic.hand-drum.md) | `core.acoustic.hand-drum` | A hand on a goblet drum, with a low air tone under the skin. |
 | [Harp](core.acoustic.harp.md) | `core.acoustic.harp` | A concert harp with open strings. Notes ring on after the key rises. |
 | [Hat](core.acoustic.hat.md) | `core.acoustic.hat` | A hi-hat that closes on a ringing hit. Patch Open to play the pedal. |
@@ -66,6 +68,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Trumpet](core.acoustic.trumpet.md) | `core.acoustic.trumpet` | A B flat trumpet. Stop the first valve halfway to hear air through the piston, or change the mute on a held note. |
 | [Tuba](core.acoustic.tuba.md) | `core.acoustic.tuba` | A contrabass tuba in C. Slur down to the pedal or combine the fourth and long fifth valves in the low register. |
 | [Tubular Bells](core.acoustic.tubular-bells.md) | `core.acoustic.tubular-bells` | Hanging tubes struck near the top. Pairs of close tones beat as the note fades. |
+| [Tubular Glockenspiel](core.acoustic.tubular-glockenspiel.md) | `core.acoustic.tubular-glockenspiel` | Short metal tubes. A mallet excites a high note and a brief spray of upper tones. |
 | [Vibraphone](core.acoustic.vibraphone.md) | `core.acoustic.vibraphone` | Metal bars over tubes. A motor opens and closes the tubes while the bars ring. |
 | [Viola](core.acoustic.viola.md) | `core.acoustic.viola` | A lower solo string with a dark middle register. Ease the bow into a long note. |
 | [Viola da Gamba](core.acoustic.viola-da-gamba.md) | `core.acoustic.viola-da-gamba` | A bass viol with gut strings. Play a bowed line or pluck each note. |

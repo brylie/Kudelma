@@ -12,6 +12,9 @@ pub(super) static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &acoustic::VIBRAPHONE,
     &acoustic::GLOCKENSPIEL,
     &acoustic::TUBULAR_BELLS,
+    &acoustic::HAND_CHIMES,
+    &acoustic::TUBULAR_GLOCKENSPIEL,
+    &acoustic::BALAFON,
     &acoustic::CYMBAL,
     &acoustic::KICK,
     &acoustic::SNARE,
@@ -241,6 +244,13 @@ stroke!(solo_xylophone, XYLOPHONE, "solo_xylophone");
 stroke!(solo_vibraphone, VIBRAPHONE, "solo_vibraphone");
 stroke!(solo_glockenspiel, GLOCKENSPIEL, "solo_glockenspiel");
 stroke!(solo_tubular_bells, TUBULAR_BELLS, "solo_tubular_bells");
+stroke!(solo_hand_chimes, HAND_CHIMES, "solo_hand_chimes");
+stroke!(
+    solo_tubular_glockenspiel,
+    TUBULAR_GLOCKENSPIEL,
+    "solo_tubular_glockenspiel"
+);
+stroke!(solo_balafon, BALAFON, "solo_balafon");
 stroke!(kit_kick, KICK, "kit_kick");
 stroke!(kit_snare, SNARE, "kit_snare");
 stroke!(kit_tom, TOM, "kit_tom");

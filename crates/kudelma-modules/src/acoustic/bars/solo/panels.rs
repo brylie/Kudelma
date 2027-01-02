@@ -1,4 +1,4 @@
-//! Panels and descriptors for the five mallet instruments.
+//! Panels and descriptors for the solo mallet instruments.
 
 use super::*;
 
@@ -131,11 +131,42 @@ static TUBE: FaceSpec = FaceSpec {
     },
 };
 
-/// The mallet row has a fixed order. The motor occupies the two free
-/// places beside the output level, pan and pedal.
+/// A hand chime's clapper strikes the tip of a fixed tine.
+static CHIME: FaceSpec = FaceSpec {
+    shows: &["hardness"],
+    draws: FaceDraw::Body {
+        shape: |_| BodyShape::Tine,
+        place: |_| 0.96,
+        glow: None,
+        swing: "swing",
+        rings: "rings",
+        rattle: None,
+        moves: None,
+        hardness: Some("hardness"),
+        words: |_| BodyWords::Time("Rings"),
+        tones: None,
+    },
+    ..TUBE
+};
+
+const BEATER: ParamSpec = ParamSpec {
+    name: "mallet",
+    label: "Mallet",
+    description: "The next beater. Hardness changes the contact within each choice.",
+    min: 0.0,
+    max: 2.0,
+    default: 1.0,
+    unit: "",
+    options: ParamOptions::DEFAULT,
+}
+.integer()
+.choices(&["Soft", "Rubber", "Hard"]);
+
+/// Keep the mallet choice beside the strike controls. On Balafon
+/// Ring and Damp use the two spaces beside Level and Pan instead.
 macro_rules! solo {
     ($id:ident, $kind:ident, $slug:literal, $name:literal, $description:literal,
-     $tune:expr, $colour:ident, $key:literal, $face:expr $(, $extra:expr, $widget:expr)*) => {
+     $tune:expr, [$($colour:ident, $key:literal)?], $face:expr $(, $extra:expr, $widget:expr)*) => {
         #[doc = $description]
         pub static $id: ModuleDescriptor = {
             const PARAMS: &[ParamSpec] = &[
@@ -144,7 +175,7 @@ macro_rules! solo {
                     description: "The mallet of the next strike. A harder mallet brings out high tones.",
                     ..BARS.params[param_index!(BARS, "hardness")]
                 },
-                $colour,
+                $($colour,)?
                 BARS.params[param_index!(BARS, "ring")],
                 BARS.params[param_index!(BARS, "damp")],
                 VOLUME,
@@ -153,6 +184,14 @@ macro_rules! solo {
                 OCTAVE,
                 $($extra),*
             ];
+            const RING: (u8, u8) = match Instrument::$kind {
+                Instrument::Balafon => (7, 9),
+                _ => (11, 6),
+            };
+            const DAMP: (u8, u8) = match Instrument::$kind {
+                Instrument::Balafon => (11, 9),
+                _ => (14, 6),
+            };
             ModuleDescriptor {
                 id: concat!("core.acoustic.", $slug),
                 version: 1,
@@ -164,15 +203,23 @@ macro_rules! solo {
                 outputs: &[OUTPUT],
                 params: PARAMS,
                 role: ModuleRole::Dsp(|config| {
-                    Box::new(Solo::<{ PARAMS.len() }>::new(&$id, Instrument::$kind, config.sample_rate))
+                    const CONTROLS: Controls = Controls {
+                        ring: param_index!($id, "ring"),
+                        damp: param_index!($id, "damp"),
+                        level: param_index!($id, "level"),
+                        pan: param_index!($id, "pan"),
+                        let_ring: param_index!($id, "let_ring"),
+                        octave: param_index!($id, "octave"),
+                    };
+                    Box::new(Solo::<{ PARAMS.len() }>::new(&$id, Instrument::$kind, config.sample_rate, &CONTROLS))
                 }),
                 panel: Panel::new(17, 12, &[
                     Widget::face(0, 0, 17, 6, $face),
                     Widget::knob(0, 6, "tune"),
                     Widget::knob(3, 6, "hardness"),
-                    Widget::knob(7, 6, $colour.name),
-                    Widget::knob(11, 6, "ring"),
-                    Widget::knob(14, 6, "damp"),
+                    $(Widget::knob(7, 6, $colour.name),)?
+                    Widget::knob(RING.0, RING.1, "ring"),
+                    Widget::knob(DAMP.0, DAMP.1, "damp"),
                     Widget::knob(0, 9, "level"),
                     Widget::knob(3, 9, "pan"),
                     Widget::toggle(14, 9, "let_ring"),
@@ -185,10 +232,7 @@ macro_rules! solo {
         };
         const _: () = {
             assert!(param_index!($id, "tune") == TUNE && param_index!($id, "hardness") == HARDNESS);
-            assert!(param_index!($id, "ring") == RING && param_index!($id, "damp") == DAMP);
-            assert!(param_index!($id, "level") == LEVEL && param_index!($id, "pan") == PAN);
-            assert!(param_index!($id, "let_ring") == LET_RING && param_index!($id, "octave") == SHIFT);
-            assert!(param_index!($id, $key) == POSITION && POSITION == BEATS);
+            $(assert!(param_index!($id, $key) == POSITION && POSITION == BEATS);)?
         };
     }
 }
@@ -200,8 +244,7 @@ solo!(
     "Marimba",
     "Wooden bars over open tubes. The mallet brings out the high modes of each arched bar.",
     tuning(65.41, 2093.0, 261.63),
-    PLACE,
-    "position",
+    [PLACE, "position"],
     &bar(|_| BodyShape::Struck(look(Instrument::Marimba, 1.0)))
 );
 solo!(
@@ -211,8 +254,7 @@ solo!(
     "Xylophone",
     "Short wooden bars with a bright attack and a quick decay.",
     tuning(349.23, 4186.0, 523.25),
-    PLACE,
-    "position",
+    [PLACE, "position"],
     &bar(|_| BodyShape::Struck(look(Instrument::Xylophone, 1.0)))
 );
 solo!(
@@ -222,8 +264,7 @@ solo!(
     "Vibraphone",
     "Metal bars over tubes. A motor opens and closes the tubes while the bars ring.",
     tuning(174.61, 1396.9, 261.63),
-    PLACE,
-    "position",
+    [PLACE, "position"],
     &bar(|p| BodyShape::Struck(look(Instrument::Vibraphone, 1.0 - 0.5 * p[DEPTH]))),
     MOTOR,
     Widget::knob(7, 9, "rate"),
@@ -237,8 +278,7 @@ solo!(
     "Glockenspiel",
     "High steel bars with a short mallet click above the ringing note.",
     tuning(783.99, 4186.0, 1046.5),
-    PLACE,
-    "position",
+    [PLACE, "position"],
     &bar(|_| BodyShape::Struck(look(Instrument::Glockenspiel, 1.0)))
 );
 solo!(
@@ -248,7 +288,39 @@ solo!(
     "Tubular Bells",
     "Hanging tubes struck near the top. Pairs of close tones beat as the note fades.",
     tuning(261.63, 698.46, 261.63),
-    PAIRS,
-    "beats",
+    [PAIRS, "beats"],
     &TUBE
+);
+
+solo!(
+    HAND_CHIMES,
+    HandChimes,
+    "hand-chimes",
+    "Hand Chimes",
+    "A clapper strikes a fork. A tube carries the clear tone after the tap.",
+    tuning(261.63, 2093.0, 523.25),
+    [],
+    &CHIME
+);
+solo!(
+    TUBULAR_GLOCKENSPIEL,
+    TubularGlockenspiel,
+    "tubular-glockenspiel",
+    "Tubular Glockenspiel",
+    "Short metal tubes. A mallet excites a high note and a brief spray of upper tones.",
+    tuning(1567.98, 3520.0, 2093.0),
+    [PLACE, "position"],
+    &bar(|_| BodyShape::Struck(look(Instrument::TubularGlockenspiel, 1.0)))
+);
+solo!(
+    BALAFON,
+    Balafon,
+    "balafon",
+    "Balafon",
+    "Wooden keys over gourds. Choose a mallet to change the attack and the short buzz behind it.",
+    tuning(277.18, 1396.91, 523.25),
+    [PLACE, "position"],
+    &bar(|_| BodyShape::Struck(look(Instrument::Balafon, 1.0))),
+    BEATER,
+    Widget::select(11, 6, "mallet").wide(6)
 );

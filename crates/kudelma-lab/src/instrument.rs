@@ -224,7 +224,7 @@ impl Entry {
 /// Every instrument, in the order of the page's list.
 #[must_use]
 pub fn catalogue() -> &'static [Entry] {
-    const ALL: [Entry; 57] = [
+    const ALL: [Entry; 60] = [
         bowed::VIOLIN_ENTRY,
         bowed::VIOLA_ENTRY,
         bowed::CELLO_ENTRY,
@@ -267,6 +267,9 @@ pub fn catalogue() -> &'static [Entry] {
         solids::SINGING_BOWL_ENTRY,
         solids::KALIMBA_ENTRY,
         solids::CELESTA_ENTRY,
+        solids::HAND_CHIMES_ENTRY,
+        solids::TUBULAR_GLOCKENSPIEL_ENTRY,
+        solids::BALAFON_ENTRY,
         piano::GRAND,
         piano::UPRIGHT,
         skins::TIMPANI_ENTRY,

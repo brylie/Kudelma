@@ -29,6 +29,7 @@ macro_rules! marks {
 pub static JOINS: &[JoinMarks] = &[
     // keep-sorted start
     marks!(acoustic::ALTO_SAX, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
+    marks!(acoustic::BALAFON, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::BARITONE_SAX, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::BARS, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::BASSOON, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
@@ -49,6 +50,7 @@ pub static JOINS: &[JoinMarks] = &[
     marks!(acoustic::FLUTE, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::FRAME_DRUM, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::GLOCKENSPIEL, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
+    marks!(acoustic::HAND_CHIMES, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::HAND_DRUM, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::HARP, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::HAT, in: ["gate" => NoteGate, "velocity" => NoteVelocity], out: []),
@@ -80,6 +82,7 @@ pub static JOINS: &[JoinMarks] = &[
     marks!(acoustic::TRUMPET, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::TUBA, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::TUBULAR_BELLS, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
+    marks!(acoustic::TUBULAR_GLOCKENSPIEL, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::VIBRAPHONE, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::VIOLA, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(acoustic::VIOLA_DA_GAMBA, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),

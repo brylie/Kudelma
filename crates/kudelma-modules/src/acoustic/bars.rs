@@ -59,6 +59,9 @@ fn arch(instrument: Instrument) -> u8 {
     // The bars of one instrument differ, and the picture shows one. The table
     // tunes the second mode of the marimba's low bars, and that of the
     // glockenspiel's top bar is close to a plain bar's.
+    if instrument == Instrument::TubularGlockenspiel {
+        return 0;
+    }
     let hz = if instrument == Instrument::Glockenspiel {
         4186.0
     } else {
@@ -84,6 +87,8 @@ fn look(instrument: Instrument, resonator: f32) -> StruckBar {
         Instrument::Marimba => (93, 20, true, tube(12, false)),
         Instrument::Xylophone => (65, 17, true, tube(8, false)),
         Instrument::Vibraphone => (81, 11, false, tube(9, true)),
+        Instrument::Balafon => (77, 21, true, UnderBar::Nothing),
+        Instrument::TubularGlockenspiel => (58, 15, false, UnderBar::Nothing),
         Instrument::Celesta => (46, 7, false, UnderBar::Box),
         _ => (52, 10, false, UnderBar::Nothing),
     };

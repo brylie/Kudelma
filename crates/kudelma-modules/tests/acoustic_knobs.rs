@@ -80,6 +80,9 @@ const BARS_AND_BELLS: Family = &[
     &acoustic::VIBRAPHONE,
     &acoustic::GLOCKENSPIEL,
     &acoustic::TUBULAR_BELLS,
+    &acoustic::HAND_CHIMES,
+    &acoustic::TUBULAR_GLOCKENSPIEL,
+    &acoustic::BALAFON,
 ];
 
 /// Plucked strings.

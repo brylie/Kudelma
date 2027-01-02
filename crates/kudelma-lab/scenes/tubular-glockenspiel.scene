@@ -1,0 +1,18 @@
+# The same six keys by hand and with modulation.
+instrument = tubular-glockenspiel
+seconds = 9.76
+note = 0.0 0.43 1567.98 0.35
+note = 0.48 0.43 2093 0.65
+note = 0.96 0.43 2349.32 0.95
+note = 1.44 0.43 3135.96 0.5
+note = 1.92 0.43 3520 0.75
+note = 2.4 0.43 2093 1
+instrument = tubular-glockenspiel
+lfo = hardness 0.6 0.4
+random = place 5 0.3
+note = 4.88 0.43 1567.98 0.35
+note = 5.36 0.43 2093 0.65
+note = 5.84 0.43 2349.32 0.95
+note = 6.32 0.43 3135.96 0.5
+note = 6.8 0.43 3520 0.75
+note = 7.28 0.43 2093 1
