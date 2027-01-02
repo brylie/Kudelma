@@ -7,8 +7,8 @@ use crate::common;
 use common::scenes::*;
 use common::*;
 use kudelma_core::{
-    EngineParts, KudelmaError, MidiControl, MidiEvent, MidiMappingOptions, MidiMode, ModuleId, SceneList, input,
-    output, output_index,
+    EngineParts, KudelmaError, MidiControl, MidiEncoding, MidiEvent, MidiMappingOptions, MidiMode, ModuleId, SceneList,
+    input, output, output_index,
 };
 
 /// A MIDI control for the mapped tests.
@@ -149,6 +149,30 @@ fn a_turned_control_leaves_the_change() {
         rig.ask(0);
         assert_eq!(rig.level_after(CHANGE + 128), 0.2);
     }
+}
+
+/// Host automation takes one control out of a scene change. The next
+/// relative MIDI step starts at the host value, even after the scene ends.
+#[test]
+fn host_automation_during_a_scene_sets_the_start_for_relative_midi() {
+    let mut rig = Rig::new();
+    let options = MidiMappingOptions {
+        mode: MidiMode::Relative(MidiEncoding::Offset64),
+        ..MidiMappingOptions::default()
+    };
+    let target = rig.target;
+    rig.parts.controller.map_midi_with(CC, target, LEVEL, options).unwrap();
+    rig.parts.controller.commit().unwrap();
+    let level = rig.parts.host_control(target, LEVEL).unwrap();
+    assert!(rig.parts.host_control(target, CHOICE).is_none());
+
+    rig.ask(1);
+    assert!((rig.level_after(CHANGE / 2) - 0.5).abs() < 0.01);
+    assert!(rig.parts.engine.set_host_control(&level, 0.25));
+    let [played, choice, _] = rig.play(CHANGE, 77);
+    assert!(played.iter().all(|&value| value == 0.25));
+    assert_eq!(choice.last(), Some(&1.0));
+    assert_eq!(rig.turn(65), 0.25 + 1.0 / 128.0);
 }
 
 /// Of two Scenes with one control, the one that started last has it. The other

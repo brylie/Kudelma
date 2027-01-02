@@ -204,7 +204,7 @@ fn host_clock_follows_seeks_and_remembers_local_edits() {
         time_signature: Some(TimeSignature::new(5, 8)),
     };
     engine.set_host_transport(Some(host));
-    let now = engine.transport.info(0);
+    let now = engine.transport_info();
     assert_eq!(now.tempo(), 90.);
     assert_eq!(now.quarters_per_bar(), 2.5);
     assert!(now.jumped());
@@ -213,7 +213,7 @@ fn host_clock_follows_seeks_and_remembers_local_edits() {
         position: Some(8.01 + 1e-10),
         ..host
     }));
-    let now = engine.transport.info(320);
+    let now = engine.transport_info();
     assert!(!now.jumped());
     assert_eq!(now.position(), 8.01);
     engine.apply_local_transport(TransportRequest {
@@ -223,18 +223,18 @@ fn host_clock_follows_seeks_and_remembers_local_edits() {
         reset: true,
         ..TransportRequest::default()
     });
-    let now = engine.transport.info(320);
+    let now = engine.transport_info();
     assert_eq!((now.position(), now.tempo(), now.quarters_per_bar()), (8.01, 90., 2.5));
     engine.set_host_transport(Some(HostTransport {
         playing: false,
         position: Some(-1.),
         ..host
     }));
-    let now = engine.transport.info(320);
+    let now = engine.transport_info();
     assert!(now.jumped() && !now.playing());
     assert_eq!(now.position_at(48000), -1.);
     engine.set_host_transport(None);
-    let now = engine.transport.info(320);
+    let now = engine.transport_info();
     assert!(now.playing());
     assert_eq!((now.position(), now.tempo(), now.quarters_per_bar()), (-1., 144., 3.));
 }
@@ -253,11 +253,11 @@ fn host_clock_can_supply_only_the_play_state() {
     parts.controller.set_running(true).unwrap();
     parts.controller.set_time_signature(TimeSignature::new(7, 8)).unwrap();
     parts.engine.process(&mut [0.; 50], &mut [0.; 50]);
-    let now = parts.engine.transport.info(50);
+    let now = parts.engine.transport_info();
     assert_eq!((now.position(), now.tempo(), now.quarters_per_bar()), (0., 96., 3.5));
     assert!(!now.playing());
     parts.engine.set_host_transport(None);
-    assert!(parts.engine.transport.info(50).playing());
+    assert!(parts.engine.transport_info().playing());
 }
 
 /// Releasing a busy input and resetting the host must leave no old MIDI
