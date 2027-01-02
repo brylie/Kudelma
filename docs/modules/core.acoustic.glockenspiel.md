@@ -61,7 +61,7 @@ Try a high melody. A hard blow adds a short cluster of bright tones above each n
 
 **Try this:** Raise **Hardness** and listen for the bright start. Raise **Damp** to shorten the steel ring.
 
-With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. Set **Voices** on MIDI Note above one to let different notes ring together.
+With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. MIDI Note starts in **Poly** mode, so different notes ring together.
 
 ## Example patch
 

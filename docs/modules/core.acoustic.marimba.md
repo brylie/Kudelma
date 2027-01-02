@@ -61,7 +61,7 @@ Hit the middle for a round note. Towards the end, more modes answer the same blo
 
 **Try this:** Move **Position** from the middle towards the end. Raise **Hardness** to hear more of the short upper tones.
 
-With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. Set **Voices** on MIDI Note above one to let different notes ring together.
+With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. MIDI Note starts in **Poly** mode, so different notes ring together.
 
 ## Example patch
 

@@ -65,7 +65,7 @@ The motor turns the vanes above the tubes. The low tone rises and falls against 
 
 **Try this:** Take **Depth** down to zero, then back up. Change **Rate** while a note rings and follow the pulses.
 
-With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. Set **Voices** on MIDI Note above one to let different notes ring together.
+With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. MIDI Note starts in **Poly** mode, so different notes ring together.
 
 ## Example patch
 

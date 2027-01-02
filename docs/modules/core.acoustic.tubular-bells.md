@@ -61,7 +61,7 @@ A mallet strikes near the top of a hanging tube. Pairs of close tones carry the 
 
 **Try this:** Listen for the slow pulse as the strike fades. Turn **Beats** down to zero, then up towards 2 Hz.
 
-With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. Set **Voices** on MIDI Note above one to let different notes ring together.
+With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. MIDI Note starts in **Poly** mode, so different notes ring together.
 
 ## Example patch
 

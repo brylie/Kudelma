@@ -61,7 +61,7 @@ The high bars speak quickly. Try a short, fast pattern with **Position** near th
 
 **Try this:** Lower **Hardness** on the short notes. Raise **Ring** to hear the pitch after the tap.
 
-With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. Set **Voices** on MIDI Note above one to let different notes ring together.
+With just a Gate cable, **Tune** chooses the note. For a keyboard, connect **Pitch**, **Gate** and **Velocity**. MIDI Note starts in **Poly** mode, so different notes ring together.
 
 ## Example patch
 
