@@ -77,10 +77,11 @@ using namespace kudelma;
         if (item.role == PanelRole::end) break;
         NSString *name = [NSString stringWithUTF8String:item.label];
         KPPlayerElement *element = i < _elements.count ? _elements[i] : nil;
-        if (!element || element.kind != item.role ||
+        if (!element || element.kind != item.role || element.listing != item.listing ||
             (item.role != PanelRole::text && ![element.accessibilityLabel isEqualToString:name])) {
             element = [KPPlayerElement new];
             element.ordinal = i;
+            element.listing = item.listing;
             element.accessibilityParent = self;
             element.accessibilityElement = YES;
         }

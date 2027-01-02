@@ -6,6 +6,7 @@
 /// Its weak accessibility parent is cleared when that happens.
 @interface KPPlayerElement : NSAccessibilityElement
 @property(nonatomic) uint32_t ordinal;
+@property(nonatomic) uint64_t listing;
 @property(nonatomic) PanelRole kind;
 - (void)update:(const PanelItem &)item name:(NSString *)name;
 @end
@@ -70,6 +71,8 @@
             [super setAccessibilityValue:@(item.value >= .5)];
             break;
         case PanelRole::pianoKey:
+            // The view observes this value to notify clients on both edges.
+            [super setAccessibilityValue:@(item.value != 0.)];
             self.accessibilityValueDescription = item.value ? @"Pressed" : nil;
             [[fallthrough]];
         case PanelRole::button:

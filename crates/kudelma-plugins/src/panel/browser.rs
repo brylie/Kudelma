@@ -81,6 +81,8 @@ pub(super) struct Browser {
     pub directory: PathBuf,
     pub entries: Vec<Entry>,
     pub first: usize,
+    /// Two pages can show different files with the same names at the same positions.
+    pub listing: u64,
     pub focus: usize,
     pub error: String,
     drawn: i32,
@@ -151,9 +153,16 @@ impl Browser {
     fn reset(&mut self) {
         self.entries.clear();
         self.error.clear();
-        self.first = 0;
+        self.show_page(0);
         self.focus = 0;
         self.drawn = 0;
+    }
+
+    /// Retire the previous rows on a scan, filter or page change.
+    /// Moving focus in the same list keeps its accessibility elements.
+    fn show_page(&mut self, first: usize) {
+        self.first = first;
+        self.listing = self.listing.wrapping_add(1).max(1);
     }
 
     /// Show folders first. The reader checks again when opening the selection.
@@ -292,7 +301,10 @@ impl Browser {
                     Key::Minimum => 0,
                     _ => last,
                 };
-                self.first = index / PAGE * PAGE;
+                let first = index / PAGE * PAGE;
+                if self.first != first {
+                    self.show_page(first);
+                }
                 self.focus = index % PAGE;
             }
         }
@@ -327,8 +339,8 @@ impl Browser {
                         self.directory = home();
                         self.scan();
                     }
-                    Back => self.first -= PAGE,
-                    Forward => self.first += PAGE,
+                    Back => self.show_page(self.first - PAGE),
+                    Forward => self.show_page(self.first + PAGE),
                     Close => self.open = false,
                 }
             }

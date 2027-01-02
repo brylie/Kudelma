@@ -241,23 +241,30 @@ void accessiblePlayer(Host &x, NSView *parent, const Chunk &initial) {
     x.flush(); x.verify(macro1);
     REQUIRE(x.getValue(macro1) == .28);
     auto note = find(@"C#4");
+    REQUIRE([note.accessibilityValue isEqual:@NO]);
     REQUIRE(find(@"A0") && find(@"C8") && [note accessibilityPerformPress]);
     REQUIRE(rms(play(x,{},3072,128,false),0,3072) > .0001);
     // AppKit can coalesce refreshes in an off-screen window. Observe the
     // held key before processing the timed release, even on a slow runner.
     auto pressed = [&] { return [note.accessibilityValueDescription isEqualToString:@"Pressed"]; };
     for (int i = 0; i < 24 && !pressed(); ++i) settle();
-    REQUIRE(pressed());
+    REQUIRE(pressed() && [note.accessibilityValue isEqual:@YES]);
     for (int i = 0; i < 24 && pressed(); ++i) {
         settle();
         play(x,{},128,128,false);
     }
     REQUIRE(note.accessibilityParent == view && !note.accessibilityValueDescription);
+    REQUIRE([note.accessibilityValue isEqual:@NO]);
     REQUIRE([find(@"Library") accessibilityPerformPress]);
     REQUIRE(!find(@"Colour") && !dial.isAccessibilityEnabled && ![dial accessibilityPerformIncrement]);
     REQUIRE(!find(@"Previous") && [find(@"Next") accessibilityPerformPress]);
     REQUIRE([find(@"Previous") accessibilityPerformPress]);
+    // The starter has the same label and position in both lists. A stale
+    // reference must not activate the row in a different listing.
+    NSAccessibilityElement *starter = view.accessibilityChildren[1];
     REQUIRE([find(@"Keys") accessibilityPerformPress]);
+    REQUIRE([starter.accessibilityLabel isEqual:[view.accessibilityChildren[1] accessibilityLabel]]);
+    REQUIRE(!starter.accessibilityParent && ![starter accessibilityPerformPress]);
     REQUIRE([find(@"Keys").accessibilityValue boolValue]);
     auto row = (NSAccessibilityElement *)view.accessibilityChildren[2];
     REQUIRE([row accessibilityPerformPress]);

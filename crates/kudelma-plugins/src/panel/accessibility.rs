@@ -20,6 +20,8 @@ enum Role {
 #[repr(C)]
 struct Element {
     value: f64,
+    /// Nonzero for rows that belong to one browser listing.
+    listing: u64,
     area: Rect,
     role: Role,
     enabled: bool,
@@ -35,6 +37,7 @@ impl Element {
         label[..n].copy_from_slice(&name.as_bytes()[..n]);
         Self {
             value: 0.,
+            listing: 0,
             area,
             role,
             enabled: true,
@@ -112,7 +115,9 @@ impl Browser {
                 Source::BuiltIn(_) if entry.self_playing => ", auto",
                 _ => "",
             };
-            Element::new(row(target), Role::Button, &format!("{}{kind}", entry.name))
+            let mut item = Element::new(row(target), Role::Button, &format!("{}{kind}", entry.name));
+            item.listing = self.listing;
+            item
         } else {
             let (area, cmd, label) = BUTTONS[target - self.visible().len()];
             let radio = matches!(cmd, Command::Show(_));

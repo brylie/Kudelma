@@ -19,6 +19,7 @@ enum class PanelRole : uint32_t { end, text, button, toggle, dial, pianoKey, fil
 enum class PanelAction : uint32_t { focus, press, increment, decrement, set };
 struct PanelItem {
     double value;
+    uint64_t listing;
     int32_t x, y, w, h;
     PanelRole role;
     bool enabled, focused;

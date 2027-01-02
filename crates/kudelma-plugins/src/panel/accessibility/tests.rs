@@ -52,20 +52,56 @@ fn dials_have_names_focus_values_and_complete_edits() {
 fn the_browser_tracks_each_page_and_returns_to_the_loaded_sound() {
     let (mut p, s) = (Panel::default(), Shared::new());
     kp_panel_pixels(&mut p, &s, 1);
+    let mut listing = 0;
     for name in ["Library", "Next", "Previous", "Keys"] {
         let button = find(&p, name);
         assert!(kp_panel_action(&mut p, &s, button, PRESS, 0.).handled);
         kp_panel_pixels(&mut p, &s, 1);
         assert!(label(&kp_panel_element(&p, 0)).contains("Patch library"));
         assert_eq!(p.browser.first == PAGE, name == "Next");
+        let next = kp_panel_element(&p, 1).listing;
+        assert_ne!(listing, next);
+        listing = next;
     }
     assert_eq!(kp_panel_element(&p, find(&p, "Keys")).value, 1.);
     assert!(kp_panel_action(&mut p, &s, 2, FOCUS, 0.).handled);
     assert!(kp_panel_element(&p, 2).focused);
+    assert_eq!(kp_panel_element(&p, 2).listing, listing);
     let name = p.browser.visible()[1].name.clone();
     assert!(kp_panel_action(&mut p, &s, 2, PRESS, 0.).replaced);
     kp_panel_pixels(&mut p, &s, 1);
     assert!(label(&kp_panel_element(&p, 0)).starts_with(&name));
+}
+
+/// A client can retain a row across folder changes. The same file name
+/// and ordinal must not identify a different patch in the next folder.
+#[test]
+fn matching_file_names_in_different_folders_have_distinct_rows() {
+    let (mut p, s) = (Panel::default(), Shared::new());
+    let dir = std::env::temp_dir().join(format!("kudelma-rows-{}", std::process::id()));
+    let child = dir.join("child");
+    std::fs::create_dir(&dir).unwrap();
+    // Both listings start with a folder followed by tone.ron.
+    std::fs::create_dir(&child).unwrap();
+    std::fs::create_dir(child.join("nested")).unwrap();
+    std::fs::write(dir.join("tone.ron"), STARTER.replace("Amber Glass", "Parent")).unwrap();
+    std::fs::write(child.join("tone.ron"), STARTER).unwrap();
+    p.browser.directory = child.clone();
+    p.browser.open(false);
+    let row = find(&p, "tone.ron, patch");
+    let first = kp_panel_element(&p, row);
+    let up = find(&p, "Up");
+    assert!(kp_panel_action(&mut p, &s, up, PRESS, 0.).handled);
+    let second = kp_panel_element(&p, row);
+    assert_eq!(label(&first), label(&second));
+    assert_ne!(first.listing, second.listing);
+    assert!(kp_panel_action(&mut p, &s, row, PRESS, 0.).replaced);
+    assert_eq!(s.session.details().unwrap().title, "Parent");
+    std::fs::remove_file(dir.join("tone.ron")).unwrap();
+    std::fs::remove_file(child.join("tone.ron")).unwrap();
+    std::fs::remove_dir(child.join("nested")).unwrap();
+    std::fs::remove_dir(child).unwrap();
+    std::fs::remove_dir(dir).unwrap();
 }
 
 /// Dark keys overlap light keys. Every named key still plays the right
