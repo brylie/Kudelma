@@ -243,12 +243,16 @@ void accessiblePlayer(Host &x, NSView *parent, const Chunk &initial) {
     auto note = find(@"C#4");
     REQUIRE(find(@"A0") && find(@"C8") && [note accessibilityPerformPress]);
     REQUIRE(rms(play(x,{},3072,128,false),0,3072) > .0001);
-    settle();
-    REQUIRE([note.accessibilityValueDescription isEqualToString:@"Pressed"]);
-    for (int i = 0; i < 5; ++i) settle();
-    play(x,{},128,128,false);
-    settle();
-    REQUIRE(!note.accessibilityValueDescription);
+    // AppKit can coalesce refreshes in an off-screen window. Observe the
+    // held key before processing the timed release, even on a slow runner.
+    auto pressed = [&] { return [note.accessibilityValueDescription isEqualToString:@"Pressed"]; };
+    for (int i = 0; i < 24 && !pressed(); ++i) settle();
+    REQUIRE(pressed());
+    for (int i = 0; i < 24 && pressed(); ++i) {
+        settle();
+        play(x,{},128,128,false);
+    }
+    REQUIRE(note.accessibilityParent == view && !note.accessibilityValueDescription);
     REQUIRE([find(@"Library") accessibilityPerformPress]);
     REQUIRE(!find(@"Colour") && !dial.isAccessibilityEnabled && ![dial accessibilityPerformIncrement]);
     REQUIRE(!find(@"Previous") && [find(@"Next") accessibilityPerformPress]);
@@ -320,6 +324,10 @@ void editor(Host &x, const char *folder, const std::string &name, Chunk initial)
         REQUIRE(wantsEscape());
         SendMessageW(host.child,WM_KEYDOWN,VK_ESCAPE,0);
         REQUIRE(!wantsEscape());
+        // Escape leaves focus on Library. Capture the same fresh view as VST3.
+        x.close();
+        host.open(x,factor);
+        REQUIRE(host.fits(factor));
     }
 #endif
     playerEditor(x,initial,send,[&](bool bank) {
